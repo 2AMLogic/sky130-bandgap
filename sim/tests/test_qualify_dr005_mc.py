@@ -134,6 +134,72 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(without, with_pair)
 
 
+class ProseTests(unittest.TestCase):
+    """`conventions()`/`determination()` prose follows the evidence it describes (issue #748).
+
+    Both were unconditional. The conventions said joint process x mismatch
+    coverage was UNAVAILABLE whatever `joint_process_mismatch_available` said;
+    the determination never named missing joint coverage as the cause of an
+    INSUFFICIENT_EVIDENCE verdict and closed with "separate follow-up work"
+    even on PASS.
+    """
+
+    RID = "20260817-121131-d7d85b6"
+    REC = HARNESS_DIR / "records" / f"{RID}-{q.SUFFIX}.json"
+    JOINT_ONLY_CAUSE = ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS "
+                        "is therefore unreachable on it even though every temperature's 3-sigma bounds fit.")
+    FOLLOW_UP = ("Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+                 "separate follow-up work; DR-005 is not relaxed by this record.")
+
+    def qualify_all(self, **flags: bool) -> dict:
+        """Every temperature: 300 converged in-window draws, PASS at the temperature level."""
+        return q.qualify(temps({t: draws(1.2, 0.003, 300) for t in eky.TEMPS_C}), **flags)
+
+    def test_committed_fail_record_prose_is_unchanged(self) -> None:
+        committed = json.loads(self.REC.read_text())
+        qual = committed["qualification"]
+        self.assertEqual(qual["verdicts"]["spec"], "FAIL")
+        self.assertFalse(qual["joint_process_mismatch_available"])
+        self.assertEqual(q.conventions(qual), committed["conventions"])
+        self.assertEqual(q.determination(qual), committed["determination"])
+
+    def test_available_joint_coverage_replaces_the_unavailable_bullet(self) -> None:
+        unavailable = q.conventions(self.qualify_all())
+        available = q.conventions(self.qualify_all(joint_process_mismatch_available=True))
+        self.assertEqual(len(available), len(unavailable))
+        self.assertEqual(available[:3] + available[4:], unavailable[:3] + unavailable[4:])
+        self.assertTrue(available[3].startswith(
+            "Joint process x mismatch coverage is AVAILABLE in the committed evidence "
+            "(joint_process_mismatch_available = True)"))
+        self.assertNotIn("UNAVAILABLE", available[3])
+        self.assertNotIn("unreachable", available[3])
+
+    def test_joint_only_insufficient_evidence_names_the_missing_coverage(self) -> None:
+        rec = self.qualify_all()
+        self.assertEqual(rec["verdicts"]["spec"], "INSUFFICIENT_EVIDENCE")
+        s = q.determination(rec)
+        self.assertIn(self.JOINT_ONLY_CAUSE, s)
+        self.assertIn(self.FOLLOW_UP, s)
+        self.assertNotIn("extends outside the window", s)
+        self.assertNotIn("Below the required converged N", s)
+
+    def test_short_n_is_not_named_as_a_joint_only_cause(self) -> None:
+        rec = q.qualify(temps({-40.0: draws(1.2, 0.003, 300), 27.0: draws(1.2, 0.003, 10),
+                               125.0: draws(1.2, 0.003, 300)}))
+        self.assertEqual(rec["verdicts"]["spec"], "INSUFFICIENT_EVIDENCE")
+        s = q.determination(rec)
+        self.assertIn("Below the required converged N: 27 C (10).", s)
+        self.assertNotIn(self.JOINT_ONLY_CAUSE, s)
+
+    def test_pass_omits_the_follow_up_work_sentence(self) -> None:
+        rec = self.qualify_all(joint_process_mismatch_available=True)
+        self.assertEqual(rec["verdicts"]["spec"], "PASS")
+        s = q.determination(rec)
+        self.assertNotIn("follow-up work", s)
+        self.assertNotIn("Circuit correction", s)
+        self.assertTrue(s.endswith("DR-005 is not relaxed by this record."))
+
+
 def input_json(envelope_id: str) -> str:
     return json.dumps({"measurements": [], "envelope_id": envelope_id}) + "\n"
 
