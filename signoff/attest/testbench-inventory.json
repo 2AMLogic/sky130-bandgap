@@ -28,6 +28,11 @@
       "content_hash": "sha256:7b5350d05d41130e5473ca284e89fbb2cac330e7ac023ab0226190acd961d917"
     },
     {
+      "path": "scripts/ci/mos_flavour.py",
+      "role": "harness",
+      "content_hash": "sha256:9ba83279869d1ed8ed89d88f1430dac9759d3f4633e14c7d25232b3abbb4b49b"
+    },
+    {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
       "content_hash": "sha256:e25cffcbffe27bc392dbf5d9d4471538ab4e04a055e664b59743ee4ff097db5b"

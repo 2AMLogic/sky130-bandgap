@@ -11,7 +11,7 @@
         "path": "signoff/attest/testbench-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9f36bc35cb2a4e05450ee934429ad1451fbb07a74ea129aedd46575ed9b4f187"
+      "content_hash": "sha256:6289db3d8f07bfff5459058989f77b2bdafded597b3ecea41bfc9840e03b6324"
     }
   },
   "note": "Produced by scripts/ci/attest_inventories.py in the artifact-anchored generic form klt 0.7.0 grades; replace with `klt signoff --attest` once a klayout-tools release carries it (klayout-tools#2844)."
