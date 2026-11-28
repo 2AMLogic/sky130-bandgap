@@ -32,6 +32,7 @@ from gen_bandgap_routed import (  # noqa: E402
     AMP_M_CC,
     BLOCKS,
     DUMMY_DEVICE_NOTE,
+    HVI_MOS_MODELS,
     HV_FIXUP_NOTE,
     INTERNAL_NODE_LABEL_NOTE,
     MCC_AREA_UM2_NOTE,
@@ -625,10 +626,7 @@ def render_record(
         a("| polarity | 5 V wrapper card | expected fingers | observed |")
         a("| --- | --- | --- | --- |")
         obs = flavour.get("observed", {})
-        for polarity, model in (
-            ("nfet", "sky130_fd_pr__nfet_g5v0d10v5"),
-            ("pfet", "sky130_fd_pr__pfet_g5v0d10v5"),
-        ):
+        for polarity, model in HVI_MOS_MODELS.items():
             a(
                 f"| {polarity} | `{model}` | "
                 f"{flavour.get('expected', {}).get(polarity)} | "
