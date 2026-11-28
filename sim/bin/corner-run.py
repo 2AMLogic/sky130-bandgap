@@ -767,10 +767,7 @@ def render_record(record: dict) -> str:
     )
     lines.append(f"- **Supersedes**: {r['supersedes'] or '(none)'}")
     lines.append("")
-    lines.append(
-        "Written by `sim/bin/corner-run.py`. Append-only: never edit this file — "
-        "a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    lines.append(sim_common.append_only_notice("sim/bin/corner-run.py"))
     lines.append("")
     return "\n".join(lines)
 

@@ -1286,6 +1286,29 @@ def render_pdk_tools_repo_state(r: dict) -> list[str]:
     return lines
 
 
+def append_only_notice(runner_path: str) -> str:
+    """The `Written by ... Append-only: never edit this file ...` sentence
+    that closes every record footer (issue #725).
+
+    Not bench-family-specific, so it lives here rather than in a sibling
+    module: the `## Checks` / Links / Timestamp / Supersedes blocks differ
+    per bench, but this sentence was the one footer line every writer
+    carried, as nine private copies (`corner-run.py`, `mc_common.py` and the
+    bespoke runners) that a wording change had to be kept in lockstep across
+    -- three of which had already drifted to `--` where the rest used an em
+    dash, which this canonical form normalises for future records.
+
+    `runner_path` is the repo-relative path the writer names itself by; pass
+    it verbatim, including any mode suffix (e.g.
+    `sim/trim-lsb-chained/run_trim_lsb_chained.py --qualify-dr005`).
+    """
+    return (
+        f"Written by `{runner_path}`. Append-only: never edit this "
+        "file — a correction is a new record with a `Supersedes` field (see "
+        "`sim/README.md`)."
+    )
+
+
 def render_log(header_lines, pdk, rc, timed_out, stamp, sections, raw) -> str:
     """Shared `.log` tail skeleton: caller's `header_lines` + pdk/exit/
     timestamp + `(label, text)` `sections` + raw ngspice output (#146)."""

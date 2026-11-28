@@ -65,7 +65,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 import emit_klt_yield as eky  # noqa: E402
 from content_hash import sha256_file  # noqa: E402
-from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
+from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
 N_REQUIRED = 300
 SANITY_FLOOR = 0.50
@@ -248,8 +248,7 @@ def render_md(rec: dict) -> str:
     L += ["", "## Statistical convention and coverage disclosure", ""]
     L += [f"- {s}" for s in rec["conventions"]]
     L += ["", "## Determination", "", rec["determination"], "",
-          "Written by `sim/monte-carlo-untrimmed/qualify_dr005.py`. Append-only: never edit this file -- a correction "
-          "is a new record with a `Supersedes` field (see `sim/README.md`).", ""]
+          append_only_notice("sim/monte-carlo-untrimmed/qualify_dr005.py"), ""]
     return "\n".join(L)
 
 

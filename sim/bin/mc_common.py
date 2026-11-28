@@ -25,6 +25,7 @@ from sim_common import (  # noqa: E402
     REPO_DIR,
     SPICEINIT_FILE,
     _cr,
+    append_only_notice,
     parse_samples as _default_parse_samples,
     partition_by_window,
     publish_run_evidence,
@@ -226,10 +227,6 @@ def render_mc_footer(
     supersedes = r["supersedes"] or "(none — first record for this claim)"
     lines.append(f"- **Supersedes**: {supersedes}")
     lines.append("")
-    lines.append(
-        f"Written by `{runner_path}`. Append-only: never edit this "
-        "file — a correction is a new record with a `Supersedes` field (see "
-        "`sim/README.md`)."
-    )
+    lines.append(append_only_notice(runner_path))
     lines.append("")
     return lines
