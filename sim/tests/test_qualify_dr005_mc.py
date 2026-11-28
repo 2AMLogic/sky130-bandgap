@@ -350,12 +350,149 @@ class MintEvidenceTests(unittest.TestCase):
         )
 
 
+def spread(base: float, n: int) -> list[float]:
+    """n converged draws straddling base; distinct per base, so a log and a sidecar never share draws.
+    Rounded to the microvolt so a draw survives the log's and the JSON's text form unchanged."""
+    return [round(base + 0.001 * ((i % 5) - 2), 6) for i in range(n)]
+
+
+def stored_converged(path: Path) -> list[float]:
+    """The converged vout draws held by a corner file, read without the loader."""
+    if path.suffix == ".log":
+        values = [float(line[len("vout = "):]) for line in path.read_text().splitlines()
+                  if line.startswith("vout = ")]
+    else:
+        values = [s["vout"] for s in json.loads(path.read_text())["samples"]]
+    lo, hi = q.eky.OPERATING_VOUT_V
+    return [v for v in values if lo <= v <= hi]
+
+
+class SampleProvenanceTests(unittest.TestCase):
+    """`collect()` digests the file the loader read for each temperature (issue #738).
+
+    `eky.load_vout_samples()` reads a corner's `.log`, or the
+    `<corner_id>.samples.json` a `--backend batch` run wrote when there is no
+    log. `collect()` hashed the `.log` unconditionally, so every batch record
+    died on `FileNotFoundError` before `mint()` could qualify it. Each fixture
+    temperature gets its own file layout, and the log and the sidecar hold
+    DIFFERENT draws, so a digest naming one file while the draws came from the
+    other cannot pass. `q.HERE`/`q.REPO_ROOT` point at a scratch tree, so no
+    test can write into the append-only `records/`.
+    """
+
+    RID = "20991231-000000-0000738"
+    N = 6
+    KINDS = ("log", "batch")
+    LOG_BASE = {-40.0: 1.200, 27.0: 1.202, 125.0: 1.204}
+    BATCH_BASE = {-40.0: 1.210, 27.0: 1.212, 125.0: 1.214}
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.here = self.root / "sim" / "monte-carlo-untrimmed"
+        real = q.HERE, q.REPO_ROOT
+        q.HERE, q.REPO_ROOT = self.here, self.root
+
+        def restore() -> None:
+            q.HERE, q.REPO_ROOT = real
+
+        self.addCleanup(restore)
+        (self.here / "corners" / self.RID).mkdir(parents=True)
+        (self.here / "records").mkdir()
+        (self.here / "records" / f"{self.RID}.json").write_text(json.dumps({
+            "points": [{"corner_id": q.eky.corner_id_for(t), "config": "all", "section": "tt_mm",
+                        "role": "mismatch", "temperature_c": t, "requested_samples": self.N + 1}
+                       for t in q.eky.TEMPS_C]}))
+
+    def _base(self, kind: str) -> dict[float, float]:
+        return self.LOG_BASE if kind == "log" else self.BATCH_BASE
+
+    def _corner_file(self, t: float, kind: str) -> Path:
+        return self.here / "corners" / self.RID / (q.eky.corner_id_for(t) + (
+            ".log" if kind == "log" else ".samples.json"))
+
+    def _expected(self, t: float, kind: str) -> list[float]:
+        return spread(self._base(kind)[t], self.N)
+
+    def _write(self, t: float, kind: str) -> None:
+        """One non-converged draw (0 V, outside the operating window the loader
+        filters on) followed by N converged ones."""
+        draws = [0.0, *self._expected(t, kind)]
+        if kind == "log":
+            self._corner_file(t, kind).write_text(
+                "".join(f"vout = {v:.6e}\nvgdrv = 2.000000e+00\n" for v in draws))
+        else:
+            self._corner_file(t, kind).write_text(
+                json.dumps({"samples": [{"vout": v, "vgdrv": 2.0} for v in draws]}))
+
+    def _assert_provenance(self, src: dict, kind_of: dict[float, str]) -> None:
+        """Every `source.logs[corner_id]` names -- repo-relative -- and digests the
+        selected file, and that file holds exactly the converged draws."""
+        self.assertEqual(sorted(src["logs"]), sorted(q.eky.corner_id_for(t) for t in q.eky.TEMPS_C))
+        for t, kind in kind_of.items():
+            cid, path = q.eky.corner_id_for(t), self._corner_file(t, kind)
+            self.assertEqual(src["logs"][cid]["path"],
+                             f"sim/monte-carlo-untrimmed/corners/{self.RID}/{path.name}", f"{t:g} C")
+            self.assertEqual(src["logs"][cid]["sha256"],
+                             hashlib.sha256(path.read_bytes()).hexdigest(), f"{t:g} C")
+            self.assertEqual(stored_converged(path), self._expected(t, kind), f"{t:g} C")
+
+    def _assert_draws(self, per_temp: list[dict], kind_of: dict[float, str]) -> None:
+        for row in per_temp:
+            t = row["temperature_c"]
+            self.assertEqual(row["samples"], self._expected(t, kind_of[t]), f"{t:g} C")
+            self.assertEqual(row["requested_n"], self.N + 1)
+
+    def test_batch_only_mint_completes_and_digests_the_samples_file(self) -> None:
+        for t in q.eky.TEMPS_C:
+            self._write(t, "batch")
+        md, js = q.mint(self.RID)
+        self.assertEqual(js, self.here / "records" / f"{self.RID}-{q.SUFFIX}.json")
+        self.assertEqual(md, js.with_suffix(".md"))
+        rec = json.loads(js.read_text())
+        self._assert_provenance(rec["source"], {t: "batch" for t in q.eky.TEMPS_C})
+        for row in rec["qualification"]["temperatures"]:
+            expected = self._expected(row["temperature_c"], "batch")
+            self.assertEqual(row["converged_n"], len(expected))
+            self.assertEqual((row["sample_min_v"], row["sample_max_v"]), (min(expected), max(expected)))
+
+    def test_log_is_preferred_when_both_files_exist(self) -> None:
+        for t in q.eky.TEMPS_C:
+            for kind in self.KINDS:
+                self._write(t, kind)
+        per_temp, src = q.collect(self.RID)
+        kind_of = {t: "log" for t in q.eky.TEMPS_C}
+        self._assert_provenance(src, kind_of)
+        self._assert_draws(per_temp, kind_of)
+
+    def test_each_temperature_resolves_its_own_file(self) -> None:
+        self._write(-40.0, "batch")
+        self._write(27.0, "log")
+        for kind in self.KINDS:
+            self._write(125.0, kind)
+        per_temp, src = q.collect(self.RID)
+        kind_of = {-40.0: "batch", 27.0: "log", 125.0: "log"}
+        self._assert_provenance(src, kind_of)
+        self._assert_draws(per_temp, kind_of)
+
+    def test_missing_corner_raises_the_loader_error(self) -> None:
+        for t in (-40.0, 27.0):
+            self._write(t, "batch")
+        with self.assertRaises(SystemExit) as direct:
+            q.eky.load_vout_samples(self._corner_file(125.0, "log"))
+        with self.assertRaises(SystemExit) as via_collect:
+            q.collect(self.RID)
+        self.assertEqual(str(via_collect.exception), str(direct.exception))
+        self.assertIn("missing corner log", str(via_collect.exception))
+
+
 class CommittedRecordTests(unittest.TestCase):
     RID = "20260817-121131-d7d85b6"
     REC = HARNESS_DIR / "records" / f"{RID}-{q.SUFFIX}.json"
 
     def test_recompute_matches_committed_klt_envelope_and_record(self) -> None:
-        per_temp, _ = q.collect(self.RID)
+        per_temp, src = q.collect(self.RID)
         env = json.loads((HARNESS_DIR / "records" / "20260923-062524-1e38c62-klt-yield.json").read_text())
         res = q.qualify(per_temp)
         for row, m in zip(res["temperatures"], env["measurements"]):
@@ -368,8 +505,9 @@ class CommittedRecordTests(unittest.TestCase):
             self.assertAlmostEqual(row["yield_ci95"][1], emp["confidence_interval"]["high"], places=5)
         self.assertEqual(res["verdicts"]["harness_sanity"], "PASS")
         self.assertEqual(res["verdicts"]["spec"], "FAIL")
-        committed = json.loads(self.REC.read_text())["qualification"]
-        self.assertEqual(committed, json.loads(json.dumps(res)))
+        committed = json.loads(self.REC.read_text())
+        self.assertEqual(committed["qualification"], json.loads(json.dumps(res)))
+        self.assertEqual(committed["source"]["logs"], src["logs"])
 
     def test_klt_yield_pair_resolves_a_re_mint_of_the_record(self) -> None:
         """On the committed tree the rule lands on the re-mint the record cites, or a newer one."""

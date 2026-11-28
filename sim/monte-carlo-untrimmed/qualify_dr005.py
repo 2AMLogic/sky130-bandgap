@@ -216,6 +216,13 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
+def _sample_file(log: Path) -> Path:
+    """The file ``eky.load_vout_samples(log)`` reads: the log when it exists, else the
+    ``.samples.json`` a batch run wrote beside it. Same rule as the loader -- kept in
+    sync by hand -- so the digest names the file the draws came from (issue #738)."""
+    return log if log.is_file() else log.with_suffix(".samples.json")
+
+
 def _complete_pair(records: Path, envelope_id: str) -> tuple[Path, Path] | None:
     inp = records / f"{envelope_id}-klt-yield-input.json"
     env = records / f"{envelope_id}-klt-yield.json"
@@ -268,9 +275,10 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
     logs = {}
     for t in eky.TEMPS_C:
         log = HERE / "corners" / record_id / f"{eky.corner_id_for(t)}.log"
-        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t),
-                         "samples": eky.load_vout_samples(log)})
-        logs[eky.corner_id_for(t)] = {"path": _rel(log), "sha256": sha256_file(log)}
+        samples = eky.load_vout_samples(log)
+        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
+        source = _sample_file(log)
+        logs[eky.corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
 
 
