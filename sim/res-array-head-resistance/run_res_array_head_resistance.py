@@ -96,6 +96,7 @@ from sim_common import (  # noqa: E402
     pdk_record_fields_compact,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
     publish_run_evidence,
     setup_record_paths,
@@ -723,8 +724,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_res_array_head_resistance: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_res_array_head_resistance")

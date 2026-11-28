@@ -104,6 +104,7 @@ from sim_common import (  # noqa: E402
     render_pdk_tools_repo_state,
     matrix as _matrix,
     render_record_id_experiment,
+    run_cli,
     setup_record_paths,
 )
 from injector_common import (  # noqa: E402
@@ -971,8 +972,4 @@ def main(argv) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"{SCRIPT}: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog=SCRIPT)
