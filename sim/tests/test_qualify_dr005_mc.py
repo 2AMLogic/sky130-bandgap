@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
@@ -145,6 +149,72 @@ class CommittedRecordTests(unittest.TestCase):
     def test_mint_refuses_to_overwrite(self) -> None:
         with self.assertRaises(SystemExit):
             q.mint(self.RID)
+
+
+class MintSupersedesTests(unittest.TestCase):
+    RID = "20991231-000000-0000740"
+    PRIOR = "20260817-121131-d7d85b6-dr005-qualification"
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(dir=REPO_ROOT, prefix="qualify-dr005-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        records = self.tmp / "records"
+        records.mkdir()
+        corners = self.tmp / "corners" / self.RID
+        corners.mkdir(parents=True)
+        points = []
+        for t in q.eky.TEMPS_C:
+            corner_id = q.eky.corner_id_for(t)
+            (corners / f"{corner_id}.log").write_text(
+                "".join(f"vout = {v:.9e}\nvgdrv = 2.0e+00\n" for v in draws(1.2, 0.003, 300)))
+            points.append({"corner_id": corner_id, "role": "mismatch", "config": "all",
+                           "section": "tt_mm", "temperature_c": t, "requested_samples": 300})
+        (records / f"{self.RID}.json").write_text(json.dumps({"points": points}))
+        patcher = mock.patch.object(q, "HERE", self.tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def outputs(self) -> tuple[dict, str]:
+        out_json = self.tmp / "records" / f"{self.RID}-{q.SUFFIX}.json"
+        return json.loads(out_json.read_text()), out_json.with_suffix(".md").read_text()
+
+    def test_cli_stamps_supersedes_in_both_outputs(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = q.main([self.RID, "--supersedes", self.PRIOR])
+        self.assertEqual(rc, 0)
+        rec, md = self.outputs()
+        self.assertEqual(rec["supersedes"], self.PRIOR)
+        self.assertIn(f"- **Supersedes**: {self.PRIOR}", md.splitlines())
+        self.assertNotIn("first DR-005", md)
+
+    def test_cli_omission_leaves_supersedes_unspecified(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = q.main([self.RID])
+        self.assertEqual(rc, 0)
+        rec, md = self.outputs()
+        self.assertIsNone(rec["supersedes"])
+        self.assertIn("- **Supersedes**: (none specified)", md.splitlines())
+        self.assertNotIn("first DR-005", md)
+
+    def test_mint_callers_may_omit_supersedes_and_keep_positional_author(self) -> None:
+        q.mint(self.RID, "test author")
+        rec, md = self.outputs()
+        self.assertEqual(rec["author"], "test author")
+        self.assertIsNone(rec["supersedes"])
+        self.assertIn("- **Supersedes**: (none specified)", md.splitlines())
+
+    def test_collision_refuses_to_overwrite_either_output(self) -> None:
+        out_json = self.tmp / "records" / f"{self.RID}-{q.SUFFIX}.json"
+        out_md = out_json.with_suffix(".md")
+        for existing, other in ((out_json, out_md), (out_md, out_json)):
+            with self.subTest(existing=existing.suffix):
+                existing.write_text("committed\n")
+                with self.assertRaises(SystemExit) as cm:
+                    q.main([self.RID, "--supersedes", self.PRIOR])
+                self.assertIn("append-only", str(cm.exception))
+                self.assertEqual(existing.read_text(), "committed\n")
+                self.assertFalse(other.exists())
+                existing.unlink()
 
 
 if __name__ == "__main__":
