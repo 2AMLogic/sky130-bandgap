@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Unit coverage for `sim/monte-carlo-untrimmed/qualify_dr005.py` (issue #334)."""
+"""Unit coverage for `sim/monte-carlo-untrimmed/qualify_dr005.py` (issues #334, #730)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
 sys.path.insert(0, str(HARNESS_DIR))
+import emit_klt_yield as eky  # noqa: E402
 import qualify_dr005 as q  # noqa: E402
 
 LO, HI = q.RATIFIED_VREF_WINDOW_V
@@ -21,6 +26,12 @@ def draws(mean: float, half: float, n: int) -> list[float]:
     """n values symmetric about mean with sample sigma close to half/3-ish; exact list used verbatim."""
     step = 2 * half / (n - 1)
     return [mean - half + i * step for i in range(n)]
+
+
+def in_window_draws(offset: float, n: int = 300) -> list[float]:
+    """n in-window vout values, distinct per `offset`, each exact in the
+    `%.6e` text form the corner logs use."""
+    return [float(f"{1.19 + offset + 0.0001 * (i % 20):.4f}") for i in range(n)]
 
 
 def temps(sets: dict[float, list[float]], req: int = 300) -> list[dict]:
@@ -142,9 +153,153 @@ class CommittedRecordTests(unittest.TestCase):
         committed = json.loads(self.REC.read_text())["qualification"]
         self.assertEqual(committed, json.loads(json.dumps(res)))
 
+    def test_collect_log_corners_reproduce_the_committed_logs_provenance(self) -> None:
+        _, src = q.collect(self.RID)
+        self.assertEqual(src["logs"], json.loads(self.REC.read_text())["source"]["logs"])
+
     def test_mint_refuses_to_overwrite(self) -> None:
         with self.assertRaises(SystemExit):
             q.mint(self.RID)
+
+
+class ScratchTreeCase(unittest.TestCase):
+    """A scratch `records/` + `corners/` tree, inside the repo so `_rel()`
+    resolves, with `qualify_dr005.HERE` pointed at it so committed evidence
+    is never touched (issue #730)."""
+
+    RID = "20261128-000000-abc1234"
+    PRIOR = "20260817-121131-d7d85b6-dr005-qualification"
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp(dir=REPO_ROOT, prefix=".qualify-dr005-"))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.records = self.root / "records"
+        self.corners = self.root / "corners" / self.RID
+        self.records.mkdir()
+        self.corners.mkdir(parents=True)
+        self.addCleanup(setattr, q, "HERE", q.HERE)
+        q.HERE = self.root
+
+    def write_record(self, requested: int = 300) -> None:
+        points = [{"corner_id": eky.corner_id_for(t), "role": "mismatch", "config": "all",
+                   "section": "tt_mm", "temperature_c": t, "requested_samples": requested}
+                  for t in eky.TEMPS_C]
+        (self.records / f"{self.RID}.json").write_text(
+            json.dumps({"record_id": self.RID, "points": points}))
+
+    def write_log(self, temp_c: float, values: list[float]) -> Path:
+        p = self.corners / f"{eky.corner_id_for(temp_c)}.log"
+        p.write_text("".join(f"vout = {v:.6e}\nvgdrv = 2.000000e+00\n" for v in values))
+        return p
+
+    def write_samples_json(self, temp_c: float, values: list[float]) -> Path:
+        p = self.corners / f"{eky.corner_id_for(temp_c)}.samples.json"
+        p.write_text(json.dumps({"samples": [{"vout": v, "vgdrv": 2.0} for v in values]}))
+        return p
+
+    def write_log_corners(self) -> dict[float, Path]:
+        return {t: self.write_log(t, in_window_draws(0.0)) for t in eky.TEMPS_C}
+
+    def write_samples_json_corners(self) -> dict[float, Path]:
+        return {t: self.write_samples_json(t, in_window_draws(0.0)) for t in eky.TEMPS_C}
+
+    def assertLogsPointAt(self, src: dict, written: dict[float, Path]) -> None:
+        self.assertEqual(set(src["logs"]), {eky.corner_id_for(t) for t in eky.TEMPS_C})
+        for t, p in written.items():
+            entry = src["logs"][eky.corner_id_for(t)]
+            self.assertEqual(entry["path"], str(p.relative_to(REPO_ROOT)))
+            self.assertEqual(entry["sha256"], q.sha256_file(p))
+
+
+class CollectSourceTests(ScratchTreeCase):
+    """`collect()` hashes, per temperature, the file `load_vout_samples`
+    actually read: the `.log`, or the `.samples.json` a `--backend batch`
+    record has instead of one (issue #730)."""
+
+    def collect_scratch(self) -> tuple[list[dict], dict]:
+        return q.collect(self.RID)
+
+    def test_samples_json_only_corners_are_collected_and_hashed(self) -> None:
+        self.write_record()
+        written = self.write_samples_json_corners()
+        per_temp, src = self.collect_scratch()
+        for row in per_temp:
+            self.assertEqual(row["samples"], in_window_draws(0.0))
+            self.assertEqual(row["requested_n"], 300)
+        self.assertLogsPointAt(src, written)
+
+    def test_log_only_corners_are_collected_and_hash_the_log(self) -> None:
+        self.write_record()
+        written = self.write_log_corners()
+        per_temp, src = self.collect_scratch()
+        for row in per_temp:
+            self.assertEqual(row["samples"], in_window_draws(0.0))
+        self.assertLogsPointAt(src, written)
+
+    def test_mixed_log_and_samples_json_corners_hash_the_file_read(self) -> None:
+        self.write_record()
+        cold, mid, hot = eky.TEMPS_C
+        self.write_samples_json(cold, in_window_draws(0.0))
+        self.write_log(mid, in_window_draws(0.0))
+        hot_log = self.write_log(hot, in_window_draws(0.0))
+        self.write_samples_json(hot, in_window_draws(0.05))
+        per_temp, src = self.collect_scratch()
+        self.assertEqual([row["samples"] for row in per_temp], [in_window_draws(0.0)] * 3)
+        self.assertLogsPointAt(src, {cold: self.corners / f"{eky.corner_id_for(cold)}.samples.json",
+                                     mid: self.corners / f"{eky.corner_id_for(mid)}.log",
+                                     hot: hot_log})
+
+
+class MintSupersedesTests(ScratchTreeCase):
+    """`mint()` takes `supersedes` from its caller instead of hardcoding a
+    first-qualification claim (issue #730)."""
+
+    def test_supersedes_is_stamped_and_rendered(self) -> None:
+        self.write_record()
+        self.write_log_corners()
+        out_md, out_json = q.mint(self.RID, "test author", self.PRIOR)
+        rec = json.loads(out_json.read_text())
+        self.assertEqual(rec["supersedes"], self.PRIOR)
+        self.assertIn(f"- **Supersedes**: {self.PRIOR}", out_md.read_text().splitlines())
+
+    def test_omitted_supersedes_is_null_and_unspecified(self) -> None:
+        self.write_record()
+        self.write_log_corners()
+        out_md, out_json = q.mint(self.RID, "test author")
+        rec = json.loads(out_json.read_text())
+        self.assertIsNone(rec["supersedes"])
+        md = out_md.read_text()
+        self.assertIn("- **Supersedes**: (none specified)", md.splitlines())
+        self.assertNotIn("first DR-005", md)
+
+    def test_empty_supersedes_is_null(self) -> None:
+        self.write_record()
+        self.write_log_corners()
+        _, out_json = q.mint(self.RID, "test author", "")
+        self.assertIsNone(json.loads(out_json.read_text())["supersedes"])
+
+    def test_mint_on_samples_json_only_corners_records_their_hashes(self) -> None:
+        self.write_record()
+        written = self.write_samples_json_corners()
+        _, out_json = q.mint(self.RID, "test author", self.PRIOR)
+        rec = json.loads(out_json.read_text())
+        self.assertLogsPointAt(rec["source"], written)
+        self.assertEqual(rec["supersedes"], self.PRIOR)
+        self.assertEqual(rec["qualification"]["verdicts"]["spec"], "INSUFFICIENT_EVIDENCE")
+
+    def test_main_forwards_supersedes(self) -> None:
+        with mock.patch.object(q, "mint", return_value=(self.root / "a.md", self.root / "a.json")) as m, \
+                contextlib.redirect_stdout(io.StringIO()):
+            rc = q.main([self.RID, "--supersedes", self.PRIOR])
+        self.assertEqual(rc, 0)
+        m.assert_called_once_with(self.RID, "loom-builder (issue #334)", self.PRIOR)
+
+    def test_main_without_supersedes_forwards_none(self) -> None:
+        with mock.patch.object(q, "mint", return_value=(self.root / "a.md", self.root / "a.json")) as m, \
+                contextlib.redirect_stdout(io.StringIO()):
+            rc = q.main([self.RID])
+        self.assertEqual(rc, 0)
+        m.assert_called_once_with(self.RID, "loom-builder (issue #334)", None)
 
 
 if __name__ == "__main__":
