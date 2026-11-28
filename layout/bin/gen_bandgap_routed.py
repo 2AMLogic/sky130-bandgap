@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 from bus_routing import build_bus_overlay, trim_tap_port  # noqa: E402
 from layout_common import (  # noqa: E402
@@ -58,6 +59,12 @@ from layout_common import (  # noqa: E402
     klt_gen,
     run_klt_json,
     union_bbox,
+)
+from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ (issue #727)
+    HVI_MOS_MODELS,
+    X_CARD_MODEL_FIELD,
+    check_mos_flavour,
+    raw_mos_card_counts,
 )
 
 # routed_record.py reads this module's tables back (BLOCKS, the *_NOTE
@@ -459,10 +466,12 @@ N_PNP_SU = 8
 # every one of them as thin-oxide 1.8 V geometry, and nothing checked the
 # difference: the curated deck's extraction binds both flavours to the same
 # generic `nfet`/`pfet` class, so LVS passed either way. The constants below
-# drive the three halves of the correction: the generator flavour marker
-# (every MOS block's `voltage_flavor` param), the legality overlay
-# (:func:`build_hv_fixup_overlay` -- see HV_FIXUP_NOTE), and the PDK-bound
-# flavour gate (:func:`check_mos_flavour`).
+# drive the first two halves of the correction: the generator flavour marker
+# (every MOS block's `voltage_flavor` param) and the legality overlay
+# (:func:`build_hv_fixup_overlay` -- see HV_FIXUP_NOTE). The third half, the
+# PDK-bound flavour gate, is `check_mos_flavour` with its wrapper table
+# (`HVI_MOS_MODELS`) and `X`-card model field (`X_CARD_MODEL_FIELD`), shared
+# with the post-layout gate through `scripts/ci/mos_flavour.py` (issue #727).
 # ---------------------------------------------------------------------------
 #: The `klt gen` `mos_array`/`diff_pair` thick-oxide marker name on sky130.
 #: Draws the 75/20 `hvi` voltage-class marker (plus the implant/npc shapes
@@ -470,17 +479,6 @@ N_PNP_SU = 8
 #: echoes it back and `voltage_flavor_mark_present` confirms the marker
 #: landed. Both pinned-klt PCells support it (verified against klt 0.8.0).
 MOS_VOLTAGE_FLAVOUR = "hvi"
-#: The wrapper cards a PDK-bound `klt extract --pdk sky130A` must emit for
-#: every MOS finger once the geometry is thick-oxide, by polarity -- the
-#: exact model names of design/bandgap_core.sch's own device library.
-HVI_MOS_MODELS: dict[str, str] = {
-    "nfet": "sky130_fd_pr__nfet_g5v0d10v5",
-    "pfet": "sky130_fd_pr__pfet_g5v0d10v5",
-}
-#: The raw-netlist model-name field of a subckt-wrapper `X` card (`X<name>
-#: d g s b <model> ...`), 0-based index 5 -- the same field the issue #620
-#: baseline awk reads as `$6`.
-X_CARD_MODEL_FIELD = 5
 #: Margins of the legality overlay (:func:`build_hv_fixup_overlay`), all
 #: derived from the pinned PDK's own source-deck thresholds -- see
 #: HV_FIXUP_NOTE for why each is what it is.
@@ -1661,71 +1659,6 @@ def expected_mos_fingers(reference_text: str) -> dict[str, int]:
                     m = 1
         counts[model] += m
     return counts
-
-
-def raw_mos_card_counts(netlist_text: str) -> dict[str, int]:
-    """Count subckt-wrapper `X` cards per `sky130_fd_pr__*fet*` model name.
-
-    A PDK-bound `klt extract --pdk sky130A` writes every extracted device
-    as an `X` card naming the PDK wrapper it bound (`X$1 d g s b
-    sky130_fd_pr__nfet_g5v0d10v5 L=... W=...`), *before* any translation to
-    the generic classes the curated deck/LVS path compares -- this is the
-    raw binding, which is exactly why it can see the oxide flavour the
-    curated netlist cannot. Resistors and PNPs never match `*fet*`, so the
-    count is a MOS-only census by construction (verified on this cell's own
-    extraction: 73 fet cards, 0 other matches).
-    """
-    counts: dict[str, int] = {}
-    for line in netlist_text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped[0] not in "Xx":
-            continue  # '+' continuation lines never carry another card
-        tokens = stripped.split()
-        if len(tokens) <= X_CARD_MODEL_FIELD:
-            continue
-        model = tokens[X_CARD_MODEL_FIELD]
-        if "sky130_fd_pr__" in model and "fet" in model:
-            counts[model] = counts.get(model, 0) + 1
-    return counts
-
-
-def check_mos_flavour(
-    netlist_text: str, expected: dict[str, int]
-) -> dict[str, Any]:
-    """Score the raw PDK-bound netlist against the schematic's fingers.
-
-    Passes only when every polarity's finger count binds to the 5 V
-    thick-oxide wrapper exactly and no MOS card binds anywhere else. Both
-    halves are needed to catch a *single* wrong card: one thin-oxide card
-    among otherwise-correct devices leaves the HVI count one short (caught
-    by the exact-count comparison) and adds one unexpected model (caught by
-    the census), so the failure names both.
-    """
-    census = raw_mos_card_counts(netlist_text)
-    observed = {
-        polarity: census.get(model, 0)
-        for polarity, model in HVI_MOS_MODELS.items()
-    }
-    unexpected = {
-        model: n
-        for model, n in sorted(census.items())
-        if model not in HVI_MOS_MODELS.values()
-    }
-    mismatches = {
-        polarity: {
-            "expected": expected[polarity],
-            "observed": observed[polarity],
-        }
-        for polarity in HVI_MOS_MODELS
-        if observed[polarity] != expected[polarity]
-    }
-    return {
-        "clean": not mismatches and not unexpected,
-        "expected": dict(expected),
-        "observed": observed,
-        "unexpected_mos_models": unexpected,
-        "mismatches": mismatches,
-    }
 
 
 #: Expected terminal census of the error amplifier's two PMOS groups whose
