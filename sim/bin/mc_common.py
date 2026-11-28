@@ -16,11 +16,11 @@ loop.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import batch_sim  # noqa: E402  (importers put sim/bin on sys.path first)
+import sim_common  # noqa: E402
 from sim_common import (  # noqa: E402
     REPO_DIR,
     SPICEINIT_FILE,
@@ -174,14 +174,10 @@ def write_mc_record(
 
 
 def run_cli(main_fn, argv: list[str] | None = None) -> None:
-    """Invoke a Monte Carlo runner's `main(argv)`, translating `HarnessError`
-    into `error: <msg>` on stderr and exit code 1."""
-    cr = _cr()
-    try:
-        sys.exit(main_fn(sys.argv[1:] if argv is None else argv))
-    except cr.HarnessError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
+    """Invoke a Monte Carlo runner's `main(argv)` through `sim_common.run_cli()`
+    (issue #753): a `HarnessError` becomes `error: <msg>` on stderr -- no `prog`
+    prefix, which is what every Monte Carlo runner printed -- and exit code 1."""
+    sim_common.run_cli(main_fn, argv)
 
 
 def render_mc_checks(r: dict, *, point_label=None) -> list[str]:
