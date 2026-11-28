@@ -93,7 +93,9 @@ class RoutedRecordAreaBudgetTest(unittest.TestCase):
             }
         }
 
-    def _render(self, area_um2: float) -> routed_record.RecordResult:
+    def _render(
+        self, area_um2: float, bbox: dict[str, float] | None = None
+    ) -> routed_record.RecordResult:
         """Run the real `render_record()` over a composed bbox of exactly
         `area_um2`.
 
@@ -102,7 +104,10 @@ class RoutedRecordAreaBudgetTest(unittest.TestCase):
         the lines that state it are produced by the code under test from the
         one bbox this test sets.
         """
-        compose = {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": float(area_um2), "y1": 1.0}}
+        compose = {
+            "bbox_um": bbox
+            or {"x0": 0.0, "y0": 0.0, "x1": float(area_um2), "y1": 1.0}
+        }
         with (
             mock.patch.object(
                 routed_record,
@@ -168,6 +173,28 @@ class RoutedRecordAreaBudgetTest(unittest.TestCase):
 
     def test_just_over_the_limit_fails(self) -> None:
         self._assert_verdict_and_mark(LIMIT_UM2 + 1, within=False)
+
+    def test_exact_limit_box_fails_wherever_it_sits(self) -> None:
+        """256 x 312.5 um is exactly 80,000 um^2. Translating it must not let
+        float subtraction (256.02 - 0.02 -> 255.99999999999997) slip it under."""
+        for x0 in (0.0, 0.02, 123.457):
+            with self.subTest(x0=x0):
+                bbox = {"x0": x0, "y0": 0.0, "x1": x0 + 256.0, "y1": 312.5}
+                result = self._render(0, bbox)
+                line = self._checklist_line(result.text)
+                self.assertIs(result.within_budget, False, line)
+                self.assertTrue(line.startswith("- [ ] "), line)
+
+    def test_fractional_pass_prints_enough_precision_to_verify(self) -> None:
+        """79,999.7997 um^2 passes, and neither line may round it to 80,000."""
+        bbox = {"x0": 0.0, "y0": 0.0, "x1": 250.015, "y1": 319.98}
+        result = self._render(0, bbox)
+        line = self._checklist_line(result.text)
+        self.assertIs(result.within_budget, True, line)
+        self.assertIn("(79,999.7997 um^2)", line)
+        row_2 = [r for r in result.text.splitlines() if r.startswith("| 2 | Resistor ladder")]
+        self.assertEqual(len(row_2), 1)
+        self.assertIn("79,999.7997 um^2 vs 80,000 um^2 budget |", row_2[0])
 
     # --- the recorded case -------------------------------------------------
 

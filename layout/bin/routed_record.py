@@ -86,6 +86,28 @@ class RecordResult:
 AREA_BUDGET_MM2 = 0.08
 AREA_BUDGET_UM2 = AREA_BUDGET_MM2 * 1000.0 * 1000.0
 
+#: Layout database units per micron (1 dbu = 1 nm, the KLayout default every
+#: cell here is drawn on). The area verdict is taken on integer dbu so it does
+#: not depend on where the box sits: float subtraction of translated
+#: coordinates can land a hair under the exact figure.
+DBU_PER_UM = 1000
+AREA_BUDGET_DBU2 = round(AREA_BUDGET_UM2 * DBU_PER_UM * DBU_PER_UM)
+
+
+def area_within_budget(bbox: dict[str, Any]) -> tuple[float, bool]:
+    """Return (area in um^2, strictly under the budget), compared in exact dbu."""
+    width = round(bbox["x1"] * DBU_PER_UM) - round(bbox["x0"] * DBU_PER_UM)
+    height = round(bbox["y1"] * DBU_PER_UM) - round(bbox["y0"] * DBU_PER_UM)
+    area_dbu2 = width * height
+    return area_dbu2 / (DBU_PER_UM * DBU_PER_UM), area_dbu2 < AREA_BUDGET_DBU2
+
+
+def fmt_area_um2(area_um2: float) -> str:
+    """Whole um^2 when exact, else enough decimals to verify a near-limit verdict."""
+    if area_um2 == int(area_um2):
+        return f"{int(area_um2):,}"
+    return f"{area_um2:,.6f}".rstrip("0")
+
 
 def lvs_findings(
     lvs: dict[str, Any], extract: dict[str, Any], amp_census: dict[str, Any] | None
@@ -152,15 +174,12 @@ def render_record(
     devices/nets/etc. beyond what the record text itself states.
     """
     composed_bbox = compose["bbox_um"]
-    composed_area_um2 = (composed_bbox["x1"] - composed_bbox["x0"]) * (
-        composed_bbox["y1"] - composed_bbox["y0"]
-    )
+    composed_area_um2, within_budget = area_within_budget(composed_bbox)
 
     sha, branch, dirty = git_repo_state(args.repo_root)
     klt_ver = klt_version(klt)
 
     drc_clean = drc.get("status") == "clean"
-    within_budget = composed_area_um2 < AREA_BUDGET_UM2
     device_counts = extract.get("device_counts", {})
     routed_nets = [r for r in met1_routes if r["routed"]]
     unrouted = [r["net"] for r in met1_routes if not r["routed"]]
@@ -230,7 +249,7 @@ def render_record(
         f"design/bandgap_core.sch's `r_lseg*n_r2` = "
         f"{r2_length['spec_um']:.0f} um (delta "
         f"{r2_length['delta_um']:+.0f} um); composed bbox "
-        f"{composed_area_um2:,.0f} um^2 vs {AREA_BUDGET_UM2:,.0f} um^2 budget |"
+        f"{fmt_area_um2(composed_area_um2)} um^2 vs {AREA_BUDGET_UM2:,.0f} um^2 budget |"
     )
     a(
         f"| 3 | Extract: correct device classes + promoted pins | "
@@ -331,7 +350,7 @@ def render_record(
     a(f"- [{'x' if drc_clean else ' '}] DRC on the composed, routed layout is clean")
     a(
         f"- [{'x' if within_budget else ' '}] Composed bbox area "
-        f"({composed_area_um2:,.0f} um^2) is within the "
+        f"({fmt_area_um2(composed_area_um2)} um^2) is within the "
         f"< {AREA_BUDGET_MM2:g} mm^2 ({AREA_BUDGET_UM2:,.0f} um^2) budget, "
         f"**at the real full-length ladder count** "
         f"({r2_units} coarse + {trim_units} fine units)"
