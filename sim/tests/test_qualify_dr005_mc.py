@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -12,6 +13,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
 sys.path.insert(0, str(HARNESS_DIR))
+import emit_klt_yield as eky  # noqa: E402
 import qualify_dr005 as q  # noqa: E402
 
 LO, HI = q.RATIFIED_VREF_WINDOW_V
@@ -120,6 +122,233 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(rec["verdicts"]["harness_sanity"], "PASS")
         self.assertEqual(rec["verdicts"]["spec"], "FAIL")
 
+    def test_missing_pair_changes_only_evidence_existence(self) -> None:
+        sets = temps({-40.0: self.good, 27.0: self.good, 125.0: self.good})
+        with_pair = q.qualify(sets)
+        without = q.qualify(sets, klt_yield_pair_available=False)
+        self.assertEqual(with_pair["verdicts"]["evidence_existence"], "PRESENT")
+        self.assertEqual(without["verdicts"]["evidence_existence"], "INCOMPLETE")
+        for key in ("harness_sanity", "spec"):
+            self.assertEqual(without["verdicts"][key], with_pair["verdicts"][key])
+        without["verdicts"]["evidence_existence"] = "PRESENT"
+        self.assertEqual(without, with_pair)
+
+
+def input_json(envelope_id: str) -> str:
+    return json.dumps({"measurements": [], "envelope_id": envelope_id}) + "\n"
+
+
+def envelope_json(envelope_id: str) -> str:
+    return json.dumps(
+        {
+            "samples": f"records/{envelope_id}-klt-yield-input.json",
+            "status": "ok",
+            "measurement_count": 0,
+            "source": {"sample_count": 0},
+            "measurements": [],
+        }
+    ) + "\n"
+
+
+def remint_note(envelope_id: str, source: str) -> str:
+    return eky.render_remint_note(
+        envelope_id=envelope_id, record_id=source, payload=json.loads(envelope_json(envelope_id)),
+        superseded=None,
+    )
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def evidence_row(md: str) -> str:
+    [row] = [line for line in md.splitlines() if line.startswith("| evidence existence |")]
+    return row
+
+
+class MintEvidenceTests(unittest.TestCase):
+    """`mint()` cites only the `klt yield` pair derived from the record it qualifies (issue #739).
+
+    `mint()` stamped one hard-coded sample-set input -- the issue-#288 re-mint
+    of `20260817-121131-d7d85b6` -- into every record, and graded
+    `evidence_existence` from converged draws alone, so a record with no
+    envelope of its own was published `PRESENT` citing another record's input.
+    Each test mints into a scratch harness tree (`records/`, `corners/`).
+    """
+
+    RECORD = "20260803-142259-544cc5e"
+    OTHER = "20260817-121131-d7d85b6"
+    REMINT = "20260923-062524-1e38c62"
+    PRESENT_ROW = (
+        "| evidence existence | **PRESENT** | committed samples and `klt yield` envelope exist "
+        "(T1 item 6; says nothing about conformance) |"
+    )
+    NO_PAIR = f"no complete `klt yield` input/envelope pair for source record `{RECORD}`"
+    TAIL = " (T1 item 6; says nothing about conformance) |"
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name).resolve()
+        saved = q.HERE, q.REPO_ROOT
+
+        def restore() -> None:
+            q.HERE, q.REPO_ROOT = saved
+
+        self.addCleanup(restore)
+        q.HERE = self.root
+        q.REPO_ROOT = self.root
+        self.records = self.root / "records"
+        self.records.mkdir()
+
+    def source(self, record_id: str, *, no_draws_at: tuple[float, ...] = ()) -> None:
+        """A record whose corner logs hold 300 draws each -- all at 0.0 V, outside
+        the operating window and so converged-none, at ``no_draws_at``."""
+        points = [
+            {
+                "config": "all",
+                "section": "tt_mm",
+                "role": "mismatch",
+                "corner_id": eky.corner_id_for(t),
+                "temperature_c": t,
+                "requested_samples": 300,
+            }
+            for t in eky.TEMPS_C
+        ]
+        self.records.joinpath(f"{record_id}.json").write_text(json.dumps({"points": points}))
+        corners = self.root / "corners" / record_id
+        corners.mkdir(parents=True)
+        for t in eky.TEMPS_C:
+            vout = 0.0 if t in no_draws_at else 1.2
+            log = f"vout = {vout:e}\nvgdrv = 2.0\n" * 300
+            corners.joinpath(f"{eky.corner_id_for(t)}.log").write_text(log)
+
+    def write(self, name: str, text: str) -> Path:
+        path = self.records / name
+        path.write_text(text)
+        return path
+
+    def pair(self, envelope_id: str) -> tuple[Path, Path]:
+        inp = self.write(f"{envelope_id}-klt-yield-input.json", input_json(envelope_id))
+        env = self.write(f"{envelope_id}-klt-yield.json", envelope_json(envelope_id))
+        return inp, env
+
+    def remint(self, envelope_id: str, source: str) -> tuple[Path, Path]:
+        self.write(f"{envelope_id}-klt-yield.md", remint_note(envelope_id, source))
+        return self.pair(envelope_id)
+
+    def mint(self, record_id: str = RECORD) -> tuple[dict, str]:
+        md, js = q.mint(record_id)
+        return json.loads(js.read_text()), md.read_text()
+
+    def citation(self, path: Path) -> dict:
+        return {"path": path.relative_to(self.root).as_posix(), "sha256": digest(path)}
+
+    def assert_incomplete(self, rec: dict, md: str, *gaps: str) -> None:
+        self.assertEqual(rec["qualification"]["verdicts"]["evidence_existence"], "INCOMPLETE")
+        self.assertEqual(
+            evidence_row(md), f"| evidence existence | **INCOMPLETE** | {'; '.join(gaps)}{self.TAIL}"
+        )
+
+    def test_direct_pair_is_cited(self) -> None:
+        self.source(self.RECORD)
+        inp, env = self.pair(self.RECORD)
+        rec, md = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_input"], self.citation(inp))
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+        self.assertEqual(rec["qualification"]["verdicts"]["evidence_existence"], "PRESENT")
+        self.assertEqual(evidence_row(md), self.PRESENT_ROW)
+
+    def test_re_mint_is_cited_over_the_direct_pair(self) -> None:
+        self.source(self.RECORD)
+        self.pair(self.RECORD)
+        inp, env = self.remint(self.REMINT, self.RECORD)
+        rec, md = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_input"], self.citation(inp))
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+        self.assertEqual(rec["qualification"]["verdicts"]["evidence_existence"], "PRESENT")
+        self.assertEqual(evidence_row(md), self.PRESENT_ROW)
+
+    def test_newest_matching_re_mint_is_cited(self) -> None:
+        self.source(self.RECORD)
+        self.remint(self.REMINT, self.RECORD)
+        inp, env = self.remint("20261001-000000-0000001", self.RECORD)
+        rec, _ = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_input"], self.citation(inp))
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+
+    def test_equal_timestamps_are_broken_by_the_full_id(self) -> None:
+        self.source(self.RECORD)
+        self.remint("20990101-000000-aaaaaaa", self.RECORD)
+        _inp, env = self.remint("20990101-000000-bbbbbbb", self.RECORD)
+        rec, _ = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+
+    def test_no_pair_omits_both_citations(self) -> None:
+        self.source(self.RECORD)
+        rec, md = self.mint()
+        self.assertNotIn("klt_yield_input", rec["source"])
+        self.assertNotIn("klt_yield_envelope", rec["source"])
+        self.assert_incomplete(rec, md, self.NO_PAIR)
+
+    def test_another_records_re_mint_is_not_cited(self) -> None:
+        self.source(self.RECORD)
+        self.pair(self.OTHER)
+        self.remint(self.REMINT, self.OTHER)
+        rec, md = self.mint()
+        self.assertNotIn("klt_yield_input", rec["source"])
+        self.assertNotIn("klt_yield_envelope", rec["source"])
+        for foreign in (self.OTHER, self.REMINT):
+            self.assertNotIn(foreign, json.dumps(rec) + md)
+        self.assert_incomplete(rec, md, self.NO_PAIR)
+
+    def test_source_record_match_is_exact(self) -> None:
+        self.source(self.RECORD)
+        lookalikes = (f"{self.RECORD}0", f"0{self.RECORD}", f"{self.RECORD}-dr005-qualification")
+        for i, lookalike in enumerate(lookalikes):
+            self.remint(f"20990101-00000{i}-aaaaaaa", lookalike)
+        rec, md = self.mint()
+        self.assertNotIn("klt_yield_input", rec["source"])
+        self.assert_incomplete(rec, md, self.NO_PAIR)
+
+    def test_partial_pairs_are_not_cited(self) -> None:
+        """A re-mint whose `klt yield` never wrote its envelope; an envelope with no input."""
+        self.source(self.RECORD)
+        self.write(f"{self.REMINT}-klt-yield.md", remint_note(self.REMINT, self.RECORD))
+        self.write(f"{self.REMINT}-klt-yield-input.json", input_json(self.REMINT))
+        self.write(f"{self.RECORD}-klt-yield.json", envelope_json(self.RECORD))
+        rec, md = self.mint()
+        self.assertNotIn("klt_yield_input", rec["source"])
+        self.assertNotIn("klt_yield_envelope", rec["source"])
+        self.assert_incomplete(rec, md, self.NO_PAIR)
+
+    def test_partial_re_mint_falls_back_to_the_direct_pair(self) -> None:
+        self.source(self.RECORD)
+        inp, env = self.pair(self.RECORD)
+        self.write(f"{self.REMINT}-klt-yield.md", remint_note(self.REMINT, self.RECORD))
+        self.write(f"{self.REMINT}-klt-yield-input.json", input_json(self.REMINT))
+        rec, md = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_input"], self.citation(inp))
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+        self.assertEqual(rec["qualification"]["verdicts"]["evidence_existence"], "PRESENT")
+        self.assertEqual(evidence_row(md), self.PRESENT_ROW)
+
+    def test_missing_draws_with_a_complete_pair_is_incomplete(self) -> None:
+        self.source(self.RECORD, no_draws_at=(-40.0,))
+        inp, env = self.pair(self.RECORD)
+        rec, md = self.mint()
+        self.assertEqual(rec["source"]["klt_yield_input"], self.citation(inp))
+        self.assertEqual(rec["source"]["klt_yield_envelope"], self.citation(env))
+        self.assert_incomplete(rec, md, "no converged samples at -40 C")
+
+    def test_row_names_every_gap(self) -> None:
+        self.source(self.RECORD, no_draws_at=(-40.0, 125.0))
+        rec, md = self.mint()
+        self.assertNotIn("klt_yield_input", rec["source"])
+        self.assert_incomplete(
+            rec, md, "no converged samples at -40 C, 125 C", self.NO_PAIR
+        )
+
 
 class CommittedRecordTests(unittest.TestCase):
     RID = "20260817-121131-d7d85b6"
@@ -141,6 +370,13 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertEqual(res["verdicts"]["spec"], "FAIL")
         committed = json.loads(self.REC.read_text())["qualification"]
         self.assertEqual(committed, json.loads(json.dumps(res)))
+
+    def test_klt_yield_pair_resolves_a_re_mint_of_the_record(self) -> None:
+        """On the committed tree the rule lands on the re-mint the record cites, or a newer one."""
+        inp, env = q.klt_yield_pair(self.RID)
+        self.assertEqual(inp.name.split("-klt-yield")[0], env.name.split("-klt-yield")[0])
+        self.assertGreaterEqual(env.name, "20260923-062524-1e38c62-klt-yield.json")
+        self.assertFalse(Path(json.loads(env.read_text())["samples"]).is_absolute())
 
     def test_mint_refuses_to_overwrite(self) -> None:
         with self.assertRaises(SystemExit):
