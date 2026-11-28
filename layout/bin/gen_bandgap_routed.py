@@ -57,7 +57,6 @@ from layout_common import (  # noqa: E402
     RING_MARGIN_UM,
     klt_gen,
     run_klt_json,
-    union_bbox,
 )
 
 # routed_record.py reads this module's tables back (BLOCKS, the *_NOTE
@@ -1159,9 +1158,6 @@ def place_blocks(
         y_cursor += row_height + ROW_MARGIN_UM
 
     return origins
-
-
-# union_bbox() lives in layout_common.py (issue #169) -- imported above.
 
 
 def r2_leg_length() -> dict[str, Any]:
@@ -2404,8 +2400,6 @@ def main() -> int:
     )
     overlays["hv_fixup"] = hv_fixup_report
     all_origins[hv_fixup_report["cell_name"]] = {"x": 0.0, "y": 0.0}
-
-    content_bbox = union_bbox([b["id"] for b in BLOCKS], reports, origins)
 
     # --- 4. Route the inner cell (blocks + overlays, no ring) ---------------
     # The cell-level guard ring is deliberately composed in a *second* pass
