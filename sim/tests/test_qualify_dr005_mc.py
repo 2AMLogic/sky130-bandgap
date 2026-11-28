@@ -3,10 +3,7 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
-import shutil
 import sys
 import tempfile
 import unittest
@@ -156,8 +153,9 @@ class MintSupersedesTests(unittest.TestCase):
     PRIOR = "20260817-121131-d7d85b6-dr005-qualification"
 
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(dir=REPO_ROOT, prefix="qualify-dr005-"))
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        tmp = tempfile.TemporaryDirectory(dir=REPO_ROOT, prefix="qualify-dr005-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
         records = self.tmp / "records"
         records.mkdir()
         corners = self.tmp / "corners" / self.RID
@@ -170,16 +168,15 @@ class MintSupersedesTests(unittest.TestCase):
             points.append({"corner_id": corner_id, "role": "mismatch", "config": "all",
                            "section": "tt_mm", "temperature_c": t, "requested_samples": 300})
         (records / f"{self.RID}.json").write_text(json.dumps({"points": points}))
-        patcher = mock.patch.object(q, "HERE", self.tmp)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.addCleanup(setattr, q, "HERE", q.HERE)
+        q.HERE = self.tmp
 
     def outputs(self) -> tuple[dict, str]:
         out_json = self.tmp / "records" / f"{self.RID}-{q.SUFFIX}.json"
         return json.loads(out_json.read_text()), out_json.with_suffix(".md").read_text()
 
     def test_cli_stamps_supersedes_in_both_outputs(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch("builtins.print"):
             rc = q.main([self.RID, "--supersedes", self.PRIOR])
         self.assertEqual(rc, 0)
         rec, md = self.outputs()
@@ -188,7 +185,7 @@ class MintSupersedesTests(unittest.TestCase):
         self.assertNotIn("first DR-005", md)
 
     def test_cli_omission_leaves_supersedes_unspecified(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch("builtins.print"):
             rc = q.main([self.RID])
         self.assertEqual(rc, 0)
         rec, md = self.outputs()
