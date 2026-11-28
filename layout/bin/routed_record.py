@@ -80,6 +80,13 @@ class RecordResult:
     erc_clean: bool = True
 
 
+#: DR-007's ratified Area limit, `< 0.08 mm^2`, strict: relaxed from 0.05
+#: to fit the drawn MCC cap (operator-ratified, #62). One number feeds both
+#: the `within_budget` comparison and every figure the record prints for it.
+AREA_BUDGET_MM2 = 0.08
+AREA_BUDGET_UM2 = AREA_BUDGET_MM2 * 1000.0 * 1000.0
+
+
 def lvs_findings(
     lvs: dict[str, Any], extract: dict[str, Any], amp_census: dict[str, Any] | None
 ) -> list[str]:
@@ -148,13 +155,12 @@ def render_record(
     composed_area_um2 = (composed_bbox["x1"] - composed_bbox["x0"]) * (
         composed_bbox["y1"] - composed_bbox["y0"]
     )
-    budget_um2 = 0.08 * 1000.0 * 1000.0  # DR-007: relaxed from 0.05 to fit the drawn MCC cap (operator-ratified, #62)
 
     sha, branch, dirty = git_repo_state(args.repo_root)
     klt_ver = klt_version(klt)
 
     drc_clean = drc.get("status") == "clean"
-    within_budget = composed_area_um2 <= budget_um2
+    within_budget = composed_area_um2 < AREA_BUDGET_UM2
     device_counts = extract.get("device_counts", {})
     routed_nets = [r for r in met1_routes if r["routed"]]
     unrouted = [r["net"] for r in met1_routes if not r["routed"]]
@@ -224,7 +230,7 @@ def render_record(
         f"design/bandgap_core.sch's `r_lseg*n_r2` = "
         f"{r2_length['spec_um']:.0f} um (delta "
         f"{r2_length['delta_um']:+.0f} um); composed bbox "
-        f"{composed_area_um2:,.0f} um^2 vs {budget_um2:,.0f} um^2 budget |"
+        f"{composed_area_um2:,.0f} um^2 vs {AREA_BUDGET_UM2:,.0f} um^2 budget |"
     )
     a(
         f"| 3 | Extract: correct device classes + promoted pins | "
@@ -325,9 +331,10 @@ def render_record(
     a(f"- [{'x' if drc_clean else ' '}] DRC on the composed, routed layout is clean")
     a(
         f"- [{'x' if within_budget else ' '}] Composed bbox area "
-        f"({composed_area_um2:,.0f} um^2) is within the < 0.05 mm^2 "
-        f"({budget_um2:,.0f} um^2) budget, **at the real full-length ladder "
-        f"count** ({r2_units} coarse + {trim_units} fine units)"
+        f"({composed_area_um2:,.0f} um^2) is within the "
+        f"< {AREA_BUDGET_MM2:g} mm^2 ({AREA_BUDGET_UM2:,.0f} um^2) budget, "
+        f"**at the real full-length ladder count** "
+        f"({r2_units} coarse + {trim_units} fine units)"
     )
     a("")
     a("## Flow")
