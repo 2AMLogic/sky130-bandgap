@@ -58,6 +58,7 @@ from sim_common import (  # noqa: E402
     render_mc_controls,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
     seed_stability_checks,
     publish_run_evidence,
@@ -664,8 +665,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_pnp_mismatch: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_pnp_mismatch")
