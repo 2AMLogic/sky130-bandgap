@@ -103,16 +103,18 @@ TB_SCH = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
+from res_array_common import (  # noqa: E402
+    chain_lines,
+    r1_segments_um,
+    r2_segments_um,
+)
 from sim_common import (  # noqa: E402
     add_common_args,
     append_only_notice,
-    chain_lines,
     check_pdk_and_ngspice,
     load_corner_run,
     new_record_id,
     pdk_record_fields_compact,
-    r1_segments_um,
-    r2_segments_um,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
     run_cli,
