@@ -52,10 +52,13 @@ citation and ``evidence_existence`` is ``INCOMPLETE``.
 
 Usage
 -----
-    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id>
+    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id> [--supersedes ID]
 
 Writes ``records/<record_id>-dr005-qualification.{json,md}`` (append-only: refuses
-to overwrite). Stdlib + the sibling ``emit_klt_yield`` sample loader,
+to overwrite). ``--supersedes ID`` names the prior DR-005 qualification record
+this one corrects or re-runs and is written to the record's ``supersedes`` field
+and its **Supersedes** line; omitted, both leave the predecessor unspecified.
+Stdlib + the sibling ``emit_klt_yield`` sample loader,
 ``scripts/ci/content_hash``, and ``sim/bin/sim_common``'s RATIFIED_VREF_WINDOW_V
 only.
 """
@@ -419,7 +422,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("record_id")
     ap.add_argument("--author", default="loom-builder (issue #334)")
-    ap.add_argument("--supersedes", default=None, help="record id of the DR-005 qualification this one supersedes")
+    ap.add_argument("--supersedes", default="", metavar="ID",
+                    help="prior DR-005 qualification record id this one corrects or re-runs")
     a = ap.parse_args(argv)
     md, js = mint(a.record_id, a.author, a.supersedes)
     print(f"wrote {_rel(md)}\nwrote {_rel(js)}")
