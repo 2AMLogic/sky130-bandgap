@@ -84,7 +84,8 @@ SIM_DIR = HERE.parent
 REPO_ROOT = SIM_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
-from sim_common import RATIFIED_VREF_WINDOW_V, parse_samples, partition_by_window  # noqa: E402
+from mc_common import parse_samples, partition_by_window  # noqa: E402
+from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
 
 sys.path.insert(0, str(HERE))
 import run_mc_untrimmed as record_mod  # noqa: E402
