@@ -527,28 +527,30 @@ the fourth increment measures 9/12 and `mismatch_count` 106 -- Section 7b.)*
 | **Analytic device total** | **~21,215 um^2** |
 | **Skeleton composed floorplan bbox** (measured, #15 -- includes guard rings, dummies, spacing, and the reduced R2A/R2B count from Section 4) | **35,763 um^2** (`layout/bandgap-core/reports/20260803-192947-e7a30b4/record.md`) |
 | **Routed composed floorplan bbox** (measured, #62 second increment -- includes intra-/inter-block met1 bussing, per-group **and** cell-level guard rings, and the R2A/R2B ladder at its real count) | 40,019 um^2 |
-| **Routed composed floorplan bbox, current** (measured -- adds the met2 escape plane of Section 7q and issue #91's coarse/fine leg decomposition) | **45,968 um^2** (`layout/bandgap-core/reports/LATEST/record.md`) |
-| **Budget** | **50,000 um^2 (0.05 mm^2)** |
+| **Routed composed floorplan bbox, before `MCC` was drawn** (measured -- adds the met2 escape plane of Section 7q and issue #91's coarse/fine leg decomposition) | 45,968 um^2 (`layout/bandgap-core/reports/20260806-094830-90ef982/record.md`) |
+| **Routed composed floorplan bbox, current** (measured -- adds the `amp_cc` MOS-cap block of Section 7cc) | **75,481 um^2** (`layout/bandgap-core/reports/LATEST/record.md`) |
+| **Budget** | **DR-007's ratified Area limit** (ratified 2026-08-11; `spec/decision-records/DR-007-mcc-area-budget.md`, superseding DR-005's Area row). The one number is `AREA_BUDGET_MM2` in `layout/bin/routed_record.py` -- it feeds both the `within_budget` gate and the figure the record prints, so read it there, not here |
 
 The skeleton's measured footprint (35,763 um^2) was within budget with ~29%
 margin, but did **not** include the R2A/R2B ladder at its real count. Issue
 #62 closed that gap (Section 4a): the routed cell draws the full ladder
 *and* its inter-block routing, and measured 40,019 um^2 at that increment
--- ~20% inside the 50,000 um^2 budget (the second increment's restored
-per-group guard rings and met1 busing cost ~1,848 um^2 versus the first
-increment's ring-off, unbussed 38,171 um^2, still comfortably inside
-budget). The current cell measures **45,968 um^2**, ~8% inside budget: the
-met2 escape plane (Section 7q) and issue #91's coarse/fine leg
-decomposition (Section 7r, +460 um^2 of fill inefficiency for the same
-270 um of drawn resistor body) account for the rest. The budget claim now
-covers the real device counts and the real drawn leg length, not a
-reduced-scale stand-in.
+-- ~20% inside the then-enforced DR-005 budget (the second increment's
+restored per-group guard rings and met1 busing cost ~1,848 um^2 versus the
+first increment's ring-off, unbussed 38,171 um^2, still comfortably inside
+it). Before `MCC` was drawn the cell measured **45,968 um^2**, ~8% inside
+that same budget: the met2 escape plane (Section 7q) and issue #91's
+coarse/fine leg decomposition (Section 7r, +460 um^2 of fill inefficiency
+for the same 270 um of drawn resistor body) account for the rest. The
+budget claim covers the real device counts and the real drawn leg length,
+not a reduced-scale stand-in.
 `design/device-characterization-summary.md`'s own note on `MPOUT`/`MPAMP`
 sizing (a potential 6.25x per-unit-area increase to size E) is a small
-fraction of the remaining ~11,800 um^2 margin and is not expected to be a
-blocker on its own. The largest un-budgeted item is now MCC, still carried
-analytically (9,600 um^2) rather than drawn -- adding it would consume most
-of the remaining margin, so it is the next real area question.
+fraction of that margin and is not expected to be a blocker on its own.
+Against the DR-005 budget the largest un-budgeted item was `MCC`, then
+still carried analytically (9,600 um^2) rather than drawn -- adding it
+would have consumed most of the remaining margin, which made it the next
+real area question, and it is the question DR-007 exists to answer.
 
 **Update (Section 7bb, 2026-08-11 operator ruling on issue #62):** a
 zero-incremental-footprint `cap_mim` overlay for `MCC` was checked and found
@@ -556,25 +558,27 @@ tooling-infeasible today (2AMLogic/klayout-tools#775, filed with a
 three-geometry reproduction), not area-infeasible -- met3/met4/met5 are
 entirely empty across this cell's footprint, far more than the ~14,500 um^2
 a 29 pF MIM cap needs. The fallback path (draw `MCC` in-plane as the MOS
-cap it is today, +~20,800 um^2 projected) is gated on
-`spec/decision-records/DR-007-mcc-area-budget.md` (status: proposed), which
-proposes relaxing this section's 50,000 um^2 budget line -- not yet
-ratified, so the budget above remains the enforced gate
-(`gen_bandgap_routed.py`'s `budget_um2`) until DR-007 (or an amendment to
-it) is decided.
+cap it is today, +~20,800 um^2 projected) needed the Area budget relaxed,
+which is `spec/decision-records/DR-007-mcc-area-budget.md`: proposed in
+this increment and **since ratified (2026-08-11)**, superseding DR-005's
+Area row.
 
 **Update (Section 7cc, thirty-first increment):** `MCC` is now drawn (a
 `pfet` MOS-cap block, `amp_cc`, matching the schematic's own device
-exactly). Measured, not projected: the composed bbox is **73,989 um^2** --
-higher than the projection above (~66,800 um^2) because the projection's
-2.17x average analytic-to-drawn overhead ratio understates `amp_cc`'s own
-guard ring, spine bussing and row-3 placement channel cost specifically.
-`klt lvs` reports `mismatch_count: 0` against this drawn cell. DR-007's
-proposed budget line is updated in the same increment (`< 0.07 mm^2` ->
-`< 0.08 mm^2`) to hold the real number with margin; still not ratified, so
-`gen_bandgap_routed.py`'s `budget_um2` stays at the current ratified
-50,000 um^2 and the flow's own `within_budget` gate fails, honestly, until
-DR-007 (or an amendment) is decided.
+exactly). Measured, not projected: the composed bbox was **73,989 um^2** at
+that increment and is **75,481 um^2** at the latest recorded run
+(`layout/bandgap-core/reports/LATEST/record.md`) -- higher than the
+projection above (~66,800 um^2) because the projection's 2.17x average
+analytic-to-drawn overhead ratio understates `amp_cc`'s own guard ring,
+spine bussing and row-3 placement channel cost specifically. `klt lvs`
+reported `mismatch_count: 0` against this drawn cell at that increment.
+DR-007's limit was corrected in the same increment to hold the real number
+with margin, and it is the ratified one (2026-08-11). The enforced limit is
+`AREA_BUDGET_MM2` in `layout/bin/routed_record.py`, applied by
+`render_record` -- the single number that replaced
+`gen_bandgap_routed.py`'s since-removed hard-coded `budget_um2`. The flow's
+`within_budget` gate passes against it: the current cell is inside DR-007's
+limit.
 
 ## 7. `klt` generator mapping and friction
 
@@ -1076,6 +1080,12 @@ DR-007 (or an operator amendment to it) is ratified, the next increment can
 bump `budget_um2` to match, add the `MCC` block, and re-run the full
 routed-cell flow.
 
+**Superseded (2026-11-29, issue #728):** DR-007 was ratified 2026-08-11,
+the same day as the ruling above. `MCC` has since been drawn (Section 7cc),
+and the enforced limit is now `AREA_BUDGET_MM2` in
+`layout/bin/routed_record.py` -- the hard-coded `budget_um2` this paragraph
+describes no longer exists. See Section 6.
+
 *(This increment's own scoreboard table is archived in
 [`matching-plan-history.md`](matching-plan-history.md) under "Section 7bb
 scoreboard" -- only the latest scoreboard, Section 7cc's, is kept in this
@@ -1158,6 +1168,8 @@ Corrects one premise of the prior increment's own text: `run-bandgap-routed-flow
 | composed bbox | 45,968 um^2 | **73,989 um^2** |
 
 **Area**: the measured 73,989 um^2 is higher than DR-007's own *projected* ~66,800 um^2 (which used this design's average 2.17x analytic-to-drawn overhead ratio) -- the `amp_cc` block's own guard ring, spine/comb bussing and the wider row-3 placement channel cost more than the average block did. DR-007's proposed `< 0.07 mm^2` (70,000 um^2) line does not hold the real number; see this record's own update to DR-007 for the corrected proposal. `budget_um2` in `gen_bandgap_routed.py` is deliberately left at the current ratified 50,000 um^2 (DR-005) rather than bumped to match -- DR-007 is still `proposed`, not ratified, and bumping the gate constant to make `within_budget` pass would be exactly the "relax the ratified spec to make results pass" CLAUDE.md refuses. The flow's own exit status (`gen_bandgap_routed.py: FAILED gate conditions: within_budget`) is therefore expected and correct at this repo's current ratified state, not a defect this increment introduces.
+
+**Superseded (2026-11-29, issue #728):** DR-007 was ratified 2026-08-11. The enforced limit is now `AREA_BUDGET_MM2` in `layout/bin/routed_record.py` (applied by `render_record`, which replaced the `budget_um2` this paragraph describes), and the flow's `within_budget` gate passes against it. See Section 6.
 
 #### Scoreboard after this increment
 
