@@ -1124,14 +1124,17 @@ def flow_gate(
     coverage. Schematic-net coverage is recorded as a measured number in
     record.md's own scoreboard instead of gated, for the same
     hides-the-evidence reason given below. `klt lvs`-clean was historically
-    blocked upstream too (layout/generator-notes.md#mos-gate-note,
-    layout/generator-notes.md#res-flavor-note) -- as of the
-    thirtieth increment (MCC drawn as a MOS cap,
-    layout/generator-notes.md#mcc-mim-infeasible-note) it
-    is no longer blocked and this flow's own `lvs.combined.json` reports
-    `mismatch_count: 0`, but it is still not wired into this gate: gating on
-    it alongside `within_budget` would only make a budget-only regression
-    harder to tell apart from an LVS regression at a glance. The Area budget
+    blocked by upstream `klt` gaps as well
+    (layout/generator-notes.md#mos-gate-note,
+    layout/generator-notes.md#res-flavor-note), but no longer is: since
+    `MCC` was drawn as the `amp_cc` block
+    (layout/generator-notes.md#mcc-mim-infeasible-note) every gap this
+    flow ever named as blocking has been closed upstream. What keeps
+    `lvs_clean` out of this gate is only that gating on it alongside
+    `within_budget` would make a budget-only regression harder to tell
+    apart from an LVS regression at a glance. The recorded verdict moves
+    from increment to increment, so it is the generated record.md's to
+    state, never this docstring's. The Area budget
     is DR-007's ratified one (`spec/decision-records/DR-007-mcc-area-budget.md`),
     applied by `routed_record.render_record`. Wiring `lvs_clean` in is left
     as a follow-up.
@@ -2157,9 +2160,12 @@ def main() -> int:
     # scale *and* draw the leg length design/bandgap_core.sch specifies
     # (issue #91), every device class must extract, and pins must be
     # promoted.
-    # LVS-clean is NOT gated here -- it is blocked upstream
-    # (layout/generator-notes.md#mos-gate-note) and the record above states
-    # so explicitly rather than silently passing.
+    # LVS-clean is NOT gated here. Nothing upstream blocks it any more (the
+    # MOS-gate gap layout/generator-notes.md#mos-gate-note once did);
+    # `lvs_clean` is simply not wired into the exit status, so a budget-only
+    # regression stays distinguishable from an LVS regression, and the record
+    # above states the verdict `klt lvs` did report explicitly rather than
+    # silently passing.
     # The drawn-short check IS gated: a met1 rectangle of one node touching
     # another node's is a short, and a short that reads as connectivity is
     # exactly the false evidence this flow must never produce. So is the

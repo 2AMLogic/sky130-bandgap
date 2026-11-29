@@ -314,7 +314,7 @@ def render_md(rec: dict) -> str:
          f"- **Source**: `{rec['source']['source_record']}` (sha256 `{rec['source']['source_sha256']}`)",
          f"- **Repo state**: `{rec['git_sha']}`",
          f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
-         "- **Supersedes**: (none -- first DR-005 3-sigma qualification of the untrimmed output)", "",
+         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
          "## Three separate verdicts", "",
          "| verdict | value | meaning |", "|---|---|---|",
          f"| evidence existence | **{v['evidence_existence']}** | {evidence} (T1 item 6; says nothing about conformance) |",
@@ -389,7 +389,8 @@ def determination(q: dict) -> str:
     return s
 
 
-def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Path, Path]:
+def mint(record_id: str, author: str = "loom-builder (issue #334)",
+         supersedes: str | None = None) -> tuple[Path, Path]:
     out_json = HERE / "records" / f"{record_id}-{SUFFIX}.json"
     out_md = out_json.with_suffix(".md")
     for p in (out_json, out_md):
@@ -407,7 +408,7 @@ def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Pat
                          cwd=REPO_ROOT).stdout.strip()
     rec = {"record_id": f"{record_id}-{SUFFIX}", "kind": "derived-qualification", "author": author,
            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "git_sha": sha,
-           "supersedes": None, "source": src, "qualification": q,
+           "supersedes": supersedes or None, "source": src, "qualification": q,
            "conventions": conventions(q), "determination": determination(q)}
     out_json.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
     out_md.write_text(render_md(rec))
@@ -418,8 +419,9 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("record_id")
     ap.add_argument("--author", default="loom-builder (issue #334)")
+    ap.add_argument("--supersedes", default=None, help="record id of the DR-005 qualification this one supersedes")
     a = ap.parse_args(argv)
-    md, js = mint(a.record_id, a.author)
+    md, js = mint(a.record_id, a.author, a.supersedes)
     print(f"wrote {_rel(md)}\nwrote {_rel(js)}")
     return 0
 

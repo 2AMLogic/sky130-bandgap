@@ -24,6 +24,19 @@ module: #153, #154, #160, #162, #163):
                      #91; moved here from `gen_bandgap_routed.py` by issue
                      #781 together with the sizing constants it reads, so
                      `BLOCKS` and `routed_record.py` state them once)
+    klt_requirements_pin(repo_root)
+                     returns the `klayout-tools` requirement line of
+                     `layout/requirements.txt` in either form the pin has
+                     taken (`==<version>` or `@ git+...`), or "" (issue #758,
+                     deduped out of `measure_combine_devices_determinism.py`
+                     and `measure_fixed_offset_variants.py`, whose inline
+                     copies only knew the `@` form and went silently empty
+                     when #448 moved the pin to PyPI)
+    require_file(path, what, prog=...)
+                     the CLI input guard: returns `path` when it is a file,
+                     else raises SystemExit "<prog>: <what> not found: <path>"
+                     (issue #758, deduped out of the same two harnesses'
+                     `_require()`)
 
 `place_blocks()` is intentionally NOT here -- it lives in
 `gen_bandgap_routed.py` itself, which needs an `align` parameter
@@ -35,6 +48,7 @@ serve, was removed in issue #215 as superseded by the routed flow).
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -105,6 +119,40 @@ def klt_version(klt: str) -> str:
     return subprocess.run(
         [klt, "--version"], check=True, capture_output=True, text=True
     ).stdout.strip()
+
+
+#: A requirements line for `klayout-tools` itself: the package name followed
+#: by a version operator, a PEP 508 `@` direct reference, an extras list, a
+#: marker, or end of line -- so `klayout-tools-extra==1.0` is not mistaken
+#: for the pin.
+_KLT_REQUIREMENT = re.compile(r"^klayout-tools(?=$|[=<>!~@;\[\s])")
+
+
+def klt_requirements_pin(repo_root: Path) -> str:
+    """The `klayout-tools` requirement line of `layout/requirements.txt`.
+
+    Both forms the pin has taken are matched -- the PEP 440 release
+    specifier `klayout-tools==<version>` (issue #448) and the PEP 508 direct
+    reference `klayout-tools @ git+...@<sha>` it replaced -- on non-comment
+    lines, so a bump in either direction keeps the `klt_pin` provenance
+    field truthful. Returns the last matching line, stripped, or "" when the
+    file is missing or names no `klayout-tools` requirement.
+    """
+    requirements = repo_root / "layout" / "requirements.txt"
+    if not requirements.is_file():
+        return ""
+    pin = ""
+    for line in requirements.read_text().splitlines():
+        stripped = line.strip()
+        if _KLT_REQUIREMENT.match(stripped):
+            pin = stripped
+    return pin
+
+
+def require_file(path: Path, what: str, *, prog: str) -> Path:
+    if not path.is_file():
+        raise SystemExit(f"{prog}: {what} not found: {path}")
+    return path
 
 
 # ---------------------------------------------------------------------------

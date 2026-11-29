@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -315,6 +317,25 @@ class MintEvidenceTests(unittest.TestCase):
         self.assertEqual(
             evidence_row(md), f"| evidence existence | **INCOMPLETE** | {'; '.join(gaps)}{self.TAIL}"
         )
+
+    def assert_cli_supersedes(self, expected: str | None, *args: str) -> None:
+        self.source(self.RECORD)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(q.main([self.RECORD, *args]), 0)
+        record = self.records / f"{self.RECORD}-{q.SUFFIX}.json"
+        self.assertEqual(json.loads(record.read_text())["supersedes"], expected)
+        self.assertIn(f"- **Supersedes**: {expected or '(none specified)'}",
+                      record.with_suffix(".md").read_text().splitlines())
+
+    def test_cli_records_superseded_qualification(self) -> None:
+        prior = f"{self.OTHER}-{q.SUFFIX}"
+        self.assert_cli_supersedes(prior, "--supersedes", prior)
+
+    def test_cli_without_supersedes_records_none(self) -> None:
+        self.assert_cli_supersedes(None)
+
+    def test_cli_empty_supersedes_records_none(self) -> None:
+        self.assert_cli_supersedes(None, "--supersedes", "")
 
     def test_direct_pair_is_cited(self) -> None:
         self.source(self.RECORD)
