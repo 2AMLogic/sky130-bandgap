@@ -126,6 +126,8 @@ PROBED_MIM_LAYERS: frozenset[str] = frozenset({"70/20", "89/44"})
 #: writes it and the one that sends it to `klt drc`.
 PROBE_GDS_NAME = "mim_connectivity_probe.gds"
 
+PROBE_LABELLED_NETS: tuple[str, ...] = ("PLATE_LO", "PLATE_HI")
+
 #: `EXTRACTION_DECK.capacitors[*]`'s tt-corner coefficients (both sky130 MiM
 #: stacks share them): C = area_cap_f_um2 * A + perim_cap_f_um * P.
 AREA_CAP_F_UM2 = 2.0e-15
@@ -233,6 +235,17 @@ def measure_required_area() -> dict[str, Any]:
     }
 
 
+def _labelled_nets_found(netlist: str) -> list[str]:
+    """Which of `PROBE_LABELLED_NETS` appear in `netlist`, in draw order.
+
+    `cap_terminals_reach_a_labelled_net` is `bool()` of this list -- the same
+    `any(...)` over the two nets it has always been -- so `verdict()` is
+    untouched. What the list adds is *which* plate reached a net, which
+    `render_record()` needs before it may say "Both".
+    """
+    return [label for label in PROBE_LABELLED_NETS if label in netlist]
+
+
 def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
     """Question 2: does a drawn MiM cap's terminals reach a named net?
 
@@ -285,9 +298,8 @@ def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
     )
     # The probe's own labelled nets are the thing to look for: if either plate
     # joined the deck's connectivity graph, the cap's terminals carry them.
-    terminals_named = any(
-        label in netlist for label in ("PLATE_LO", "PLATE_HI")
-    )
+    nets_found = _labelled_nets_found(netlist)
+    terminals_named = bool(nets_found)
     try:
         gds_label = str(gds_path.relative_to(repo_root))
     except ValueError:
@@ -296,8 +308,9 @@ def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
         "gds": gds_label,
         "device_counts": device_counts,
         "cap_devices_recognised": recognised,
-        "labelled_nets_drawn": ["PLATE_LO", "PLATE_HI"],
+        "labelled_nets_drawn": list(PROBE_LABELLED_NETS),
         "cap_terminals_reach_a_labelled_net": terminals_named,
+        "labelled_nets_found": nets_found,
         "extracted_netlist": netlist,
     }
 
@@ -440,6 +453,45 @@ def _sizing_correction_clause(available: float, measured: float) -> str:
     )
 
 
+def _connected_nets_sentence(connectivity: dict[str, Any]) -> str:
+    """Section 3's closing sentence for a probe whose
+    `cap_terminals_reach_a_labelled_net` flag is set.
+
+    That flag is `any(...)` over `PROBE_LABELLED_NETS`, so on its own it
+    supports "a plate", not "Both plates". Which nets reached the netlist is
+    read off the per-net record; a payload without one, or with one that
+    does not name both, cannot say "Both".
+    """
+    found = [
+        label
+        for label in PROBE_LABELLED_NETS
+        if label in (connectivity.get("labelled_nets_found") or [])
+    ]
+    if len(found) == len(PROBE_LABELLED_NETS):
+        return (
+            "Both plates carry the labelled nets, so a MiM MCC could be "
+            "wired to `VDD`/`GDRV` and the overlay branch is open."
+        )
+    if len(found) == 1:
+        missing = next(
+            label for label in PROBE_LABELLED_NETS if label not in found
+        )
+        return (
+            f"**Only `{found[0]}` of the two labelled nets reaches the "
+            f"extracted netlist; `{missing}` does not.** A MiM MCC wired to "
+            "`VDD`/`GDRV` needs both plates on named nets, and this probe "
+            "shows one. `cap_terminals_reach_a_labelled_net` is `any(...)` "
+            "over the two nets, so the verdict's question 2 still reads yes "
+            "off this one net."
+        )
+    return (
+        "**This payload does not establish that the two plates both carry "
+        "a labelled net.** `cap_terminals_reach_a_labelled_net` is "
+        "`any(...)` over `PLATE_LO`/`PLATE_HI`, and its per-net record does "
+        "not name both."
+    )
+
+
 def render_record(payload: dict[str, Any]) -> str:
     overlay = payload["overlay_area"]
     required = payload["required_plate"]
@@ -571,10 +623,7 @@ def render_record(payload: dict[str, Any]) -> str:
     a("```")
     a("")
     if connectivity["cap_terminals_reach_a_labelled_net"]:
-        a(
-            "Both plates carry the labelled nets, so a MiM MCC could be "
-            "wired to `VDD`/`GDRV` and the overlay branch is open."
-        )
+        a(_connected_nets_sentence(connectivity))
     else:
         a(
             "**Neither plate carries either labelled net.** "

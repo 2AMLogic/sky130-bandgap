@@ -32,6 +32,7 @@ convention as `test_met2_drc.py`'s import guard, reached differently.
 from __future__ import annotations
 
 import inspect
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -233,6 +234,90 @@ class TestDeckCoefficients(unittest.TestCase):
     def test_every_layer_label_matches_its_own_layer_tuple(self) -> None:
         for label, (layer, datatype), _ in mim.MIM_STACK_LAYERS:
             self.assertEqual(label, f"{layer}/{datatype}")
+
+
+class TestLabelledNetsFound(unittest.TestCase):
+    """`_labelled_nets_found()` is the per-net record behind
+    `cap_terminals_reach_a_labelled_net`: which of the probe's two labelled
+    nets appear in the extracted netlist. The flag is `bool()` of it, so the
+    verdict keeps its `any(...)` meaning while Section 3 can say which plate
+    reached a net -- and stop saying "Both" off one."""
+
+    #: `PLATE_HI` is written first in the both-nets text on purpose: the
+    #: record must follow the probe's draw order, not the netlist's.
+    NETLISTS: dict[str, str] = {
+        "neither": "*.SUBCKT p\nC$1 \\$3 \\$4 3.6e-13 cap_mim\n.ENDS p\n",
+        "only PLATE_LO": (
+            "*.SUBCKT p\nC$1 PLATE_LO \\$4 3.6e-13 cap_mim\n.ENDS p\n"
+        ),
+        "only PLATE_HI": (
+            "*.SUBCKT p\nC$1 \\$3 PLATE_HI 3.6e-13 cap_mim\n.ENDS p\n"
+        ),
+        "both": "*.SUBCKT p\nC$1 PLATE_HI PLATE_LO 3.6e-13 cap_mim\n.ENDS p\n",
+    }
+
+    def test_each_payload_shape_records_its_own_nets(self) -> None:
+        expected = {
+            "neither": [],
+            "only PLATE_LO": ["PLATE_LO"],
+            "only PLATE_HI": ["PLATE_HI"],
+            "both": ["PLATE_LO", "PLATE_HI"],
+        }
+        for name, netlist in self.NETLISTS.items():
+            with self.subTest(netlist=name):
+                self.assertEqual(
+                    mim._labelled_nets_found(netlist), expected[name]
+                )
+
+    def test_the_record_is_in_draw_order_not_netlist_order(self) -> None:
+        netlist = self.NETLISTS["both"]
+        self.assertLess(netlist.index("PLATE_HI"), netlist.index("PLATE_LO"))
+        self.assertEqual(
+            mim._labelled_nets_found(netlist), ["PLATE_LO", "PLATE_HI"]
+        )
+
+    def test_the_flag_stays_any_over_the_nets(self) -> None:
+        """`verdict()` reads the flag, so it has to keep meaning "a labelled
+        net reached the netlist": an `all` would move a recorded verdict,
+        which issue #775 leaves to its own decision."""
+        for name, netlist in self.NETLISTS.items():
+            with self.subTest(netlist=name):
+                self.assertEqual(
+                    bool(mim._labelled_nets_found(netlist)),
+                    any(
+                        label in netlist for label in ("PLATE_LO", "PLATE_HI")
+                    ),
+                )
+        self.assertTrue(
+            mim._labelled_nets_found(self.NETLISTS["only PLATE_LO"])
+        )
+
+    def test_the_committed_records_verdict_is_unchanged(self) -> None:
+        """The committed record predates the per-net key. Re-deriving its
+        flag from its own netlist, and its verdict from its own inputs, must
+        give exactly what it was recorded with."""
+        recorded = json.loads(
+            (
+                REPO_ROOT
+                / "layout/bandgap-core/mim-overlay-feasibility"
+                / "20260806-094830-90ef982/feasibility.json"
+            ).read_text()
+        )
+        connectivity = recorded["connectivity_probe"]
+        self.assertNotIn("labelled_nets_found", connectivity)
+        found = mim._labelled_nets_found(connectivity["extracted_netlist"])
+        self.assertEqual(found, [])
+        self.assertEqual(
+            bool(found), connectivity["cap_terminals_reach_a_labelled_net"]
+        )
+        self.assertEqual(
+            mim.verdict(
+                recorded["overlay_area"],
+                recorded["required_plate"],
+                connectivity,
+            ),
+            recorded["verdict"],
+        )
 
 
 class TestVerdict(unittest.TestCase):
@@ -489,6 +574,63 @@ class TestRenderRecordConnectivityProse(unittest.TestCase):
         self.assertNotIn("anonymous, isolated nodes", section)
         self.assertIn("no terminal to carry", section)
 
+    CONNECTED = {"cap_terminals_reach_a_labelled_net": True}
+
+    def test_both_nets_found_keeps_the_both_plates_sentence(self) -> None:
+        payload = _payload(connectivity={
+            **self.CONNECTED,
+            "labelled_nets_found": ["PLATE_LO", "PLATE_HI"],
+        })
+        section = _section(mim.render_record(payload), "3.")
+        self.assertIn(
+            "Both plates carry the labelled nets, so a MiM MCC could be "
+            "wired to `VDD`/`GDRV` and the overlay branch is open.",
+            section,
+        )
+        self.assertNotIn("Only `", section)
+
+    def test_one_net_found_names_it_and_never_says_both(self) -> None:
+        """A pin bump that lands `met3` connectivity without the top-plate
+        cut gives a netlist with one labelled net. The `any(...)` flag is
+        set, so the verdict still reads question 2 as yes -- but the prose
+        may not turn one plate into "Both plates"."""
+        for found, missing in (
+            ("PLATE_LO", "PLATE_HI"),
+            ("PLATE_HI", "PLATE_LO"),
+        ):
+            with self.subTest(found=found):
+                payload = _payload(connectivity={
+                    **self.CONNECTED, "labelled_nets_found": [found],
+                })
+                self.assertTrue(
+                    payload["verdict"]["mim_terminals_connectable"]
+                )
+                section = _section(mim.render_record(payload), "3.")
+                self.assertIn(
+                    f"Only `{found}` of the two labelled nets", section
+                )
+                self.assertIn(f"`{missing}` does not.", section)
+                self.assertIn("is `any(...)` over the two nets", section)
+                self.assertNotIn("Both plates", section)
+                self.assertNotIn("overlay branch is open", section)
+                self.assertNotIn("Neither plate", section)
+
+    def test_no_per_net_record_cannot_say_both(self) -> None:
+        """A payload written before the per-net key existed, or one whose
+        record disagrees with its flag, supports "a labelled net" only."""
+        for extra in ({}, {"labelled_nets_found": []}):
+            with self.subTest(extra=extra):
+                payload = _payload(connectivity={**self.CONNECTED, **extra})
+                section = _section(mim.render_record(payload), "3.")
+                self.assertIn(
+                    "does not establish that the two plates both carry a "
+                    "labelled net",
+                    section,
+                )
+                self.assertNotIn("Both plates", section)
+                self.assertNotIn("Only `", section)
+                self.assertNotIn("Neither plate", section)
+
 
 class TestRenderRecordConsequence(unittest.TestCase):
     """Section 5 and `## Consequence` assumed the verdict is always
@@ -607,6 +749,22 @@ class TestProbePlumbing(unittest.TestCase):
             inspect.getsource(mim.probe_connectivity),
         )
         self.assertIn("out_dir / PROBE_GDS_NAME", inspect.getsource(mim.main))
+
+    def test_the_recorded_nets_are_the_two_the_probe_draws(self) -> None:
+        self.assertEqual(mim.PROBE_LABELLED_NETS, ("PLATE_LO", "PLATE_HI"))
+        source = inspect.getsource(mim.probe_connectivity)
+        for label in mim.PROBE_LABELLED_NETS:
+            with self.subTest(label=label):
+                self.assertIn(f'kdb.DText("{label}"', source)
+        self.assertIn(
+            '"labelled_nets_drawn": list(PROBE_LABELLED_NETS)', source
+        )
+
+    def test_the_probe_records_which_nets_were_found(self) -> None:
+        source = inspect.getsource(mim.probe_connectivity)
+        self.assertIn("nets_found = _labelled_nets_found(netlist)", source)
+        self.assertIn("terminals_named = bool(nets_found)", source)
+        self.assertIn('"labelled_nets_found": nets_found', source)
 
 
 if __name__ == "__main__":
