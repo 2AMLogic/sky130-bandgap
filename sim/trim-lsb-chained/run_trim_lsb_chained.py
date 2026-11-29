@@ -116,6 +116,7 @@ from sim_common import (  # noqa: E402
     run_cli,
     publish_run_evidence,
     setup_record_paths,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -1160,9 +1161,8 @@ def verify(args) -> int:
         print("(dry run: nothing submitted, nothing written under sim/ records)")
         return 0
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id, with_snapshot=True
-    )
+    record_paths = setup_record_paths(HERE, record_id, with_snapshot=True)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
     try:
         outcomes = run_batch(groups)
     except batch_sim.BatchError as err:
@@ -1228,16 +1228,10 @@ def verify(args) -> int:
             "snapshot": str(snapshot.relative_to(REPO_ROOT)),
         },
     }
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str, print_logs=False,
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
