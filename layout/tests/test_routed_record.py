@@ -34,6 +34,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
+import bus_routing  # noqa: E402
 import gen_bandgap_routed  # noqa: E402
 import layout_common  # noqa: E402
 import routed_record  # noqa: E402
@@ -42,7 +43,7 @@ import routed_record  # noqa: E402
 def _minimal_reports() -> dict[str, dict[str, Any]]:
     """Minimal block-report payload satisfying `trim_tap_ladder()`."""
     ports = [
-        {"name": gen_bandgap_routed.trim_tap_port(leg, -k)}
+        {"name": bus_routing.trim_tap_port(leg, -k)}
         for k in range(layout_common.N_R2_TRIM_UNITS + 1)
         for leg in (0, 1)
     ]
@@ -95,6 +96,7 @@ class TestRoutedRecordFlavourTable(unittest.TestCase):
                     reports=_minimal_reports(),
                     bus_summary={},
                     flavour=flavour,
+                    blocks=gen_bandgap_routed.BLOCKS,
                 )
             self.assertEqual((out_dir / "record.md").read_text(), result.text)
 
