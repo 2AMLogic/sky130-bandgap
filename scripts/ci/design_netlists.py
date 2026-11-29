@@ -25,7 +25,7 @@ repo-relative path instead (the form sim/*/netlist-snapshots already use), and
 --check-regen normalizes the same line before comparing.
 
 xschem must be 3.4.7 (the version CI builds; 3.4.4 leaves the sky130 symbols'
-`expr(...)` attributes unevaluated, see .github/workflows/ci.yml).
+`expr(...)` attributes unevaluated, see .github/workflows/pdk-smoke.yml).
 """
 
 from __future__ import annotations
