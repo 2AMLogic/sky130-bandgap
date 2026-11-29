@@ -94,6 +94,7 @@ from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     load_base_body,
     load_corner_run,
+    new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
     r1_segments_um,
@@ -577,9 +578,7 @@ def verify(timeout: int, author: str, supersedes: str, allow_pdk_mismatch: bool,
     pdk = check_pdk_and_ngspice(pin, allow_pdk_mismatch, verbose=False)
 
     base_body = load_base_body(BASE_SNAPSHOT, EXPECTED_PARAMS)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, _, corners_dir, record_md, record_json, _ = setup_record_paths(
         HERE, record_id, with_snapshot=False
