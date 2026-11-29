@@ -33,7 +33,7 @@ import math
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,6 +52,7 @@ from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     load_corner_run,
     mv,
+    new_record_id,
     parse_samples,
     pdk_record_fields,
     per_vector_stats,
@@ -542,9 +543,7 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id

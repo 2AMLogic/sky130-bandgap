@@ -31,7 +31,10 @@ and its `--dry-run` early exit alike (`injector_explore_mode`, which wraps
 
 What this module needs from `sim_common` it imports rather than copies
 (`_cr`, `REPO_DIR`, `add_batch_args`, `corner_id`, `_load_base_body`,
-`parse_measurements`, `run_ngspice`, `write_log`, `publish_run_evidence`); the generic
+`new_record_id`, `parse_measurements`, `run_ngspice`, `write_log`,
+`publish_run_evidence`); `new_record_id` is a re-export both benches mint their
+record id with -- it lived here until #752 moved it to `sim_common` for the nine
+runners that stamp the same id. The generic
 batch-request builders (`batch_netlist`, `build_batch_groups`) stay in `sim_common` (issue #557
 scoped the move out) -- these two injector benches are their only callers;
 the Monte Carlo runners' same-named `batch_netlist` / `build_batch_groups`
@@ -55,6 +58,7 @@ from sim_common import (  # noqa: E402  (importers put sim/bin on sys.path first
     add_batch_args,
     corner_id,
     load_base_body as _load_base_body,
+    new_record_id,
     parse_measurements,
     publish_run_evidence,
     run_ngspice,
@@ -480,15 +484,6 @@ def injector_explore_mode(
     return injector_explore(
         args, pdk, pin, base_body, variants, points, base_snapshot=base_snapshot,
         label_width=label_width, run_all=run_all, run_all_batch=run_all_batch)
-
-
-def new_record_id() -> tuple[str, dict, datetime]:
-    """`(record_id, git_info, now)` -- the `<date>-<time>-<sha>` id both
-    psrr-injector benches stamp a record with, and the git state and timestamp
-    that id is derived from (both land in the record itself)."""
-    git_info = _cr().git_state()
-    now = datetime.now(timezone.utc)
-    return f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}", git_info, now
 
 
 def injector_banner(
