@@ -28,12 +28,11 @@ Exit status: 0 every check passed, 2 a record was written but a check failed,
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,17 +51,20 @@ from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     load_corner_run,
     mv,
+    new_record_id,
     parse_samples,
     pdk_record_fields,
     per_vector_stats,
     render_mc_controls,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
     seed_stability_checks,
     publish_run_evidence,
     setup_record_paths,
     write_corner_log,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -541,13 +543,10 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id
-    )
+    record_paths = setup_record_paths(HERE, record_id)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
 
     print(f"experiment      : {SLUG}")
     print(f"record id       : {record_id}")
@@ -650,22 +649,8 @@ def main(argv: list[str]) -> int:
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"logs    : {corners_dir.relative_to(REPO_ROOT)}/")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(record_paths, record, render_record(record), overall=overall, publish=publish_run_evidence)
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_pnp_mismatch: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_pnp_mismatch")

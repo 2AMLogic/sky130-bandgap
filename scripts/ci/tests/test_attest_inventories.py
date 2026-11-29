@@ -13,6 +13,7 @@ Run directly (`python3 scripts/ci/tests/test_attest_inventories.py`) or via
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -49,7 +50,7 @@ def copy_inputs(dest: Path) -> None:
         ignore=shutil.ignore_patterns("records", "netlist-snapshots", "corners", "parasitics-snapshot", "build", "__pycache__"),
     )
     (dest / "scripts" / "ci").mkdir(parents=True)
-    for name in ("check_signoff_freshness.py", "design_netlists.py"):
+    for name in ("check_signoff_freshness.py", "design_netlists.py", "mos_flavour.py"):
         shutil.copy(CI_DIR / name, dest / "scripts" / "ci" / name)
     (dest / ".github" / "workflows").mkdir(parents=True)
     shutil.copy(REAL_ROOT / ".github/workflows/ci.yml", dest / ".github/workflows/ci.yml")
@@ -170,8 +171,24 @@ class HarnessScopeTest(AttestTestCase):
             path = module.relative_to(self.root).as_posix()
             self.assertEqual(roles.pop(path, None), "harness", path)
         self.assertEqual(
-            roles, {"sim/pdk.json": "pdk-pin", "sim/spiceinit": "harness"}
+            roles,
+            {
+                "sim/pdk.json": "pdk-pin",
+                "sim/spiceinit": "harness",
+                "scripts/ci/mos_flavour.py": "harness",
+            },
         )
+
+    def test_editing_the_shared_mos_helper_fails(self) -> None:
+        # Only the helper changes: the consumer sim/bin/post_layout_common.py
+        # is untouched, yet the item-9 inventory must report stale evidence.
+        helper = self.root / "scripts" / "ci" / "mos_flavour.py"
+        original = helper.read_text()
+        helper.write_text(original + "\n# edited\n")
+        code, err = self.run_attest()
+        helper.write_text(original)
+        self.assertEqual(code, 1)
+        self.assertIn("testbench-inventory.json: stale", err)
 
     def test_editing_a_shared_bin_module_fails(self) -> None:
         for name in ("batch_sim.py", "post_layout_common.py", "injector_common.py"):
@@ -257,6 +274,77 @@ class NegativeControlTest(AttestTestCase):
         code, err = self.run_pins()
         self.assertEqual(code, 1)
         self.assertIn("item 10", err)
+
+
+class NetlistNormalizeTest(unittest.TestCase):
+    """normalize() rewrites every `** sch_path:` / `** sym_path:` line, not just line 0.
+
+    xschem stamps the absolute path of every schematic it expands, including
+    the subcircuits reached through a symbol, so a netlist committed from one
+    checkout fails --check-regen on every other checkout unless each of those
+    lines is made repo-relative (issue #790).
+    """
+
+    PATH_PREFIXES = ("** sch_path: ", "** sym_path: ")
+
+    HIERARCHICAL = (
+        "** sch_path: {root}/design/bandgap_core.sch\n"
+        "**.subckt bandgap_core VOUT GDRV VDD VSS\n"
+        "* expanding   symbol:  design/error_amp.sym # of pins=6\n"
+        "** sym_path: {root}/design/error_amp.sym\n"
+        "** sch_path: {root}/design/error_amp.sch\n"
+        ".subckt error_amp VINP VINN AOUT ITAIL VDD VSS\n"
+        ".ends\n"
+        ".end\n"
+    )
+
+    def test_hierarchical_paths_are_identical_across_checkout_roots(self) -> None:
+        outputs = {
+            netlists.normalize(
+                self.HIERARCHICAL.format(root=root), "bandgap_core", repo_root=Path(root)
+            )
+            for root in ("/checkout-a/sky130-bandgap", "/checkout-b/sky130-bandgap")
+        }
+        self.assertEqual(len(outputs), 1)
+        (text,) = outputs
+        self.assertEqual(
+            text.splitlines()[0:1] + text.splitlines()[3:5],
+            [
+                "** sch_path: design/bandgap_core.sch",
+                "** sym_path: design/error_amp.sym",
+                "** sch_path: design/error_amp.sch",
+            ],
+        )
+        self.assertNotIn("/checkout-", text)
+
+    def test_already_relative_hierarchical_paths_pass_through(self) -> None:
+        text = self.HIERARCHICAL.format(root="/checkout-a/sky130-bandgap")
+        relative = text.replace("/checkout-a/sky130-bandgap/", "")
+        self.assertEqual(
+            netlists.normalize(relative, "bandgap_core", repo_root=Path("/checkout-a/sky130-bandgap")),
+            relative,
+        )
+
+    def test_absolute_path_outside_the_checkout_is_rejected(self) -> None:
+        for prefix in self.PATH_PREFIXES:
+            with self.subTest(prefix=prefix):
+                text = self.HIERARCHICAL.format(root="/checkout-a/sky130-bandgap").replace(
+                    f"{prefix}/checkout-a/sky130-bandgap/design/error_amp",
+                    f"{prefix}/elsewhere/design/error_amp",
+                )
+                with self.assertRaises(ValueError) as caught:
+                    netlists.normalize(text, "bandgap_core", repo_root=Path("/checkout-a/sky130-bandgap"))
+                self.assertIn("absolute", str(caught.exception))
+                self.assertIn("error_amp", str(caught.exception))
+
+    def test_committed_netlists_carry_no_absolute_paths(self) -> None:
+        for path in sorted((REAL_ROOT / "design" / "netlist").glob("*.spice")):
+            for number, line in enumerate(path.read_text().splitlines(), start=1):
+                for prefix in self.PATH_PREFIXES:
+                    if line.startswith(prefix):
+                        self.assertFalse(
+                            os.path.isabs(line[len(prefix):]), f"{path.name}:{number}: {line}"
+                        )
 
 
 if __name__ == "__main__":

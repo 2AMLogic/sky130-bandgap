@@ -108,13 +108,16 @@ from sim_common import (  # noqa: E402
     chain_lines,
     check_pdk_and_ngspice,
     load_corner_run,
+    new_record_id,
     pdk_record_fields_compact,
     r1_segments_um,
     r2_segments_um,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     publish_run_evidence,
     setup_record_paths,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -1129,9 +1132,7 @@ def verify(args) -> int:
     sizing = read_design_sizing()
     n_r2 = int(args.n_r2) if args.n_r2 is not None else int(sizing["n_r2"])
     sizing = {**sizing, "n_r2": float(n_r2)}
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     print(f"experiment : {SLUG}")
     print(f"record id  : {record_id}")
@@ -1159,9 +1160,8 @@ def verify(args) -> int:
         print("(dry run: nothing submitted, nothing written under sim/ records)")
         return 0
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id, with_snapshot=True
-    )
+    record_paths = setup_record_paths(HERE, record_id, with_snapshot=True)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
     try:
         outcomes = run_batch(groups)
     except batch_sim.BatchError as err:
@@ -1227,16 +1227,10 @@ def verify(args) -> int:
             "snapshot": str(snapshot.relative_to(REPO_ROOT)),
         },
     }
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str, print_logs=False,
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -1261,8 +1255,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_trim_lsb_chained: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_trim_lsb_chained")

@@ -38,7 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -396,6 +396,44 @@ def load_corner_run() -> ModuleType:
     return load_script_module(BIN_DIR / "corner-run.py", "corner_run")
 
 
+def run_cli(main_fn, argv: list[str] | None = None, *, prog: str | None = None, error=None) -> None:
+    """Run a harness script's `main(argv)` as its `__main__` block (issue #753).
+
+    Eight runners -- `corner-run.py` and the seven bespoke `sim/*/run_*.py`
+    benches whose `main()` raises `cr.HarnessError` -- hand-rolled this
+    dispatch identically until #753, and `mc_common.run_cli()` delegates here
+    for the Monte Carlo benches. It does exactly what those copies did:
+
+    * `sys.exit(main_fn(argv))`: the return value is the exit status, passed
+      through untouched (`None` exits 0), and so is any `SystemExit` `main_fn`
+      raises itself -- argparse's `--help` and its usage errors.
+    * A `HarnessError` (a problem the operator has to fix, never a bug)
+      prints `<prog>: error: <msg>` on stderr and exits 1. `prog=None` (what
+      the Monte Carlo runners print) drops the `<prog>: ` prefix.
+    * Anything else propagates, so a genuine bug still surfaces as a
+      traceback instead of being flattened into an `error:` line.
+
+    `argv=None` means `sys.argv[1:]`.
+
+    `error` is the `HarnessError` class to catch, and `except` matches by
+    class *identity* (see `load_corner_run()`, issue #267). The default is
+    the shared `corner_run` copy's class, which is what the seven bespoke
+    runners raise through their module-level `cr`. `corner-run.py` run as a
+    script is the exception: its `main()` raises its own module-level
+    `HarnessError`, a different object from the copy `_cr()` would exec, so
+    it passes `error=HarnessError` and no second copy is loaded. Same
+    convention as `reject_batch_jobs(args, error)`.
+    """
+    if error is None:
+        error = _cr().HarnessError
+    try:
+        sys.exit(main_fn(sys.argv[1:] if argv is None else argv))
+    except error as err:
+        prefix = f"{prog}: " if prog else ""
+        print(f"{prefix}error: {err}", file=sys.stderr)
+        sys.exit(1)
+
+
 def check_pdk_and_ngspice(
     pin: dict, allow_pdk_mismatch: bool, *, verbose: bool = True, require_ngspice: bool = True
 ):
@@ -477,6 +515,35 @@ def pdk_record_fields_compact(pdk) -> dict:
         "matches_pin": pdk.matches_pin,
         "lib_file": str(pdk.lib_file),
     }
+
+
+def new_record_id() -> tuple[str, dict, datetime]:
+    """`(record_id, git_info, now)` -- the `<date>-<time>-<sha>` id every
+    record-producing runner stamps a record with, and the git state and
+    timestamp that id is derived from (both land in the record itself)
+    (issue #752).
+
+    One definition for the nine callers that minted this id: the two
+    psrr-injector benches (where it was defined, in `injector_common`, until
+    #752 -- that module re-exports it), `tc-curvature-candidates` (which
+    appends its own `<variant>-<bench>` suffix to the stamp), and the Monte
+    Carlo, mismatch, resistor-array and trim runners plus
+    `post_layout_common`, each of which hand-rolled the same three lines.
+    `corner-run.py` run as a script keeps its own local copy: its
+    `__main__` owns a separate harness module and exception class (see
+    `load_corner_run()`).
+
+    The id is `now` formatted `%Y%m%d-%H%M%S`, a hyphen, `git_info['sha']`:
+    one `datetime.now(timezone.utc)` reading and one `git_state()` reading,
+    taken here at call time from the shared `corner_run` module -- the
+    object a caller's `mock.patch.object(cr, "git_state", ...)` patches --
+    so the `git_info` and `now` returned alongside the id are exactly what
+    the id was built from. `git_info` is passed through unfiltered; clean or
+    dirty, it is what the record's `git` block carries.
+    """
+    git_info = load_corner_run().git_state()
+    now = datetime.now(timezone.utc)
+    return f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}", git_info, now
 
 
 def setup_record_paths(
@@ -679,6 +746,64 @@ def publish_run_evidence(corners_dir: Path) -> Path | None:
         return publish_corner_evidence(corners_dir)
     except EvidenceStoreError as err:
         raise _cr().HarnessError(str(err)) from err
+
+
+def write_record(
+    record_paths: tuple[Path, Path | None, Path, Path, Path, Path | None],
+    record: dict,
+    md_text: str,
+    *,
+    overall: bool,
+    publish: Callable[[Path], Path | None],
+    sort_keys: bool = True,
+    default=None,
+    print_logs: bool = True,
+) -> int:
+    """The publish-before-write record tail the five bespoke `main()`s
+    hand-rolled identically until #754 (`run_pnp_mismatch.py`,
+    `run_res_array_head_resistance.py`, `run_res_array_resize.py`,
+    `run_trim_lsb_chained.py`, `run_trim_sweep.py`): publish the run's raw
+    evidence, then write the append-only `record.json`/`record.md` pair,
+    print the closing summary and return the exit code, `0 if overall else 2`.
+
+    `record_paths` is the tuple `setup_record_paths()` returns, taken as
+    is so no runner keeps a second copy of the path layout; only
+    `records_dir`, `corners_dir`, `record_md` and `record_json` are used.
+
+    `publish` is the caller's own `publish_run_evidence`, passed by name
+    (`publish=publish_run_evidence`), not this module's: the three
+    determination/narrative replay tests patch `rt.publish_run_evidence` on
+    the runner to keep the real artifact store out of a replay, and that seam
+    has to stay where it is. It runs FIRST and exactly once, so a store
+    failure (a `HarnessError`) propagates before any directory or file is
+    created -- the invariant that was maintained by hand in five places. It
+    is required on purpose: there is no default that could silently skip it.
+
+    `md_text` is the already-rendered Markdown (each runner has its own
+    `render_record()`). Rendering is pure, so evaluating it at the call site
+    touches neither the order nor the invariant.
+
+    `sort_keys` and `default` go straight to `json.dumps`, so each caller's
+    serialized bytes stay exactly what it wrote inline:
+    `run_pnp_mismatch.py` is the one caller without `default=str`.
+    `print_logs=False` drops the `logs    :` summary line, which
+    `res-array-resize` and `trim-lsb-chained` never printed.
+
+    Summary paths are relative to `REPO_DIR`, as every runner's inline
+    `relative_to(REPO_ROOT)` was (the same path)."""
+    records_dir, _, corners_dir, record_md, record_json, _ = record_paths
+    publish(corners_dir)
+    records_dir.mkdir(parents=True, exist_ok=True)
+    record_json.write_text(json.dumps(record, indent=2, sort_keys=sort_keys, default=default) + "\n")
+    record_md.write_text(md_text)
+
+    print()
+    print(f"record  : {record_md.relative_to(REPO_DIR)}")
+    print(f"json    : {record_json.relative_to(REPO_DIR)}")
+    if print_logs:
+        print(f"logs    : {corners_dir.relative_to(REPO_DIR)}/")
+    print(f"overall : {'PASS' if overall else 'FAIL'}")
+    return 0 if overall else 2
 
 
 def run_matrix_and_write_record(

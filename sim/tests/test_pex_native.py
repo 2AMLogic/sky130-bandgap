@@ -204,6 +204,108 @@ class PexNative(unittest.TestCase):
         finally:
             shutil.rmtree(out_dir, ignore_errors=True)
 
+    def _run_sh_in_fixture(self, tmp_path: Path, requirements: str | None):
+        """Run run.sh from `tmp_path/outside` against a stand-in checkout at
+        `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
+        sim/pex-native (records/ empty), scripts/ci, design/netlist, sim/pdk.json
+        and a placeholder layout. `requirements` is the fixture's
+        layout/requirements.txt text, or None to leave the file absent. `uvx` is
+        a stub that records each argv (NUL-separated, one file per call) under
+        `tmp_path/uvx-log` and writes the `-o` netlist. Returns the completed
+        process, the recorded argvs and the record directory run.sh would create."""
+        repo = pexlib.REPO_ROOT
+        fixture = tmp_path / "repo"
+        ignore = shutil.ignore_patterns("__pycache__", "records", "tests")
+        for d in ("sim/bin", "sim/pex-native", "scripts/ci", "design/netlist"):
+            shutil.copytree(repo / d, fixture / d, ignore=ignore)
+        shutil.copy(repo / "sim" / "pdk.json", fixture / "sim" / "pdk.json")
+        records = fixture / "sim" / "pex-native" / "records"
+        records.mkdir()
+        if requirements is not None:
+            (fixture / "layout").mkdir()
+            (fixture / "layout" / "requirements.txt").write_text(requirements)
+        gds = fixture / "layout" / "bandgap-core" / "reports" / "fixture-layout" / "bandgap_core_routed.gds"
+        gds.parent.mkdir(parents=True)
+        (gds.parent.parent / "LATEST").write_text("fixture-layout")
+        gds.write_bytes(b"placeholder routed gds")
+
+        pin = json.loads((fixture / "sim" / "pdk.json").read_text())
+        pdk_root = tmp_path / "pdk-root"
+        self._write_fake_pdk(pdk_root, pin["variant"], pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n")
+
+        log_dir = tmp_path / "uvx-log"
+        bin_dir = tmp_path / "bin"
+        log_dir.mkdir()
+        bin_dir.mkdir()
+        netlist = tmp_path / "extracted.spice"
+        netlist.write_text(extracted())
+        uvx_stub = bin_dir / "uvx"
+        uvx_stub.write_text(
+            f"#!/usr/bin/env bash\n"
+            f'printf \'%s\\0\' "$@" > {str(log_dir)!r}/"$(ls {str(log_dir)!r} | wc -l)"\n'
+            f"while [[ $# -gt 0 ]]; do\n"
+            f'  if [[ "$1" == -o ]]; then mkdir -p "$(dirname "$2")"; cp {str(netlist)!r} "$2"; fi\n'
+            f"  shift\n"
+            f"done\n"
+            f"exit 0\n"
+        )
+        uvx_stub.chmod(0o755)
+
+        stamp = "fixture-stamp"
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        env = {
+            **os.environ,
+            "PDK_ROOT": str(pdk_root),
+            "PDK": pin["variant"],
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+        }
+        env.pop("PEX_NATIVE_ALLOW_PDK_MISMATCH", None)
+        rc = subprocess.run(
+            ["bash", str(fixture / "sim" / "pex-native" / "run.sh"), stamp],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=outside,
+        )
+        calls = [p.read_bytes().decode().split("\0")[:-1] for p in sorted(log_dir.iterdir())]
+        return rc, calls, records / stamp
+
+    def test_run_sh_takes_klt_pin_from_layout_requirements(self):
+        """Issue #776: run.sh must read its klt pin from layout/requirements.txt
+        once and pass that exact requirement to both `uvx --from` calls and the
+        new record's `klt_pin`, in either pin form the file has used."""
+        committed = (pexlib.REPO_ROOT / "layout" / "requirements.txt").read_text()
+        comments = "".join(ln + "\n" for ln in committed.splitlines() if not ln.startswith("klayout-tools"))
+        direct_ref = "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@acb0ae6c11e667eb93ee7de272d64298517f7fab"
+        for pin in ("klayout-tools==9.9.9", direct_ref):
+            with self.subTest(pin=pin), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(Path(tmp), comments + pin + "\n")
+                self.assertEqual(rc.returncode, 0, rc.stderr)
+                self.assertEqual([argv[:3] for argv in calls], [["--from", pin, "klt"]] * 2, calls)
+                self.assertEqual(json.loads((record / "inputs.json").read_text())["klt_pin"], pin)
+
+    def test_run_sh_refuses_unresolved_klt_pin_before_creating_record_or_extracting(self):
+        """Issue #776: a missing layout/requirements.txt, or one with no active
+        klayout-tools requirement (commented out, or only a similarly named
+        package), must stop run.sh with a diagnostic naming the file before
+        `uvx` is invoked or the record directory is created."""
+        cases = (
+            ("file absent", None, "not found"),
+            ("commented-out pin", "# klayout-tools==0.8.0\n", "no active klayout-tools requirement"),
+            ("similarly named package", "klayout==0.9.0\nklayout-tools-extra==1.0\n", "no active klayout-tools requirement"),
+        )
+        for label, requirements, diagnostic in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(Path(tmp), requirements)
+                self.assertNotEqual(rc.returncode, 0, rc.stdout)
+                self.assertIn("refusing:", rc.stderr)
+                self.assertIn("layout/requirements.txt", rc.stderr)
+                self.assertIn(diagnostic, rc.stderr)
+                self.assertEqual(calls, [], "uvx must not be invoked")
+                self.assertFalse(record.exists(), "record directory must not be created")
+                self.assertEqual(list(record.parent.iterdir()), [])
+
     def test_measure_command_enforces_pdk_revision_unless_overridden(self):
         """Issue #614: measure_command.py must refuse an alternate PDK_ROOT
         containing the right variant at the wrong open_pdks revision on both
@@ -306,6 +408,161 @@ class PexNative(unittest.TestCase):
             ) as collect_mock, redirect_stdout(io.StringIO()):
                 self.assertEqual(measure_command.main([str(ext_netlist)]), 0)
                 self.assertEqual(collect_mock.call_count, 1)
+
+    #: The committed PDK-bound record (issue #614) whose per-supply request
+    #: the batch path must keep reproducing byte for byte.
+    COMMITTED = PEX / "records" / "20261120-pdk-bound" / "pex" / "measure" / "schematic" / "measure-schematic"
+
+    @staticmethod
+    def _fake_pdk(root: Path):
+        """`(pin, cr.Pdk)` for a fake install of the pinned variant at the
+        pinned open_pdks revision under `root`."""
+        import post_layout_common as plc
+
+        cr = plc.sim_common.load_corner_run()
+        pin = cr.load_pin()
+        pdk_dir = PexNative._write_fake_pdk(
+            root, pin["variant"], pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n"
+        )
+        pdk = cr.Pdk(
+            pin=pin, root=root, variant=pin["variant"], dir=pdk_dir,
+            installed_commit=pin["open_pdks_commit"], lib_file=pdk_dir / pin["ngspice_lib"],
+        )
+        return pin, pdk
+
+    @classmethod
+    def _pinned_env(cls, root: Path, artifacts: Path) -> dict:
+        """Every variable `measure_command.main()` reads, for the schematic
+        side on the batch backend over the full declared matrix, against the
+        fake pinned PDK under `root`."""
+        pin, _ = cls._fake_pdk(root)
+        return {
+            "PDK_ROOT": str(root),
+            "PDK": pin["variant"],
+            "KLT_PEX_SIDE": "schematic",
+            "PEX_NATIVE_BACKEND": "batch",
+            "PEX_NATIVE_CORNERS": "",
+            "PEX_NATIVE_CAPACITY_WAIT_S": "600",
+            "PEX_NATIVE_ALLOW_PDK_MISMATCH": "",
+            "KLT_PEX_ARTIFACTS_DIR": str(artifacts),
+        }
+
+    @staticmethod
+    def _below_header(path: Path) -> list[str]:
+        """A generated deck/netlist without its `* ...` provenance lines."""
+        return [ln for ln in path.read_text().splitlines() if not ln.startswith("* ")]
+
+    def test_measure_batch_groups_match_committed_record(self):
+        """Issue #771: the batch path builds its groups with
+        `batch_sim.build_groups()`. Each supply's `request.json` must stay
+        byte-identical to the committed PDK-bound record's, and its
+        `netlist.cir` identical below the generated-by header line."""
+        import batch_sim
+        import io
+        import measure_command
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            netlist = tmp_path / "ref.spice"
+            netlist.write_text(REF)
+            env = self._pinned_env(tmp_path, tmp_path / "artifacts")
+            with mock.patch.dict(os.environ, env), mock.patch.object(
+                batch_sim, "collect", return_value=[]
+            ) as collect_mock, redirect_stdout(io.StringIO()):
+                self.assertEqual(measure_command.main([str(netlist)]), 0)
+            groups = collect_mock.call_args[0][0]
+            self.assertEqual([g.dir.name for g in groups], ["v2.97", "v3.30", "v3.63"])
+            self.assertEqual(
+                [c.id for c in groups[1].corners], [f"{p}_27c_3.30v" for p in pexlib.PROCESSES]
+            )
+            for g in groups:
+                with self.subTest(supply=g.supply_v):
+                    committed = self.COMMITTED / g.dir.name
+                    self.assertEqual(g.request_path.read_text(), (committed / "request.json").read_text())
+                    self.assertEqual(
+                        self._below_header(g.netlist_path), self._below_header(committed / "netlist.cir")
+                    )
+
+    def test_doc_corner_grades_like_corner_run(self):
+        """Issue #771: limit grading is `corner-run.evaluate_measurements()`
+        mapped onto klt pex's pass|fail|error: a value on the window edge is
+        `pass`, just outside it `fail`, a missing measurement `error`; the
+        corner-level `error` string is passed through."""
+        import measure_command
+        import post_layout_common as plc
+
+        cr = plc.sim_common.load_corner_run()
+        exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+        names = [m.name for m in exp.measurements]
+        good = {"vref_27": 1.2, "vref_min": 1.176, "vref_max": 1.224, "tc_ppm": 50.0, "n_temp_points": 16}
+
+        def statuses(values):
+            return [m["status"] for m in measure_command.doc_corner(exp, "c", values)["measurements"]]
+
+        edge = measure_command.doc_corner(exp, "tt_27c_3.30v", good)
+        self.assertEqual([m["name"] for m in edge["measurements"]], names)
+        self.assertEqual([m["value"] for m in edge["measurements"]], [good[n] for n in names])
+        self.assertEqual(statuses(good), ["pass"] * 5)
+        self.assertNotIn("error", edge)
+        self.assertEqual(
+            statuses({**good, "vref_min": 1.1759, "vref_max": 1.2241, "tc_ppm": 50.1, "n_temp_points": 15}),
+            ["pass", "fail", "fail", "fail", "fail"],
+        )
+        partial = measure_command.doc_corner(exp, "c", {"vref_max": 1.2}, error="ngspice exit 1")
+        self.assertEqual([m["status"] for m in partial["measurements"]], ["error", "error", "pass", "error", "error"])
+        self.assertEqual([m["value"] for m in partial["measurements"]], [None, None, 1.2, None, None])
+        self.assertEqual(partial["error"], "ngspice exit 1")
+
+    def test_measure_local_runs_corner_run_deck_through_sim_common(self):
+        """Issue #771: the local debug probe builds its deck with
+        `corner-run.build_deck()` over `pexlib.dut_body()` and runs it through
+        `sim_common.run_ngspice()`; the `meas_*` lines are read by
+        `corner-run.parse_measurements()` and the log kept in the workdir."""
+        import measure_command
+        import post_layout_common as plc
+
+        cr = plc.sim_common.load_corner_run()
+        exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, pdk = self._fake_pdk(tmp_path)
+            block = measure_command.side_block("schematic", REF)
+            work = tmp_path / "probe"
+            log = "noise\nmeas_vref_27 =   1.200000e+00\nmeas_tc_ppm = -3.4e+01\ntrailing\n"
+            with mock.patch.object(
+                plc.sim_common, "run_ngspice", return_value=(log, 0, False)
+            ) as run_mock:
+                values, rc = measure_command.measure_local(exp, block, ("tt", 3.3), pdk, work)
+            self.assertEqual((values, rc), ({"vref_27": 1.2, "tc_ppm": -34.0}, 0))
+            self.assertEqual((work / "ngspice.log").read_text(), log)
+
+            run_dir, name, deck, timeout = run_mock.call_args[0]
+            self.assertEqual((run_dir, name, timeout), (work, "deck", measure_command.LOCAL_TIMEOUT_S))
+            self.assertEqual(
+                deck, cr.build_deck(exp, pdk, cr.Corner("tt", 27.0, 3.3), pexlib.dut_body(block) + [""])
+            )
+            lines = deck.splitlines()
+            self.assertIn(f'.lib "{pdk.lib_file}" tt', lines)
+            self.assertIn(".temp 27", lines)
+            # the DUT is the same body the batch path ships to the fleet
+            self.assertIn("\n".join(pexlib.dut_body(block)), (self.COMMITTED / "v3.30" / "netlist.cir").read_text())
+
+    def test_measure_local_timeout_is_an_error_not_a_partial_doc(self):
+        """A harness timeout raises (exit 1 through `__main__`) instead of
+        coming back as rc -1, which would print an all-`error` document and
+        exit 0 -- the raw `subprocess.run(timeout=...)` raised too."""
+        import measure_command
+        import post_layout_common as plc
+
+        cr = plc.sim_common.load_corner_run()
+        exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, pdk = self._fake_pdk(tmp_path)
+            with mock.patch.object(plc.sim_common, "run_ngspice", return_value=("", -1, True)):
+                with self.assertRaisesRegex(pexlib.PexNativeError, "timed out"):
+                    measure_command.measure_local(exp, extracted(), ("tt", 3.3), pdk, tmp_path / "probe")
 
 
 FIXTURE = """X$1 VB__t0 n1__t0 VSS__t1 res_high_po r=50 L=5U W=1U

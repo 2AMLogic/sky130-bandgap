@@ -31,8 +31,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
 import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
+import layout_common  # noqa: E402  -- issue #781: r2_leg_length() and its constants
 import met1_bus  # noqa: E402
 import bus_routing  # noqa: E402
+import routed_record  # noqa: E402  -- issue #781: trim_tap_ladder()
 
 
 class TestR2LegLength(unittest.TestCase):
@@ -42,13 +44,13 @@ class TestR2LegLength(unittest.TestCase):
     RES_TRIM_LENGTH_NOTE."""
 
     def test_reports_the_schematic_value_from_core_params(self) -> None:
-        report = gen_bandgap_routed.r2_leg_length()
+        report = layout_common.r2_leg_length()
         self.assertEqual(report["spec_um"], 255.0)  # r_lseg=5 * n_r2=51
 
     def test_drawn_length_counts_the_trim_ladder_because_it_is_in_series(
         self,
     ) -> None:
-        report = gen_bandgap_routed.r2_leg_length()
+        report = layout_common.r2_leg_length()
         self.assertEqual(
             report["drawn_um"], report["coarse_um"] + report["trim_um"]
         )
@@ -60,7 +62,7 @@ class TestR2LegLength(unittest.TestCase):
         now decomposed rather than extended, so code 0 is exactly the
         schematic's own length and this test catches any silent return of
         either the sign or the magnitude."""
-        report = gen_bandgap_routed.r2_leg_length()
+        report = layout_common.r2_leg_length()
         self.assertTrue(report["matches"])
         self.assertEqual(report["delta_um"], 0.0)
         self.assertEqual(report["effective_trim_code"], 0)
@@ -74,12 +76,12 @@ class TestR2LegLength(unittest.TestCase):
         itself issue #108's resize of issue #91's decomposition), which is
         what rules out e.g. 50 coarse + 10 fine (also totals 255 um but only
         reaches code -10 at the halved fine-unit length)."""
-        report = gen_bandgap_routed.r2_leg_length()
+        report = layout_common.r2_leg_length()
         self.assertEqual(report["coarse_um"], 245.0)
         self.assertEqual(report["trim_um"], 10.0)
         self.assertGreaterEqual(
-            gen_bandgap_routed.N_R2_TRIM_UNITS,
-            gen_bandgap_routed.N_R2_TRIM_CODES,
+            layout_common.N_R2_TRIM_UNITS,
+            layout_common.N_R2_TRIM_CODES,
             "the fine ladder cannot express DR-002's full downward range",
         )
 
@@ -88,16 +90,16 @@ class TestR2LegLength(unittest.TestCase):
         `BLOCKS` draws those same constants (two legs of each)."""
         params = {b["id"]: b["params"] for b in gen_bandgap_routed.BLOCKS}
         self.assertEqual(
-            params["res_r2"]["num"], 2 * gen_bandgap_routed.N_R2_COARSE
+            params["res_r2"]["num"], 2 * layout_common.N_R2_COARSE
         )
         self.assertEqual(
-            params["res_trim"]["num"], 2 * gen_bandgap_routed.N_R2_TRIM_UNITS
+            params["res_trim"]["num"], 2 * layout_common.N_R2_TRIM_UNITS
         )
         self.assertEqual(
-            params["res_r2"]["length_um"], gen_bandgap_routed.R_LSEG_UM
+            params["res_r2"]["length_um"], layout_common.R_LSEG_UM
         )
         self.assertEqual(
-            params["res_trim"]["length_um"], gen_bandgap_routed.R_LSEG_TRIM_UM
+            params["res_trim"]["length_um"], layout_common.R_LSEG_TRIM_UM
         )
 
 
@@ -116,7 +118,7 @@ class TestTrimTapLadder(unittest.TestCase):
     #: reports for `2 * N_R2_TRIM_UNITS` interdigitated fine units.
     def _reports(self, num: int | None = None) -> dict[str, dict[str, object]]:
         if num is None:
-            num = 2 * gen_bandgap_routed.N_R2_TRIM_UNITS
+            num = 2 * layout_common.N_R2_TRIM_UNITS
         return {
             "res_trim": {
                 "ports": [
@@ -128,11 +130,11 @@ class TestTrimTapLadder(unittest.TestCase):
         }
 
     def test_code_0_yields_the_schematic_leg_length(self) -> None:
-        rows = gen_bandgap_routed.trim_tap_ladder(self._reports())
+        rows = routed_record.trim_tap_ladder(self._reports())
         code0 = [row for row in rows if row["code"] == 0]
         self.assertEqual(len(code0), 1)
         self.assertEqual(
-            code0[0]["leg_um"], gen_bandgap_routed.r2_leg_length()["spec_um"]
+            code0[0]["leg_um"], layout_common.r2_leg_length()["spec_um"]
         )
 
     def test_every_certified_code_subtracts_exactly_r_lseg_trim_um(
@@ -143,12 +145,12 @@ class TestTrimTapLadder(unittest.TestCase):
         (spec_um is 250 since issue #108's resize; R_LSEG_TRIM_UM is 0.5
         since issue #112's propagation of DR-002's revision -- was 1.0 um
         per code before, 270 um spec before #108)."""
-        rows = {row["code"]: row for row in gen_bandgap_routed.trim_tap_ladder(
+        rows = {row["code"]: row for row in routed_record.trim_tap_ladder(
             self._reports()
         )}
-        spec_um = gen_bandgap_routed.r2_leg_length()["spec_um"]
-        step_um = gen_bandgap_routed.R_LSEG_TRIM_UM
-        for k in range(gen_bandgap_routed.N_R2_TRIM_CODES + 1):
+        spec_um = layout_common.r2_leg_length()["spec_um"]
+        step_um = layout_common.R_LSEG_TRIM_UM
+        for k in range(layout_common.N_R2_TRIM_CODES + 1):
             with self.subTest(code=-k):
                 self.assertEqual(rows[-k]["leg_um"], spec_um - k * step_um)
                 self.assertTrue(rows[-k]["certified"])
@@ -156,8 +158,8 @@ class TestTrimTapLadder(unittest.TestCase):
     def test_no_tap_is_longer_than_the_specified_leg(self) -> None:
         """The whole defect, as one assertion: a positive code (a leg longer
         than the schematic's) must not be expressible by any drawn tap."""
-        spec_um = gen_bandgap_routed.r2_leg_length()["spec_um"]
-        for row in gen_bandgap_routed.trim_tap_ladder(self._reports()):
+        spec_um = layout_common.r2_leg_length()["spec_um"]
+        for row in routed_record.trim_tap_ladder(self._reports()):
             with self.subTest(code=row["code"]):
                 self.assertLessEqual(row["leg_um"], spec_um)
                 self.assertLessEqual(row["code"], 0)
@@ -169,19 +171,19 @@ class TestTrimTapLadder(unittest.TestCase):
         metal-option ladder's taps always do), so they are reported --
         explicitly marked out of certified range, not silently offered as
         valid codes."""
-        rows = gen_bandgap_routed.trim_tap_ladder(self._reports())
+        rows = routed_record.trim_tap_ladder(self._reports())
         uncertified = [row["code"] for row in rows if not row["certified"]]
         self.assertEqual(uncertified, [-17, -18, -19, -20])
         self.assertEqual(
             min(row["code"] for row in rows),
-            -gen_bandgap_routed.N_R2_TRIM_UNITS,
+            -layout_common.N_R2_TRIM_UNITS,
         )
 
     def test_the_two_legs_interdigitate_by_segment_parity(self) -> None:
         """Leg A owns even segment indices, leg B odd -- the arrangement
         `bus_res_series` chains and matching-plan Section 3 asks for. A tap
         that named the wrong parity would address the other leg."""
-        for row in gen_bandgap_routed.trim_tap_ladder(self._reports()):
+        for row in routed_record.trim_tap_ladder(self._reports()):
             with self.subTest(code=row["code"]):
                 for leg, name in ((0, "A"), (1, "B")):
                     port = row["ports"][name]
@@ -193,7 +195,7 @@ class TestTrimTapLadder(unittest.TestCase):
         constant change that the generator did not follow raises here rather
         than silently naming a tap that is not drawn."""
         with self.assertRaises(KeyError):
-            gen_bandgap_routed.trim_tap_ladder(self._reports(num=4))
+            routed_record.trim_tap_ladder(self._reports(num=4))
 
     def test_the_wired_low_end_of_each_leg_is_the_code_0_tap(self) -> None:
         """INTER_BLOCK_MET1 joins `VA`/`VB` to a specific `res_trim` port.
@@ -222,7 +224,7 @@ class TestTrimTapLadder(unittest.TestCase):
             for spec in bus_routing.INTER_BLOCK_MET1
             if spec["net"] in ("TRIM_A", "TRIM_B")
         }
-        coarse = 2 * gen_bandgap_routed.N_R2_COARSE
+        coarse = 2 * layout_common.N_R2_COARSE
         self.assertEqual(trims["TRIM_A"]["res_r2"], f"R{coarse - 2}_B")
         self.assertEqual(trims["TRIM_A"]["res_trim"], "R0_A")
         self.assertEqual(trims["TRIM_B"]["res_r2"], f"R{coarse - 1}_B")
@@ -233,7 +235,7 @@ class TestTrimTapLadder(unittest.TestCase):
             bus_routing.trim_tap_port(0, 1)
         with self.assertRaises(ValueError):
             bus_routing.trim_tap_port(
-                0, -(gen_bandgap_routed.N_R2_TRIM_UNITS + 1)
+                0, -(layout_common.N_R2_TRIM_UNITS + 1)
             )
 
 

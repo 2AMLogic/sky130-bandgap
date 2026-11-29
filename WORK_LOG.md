@@ -9,6 +9,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-11-28
 
+- **PR #721**: refactor(sim): share the matrix batch dry-run, executor and -j flag
+- **PR #719**: fix: derive psrr-injector-candidates Claim bullet from the shown variants' edits
+- **PR #712**: fix: derive psrr-injector-candidates record prose from the variants run
+- **PR #704**: fix: remove the NG-only claim from the PSRR report caption
+- **Issue #720** (closed): Deduplicate batch dry-run, execute_matrix, and --jobs between corner-run.py and post_layout_common.py
+- **Issue #711** (closed): psrr-injector-candidates Claim bullet says "adds devices" and "NON-RESIZE" for any variant set
+- **Issue #709** (closed): Remove frozen four-variant and unconditional-collapse prose from psrr-injector-candidates
+- **Issue #702** (closed): Remove the incorrect NG-only claim from PSRR attribution reports
 - **Issue #713** (closed): emit_klt_yield.py: a bare re-run silently clobbers a committed klt yield envelope
 - **PR #714**: fix(sim): refuse a bare emit_klt_yield re-run on an existing envelope
 
