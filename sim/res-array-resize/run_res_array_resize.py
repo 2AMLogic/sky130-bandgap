@@ -86,24 +86,26 @@ REPO_ROOT = SIM_DIR.parent
 BUILD_DIR = SIM_DIR / "build" / "res-array-resize"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from res_array_common import (  # noqa: E402
+    build_deck,
+    r1_segments_um,
+    r2_segments_um,
+    substitute_arrays,
+)
 from sim_common import (  # noqa: E402
     add_common_args,
-    build_deck,
     check_pdk_and_ngspice,
     load_base_body,
     load_corner_run,
     new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
-    r1_segments_um,
-    r2_segments_um,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
     run_cli,
     run_ngspice,
     publish_run_evidence,
     setup_record_paths,
-    substitute_arrays,
     write_log,
     write_record,
 )
@@ -131,9 +133,8 @@ TITLE = (
 # layout/bin/gen_bandgap_routed.py (N_R1 / R_LSEG_UM) and
 # design/bandgap_core.sch's CORE_PARAMS. The fine-ladder constants
 # (R_LSEG_TRIM_UM / N_R2_FINE_UNITS, and the COARSE_R2_OFFSET derived from
-# them) now live as sim_common.r2_segments_um()'s defaults (issue #198).
+# them) now live as res_array_common.r2_segments_um()'s defaults (issue #198).
 # --------------------------------------------------------------------------
-R_W_UM = 1.0
 R_LSEG_UM = 5.0
 
 # --------------------------------------------------------------------------
@@ -174,8 +175,9 @@ VREF_SANITY_V = (1.10, 1.30)  # regulation-loss guard (a collapse jumps VOUT to 
 # --------------------------------------------------------------------------
 # chained-array geometry
 #
-# r2_segments_um()/TARGET_LINES/substitute_arrays() moved to sim_common.py
-# (issue #198) -- byte-for-byte identical (module constants aside) to
+# r2_segments_um()/TARGET_LINES/substitute_arrays() moved to
+# sim/bin/res_array_common.py (issue #788; previously sim_common.py since
+# issue #198) -- byte-for-byte identical (module constants aside) to
 # sim/trim-lsb-chained/run_trim_lsb_chained.py's own copies, which #143 left
 # behind when it consolidated the rest of this array-substitution machinery.
 # --------------------------------------------------------------------------

@@ -20,6 +20,10 @@ module: #153, #154, #160, #162, #163):
     git_repo_state() returns the (sha, branch, dirty) tuple used to stamp
                      record.md provenance (issue #263, deduped out of
                      `render-record.py` and `routed_record.py`)
+    r2_leg_length()  drawn vs. specified length of one R2 divider leg (issue
+                     #91; moved here from `gen_bandgap_routed.py` by issue
+                     #781 together with the sizing constants it reads, so
+                     `BLOCKS` and `routed_record.py` state them once)
     klt_requirements_pin(repo_root)
                      returns the `klayout-tools` requirement line of
                      `layout/requirements.txt` in either form the pin has
@@ -155,7 +159,9 @@ def require_file(path: Path, what: str, *, prog: str) -> Path:
 # Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py and
 # routed_record.py (issue #384). They live here so the three modules form an
 # acyclic import graph: each imports from this one, never from each other
-# in a loop.
+# in a loop -- layout_common <- bus_routing <- routed_record <-
+# gen_bandgap_routed, strictly layered since issue #781 removed the last
+# back-edge (layout/tests/test_import_graph.py keeps it so).
 # ---------------------------------------------------------------------------
 MET1_BUS_NOTE = (
     "Every intra-block bus and every inter-block net in this cell is drawn "
@@ -229,6 +235,97 @@ N_R1 = 7
 #: length and DR-002's certified 0..-16 downward range is still reachable.
 N_R2_COARSE = 49
 N_R2_TRIM_UNITS = 20
+
+# The unit lengths behind those two counts, the schematic-side constants the
+# R2 leg-length check compares them with, and the error amp's MCC finger
+# count -- all transcribed from design/bandgap_core.sch's and
+# design/error_amp.sch's own parameter blocks. Moved here from
+# gen_bandgap_routed.py by issue #781 for the same reason as
+# N_R1/N_R2_COARSE/N_R2_TRIM_UNITS above: `BLOCKS` (there) draws them and
+# routed_record.py states them, so neither module may import the other.
+R_LSEG_UM = 5.0
+#: Fine trim-unit body length (um), design/bandgap_core.sch's
+#: `r_lseg_trim=0.5` (halved 1 -> 0.5 by issue #106/PR #111 to restore
+#: DR-002's chained-topology LSB comfort bound; see
+#: layout/generator-notes.md#res-trim-lsb-note).
+R_LSEG_TRIM_UM = 0.5
+#: DR-002's **certified** downward code range (0..-16, per leg). The drawn
+#: ladder can express 0..-20 -- codes -17..-20 are drawn metal but outside
+#: the range spec/decision-records/DR-002-trim-network-scoping.md certifies,
+#: and :func:`trim_tap_ladder` (routed_record.py) marks them as such rather
+#: than offering them as valid.
+N_R2_TRIM_CODES = 16
+#: The specified side of the same comparison, transcribed verbatim from
+#: design/bandgap_core.sch's CORE_PARAMS so :func:`r2_leg_length` can state
+#: both sides from one place. Deliberately kept as its own constants rather
+#: than folded into the drawn ones above: the whole point of the check is
+#: that the drawn decomposition and the specified length are independent
+#: statements that must agree.
+SCH_R_LSEG_UM = 5.0  # .param r_lseg=5
+#: 54 -> 50 by issue #99/PR #105 (DR-003's closure); 50 -> 51 by issue #178
+#: (chained-array model + DR-005 re-centring); see
+#: layout/generator-notes.md#res-resize-note and RES_HEAD_SIZING_NOTE
+#: (routed_record.py).
+SCH_N_R2 = 51  # .param n_r2=51
+#: 1 -> 0.5 by issue #106/PR #111 (DR-002's chained-LSB revision); see
+#: layout/generator-notes.md#res-trim-lsb-note.
+SCH_R_LSEG_TRIM_UM = 0.5  # .param r_lseg_trim=0.5
+SCH_N_R2_TRIM = 0  # .param n_r2_trim=0 (DR-002's untrimmed code)
+#: The per-leg length design/bandgap_core.sch specifies, in um (250.0 since
+#: the issue #99/#108 resize -- unchanged by issue #112's r_lseg_trim
+#: halving, since SCH_N_R2_TRIM=0 makes the trim term a no-op here; was
+#: 270.0 before #99/#108).
+R2_LEG_SPEC_UM = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
+#: MCC, the error amp's Miller compensation cap (design/error_amp.sch,
+#: `.param amp_m_cc=16`) -- a `pfet_g5v0d10v5` wired D=S=B=VDD, G=GDRV, so it
+#: sits in inversion and behaves as a ~21 pF MOS capacitor at every PVT
+#: corner (design/error_amp.sch's own MCC comment block). See
+#: layout/generator-notes.md#mcc-mim-infeasible-note for why this is drawn
+#: as the MOS cap the schematic states rather than a `cap_mim` overlay. The
+#: `amp_cc` BLOCKS entry (gen_bandgap_routed.py) draws it and the record's
+#: terminal-census line (routed_record.py) counts it, hence here (issue #781).
+AMP_M_CC = 16
+
+
+def r2_leg_length() -> dict[str, Any]:
+    """Drawn vs. specified length of one R2 divider leg, in um.
+
+    `klt lvs` can only report a resistor's *value*, and only once the two
+    sides pair at all -- which took until issue #62's eighteenth increment
+    (INTERNAL_NODE_LABEL_NOTE). This states the same fact in the units the
+    schematic actually specifies, unconditionally and from the flow's own
+    constants, so it appears in every record whether or not the comparer
+    reaches these devices: a future regression in either constant shows up
+    here immediately instead of hiding behind an unpaired device.
+
+    `drawn_um` is what the layout puts in series between `VOUT` and `VA`
+    (resp. `VB`) **at DR-002 code 0**: the `res_r2` coarse leg plus the whole
+    `res_trim` fine leg, because code 0 is the tap at the far end of the fine
+    chain (see INTER_BLOCK_MET1's `TRIM_A`/`VA` entries and
+    :func:`trim_tap_port`). `spec_um` is design/bandgap_core.sch's own
+    `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim` at that same code.
+
+    The two sides are independent statements -- the drawn constants describe
+    a coarse/fine decomposition, the specified one a single length -- so
+    `matches` is a real comparison, not a tautology: any change to the fold,
+    the unit length or either count moves `drawn_um` alone.
+    """
+    coarse_um = R_LSEG_UM * N_R2_COARSE
+    trim_um = R_LSEG_TRIM_UM * N_R2_TRIM_UNITS
+    drawn_um = coarse_um + trim_um
+    spec_um = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
+    delta_um = drawn_um - spec_um
+    return {
+        "coarse_um": coarse_um,
+        "trim_um": trim_um,
+        "drawn_um": drawn_um,
+        "spec_um": spec_um,
+        "delta_um": delta_um,
+        # The trim code the drawn metal option actually selects, in DR-002's
+        # own units. Positive is the direction DR-002 rejects outright.
+        "effective_trim_code": round(delta_um / SCH_R_LSEG_TRIM_UM),
+        "matches": abs(delta_um) < 1e-9,
+    }
 
 
 #: The bar criterion 1 is measured against: every node of

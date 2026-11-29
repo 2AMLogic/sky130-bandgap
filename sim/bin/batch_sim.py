@@ -853,7 +853,7 @@ def _unique(values) -> list:
 # `build_mc_group()`'s counterpart on the way back: both MC benches
 # (`sim/error-amp-offset-mc`, `sim/monte-carlo-untrimmed`) turn one klt report
 # per point into the same `list[{vector: value}]` their local `.control` loops
-# produce via `sim_common.parse_samples()`. They live here, not in either
+# produce via `mc_common.parse_samples()`. They live here, not in either
 # runner, so a defect in how a klt Monte Carlo report is read shows up in one
 # place for both benches (issue #514).
 
@@ -862,7 +862,7 @@ def samples_from_report(
     report: dict, request: dict, vectors: tuple[str, ...] | list[str]
 ) -> tuple[list[dict[str, float]], int]:
     """One group's klt report -> `(parsed samples, dropped)`: the same
-    `list[{vector: value}]` `sim_common.parse_samples()` returns from a local
+    `list[{vector: value}]` `mc_common.parse_samples()` returns from a local
     log, restricted to `vectors`.
 
     klt reports each Monte Carlo draw as one `corners[]` entry carrying
