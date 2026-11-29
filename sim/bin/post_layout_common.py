@@ -158,6 +158,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 from content_hash import sha256_file  # noqa: E402
+from mos_flavour import check_mos_flavour, raw_mos_card_counts  # noqa: E402
 
 import batch_sim
 import sim_common
@@ -851,42 +852,17 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
 # the thick-oxide wrappers, BEFORE any local translation runs
 # --------------------------------------------------------------------------
 
-#: The wrapper cards a PDK-bound `klt extract --pdk sky130A` must emit for
-#: every MOS finger once the geometry is thick-oxide, by polarity -- the
-#: same mapping `layout/bin/gen_bandgap_routed.py`'s flavour gate (issue
-#: #620) scores the layout flow's own raw extraction against.
-_HVI_MOS_WRAPPER_MODELS = {
-    "nfet": "sky130_fd_pr__nfet_g5v0d10v5",
-    "pfet": "sky130_fd_pr__pfet_g5v0d10v5",
-}
-
-#: 0-based token index of a bound subckt-wrapper card's model name
-#: (`X<name> d g s b <model> ...`) -- the same field
-#: `layout/bin/gen_bandgap_routed.py`'s `X_CARD_MODEL_FIELD` reads.
-_X_CARD_MODEL_FIELD = 5
-
 
 def bound_mos_wrapper_census(netlist_text: str) -> dict[str, int]:
     """Count subckt-wrapper `X` cards per `sky130_fd_pr__*fet*` model name.
 
-    The same census `layout/bin/gen_bandgap_routed.py`'s
-    `raw_mos_card_counts()` performs on the layout flow's raw PDK-bound
-    extraction, applied here to the parasitics snapshot the benches
-    simulate: resistors (`res_high_po`) and PNPs never contain `fet`, so
-    the count is a MOS-only census by construction.
+    The layout gate's own census (issue #620), shared through
+    `scripts/ci/mos_flavour.py` (issue #727) so the two gates can never
+    parse a card differently, applied to the parasitics snapshot the
+    benches simulate: resistors (`res_high_po`) and PNPs never contain
+    `fet`, so the count is a MOS-only census by construction.
     """
-    counts: dict[str, int] = {}
-    for line in netlist_text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped[0] not in "Xx":
-            continue  # '+' continuation lines never carry another card
-        tokens = stripped.split()
-        if len(tokens) <= _X_CARD_MODEL_FIELD:
-            continue
-        model = tokens[_X_CARD_MODEL_FIELD]
-        if "sky130_fd_pr__" in model and "fet" in model:
-            counts[model] = counts.get(model, 0) + 1
-    return counts
+    return raw_mos_card_counts(netlist_text)
 
 
 def check_parasitics_mos_flavour(
@@ -906,33 +882,18 @@ def check_parasitics_mos_flavour(
     comparison) even when the total MOS count still agrees, and adds one
     unexpected model to the census. A simulation-only model substitution
     cannot establish the oxide flavour -- the extraction must.
+
+    The scoring is the layout gate's own `check_mos_flavour`
+    (`scripts/ci/mos_flavour.py`, issue #727); this wrapper adds the
+    record-scoped `PostLayoutError` an unclean verdict raises.
     """
-    census = bound_mos_wrapper_census(pex_text)
-    observed = {
-        polarity: census.get(model, 0)
-        for polarity, model in _HVI_MOS_WRAPPER_MODELS.items()
-    }
-    unexpected = {
-        model: n
-        for model, n in sorted(census.items())
-        if model not in _HVI_MOS_WRAPPER_MODELS.values()
-    }
-    mismatches = {
-        polarity: {"expected": expected[polarity], "observed": observed[polarity]}
-        for polarity in _HVI_MOS_WRAPPER_MODELS
-        if observed[polarity] != expected[polarity]
-    }
-    result = {
-        "clean": not mismatches and not unexpected,
-        "expected": dict(expected),
-        "observed": observed,
-        "unexpected_mos_models": unexpected,
-        "mismatches": mismatches,
-    }
+    result = check_mos_flavour(pex_text, expected)
     if not result["clean"]:
-        detail = f"expected {expected}, observed {observed}"
-        if unexpected:
-            detail += f", unexpected wrapper models {unexpected}"
+        detail = f"expected {expected}, observed {result['observed']}"
+        if result["unexpected_mos_models"]:
+            detail += (
+                f", unexpected wrapper models {result['unexpected_mos_models']}"
+            )
         raise PostLayoutError(
             f"layout record {record_id}: the PDK-bound parasitics snapshot's MOS "
             f"wrapper binding does not agree with the record's geometry-derived "

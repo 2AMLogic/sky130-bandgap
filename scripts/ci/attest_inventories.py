@@ -184,8 +184,15 @@ def testbench_dirs() -> tuple[list[dict], list[str]]:
     return rows, record_only
 
 
+# Helpers outside sim/bin that sim/bin modules import: the post-layout harness
+# census and scorer live in scripts/ci/mos_flavour.py, so editing which
+# extracted devices pass must move the item-9 hash like editing the harness.
+HARNESS_SHARED_HELPERS = ("scripts/ci/mos_flavour.py",)
+
+
 def harness_roles() -> list[tuple[str, str]]:
-    """The shared harness: the PDK pin, the ngspice config, every sim/bin/*.py.
+    """The shared harness: the PDK pin, the ngspice config, every sim/bin/*.py and the
+    HARNESS_SHARED_HELPERS they import from outside sim/bin.
 
     The module list is derived from the tree -- git-tracked files only, so
     local scratch under sim/bin/ cannot move the inventory -- rather than
@@ -197,6 +204,7 @@ def harness_roles() -> list[tuple[str, str]]:
     """
     git_files = tracked_under("sim/bin")
     roles = [("sim/pdk.json", "pdk-pin"), ("sim/spiceinit", "harness")]
+    roles += [(path, "harness") for path in HARNESS_SHARED_HELPERS]
     for path in sorted((REPO_ROOT / "sim" / "bin").glob("*.py")):
         if not path.is_file() or (git_files is not None and path not in git_files):
             continue
