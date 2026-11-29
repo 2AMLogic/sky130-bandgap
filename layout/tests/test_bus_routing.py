@@ -1267,8 +1267,8 @@ class TestCombLanePitch(unittest.TestCase):
     def _draw(self, w_um: float, groups: list[dict[str, object]]):
         bus = met1_bus.Met1Bus()
         halves = {
-            "drain_suffix": "_D", "drain_facing": 0,
-            "source_suffix": "_S", "source_facing": 180,
+            "drain_suffix": "_D",
+            "source_suffix": "_S",
             "devices": {"MPC1": "M1", "MPC2": "M2"},
         }
         saved = bus_routing.MOS_HALVES.get("_probe")
