@@ -853,11 +853,6 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
 # the thick-oxide wrappers, BEFORE any local translation runs
 # --------------------------------------------------------------------------
 
-# --------------------------------------------------------------------------
-# MOS flavour gate (issue #621): the PDK-bound extraction itself must bind
-# the thick-oxide wrappers, BEFORE any local translation runs
-# --------------------------------------------------------------------------
-
 
 def bound_mos_wrapper_census(netlist_text: str) -> dict[str, int]:
     """Count subckt-wrapper `X` cards per `sky130_fd_pr__*fet*` model name.
