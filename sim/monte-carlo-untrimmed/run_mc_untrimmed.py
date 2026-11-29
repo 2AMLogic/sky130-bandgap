@@ -41,7 +41,6 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,6 +64,7 @@ from sim_common import (  # noqa: E402
     mc_control_block,
     mean,
     mv,
+    new_record_id,
     pdk_record_fields,
     render_mc_controls,
     render_pdk_tools_repo_state,
@@ -1138,9 +1138,7 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch, require_ngspice=not batch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id

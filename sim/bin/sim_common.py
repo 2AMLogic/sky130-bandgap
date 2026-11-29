@@ -517,6 +517,35 @@ def pdk_record_fields_compact(pdk) -> dict:
     }
 
 
+def new_record_id() -> tuple[str, dict, datetime]:
+    """`(record_id, git_info, now)` -- the `<date>-<time>-<sha>` id every
+    record-producing runner stamps a record with, and the git state and
+    timestamp that id is derived from (both land in the record itself)
+    (issue #752).
+
+    One definition for the nine callers that minted this id: the two
+    psrr-injector benches (where it was defined, in `injector_common`, until
+    #752 -- that module re-exports it), `tc-curvature-candidates` (which
+    appends its own `<variant>-<bench>` suffix to the stamp), and the Monte
+    Carlo, mismatch, resistor-array and trim runners plus
+    `post_layout_common`, each of which hand-rolled the same three lines.
+    `corner-run.py` run as a script keeps its own local copy: its
+    `__main__` owns a separate harness module and exception class (see
+    `load_corner_run()`).
+
+    The id is `now` formatted `%Y%m%d-%H%M%S`, a hyphen, `git_info['sha']`:
+    one `datetime.now(timezone.utc)` reading and one `git_state()` reading,
+    taken here at call time from the shared `corner_run` module -- the
+    object a caller's `mock.patch.object(cr, "git_state", ...)` patches --
+    so the `git_info` and `now` returned alongside the id are exactly what
+    the id was built from. `git_info` is passed through unfiltered; clean or
+    dirty, it is what the record's `git` block carries.
+    """
+    git_info = load_corner_run().git_state()
+    now = datetime.now(timezone.utc)
+    return f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}", git_info, now
+
+
 def setup_record_paths(
     here: Path, record_id: str, *, with_snapshot: bool = True
 ) -> tuple[Path, Path | None, Path, Path, Path, Path | None]:
