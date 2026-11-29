@@ -57,13 +57,25 @@ NOTICE_TAIL = (
     "`sim/README.md`)."
 )
 
-#: The three writers whose committed records close with `--` where the
-#: canonical sentence has an em dash.
-LEGACY_DOUBLE_DASH = {
-    "sim/psrr-injector-candidates/run_psrr_injector_candidates.py",
-    "sim/monte-carlo-untrimmed/qualify_dr005.py",
-    "sim/trim-lsb-chained/run_trim_lsb_chained.py --qualify-dr005",
+#: The four committed records (relative to `sim/`) that close with `--` where
+#: the canonical sentence has an em dash.  Keyed to the records, not the
+#: writers: every record minted after this change, from any writer, must carry
+#: the canonical footer.
+LEGACY_DOUBLE_DASH_RECORDS = {
+    "monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.md",
+    "psrr-injector-candidates/records/20261002-200944-fe334b1.md",
+    "psrr-injector-candidates/records/20261113-052755-9402fb82.md",
+    "trim-lsb-chained/records/20261008-163545-ffa415c-dr005-qualification.md",
 }
+
+
+def expected_footer(record_rel: str, runner: str) -> str:
+    """The footer a committed record must carry: canonical unless grandfathered."""
+    notice = sim_common.append_only_notice(runner)
+    if record_rel in LEGACY_DOUBLE_DASH_RECORDS:
+        return notice.replace("file — a", "file -- a")
+    return notice
+
 
 #: One committed record per writer that renders from its record JSON alone:
 #: (slug, script, render entry point, record stem).
@@ -149,21 +161,29 @@ class CommittedEvidenceTests(unittest.TestCase):
             lines = notice_lines(md.read_text())
             if not lines:
                 continue  # e.g. a `-klt-yield` record minted by another harness
-            with self.subTest(record=str(md.relative_to(SIM_DIR))):
+            rel = md.relative_to(SIM_DIR).as_posix()
+            with self.subTest(record=rel):
                 self.assertEqual(len(lines), 1)
                 path = runner_path_of(lines[0])
-                notice = sim_common.append_only_notice(path)
-                if path in LEGACY_DOUBLE_DASH:
-                    legacy_seen.add(path)
-                    self.assertEqual(lines[0], notice.replace("file — a", "file -- a"))
-                else:
-                    self.assertEqual(lines[0], notice)
+                if rel in LEGACY_DOUBLE_DASH_RECORDS:
+                    legacy_seen.add(rel)
+                self.assertEqual(lines[0], expected_footer(rel, path))
                 self.assertEqual(
                     lines[0], [ln for ln in md.read_text().splitlines() if ln.strip()][-1]
                 )
             seen += 1
         self.assertGreaterEqual(seen, 150)
-        self.assertEqual(legacy_seen, LEGACY_DOUBLE_DASH)
+        self.assertEqual(legacy_seen, LEGACY_DOUBLE_DASH_RECORDS)
+
+    def test_new_record_from_a_legacy_writer_needs_the_canonical_footer(self) -> None:
+        # Both generations coexist: a record minted later by a writer that has
+        # grandfathered records is held to the em-dash sentence.
+        runner = "sim/monte-carlo-untrimmed/qualify_dr005.py"
+        old = "monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.md"
+        new = "monte-carlo-untrimmed/records/29990101-000000-new-dr005-qualification.md"
+        self.assertIn("file -- a", expected_footer(old, runner))
+        self.assertEqual(expected_footer(new, runner), sim_common.append_only_notice(runner))
+        self.assertIn("file — a", expected_footer(new, runner))
 
 
 class WriterDelegationTests(unittest.TestCase):
