@@ -38,7 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -746,6 +746,64 @@ def publish_run_evidence(corners_dir: Path) -> Path | None:
         return publish_corner_evidence(corners_dir)
     except EvidenceStoreError as err:
         raise _cr().HarnessError(str(err)) from err
+
+
+def write_record(
+    record_paths: tuple[Path, Path | None, Path, Path, Path, Path | None],
+    record: dict,
+    md_text: str,
+    *,
+    overall: bool,
+    publish: Callable[[Path], Path | None],
+    sort_keys: bool = True,
+    default=None,
+    print_logs: bool = True,
+) -> int:
+    """The publish-before-write record tail the five bespoke `main()`s
+    hand-rolled identically until #754 (`run_pnp_mismatch.py`,
+    `run_res_array_head_resistance.py`, `run_res_array_resize.py`,
+    `run_trim_lsb_chained.py`, `run_trim_sweep.py`): publish the run's raw
+    evidence, then write the append-only `record.json`/`record.md` pair,
+    print the closing summary and return the exit code, `0 if overall else 2`.
+
+    `record_paths` is the tuple `setup_record_paths()` returns, taken as
+    is so no runner keeps a second copy of the path layout; only
+    `records_dir`, `corners_dir`, `record_md` and `record_json` are used.
+
+    `publish` is the caller's own `publish_run_evidence`, passed by name
+    (`publish=publish_run_evidence`), not this module's: the three
+    determination/narrative replay tests patch `rt.publish_run_evidence` on
+    the runner to keep the real artifact store out of a replay, and that seam
+    has to stay where it is. It runs FIRST and exactly once, so a store
+    failure (a `HarnessError`) propagates before any directory or file is
+    created -- the invariant that was maintained by hand in five places. It
+    is required on purpose: there is no default that could silently skip it.
+
+    `md_text` is the already-rendered Markdown (each runner has its own
+    `render_record()`). Rendering is pure, so evaluating it at the call site
+    touches neither the order nor the invariant.
+
+    `sort_keys` and `default` go straight to `json.dumps`, so each caller's
+    serialized bytes stay exactly what it wrote inline:
+    `run_pnp_mismatch.py` is the one caller without `default=str`.
+    `print_logs=False` drops the `logs    :` summary line, which
+    `res-array-resize` and `trim-lsb-chained` never printed.
+
+    Summary paths are relative to `REPO_DIR`, as every runner's inline
+    `relative_to(REPO_ROOT)` was (the same path)."""
+    records_dir, _, corners_dir, record_md, record_json, _ = record_paths
+    publish(corners_dir)
+    records_dir.mkdir(parents=True, exist_ok=True)
+    record_json.write_text(json.dumps(record, indent=2, sort_keys=sort_keys, default=default) + "\n")
+    record_md.write_text(md_text)
+
+    print()
+    print(f"record  : {record_md.relative_to(REPO_DIR)}")
+    print(f"json    : {record_json.relative_to(REPO_DIR)}")
+    if print_logs:
+        print(f"logs    : {corners_dir.relative_to(REPO_DIR)}/")
+    print(f"overall : {'PASS' if overall else 'FAIL'}")
+    return 0 if overall else 2
 
 
 def run_matrix_and_write_record(
