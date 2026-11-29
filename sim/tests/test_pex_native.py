@@ -207,8 +207,8 @@ class PexNative(unittest.TestCase):
     def _run_sh_in_fixture(self, tmp_path: Path, requirements: str | None):
         """Run run.sh from `tmp_path/outside` against a stand-in checkout at
         `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
-        sim/pex-native (records/ empty), scripts/ci, design/netlist, sim/pdk.json
-        and a placeholder layout. `requirements` is the fixture's
+        sim/pex-native (records/ empty), scripts/ci, design/netlist, layout/bin,
+        sim/pdk.json and a placeholder layout. `requirements` is the fixture's
         layout/requirements.txt text, or None to leave the file absent. `uvx` is
         a stub that records each argv (NUL-separated, one file per call) under
         `tmp_path/uvx-log` and writes the `-o` netlist. Returns the completed
@@ -216,13 +216,12 @@ class PexNative(unittest.TestCase):
         repo = pexlib.REPO_ROOT
         fixture = tmp_path / "repo"
         ignore = shutil.ignore_patterns("__pycache__", "records", "tests")
-        for d in ("sim/bin", "sim/pex-native", "scripts/ci", "design/netlist"):
+        for d in ("sim/bin", "sim/pex-native", "scripts/ci", "design/netlist", "layout/bin"):
             shutil.copytree(repo / d, fixture / d, ignore=ignore)
         shutil.copy(repo / "sim" / "pdk.json", fixture / "sim" / "pdk.json")
         records = fixture / "sim" / "pex-native" / "records"
         records.mkdir()
         if requirements is not None:
-            (fixture / "layout").mkdir()
             (fixture / "layout" / "requirements.txt").write_text(requirements)
         gds = fixture / "layout" / "bandgap-core" / "reports" / "fixture-layout" / "bandgap_core_routed.gds"
         gds.parent.mkdir(parents=True)
@@ -305,6 +304,15 @@ class PexNative(unittest.TestCase):
                 self.assertEqual(calls, [], "uvx must not be invoked")
                 self.assertFalse(record.exists(), "record directory must not be created")
                 self.assertEqual(list(record.parent.iterdir()), [])
+
+    def test_run_sh_has_no_private_copy_of_the_shared_pin_reader(self):
+        """Issue #778: the pin is read by `layout_common.klt_requirements_pin()`,
+        the one reader the layout/bin harnesses share (issue #758), so a change
+        in the pin's form reaches every consumer together; run.sh must not grow
+        a regex of its own again (`re` was only ever imported here for that)."""
+        source = (PEX / "run.sh").read_text()
+        self.assertIn("layout_common.klt_requirements_pin(", source)
+        self.assertNotRegex(source, r"\bre\.\w+\(")
 
     def test_measure_command_enforces_pdk_revision_unless_overridden(self):
         """Issue #614: measure_command.py must refuse an alternate PDK_ROOT
