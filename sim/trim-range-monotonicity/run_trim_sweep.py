@@ -101,10 +101,10 @@ SCHEMATIC = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 BUILD_DIR = SIM_DIR / "build" / "trim-range-monotonicity"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from res_array_common import dc_temp_sweep_control  # noqa: E402
 from sim_common import (  # noqa: E402
     add_common_args,
     check_pdk_and_ngspice,
-    dc_temp_sweep_control,
     deck_sections,
     load_corner_run,
     new_record_id,
@@ -151,7 +151,6 @@ POSITIVE_REJECTED_FF_CODES = (1, 2, 3, 4, 5, 15)
 POSITIVE_REJECTED_FS_CODES = (15,)
 POSITIVE_SUPPLY_V = 2.97
 
-VOUT_NOMINAL_V = 1.20
 SPEC_WINDOW_HALF_V = 0.012  # +/-1% of 1.20 V
 # Loose sanity band around the nominal 1.20 V window -- wide enough to
 # contain the full negative trim range (~-27 mV) plus normal process/temp

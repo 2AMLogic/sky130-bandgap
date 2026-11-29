@@ -18,6 +18,7 @@ SIM = HERE.parent
 sys.path.insert(0, str(SIM / "bin"))
 
 import batch_sim
+import res_array_common
 import sim_common
 
 cr = sim_common.load_corner_run()
@@ -58,7 +59,7 @@ def variant_body(base, variant):
         edits = {
             Q2: [
                 Q2,
-                *sim_common.chain_lines("TC_RE", "VOUT", "TC_E", [5] * 3, "VSS"),
+                *res_array_common.chain_lines("TC_RE", "VOUT", "TC_E", [5] * 3, "VSS"),
                 f"XTC_Q VSS VA TC_E {SMALL} m=1 mult=1",
             ]
         }
