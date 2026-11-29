@@ -9,7 +9,7 @@ rules are geometric, not net-aware), and a via1 stack that misses its own
 met1 leaves the node in two floating pieces while every per-plane component
 count still reads 1. Also here: the met2 half of the shared met1/met2
 proximity index (`met2_near()`), and
-`gen_bandgap_routed.met2_drc_coverage_note()`, which keeps the flow's record
+`routed_record.met2_drc_coverage_note()`, which keeps the flow's record
 claiming only what `klt drc` actually covers instead of a fixed
 increment-era fact.
 
@@ -33,9 +33,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
-import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import met1_bus  # noqa: E402
 import bus_routing  # noqa: E402
+import routed_record  # noqa: E402  -- issue #781: the coverage note lives here
 
 from test_bus_routing import wall_bus, zero_detour  # noqa: E402  -- shared router fixtures
 
@@ -92,7 +92,7 @@ class TestMet2ProximityIndex(unittest.TestCase):
 
 
 class TestMet2DrcCoverageNote(unittest.TestCase):
-    """`gen_bandgap_routed.met2_drc_coverage_note()` -- record.md's prose on
+    """`routed_record.met2_drc_coverage_note()` -- record.md's prose on
     whether `klt drc` itself checked the escape plane, issue #62's
     twenty-sixth increment.
 
@@ -113,14 +113,14 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
     """
 
     def test_both_escape_layers_unchecked_reports_the_gap(self) -> None:
-        note = gen_bandgap_routed.met2_drc_coverage_note(["68/44", "69/20"])
+        note = routed_record.met2_drc_coverage_note(["68/44", "69/20"])
         self.assertIn("does not fully check", note)
         self.assertIn("68/44, 69/20", note)
 
     def test_one_escape_layer_unchecked_is_still_reported_as_a_gap(self) -> None:
         """Partial coverage (e.g. a `klt` regression that drops just the via
         rule) must not read as fully clean."""
-        note = gen_bandgap_routed.met2_drc_coverage_note(["68/44"])
+        note = routed_record.met2_drc_coverage_note(["68/44"])
         self.assertIn("does not fully check", note)
         self.assertIn("**68/44**", note)
         self.assertNotIn("69/20**", note)
@@ -131,7 +131,7 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
         them -- without the removed "cannot check `m2.6`" claim -- and must
         still name `layout/bin/met2_drc.py`'s independent cross-check and
         orphan-via coverage."""
-        note = gen_bandgap_routed.met2_drc_coverage_note(
+        note = routed_record.met2_drc_coverage_note(
             ["64/20", "65/44", "66/13", "68/5", "82/44", "83/20", "86/20", "94/20"]
         )
         self.assertIn("now checks", note)
@@ -142,7 +142,7 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
         self.assertNotIn("left it out", note)
 
     def test_empty_unchecked_list_still_names_the_cross_check(self) -> None:
-        note = gen_bandgap_routed.met2_drc_coverage_note([])
+        note = routed_record.met2_drc_coverage_note([])
         self.assertIn("now checks", note)
         self.assertIn("met2_drc.py", note)
         self.assertIn("orphan", note)
