@@ -92,6 +92,7 @@ from res_array_common import (  # noqa: E402
 )
 from sim_common import (  # noqa: E402
     add_common_args,
+    append_only_notice,
     check_pdk_and_ngspice,
     load_base_body,
     load_corner_run,
@@ -586,10 +587,7 @@ def render_record(record: dict) -> str:
     add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
     add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/run_res_array_head_resistance.py`. Append-only: never edit this "
-        "file — a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/run_res_array_head_resistance.py"))
     add("")
     return "\n".join(L)
 
