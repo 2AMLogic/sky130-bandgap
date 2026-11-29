@@ -396,6 +396,44 @@ def load_corner_run() -> ModuleType:
     return load_script_module(BIN_DIR / "corner-run.py", "corner_run")
 
 
+def run_cli(main_fn, argv: list[str] | None = None, *, prog: str | None = None, error=None) -> None:
+    """Run a harness script's `main(argv)` as its `__main__` block (issue #753).
+
+    Eight runners -- `corner-run.py` and the seven bespoke `sim/*/run_*.py`
+    benches whose `main()` raises `cr.HarnessError` -- hand-rolled this
+    dispatch identically until #753, and `mc_common.run_cli()` delegates here
+    for the Monte Carlo benches. It does exactly what those copies did:
+
+    * `sys.exit(main_fn(argv))`: the return value is the exit status, passed
+      through untouched (`None` exits 0), and so is any `SystemExit` `main_fn`
+      raises itself -- argparse's `--help` and its usage errors.
+    * A `HarnessError` (a problem the operator has to fix, never a bug)
+      prints `<prog>: error: <msg>` on stderr and exits 1. `prog=None` (what
+      the Monte Carlo runners print) drops the `<prog>: ` prefix.
+    * Anything else propagates, so a genuine bug still surfaces as a
+      traceback instead of being flattened into an `error:` line.
+
+    `argv=None` means `sys.argv[1:]`.
+
+    `error` is the `HarnessError` class to catch, and `except` matches by
+    class *identity* (see `load_corner_run()`, issue #267). The default is
+    the shared `corner_run` copy's class, which is what the seven bespoke
+    runners raise through their module-level `cr`. `corner-run.py` run as a
+    script is the exception: its `main()` raises its own module-level
+    `HarnessError`, a different object from the copy `_cr()` would exec, so
+    it passes `error=HarnessError` and no second copy is loaded. Same
+    convention as `reject_batch_jobs(args, error)`.
+    """
+    if error is None:
+        error = _cr().HarnessError
+    try:
+        sys.exit(main_fn(sys.argv[1:] if argv is None else argv))
+    except error as err:
+        prefix = f"{prog}: " if prog else ""
+        print(f"{prefix}error: {err}", file=sys.stderr)
+        sys.exit(1)
+
+
 def check_pdk_and_ngspice(
     pin: dict, allow_pdk_mismatch: bool, *, verbose: bool = True, require_ngspice: bool = True
 ):

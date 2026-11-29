@@ -1007,8 +1007,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except HarnessError as err:
-        print(f"corner-run: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    sim_common.run_cli(main, prog="corner-run", error=HarnessError)
