@@ -204,6 +204,108 @@ class PexNative(unittest.TestCase):
         finally:
             shutil.rmtree(out_dir, ignore_errors=True)
 
+    def _run_sh_in_fixture(self, tmp_path: Path, requirements: str | None):
+        """Run run.sh from `tmp_path/outside` against a stand-in checkout at
+        `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
+        sim/pex-native (records/ empty), scripts/ci, design/netlist, sim/pdk.json
+        and a placeholder layout. `requirements` is the fixture's
+        layout/requirements.txt text, or None to leave the file absent. `uvx` is
+        a stub that records each argv (NUL-separated, one file per call) under
+        `tmp_path/uvx-log` and writes the `-o` netlist. Returns the completed
+        process, the recorded argvs and the record directory run.sh would create."""
+        repo = pexlib.REPO_ROOT
+        fixture = tmp_path / "repo"
+        ignore = shutil.ignore_patterns("__pycache__", "records", "tests")
+        for d in ("sim/bin", "sim/pex-native", "scripts/ci", "design/netlist"):
+            shutil.copytree(repo / d, fixture / d, ignore=ignore)
+        shutil.copy(repo / "sim" / "pdk.json", fixture / "sim" / "pdk.json")
+        records = fixture / "sim" / "pex-native" / "records"
+        records.mkdir()
+        if requirements is not None:
+            (fixture / "layout").mkdir()
+            (fixture / "layout" / "requirements.txt").write_text(requirements)
+        gds = fixture / "layout" / "bandgap-core" / "reports" / "fixture-layout" / "bandgap_core_routed.gds"
+        gds.parent.mkdir(parents=True)
+        (gds.parent.parent / "LATEST").write_text("fixture-layout")
+        gds.write_bytes(b"placeholder routed gds")
+
+        pin = json.loads((fixture / "sim" / "pdk.json").read_text())
+        pdk_root = tmp_path / "pdk-root"
+        self._write_fake_pdk(pdk_root, pin["variant"], pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n")
+
+        log_dir = tmp_path / "uvx-log"
+        bin_dir = tmp_path / "bin"
+        log_dir.mkdir()
+        bin_dir.mkdir()
+        netlist = tmp_path / "extracted.spice"
+        netlist.write_text(extracted())
+        uvx_stub = bin_dir / "uvx"
+        uvx_stub.write_text(
+            f"#!/usr/bin/env bash\n"
+            f'printf \'%s\\0\' "$@" > {str(log_dir)!r}/"$(ls {str(log_dir)!r} | wc -l)"\n'
+            f"while [[ $# -gt 0 ]]; do\n"
+            f'  if [[ "$1" == -o ]]; then mkdir -p "$(dirname "$2")"; cp {str(netlist)!r} "$2"; fi\n'
+            f"  shift\n"
+            f"done\n"
+            f"exit 0\n"
+        )
+        uvx_stub.chmod(0o755)
+
+        stamp = "fixture-stamp"
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        env = {
+            **os.environ,
+            "PDK_ROOT": str(pdk_root),
+            "PDK": pin["variant"],
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+        }
+        env.pop("PEX_NATIVE_ALLOW_PDK_MISMATCH", None)
+        rc = subprocess.run(
+            ["bash", str(fixture / "sim" / "pex-native" / "run.sh"), stamp],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=outside,
+        )
+        calls = [p.read_bytes().decode().split("\0")[:-1] for p in sorted(log_dir.iterdir())]
+        return rc, calls, records / stamp
+
+    def test_run_sh_takes_klt_pin_from_layout_requirements(self):
+        """Issue #776: run.sh must read its klt pin from layout/requirements.txt
+        once and pass that exact requirement to both `uvx --from` calls and the
+        new record's `klt_pin`, in either pin form the file has used."""
+        committed = (pexlib.REPO_ROOT / "layout" / "requirements.txt").read_text()
+        comments = "".join(ln + "\n" for ln in committed.splitlines() if not ln.startswith("klayout-tools"))
+        direct_ref = "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@acb0ae6c11e667eb93ee7de272d64298517f7fab"
+        for pin in ("klayout-tools==9.9.9", direct_ref):
+            with self.subTest(pin=pin), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(Path(tmp), comments + pin + "\n")
+                self.assertEqual(rc.returncode, 0, rc.stderr)
+                self.assertEqual([argv[:3] for argv in calls], [["--from", pin, "klt"]] * 2, calls)
+                self.assertEqual(json.loads((record / "inputs.json").read_text())["klt_pin"], pin)
+
+    def test_run_sh_refuses_unresolved_klt_pin_before_creating_record_or_extracting(self):
+        """Issue #776: a missing layout/requirements.txt, or one with no active
+        klayout-tools requirement (commented out, or only a similarly named
+        package), must stop run.sh with a diagnostic naming the file before
+        `uvx` is invoked or the record directory is created."""
+        cases = (
+            ("file absent", None, "not found"),
+            ("commented-out pin", "# klayout-tools==0.8.0\n", "no active klayout-tools requirement"),
+            ("similarly named package", "klayout==0.9.0\nklayout-tools-extra==1.0\n", "no active klayout-tools requirement"),
+        )
+        for label, requirements, diagnostic in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(Path(tmp), requirements)
+                self.assertNotEqual(rc.returncode, 0, rc.stdout)
+                self.assertIn("refusing:", rc.stderr)
+                self.assertIn("layout/requirements.txt", rc.stderr)
+                self.assertIn(diagnostic, rc.stderr)
+                self.assertEqual(calls, [], "uvx must not be invoked")
+                self.assertFalse(record.exists(), "record directory must not be created")
+                self.assertEqual(list(record.parent.iterdir()), [])
+
     def test_measure_command_enforces_pdk_revision_unless_overridden(self):
         """Issue #614: measure_command.py must refuse an alternate PDK_ROOT
         containing the right variant at the wrong open_pdks revision on both
