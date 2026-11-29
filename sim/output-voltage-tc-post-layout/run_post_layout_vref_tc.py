@@ -27,7 +27,7 @@ ones structurally -- the entries differ only in provenance and in the DUT
 body.
 
 Everything above the per-bench declarations below is
-`sim/bin/post_layout_common.run_post_layout_experiment`, shared with every
+`sim/bin/post_layout_runner.run_post_layout_experiment`, shared with every
 other `sim/*-post-layout/run_*.py`.
 
 Usage
@@ -50,7 +50,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -81,7 +81,7 @@ SUBSET_REASON = (
 
 
 def run(argv: list[str]) -> int:
-    return plc.run_post_layout_experiment(
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -95,4 +95,4 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

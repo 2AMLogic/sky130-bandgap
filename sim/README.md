@@ -391,7 +391,8 @@ For any future post-layout bench whose DUT is fully covered by the existing
 all-extracted (or, per the two rows above, mixed-provenance) path, the whole
 run — extraction, device translation, body substitution, record minting,
 corner loop, record schema — is
-`sim/bin/post_layout_common.run_post_layout_experiment()`; a new bench is a
+`sim/bin/post_layout_runner.run_post_layout_experiment()` (the per-bench runner,
+split out of `sim/bin/post_layout_common.py` by issue #803); a new bench is a
 ~40-line file declaring its slug, the schematic-level experiment it wraps,
 that experiment's testbench, and its claim sentence (see
 `sim/quiescent-current-post-layout/run_post_layout_iq.py`, the shortest
@@ -443,14 +444,14 @@ failed, `1` harness/setup error (no record written).
 ### Post-layout benches on the batch backend (issue #396)
 
 The `sim/*-post-layout/run_post_layout_*.py` runners share
-`sim/bin/post_layout_common.py`, which now accepts `--backend local|batch`
-(default `local`), `--batch-capacity-wait-s` and `--batch-runner-version-check`
-with the same meaning as `corner-run.py`'s, and `--timeout` defaults to 600 s
-with `--backend batch` (`batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S`). The
-extracted-netlist body is written into each request's netlist file, so nothing
-but the klt client runs on the dispatch host; `--dry-run` prints the per-supply
-requests and submits nothing; a failed submission is an error, never a local
-run.
+`sim/bin/post_layout_runner.py`'s `run_post_layout_experiment()`, which now
+accepts `--backend local|batch` (default `local`), `--batch-capacity-wait-s`
+and `--batch-runner-version-check` with the same meaning as `corner-run.py`'s,
+and `--timeout` defaults to 600 s with `--backend batch`
+(`batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S`). The extracted-netlist body is
+written into each request's netlist file, so nothing but the klt client runs
+on the dispatch host; `--dry-run` prints the per-supply requests and submits
+nothing; a failed submission is an error, never a local run.
 
 That 600 s is this path's own budget, not `corner-run.py`'s 10 800 s
 (`batch_sim.DEFAULT_BATCH_TIMEOUT_S`, sized in issue #320 from a ~6.4 ks
