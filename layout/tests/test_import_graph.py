@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Import-graph guard for `layout/bin`'s routed-flow modules (issue #781).
+"""Import-graph guard for `layout/bin`'s routed-flow modules (issues #781, #799).
 
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
 
-    layout_common  <-  bus_routing  <-  routed_record  <-  gen_bandgap_routed
+                          +-> routed_gates ---------------------------+-> gen_bandgap_routed
+    layout_common <-------+
+                          +-> bus_routing <- routed_record -----------+
 
-Each module imports only from the modules to its left. Issue #384 stated
+Each module imports only from the modules below it. Issue #384 stated
 that invariant in `layout_common.py` after breaking the
 `gen_bandgap_routed <-> bus_routing` cycle, but the other half of it was
 still violated: `routed_record.py` imported 18 symbols back from
@@ -14,13 +16,17 @@ still violated: `routed_record.py` imported 18 symbols back from
 `from routed_record import render_record` into the function body and alias
 `__main__` under the module's name to stop the back-import executing the
 file a second time. Issue #781 moved those symbols to their owners and
-promoted the deferred import to module level.
+promoted the deferred import to module level. Issue #799 split the
+verification gates out the same way, into `routed_gates.py`, which sits
+beside the `bus_routing <- routed_record` chain: the generator imports
+both, and neither imports the other or the generator.
 
 The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
 a function, the shape the cycle hid behind, is found and flagged as
-not-top-level. A second, runtime check imports `routed_record` in a fresh
-interpreter and asserts the generator was never loaded as a side effect.
+not-top-level. A second, runtime check imports `routed_record` and
+`routed_gates` each in a fresh interpreter and asserts the generator (and,
+for the gates, the two routing modules) was never loaded as a side effect.
 
 Standard library only (`unittest`), matching every other test under
 `layout/tests/`. Run directly, or via:
@@ -40,11 +46,20 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "layout" / "bin"
 
-#: The four layered modules in dependency order: module `i` may import only
-#: from modules `0..i-1` here. The leaf helpers `met1_bus` (and, for the
-#: generator, `mos_flavour`) import none of these, so they sit outside the
-#: table.
-LAYERS = ("layout_common", "bus_routing", "routed_record", "gen_bandgap_routed")
+#: The five layered modules in dependency order: module `i` may import only
+#: from modules `0..i-1` here. `routed_gates` and the `bus_routing` ->
+#: `routed_record` chain are siblings -- neither imports the other -- so their
+#: relative order here is only the order the table lists them in. The leaf
+#: helpers these import (`met1_bus`, `erc_supply_record`, `mos_flavour`,
+#: `content_hash`) sit outside the table: none of them imports anything in it
+#: except `met1_bus`'s `layout_common`.
+LAYERS = (
+    "layout_common",
+    "routed_gates",
+    "bus_routing",
+    "routed_record",
+    "gen_bandgap_routed",
+)
 
 
 def imports_of(module: str) -> list[tuple[str, int, bool]]:
@@ -99,6 +114,27 @@ class LayeredImportGraphTest(unittest.TestCase):
         ]
         self.assertEqual(edges, [], "routed_record.py imports gen_bandgap_routed")
 
+    def test_routed_gates_does_not_import_gen_bandgap_routed(self) -> None:
+        """The gates split (issue #799) must not bring the back-edge back:
+        `routed_gates` reads the block table as an argument, never from the
+        generator's namespace."""
+        edges = [
+            line
+            for name, line, _ in imports_of("routed_gates")
+            if name == "gen_bandgap_routed"
+        ]
+        self.assertEqual(edges, [], "routed_gates.py imports gen_bandgap_routed")
+
+    def test_routed_gates_imports_neither_routing_module(self) -> None:
+        """The gates sit directly above `layout_common`, beside the routing
+        modules rather than on top of them: a gate that imported the router
+        it judges could not be unit-tested without it."""
+        edges = sorted(
+            {name for name, _, _ in imports_of("routed_gates")}
+            & {"bus_routing", "routed_record"}
+        )
+        self.assertEqual(edges, [], "routed_gates.py imports a routing module")
+
     def test_generator_imports_render_record_at_module_level(self) -> None:
         """`gen_bandgap_routed.py` imports `render_record` at the top of the
         module -- the deferred `main()`-local import was only ever a
@@ -131,6 +167,39 @@ class LayeredImportGraphTest(unittest.TestCase):
             "render_record", names, "no top-level `from routed_record import ...`"
         )
 
+    def test_generator_imports_routed_gates_at_module_level(self) -> None:
+        """`gen_bandgap_routed.py` imports the gates from `routed_gates` at
+        the top of the module, the same way it imports `render_record`
+        (issue #799) -- a deferred import is how a cycle hides from a
+        top-level-only scan."""
+        gates_imports = [
+            (line, top)
+            for name, line, top in imports_of("gen_bandgap_routed")
+            if name == "routed_gates"
+        ]
+        self.assertTrue(
+            gates_imports,
+            "gen_bandgap_routed.py no longer imports routed_gates",
+        )
+        self.assertTrue(
+            all(top for _, top in gates_imports),
+            f"routed_gates is still imported inside a function: {gates_imports}",
+        )
+        tree = ast.parse(
+            (BIN_DIR / "gen_bandgap_routed.py").read_text(encoding="utf-8")
+        )
+        names = {
+            alias.name
+            for node in tree.body
+            if isinstance(node, ast.ImportFrom) and node.module == "routed_gates"
+            for alias in node.names
+        }
+        self.assertIn(
+            "flow_gate",
+            names,
+            "no top-level `from routed_gates import ...` of flow_gate",
+        )
+
     def test_routed_record_imports_alone_without_the_generator(self) -> None:
         """Runtime half of the invariant: a fresh interpreter importing
         `routed_record` must not load `gen_bandgap_routed` as a side
@@ -149,6 +218,29 @@ class LayeredImportGraphTest(unittest.TestCase):
             proc.returncode,
             0,
             "importing routed_record pulled in gen_bandgap_routed:\n"
+            + proc.stdout
+            + proc.stderr,
+        )
+
+    def test_routed_gates_imports_alone_without_the_generator_or_router(self) -> None:
+        """Runtime half of the gates split (issue #799): a fresh interpreter
+        importing `routed_gates` must load neither the generator nor the two
+        routing modules as a side effect."""
+        code = (
+            "import sys; "
+            f"sys.path.insert(0, {str(BIN_DIR)!r}); "
+            "import routed_gates; "
+            "loaded = [m for m in ('gen_bandgap_routed', 'bus_routing', "
+            "'routed_record') if m in sys.modules]; "
+            "sys.exit(1 if loaded else 0)"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-B", "-c", code], capture_output=True, text=True
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "importing routed_gates pulled in a module above its layer:\n"
             + proc.stdout
             + proc.stderr,
         )

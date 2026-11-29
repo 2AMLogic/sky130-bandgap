@@ -42,7 +42,7 @@
 # block (layout/generator-notes.md#mcc-mim-infeasible-note) -- `lvs_clean`
 # is simply not wired into the exit status, so a budget-only regression
 # stays distinguishable from an LVS regression at a glance. See
-# `flow_gate`'s docstring in layout/bin/gen_bandgap_routed.py and the
+# `flow_gate`'s docstring in layout/bin/routed_gates.py and the
 # generated record.md for the recorded verdict.
 set -euo pipefail
 

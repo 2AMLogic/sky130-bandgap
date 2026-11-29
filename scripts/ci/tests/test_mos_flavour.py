@@ -9,7 +9,7 @@ Three jobs, matching the three ways the consolidated gate could fail:
    fails twice over (a short polarity AND an unexpected model) while the total
    MOS count still agrees. The committed thin-oxide extraction in
    `layout/tests/fixtures/` is the real-data negative control.
-2. **Both consumers delegate.** `gen_bandgap_routed` re-exports the four
+2. **Both consumers delegate.** `routed_gates` re-exports the four
    names (pinned by identity); `post_layout_common`'s two public entry
    points route through the shared functions (pinned by patching) while
    keeping their record-scoped `PostLayoutError`.
@@ -198,15 +198,15 @@ class LayoutConsumerDelegatesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
-        cls.gen = import_module("gen_bandgap_routed")
+        cls.gates = import_module("routed_gates")
 
     def test_reexports_the_shared_table_and_field(self) -> None:
-        self.assertIs(self.gen.HVI_MOS_MODELS, HVI_MOS_MODELS)
-        self.assertEqual(self.gen.X_CARD_MODEL_FIELD, X_CARD_MODEL_FIELD)
+        self.assertIs(self.gates.HVI_MOS_MODELS, HVI_MOS_MODELS)
+        self.assertEqual(self.gates.X_CARD_MODEL_FIELD, X_CARD_MODEL_FIELD)
 
     def test_reexports_the_shared_census_and_scorer(self) -> None:
-        self.assertIs(self.gen.raw_mos_card_counts, raw_mos_card_counts)
-        self.assertIs(self.gen.check_mos_flavour, check_mos_flavour)
+        self.assertIs(self.gates.raw_mos_card_counts, raw_mos_card_counts)
+        self.assertIs(self.gates.check_mos_flavour, check_mos_flavour)
 
 
 class SimConsumerDelegatesTest(unittest.TestCase):
