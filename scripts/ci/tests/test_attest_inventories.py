@@ -49,7 +49,7 @@ def copy_inputs(dest: Path) -> None:
         ignore=shutil.ignore_patterns("records", "netlist-snapshots", "corners", "parasitics-snapshot", "build", "__pycache__"),
     )
     (dest / "scripts" / "ci").mkdir(parents=True)
-    for name in ("check_signoff_freshness.py", "design_netlists.py"):
+    for name in ("check_signoff_freshness.py", "design_netlists.py", "mos_flavour.py"):
         shutil.copy(CI_DIR / name, dest / "scripts" / "ci" / name)
     (dest / ".github" / "workflows").mkdir(parents=True)
     shutil.copy(REAL_ROOT / ".github/workflows/ci.yml", dest / ".github/workflows/ci.yml")
@@ -170,8 +170,24 @@ class HarnessScopeTest(AttestTestCase):
             path = module.relative_to(self.root).as_posix()
             self.assertEqual(roles.pop(path, None), "harness", path)
         self.assertEqual(
-            roles, {"sim/pdk.json": "pdk-pin", "sim/spiceinit": "harness"}
+            roles,
+            {
+                "sim/pdk.json": "pdk-pin",
+                "sim/spiceinit": "harness",
+                "scripts/ci/mos_flavour.py": "harness",
+            },
         )
+
+    def test_editing_the_shared_mos_helper_fails(self) -> None:
+        # Only the helper changes: the consumer sim/bin/post_layout_common.py
+        # is untouched, yet the item-9 inventory must report stale evidence.
+        helper = self.root / "scripts" / "ci" / "mos_flavour.py"
+        original = helper.read_text()
+        helper.write_text(original + "\n# edited\n")
+        code, err = self.run_attest()
+        helper.write_text(original)
+        self.assertEqual(code, 1)
+        self.assertIn("testbench-inventory.json: stale", err)
 
     def test_editing_a_shared_bin_module_fails(self) -> None:
         for name in ("batch_sim.py", "post_layout_common.py", "injector_common.py"):
