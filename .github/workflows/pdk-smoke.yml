@@ -13,6 +13,11 @@ name: PDK smoke
 # The full self-check inventory this job is one entry of lives in the ci.yml
 # header.
 
+# Least privilege (CodeQL missing-workflow-permissions): the job only checks
+# out the repo and reads the PDK; it writes nothing back.
+permissions:
+  contents: read
+
 on:
   schedule:
     # 06:00 UTC daily
