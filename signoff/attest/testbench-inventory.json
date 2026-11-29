@@ -28,6 +28,11 @@
       "content_hash": "sha256:7b5350d05d41130e5473ca284e89fbb2cac330e7ac023ab0226190acd961d917"
     },
     {
+      "path": "scripts/ci/mos_flavour.py",
+      "role": "harness",
+      "content_hash": "sha256:9ba83279869d1ed8ed89d88f1430dac9759d3f4633e14c7d25232b3abbb4b49b"
+    },
+    {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
       "content_hash": "sha256:e25cffcbffe27bc392dbf5d9d4471538ab4e04a055e664b59743ee4ff097db5b"
@@ -50,7 +55,7 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:339c1ab676ff8c278a62deae67ddf4936dbc5d6ec46f2736d442e82ad3b6a1b4"
+      "content_hash": "sha256:c6854c858931df64749bdb150c442f55bfc091eae9249141f309d2c0ce8a64aa"
     },
     {
       "path": "sim/bin/sim_common.py",
