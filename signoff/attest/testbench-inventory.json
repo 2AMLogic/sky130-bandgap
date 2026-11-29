@@ -30,7 +30,7 @@
     {
       "path": "scripts/ci/mos_flavour.py",
       "role": "harness",
-      "content_hash": "sha256:9ba83279869d1ed8ed89d88f1430dac9759d3f4633e14c7d25232b3abbb4b49b"
+      "content_hash": "sha256:ba15225fa5b9e34810d9e9e168cffa4b5fc18ef3253a1824b871127fdb1cc77d"
     },
     {
       "path": "sim/bin/batch_sim.py",
