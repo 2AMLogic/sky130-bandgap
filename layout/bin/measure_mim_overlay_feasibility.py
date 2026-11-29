@@ -115,6 +115,17 @@ MIM_STACK_LAYERS: tuple[tuple[str, tuple[int, int], str], ...] = (
     ("97/44", (97, 44), "capm2.drawing (cap_mim_m4 top plate)"),
 )
 
+#: The subset of `MIM_STACK_LAYERS` that `probe_connectivity()` actually
+#: draws into the probe GDS (the `cap_mim` stack, not `cap_mim_m4`). The DRC
+#: coverage record describes *that* GDS, so only these layers can ever be
+#: reported as checked or unchecked; the other two are "not drawn in the
+#: probe" whatever the composed cell or the deck says.
+PROBED_MIM_LAYERS: frozenset[str] = frozenset({"70/20", "89/44"})
+
+#: File name of the connectivity probe GDS, shared by the function that
+#: writes it and the one that sends it to `klt drc`.
+PROBE_GDS_NAME = "mim_connectivity_probe.gds"
+
 #: `EXTRACTION_DECK.capacitors[*]`'s tt-corner coefficients (both sky130 MiM
 #: stacks share them): C = area_cap_f_um2 * A + perim_cap_f_um * P.
 AREA_CAP_F_UM2 = 2.0e-15
@@ -127,6 +138,13 @@ PERIM_CAP_F_UM = 1.9e-16
 #: substitution.
 CC_MCC_MIN_F = 2.10357e-11
 CC_MCC_MAX_F = 2.15618e-11
+
+#: The analytic `Cox*W*L*m` figure the operator ruling and
+#: `layout/matching-plan.md` Section 7bb size MCC's replacement from (~29
+#: pF). Not a sizing target -- kept so `render_record()` can say, per record,
+#: whether sizing from it instead of the measured value would change the
+#: answer to question 1.
+ANALYTIC_CC_MCC_F = 29e-12
 
 
 def _square_plate_side_um(target_f: float) -> float:
@@ -227,7 +245,7 @@ def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
     import klayout.db as kdb
 
     work_dir.mkdir(parents=True, exist_ok=True)
-    gds_path = work_dir / "mim_connectivity_probe.gds"
+    gds_path = work_dir / PROBE_GDS_NAME
     repo_root = Path(__file__).resolve().parents[2]
 
     layout = kdb.Layout()
@@ -276,7 +294,6 @@ def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
         gds_label = str(gds_path)
     return {
         "gds": gds_label,
-        "gds_abs": str(gds_path),
         "device_counts": device_counts,
         "cap_devices_recognised": recognised,
         "labelled_nets_drawn": ["PLATE_LO", "PLATE_HI"],
@@ -323,6 +340,106 @@ def verdict(
     }
 
 
+def _drc_rule_state(label: str, drc: dict[str, Any]) -> str:
+    """Section 4 table cell for one MiM stack layer, read off `klt drc`'s own
+    `coverage` block about the *probe* GDS -- never off the composed cell's
+    drawn area, which is a different layout from the one that was checked.
+
+    `layers_in_stream_without_rules` is the stream minus `deck_layers`, so a
+    probed layer is either listed there (no rule) or covered; the two
+    unprobed layers are known to the payload only through `deck_layers`.
+    """
+    if label in {e["layer"] for e in drc["mim_layers_without_rules"]}:
+        return "**no** (in stream, no rule)"
+    if label in PROBED_MIM_LAYERS:
+        return "yes"
+    deck_layers = set(drc.get("deck_layers") or [])
+    if not deck_layers:
+        return "not drawn in the probe"
+    covered = "yes" if label in deck_layers else "no"
+    return f"not drawn in the probe (deck rule: {covered})"
+
+
+def _drc_verdict_paragraph(drc: dict[str, Any]) -> str:
+    """Section 4's closing paragraph, from this run's `status`,
+    `violation_count` and uncovered MiM layers -- not a fixed "clean verdict
+    over rule-less layers" narrative, which was true of one `klt` pin.
+
+    Same discipline as `measure_fixed_offset_variants.py`: a future re-run
+    against a deck that gained the MiM rules must not leave the stale claim
+    behind.
+    """
+    unchecked = [e["layer"] for e in drc["mim_layers_without_rules"]]
+    listed = ", ".join(f"`{label}`" for label in unchecked)
+    status, count = drc["status"], drc["violation_count"]
+    opening = (
+        "`klt drc --deck sky130` on the probe reports "
+        f"`status={status}`, `violations={count}` -- "
+    )
+    own_checker = (
+        "need this repo's own rule checker alongside it, the way "
+        "`layout/bin/met2_drc.py` covers the met2 escape plane."
+    )
+    clean = status == "clean" and count == 0
+    if clean and unchecked:
+        return opening + (
+            "a clean verdict that says nothing about the MiM geometry on "
+            f"{listed}, because the curated deck has no rule for those "
+            f"layers. A MiM overlay would therefore {own_checker}"
+        )
+    if clean:
+        return opening + (
+            "and every MiM layer drawn in the probe carries a curated rule, "
+            "so this clean verdict does cover the probe's MiM geometry. That "
+            "is a statement about this minimal probe, not about a real MCC "
+            "overlay, whose geometry still has to be checked once drawn."
+        )
+    if status == "violations":
+        head = opening + (
+            "the curated rules did run against the probe's MiM geometry and "
+            "flagged it; this is not a clean verdict."
+        )
+    else:
+        head = opening + (
+            "not an unconditional clean verdict, so the probe's MiM geometry "
+            "is not established as DRC-clean."
+        )
+    if unchecked:
+        head += (
+            f" The deck carries no rule for {listed} as drawn in the probe, "
+            f"so a MiM overlay would still {own_checker}"
+        )
+    return head
+
+
+def _sizing_correction_clause(available: float, measured: float) -> str:
+    """Section 2's closing clause: whether sizing from the measured `cc_mcc`
+    rather than the analytic figure changes question 1's answer *for this
+    cell*, which depends on how much overlay area this cell actually has."""
+    analytic_um2 = _square_plate_side_um(ANALYTIC_CC_MCC_F) ** 2
+    if available >= measured and available >= analytic_um2:
+        return (
+            "Either way the answer to question 1 is the same (both fit), "
+            "which is why this correction changes nothing about the verdict "
+            "-- but a future revisit should size from the measured number."
+        )
+    if available >= measured:
+        return (
+            "That correction matters here: the overlay area clears the "
+            f"measured target ({available:,.0f} um^2 clear vs "
+            f"{measured:,.0f} um^2) but not the analytic one "
+            f"({analytic_um2:,.0f} um^2), so question 1 answers yes only "
+            "because the replacement is sized from the measured number."
+        )
+    return (
+        "The overlay area here clears neither target "
+        f"({available:,.0f} um^2 clear vs {measured:,.0f} um^2 "
+        f"measured and {analytic_um2:,.0f} um^2 analytic), so the correction "
+        "changes nothing about question 1's answer -- but a future revisit "
+        "should still size from the measured number."
+    )
+
+
 def render_record(payload: dict[str, Any]) -> str:
     overlay = payload["overlay_area"]
     required = payload["required_plate"]
@@ -359,7 +476,9 @@ def render_record(payload: dict[str, Any]) -> str:
         "| Is drawn MiM geometry DRC-checked? | "
         f"{'**no**' if drc['mim_layers_without_rules'] else '**yes**'} -- "
         f"{len(drc['mim_layers_without_rules'])} of "
-        f"{len(MIM_STACK_LAYERS)} MiM stack layers carry no curated rule |"
+        f"{len(MIM_STACK_LAYERS)} MiM stack layers carry no curated rule "
+        f"(probe `klt drc`: `status={drc['status']}`, "
+        f"`violations={drc['violation_count']}`) |"
     )
     a("")
     a("## 1. Overlay area available above the composed cell")
@@ -378,8 +497,14 @@ def render_record(payload: dict[str, Any]) -> str:
         f"Composed-cell footprint **{overlay['footprint_um2']:,.0f} um^2**, of "
         f"which **{overlay['occupied_um2']:,.1f} um^2** carries MiM-stack "
         f"geometry, leaving **{overlay['available_overlay_um2']:,.0f} um^2** "
-        "clear. The routed cell draws on li1/met1/met2 only, so the whole "
-        "footprint is available to an overlay in principle."
+        "clear. "
+        + (
+            "The cell draws on none of the MiM-stack layers above, so the "
+            "whole footprint is available to an overlay in principle."
+            if overlay["occupied_um2"] == 0
+            else "The MiM-stack geometry the cell already draws is excluded "
+            "from that figure."
+        )
     )
     a("")
     a("## 2. Plate area a MiM MCC would need")
@@ -411,9 +536,9 @@ def render_record(payload: dict[str, Any]) -> str:
         f"{CC_MCC_MIN_F * 1e12:.2f}-{CC_MCC_MAX_F * 1e12:.2f} pF -- the "
         "value the loop-stability result actually depends on. Sizing a "
         "replacement to the analytic number would over-build it by ~35%. "
-        "Either way the answer to question 1 is the same (both fit), which "
-        "is why this correction changes nothing about the verdict -- but a "
-        "future revisit should size from the measured number."
+        + _sizing_correction_clause(
+            overlay["available_overlay_um2"], v["required_plate_area_um2"]
+        )
     )
     a("")
     a("## 3. Connectivity probe (the decisive one)")
@@ -427,11 +552,18 @@ def render_record(payload: dict[str, Any]) -> str:
         "labelled met2 wires."
     )
     a("")
+    recognised = connectivity["cap_devices_recognised"]
     a(
         f"`klt extract --deck sky130` recognises "
-        f"**{connectivity['cap_devices_recognised']}** MiM cap device(s) "
-        f"(`device_counts={json.dumps(connectivity['device_counts'])}`) -- so "
-        "recognition is not the gap. The extracted netlist is:"
+        f"**{recognised}** MiM cap device(s) "
+        f"(`device_counts={json.dumps(connectivity['device_counts'])}`) -- "
+        + (
+            "so recognition is not the gap. The extracted netlist is:"
+            if recognised > 0
+            else "so recognition is the first gap: the deck does not turn "
+            "the drawn `capm`-over-`met3` stack into a `cap_mim` device at "
+            "all. The extracted netlist is:"
+        )
     )
     a("")
     a("```spice")
@@ -445,46 +577,32 @@ def render_record(payload: dict[str, Any]) -> str:
         )
     else:
         a(
-            "**Neither plate carries either labelled net.** The cap's two "
-            "terminals are anonymous, isolated nodes. This is not a probe "
-            "artifact -- it is what the curated deck declares: "
-            "`EXTRACTION_DECK.metals` is `(li1, met1, met2)` and `vias` is "
-            "`(mcon, via)`, so neither `met3` (the `cap_mim` bottom plate) "
-            "nor `met4` (`cap_mim_m4`'s) is a connectivity level, and "
-            "neither capacitor entry declares a `top_plate_via`. The deck's "
-            "own comment states the consequence directly: *\"both plates "
-            "stay isolated connectivity nodes, not wired into this deck's "
-            "li1/met1/met2-only stack\"*. There is no layout-side way "
-            "around it: the plates are unreachable by construction, not by "
-            "placement."
+            "**Neither plate carries either labelled net.** "
+            + (
+                "Neither `PLATE_LO` nor `PLATE_HI` appears on the extracted "
+                "capacitor's terminals: they are anonymous, isolated nodes. "
+                if recognised > 0
+                else "With no capacitor extracted there is no terminal to "
+                "carry `PLATE_LO` or `PLATE_HI`. "
+            )
+            + "That is all this probe establishes, and it establishes less "
+            "than a statement about the deck: the probe lays `met3` directly "
+            "over the two labelled `met2` wires with no `via2` (`70/44`) cut "
+            "between them, so under the pinned `klt`'s deck this netlist is "
+            "consistent both with the plates sitting outside the deck's "
+            "connectivity graph and with the missing cut alone. Which levels "
+            "`EXTRACTION_DECK.metals` lists has to be read off the pinned "
+            "build, not inferred from this result."
         )
     a("")
     a("## 4. DRC coverage of the MiM stack")
     a("")
     a("| Layer | Role | Curated rule? |")
     a("| --- | --- | --- |")
-    unchecked_labels = {e["layer"] for e in drc["mim_layers_without_rules"]}
     for label, _, role in MIM_STACK_LAYERS:
-        drawn = any(
-            e["layer"] == label and e["drawn_area_um2"] > 0
-            for e in overlay["mim_stack_layers"]
-        )
-        if label in unchecked_labels:
-            state = "**no** (in stream, no rule)"
-        elif drawn:
-            state = "yes"
-        else:
-            state = "not drawn in the probe"
-        a(f"| `{label}` | {role} | {state} |")
+        a(f"| `{label}` | {role} | {_drc_rule_state(label, drc)} |")
     a("")
-    a(
-        "`klt drc --deck sky130` on the probe reports "
-        f"`status={drc['status']}`, `violations={drc['violation_count']}` -- "
-        "a clean verdict that says nothing about the MiM geometry, because "
-        "the curated deck has no rule for those layers. A MiM overlay would "
-        "therefore need this repo's own rule checker alongside it, the way "
-        "`layout/bin/met2_drc.py` covers the met2 escape plane."
-    )
+    a(_drc_verdict_paragraph(drc))
     a("")
     a("## 5. The gate this harness does not probe (and why it decides)")
     a("")
@@ -500,16 +618,26 @@ def render_record(payload: dict[str, Any]) -> str:
         "rather than assumed."
     )
     a("")
+    lvs_gate = (
+        "`klt lvs` compares the drawn cell against `reference.spice`, which "
+        "transcribes design/bandgap_core.sch + design/error_amp.sch, and MCC "
+        "is stated there as `MMCC VDD GDRV VDD VDD pfet L=20U W=30U m=16`. "
+        "**A `cap_mim` in the layout does not match a `pfet` in the "
+        "reference** -- it would be an unmatched layout device *and* an "
+        "unmatched reference device, i.e. `mismatch_count` 1 -> 2, not "
+        "1 -> 0. Realizing MCC as a MiM therefore requires changing the "
+        "schematic, and three ratified things say no:"
+    )
     a(
-        "It would not flip the conclusion. `klt lvs` compares the drawn cell "
-        "against `reference.spice`, which transcribes "
-        "design/bandgap_core.sch + design/error_amp.sch, and MCC is stated "
-        "there as `MMCC VDD GDRV VDD VDD pfet L=20U W=30U m=16`. **A "
-        "`cap_mim` in the layout does not match a `pfet` in the reference** "
-        "-- it would be an unmatched layout device *and* an unmatched "
-        "reference device, i.e. `mismatch_count` 1 -> 2, not 1 -> 0. "
-        "Realizing MCC as a MiM therefore requires changing the schematic, "
-        "and three ratified things say no:"
+        (
+            "It would not flip the conclusion. "
+            if not v["feasible"]
+            else "This run's verdict is **FEASIBLE**, but that does not by "
+            "itself realize MCC: `verdict()` scores area and extraction "
+            "connectivity only, and the schematic-side gate is a separate "
+            "one. "
+        )
+        + lvs_gate
     )
     a("")
     a(
@@ -536,16 +664,30 @@ def render_record(payload: dict[str, Any]) -> str:
     a("")
     if v["feasible"]:
         a(
-            "The overlay branch of the ruling applies: draw MCC as a "
-            "`cap_mim` over the existing layout and hold the ratified area "
-            "budget."
+            "Every question this harness measures answers yes, so the "
+            "ruling's **overlay** branch is open as far as this harness "
+            "goes: the area is there and a drawn MiM's plates can be wired, "
+            "so MCC could be drawn as a `cap_mim` over the existing layout "
+            "and hold the ratified area budget. Section 5's schematic-side "
+            "gate is not measured here and still stands before that closes "
+            "`klt lvs`."
         )
     else:
+        area_ok = v["overlay_area_sufficient"]
+        connect_ok = v["mim_terminals_connectable"]
         a(
-            "The ruling's **fallback** branch applies. The area is there "
-            "(question 1); the connectivity is not (question 3); and even "
-            "when upstream finishes closing that (question 5), the "
-            "schematic-side gate stands. MCC is drawn as the MOS cap "
+            "The ruling's **fallback** branch applies. "
+            f"The area {'is' if area_ok else 'is not'} there (question 1); "
+            f"the connectivity {'is' if connect_ok else 'is not'} "
+            "(question 2); "
+            + (
+                "and even when upstream finishes closing that, the "
+                "schematic-side gate (Section 5) stands. "
+                if not connect_ok
+                else "and the schematic-side gate (Section 5) stands "
+                "regardless. "
+            )
+            + "MCC is drawn as the MOS cap "
             "`design/error_amp.sch` already specifies -- which is what issue "
             "#9's ratified device menu requires, what keeps the drawn cell "
             "the same circuit the 45-corner loop-stability record measured, "
@@ -595,7 +737,7 @@ def main(argv: list[str] | None = None) -> int:
     overlay = measure_overlay_area(gds_path, gds_label)
     required = measure_required_area()
     connectivity = probe_connectivity(args.klt, out_dir)
-    drc = probe_drc_coverage(args.klt, Path(connectivity["gds_abs"]))
+    drc = probe_drc_coverage(args.klt, out_dir / PROBE_GDS_NAME)
 
     payload: dict[str, Any] = {
         "record_id": record_dir.name,
