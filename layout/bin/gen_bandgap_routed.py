@@ -58,7 +58,6 @@ from layout_common import (  # noqa: E402
     RING_MARGIN_UM,
     klt_gen,
     run_klt_json,
-    union_bbox,
 )
 from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ (issue #727)
     HVI_MOS_MODELS,
@@ -1064,10 +1063,10 @@ MCC_AREA_UM2_NOTE = (
     "analytic) is now drawn, as of issue #62's thirtieth increment -- see "
     "the `amp_cc` block above and "
     "layout/generator-notes.md#mcc-mim-infeasible-note for why it is a "
-    "MOS-as-capacitor block rather than a cap_mim overlay. Drawing it pushes "
-    "the composed cell over the ratified 50,000 um^2 (DR-005) Area budget; "
-    "see spec/decision-records/DR-007-mcc-area-budget.md (proposed, not "
-    "ratified) and this record's own `within_budget` gate result"
+    "MOS-as-capacitor block rather than a cap_mim overlay. Drawing it is why "
+    "the Area budget was relaxed to DR-007's ratified limit "
+    "(spec/decision-records/DR-007-mcc-area-budget.md); see this record's "
+    "own `within_budget` gate result"
 )
 
 
@@ -1157,9 +1156,6 @@ def place_blocks(
         y_cursor += row_height + ROW_MARGIN_UM
 
     return origins
-
-
-# union_bbox() lives in layout_common.py (issue #169) -- imported above.
 
 
 def r2_leg_length() -> dict[str, Any]:
@@ -1551,15 +1547,12 @@ def flow_gate(
     thirtieth increment (MCC drawn as a MOS cap,
     layout/generator-notes.md#mcc-mim-infeasible-note) it
     is no longer blocked and this flow's own `lvs.combined.json` reports
-    `mismatch_count: 0`, but it is still not wired into this gate: the one
-    remaining blocker on a fully green flow run is `within_budget` (the
-    composed cell's real, measured area once MCC is drawn -- see
-    `spec/decision-records/DR-007-mcc-area-budget.md`, which is *proposed*,
-    not ratified), and gating on `lvs_clean` too would not change today's
-    exit status, only make a future budget-only regression harder to tell
-    apart from an LVS regression at a glance. Left as a follow-up once
-    DR-007 (or an amendment) is ratified and `budget_um2` below can move to
-    match it -- see that record's "Consequences" section.
+    `mismatch_count: 0`, but it is still not wired into this gate: gating on
+    it alongside `within_budget` would only make a budget-only regression
+    harder to tell apart from an LVS regression at a glance. The Area budget
+    is DR-007's ratified one (`spec/decision-records/DR-007-mcc-area-budget.md`),
+    applied by `routed_record.render_record`. Wiring `lvs_clean` in is left
+    as a follow-up.
 
     The four that ARE gated and are not about the tool's own verdicts --
     `no_drawn_shorts`, `no_merged_pin_names`, `no_split_routed_nets` and
@@ -2337,8 +2330,6 @@ def main() -> int:
     )
     overlays["hv_fixup"] = hv_fixup_report
     all_origins[hv_fixup_report["cell_name"]] = {"x": 0.0, "y": 0.0}
-
-    content_bbox = union_bbox([b["id"] for b in BLOCKS], reports, origins)
 
     # --- 4. Route the inner cell (blocks + overlays, no ring) ---------------
     # The cell-level guard ring is deliberately composed in a *second* pass

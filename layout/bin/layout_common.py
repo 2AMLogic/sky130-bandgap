@@ -11,9 +11,6 @@ module: #153, #154, #160, #162, #163):
                      carries a payload" exit codes (e.g. `klt drc`'s 3)
     klt_gen()        runs `klt gen <generator>` for one BLOCKS entry and
                      writes its report alongside the generated GDS
-    union_bbox()     computes the union bounding box of a set of placed
-                     block ids, given each one's own reported bbox_um and
-                     its placement origin
     git()            runs one `git -C <repo_root> <args>` and returns its
                      stripped stdout (issue #253, deduped out of
                      `gen_bandgap_routed.py` and `render-record.py`)
@@ -84,22 +81,6 @@ def klt_gen(klt: str, pdk: str, out_dir: Path, block: dict[str, Any]) -> dict[st
     return report
 
 
-def union_bbox(
-    block_ids: list[str],
-    reports: dict[str, dict[str, Any]],
-    origins: dict[str, dict[str, float]],
-) -> dict[str, float]:
-    x0s, y0s, x1s, y1s = [], [], [], []
-    for bid in block_ids:
-        bbox = reports[bid]["bbox_um"]
-        origin = origins[bid]
-        x0s.append(bbox["x0"] + origin["x"])
-        y0s.append(bbox["y0"] + origin["y"])
-        x1s.append(bbox["x1"] + origin["x"])
-        y1s.append(bbox["y1"] + origin["y"])
-    return {"x0": min(x0s), "y0": min(y0s), "x1": max(x1s), "y1": max(y1s)}
-
-
 def git(repo_root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(repo_root), *args],
@@ -153,7 +134,6 @@ MET1_BUS_NOTE = (
 
 #: Outward `direction_deg` each `klt gen` port family faces.
 DIRECTION_EAST = 0
-DIRECTION_NORTH = 90
 DIRECTION_WEST = 180
 
 RING_MARGIN_UM = 8.0  # clearance between the composed content and the outer ring

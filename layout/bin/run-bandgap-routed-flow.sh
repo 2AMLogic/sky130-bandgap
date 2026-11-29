@@ -29,8 +29,8 @@
 # install (same pin as sim/pdk.json; `ciel enable --pdk-family sky130 <sha>`).
 #
 # Gate (the script's exit status): DRC clean, composed area within the
-# < 0.05 mm^2 budget *at the real 108-unit ladder count*, every expected
-# device class (`pnp`/`nfet`/`pfet`/`res_generic_po`) present in the
+# < 0.08 mm^2 (DR-007) budget *at the real 108-unit ladder count*, every
+# expected device class (`pnp`/`nfet`/`pfet`/`res_generic_po`) present in the
 # extracted netlist, and a non-zero promoted `pin_count`; plus, since
 # issue #620: every MOS finger bound to its 5 V thick-oxide wrapper in a
 # raw PDK-bound extraction, zero applicable HV violations from the pinned
