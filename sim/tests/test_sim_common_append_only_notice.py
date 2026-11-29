@@ -154,36 +154,73 @@ class AppendOnlyNoticeTests(unittest.TestCase):
 class CommittedEvidenceTests(unittest.TestCase):
     """Committed records are what the old inline copies actually emitted."""
 
-    def test_every_committed_record_closes_with_the_sentence_for_its_runner(self) -> None:
+    def _check_corpus(self, sim_dir: Path) -> tuple[int, set[str], list[str]]:
         seen = 0
         legacy_seen: set[str] = set()
-        for md in sorted(SIM_DIR.glob("*/records/*.md")):
-            lines = notice_lines(md.read_text())
+        problems: list[str] = []
+        for md in sorted(sim_dir.glob("*/records/*.md")):
+            text = md.read_text()
+            lines = notice_lines(text)
             if not lines:
                 continue  # e.g. a `-klt-yield` record minted by another harness
-            rel = md.relative_to(SIM_DIR).as_posix()
-            with self.subTest(record=rel):
-                self.assertEqual(len(lines), 1)
+            rel = md.relative_to(sim_dir).as_posix()
+            if rel in LEGACY_DOUBLE_DASH_RECORDS:
+                legacy_seen.add(rel)
+            if len(lines) != 1:
+                problems.append(f"{rel}: expected 1 notice line, got {len(lines)}")
+            else:
                 path = runner_path_of(lines[0])
-                if rel in LEGACY_DOUBLE_DASH_RECORDS:
-                    legacy_seen.add(rel)
-                self.assertEqual(lines[0], expected_footer(rel, path))
-                self.assertEqual(
-                    lines[0], [ln for ln in md.read_text().splitlines() if ln.strip()][-1]
-                )
+                want = expected_footer(rel, path)
+                if lines[0] != want:
+                    problems.append(f"{rel}: footer {lines[0]!r} != {want!r}")
+                last = [ln for ln in text.splitlines() if ln.strip()][-1]
+                if lines[0] != last:
+                    problems.append(f"{rel}: notice is not the last non-empty line")
             seen += 1
+        return seen, legacy_seen, problems
+
+    def test_every_committed_record_closes_with_the_sentence_for_its_runner(self) -> None:
+        seen, legacy_seen, problems = self._check_corpus(SIM_DIR)
+        self.assertEqual(problems, [])
         self.assertGreaterEqual(seen, 150)
         self.assertEqual(legacy_seen, LEGACY_DOUBLE_DASH_RECORDS)
 
     def test_new_record_from_a_legacy_writer_needs_the_canonical_footer(self) -> None:
-        # Both generations coexist: a record minted later by a writer that has
-        # grandfathered records is held to the em-dash sentence.
-        runner = "sim/monte-carlo-untrimmed/qualify_dr005.py"
-        old = "monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.md"
-        new = "monte-carlo-untrimmed/records/29990101-000000-new-dr005-qualification.md"
-        self.assertIn("file -- a", expected_footer(old, runner))
-        self.assertEqual(expected_footer(new, runner), sim_common.append_only_notice(runner))
-        self.assertIn("file — a", expected_footer(new, runner))
+        # Both generations coexist in a corpus: grandfathered `--` records pass
+        # alongside a freshly rendered em-dash record from the same writer, while
+        # a new record using `--` is rejected.
+        baseline, _, base_problems = self._check_corpus(SIM_DIR)
+        self.assertEqual(base_problems, [])
+        src_json = (
+            SIM_DIR
+            / "monte-carlo-untrimmed"
+            / "records"
+            / "20260817-121131-d7d85b6-dr005-qualification.json"
+        )
+        rendered_md = RUNNERS["monte-carlo-untrimmed"].render_md(json.loads(src_json.read_text()))
+        with tempfile.TemporaryDirectory() as td:
+            sandbox = Path(td).resolve()
+            for bench in sorted(SIM_DIR.iterdir()):
+                rec_dir = bench / "records"
+                if not rec_dir.is_dir():
+                    continue
+                if bench.name == "monte-carlo-untrimmed":
+                    shutil.copytree(rec_dir, sandbox / bench.name / "records")
+                else:
+                    (sandbox / bench.name).mkdir()
+                    (sandbox / bench.name / "records").symlink_to(rec_dir)
+            new_rel = "monte-carlo-untrimmed/records/29990101-000000-new-dr005-qualification.md"
+            new_md = sandbox / new_rel
+            new_md.write_text(rendered_md)
+            seen, legacy_seen, problems = self._check_corpus(sandbox)
+            self.assertEqual(problems, [])
+            self.assertEqual(seen, baseline + 1)
+            self.assertEqual(legacy_seen, LEGACY_DOUBLE_DASH_RECORDS)
+
+            new_md.write_text(rendered_md.replace("file — a", "file -- a"))
+            _, _, bad_problems = self._check_corpus(sandbox)
+            self.assertEqual(len(bad_problems), 1)
+            self.assertTrue(bad_problems[0].startswith(f"{new_rel}:"))
 
 
 class WriterDelegationTests(unittest.TestCase):
