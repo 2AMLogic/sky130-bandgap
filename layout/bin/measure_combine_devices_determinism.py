@@ -77,9 +77,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 
 from content_hash import sha256_file_tagged  # noqa: E402
-from layout_common import git  # noqa: E402
+from layout_common import git, klt_requirements_pin, require_file  # noqa: E402
 
 REQUEST_NAME = "lvs.combined.request.json"
+PROG = "measure_combine_devices_determinism.py"
 
 #: (label, combine_devices_max_attempts | None). `None` leaves the option out
 #: of the request entirely, i.e. whatever the build's own default budget is.
@@ -87,14 +88,6 @@ VARIANTS: tuple[tuple[str, int | None], ...] = (
     ("as_committed", None),
     ("max_attempts_1", 1),
 )
-
-
-def _require(path: Path, what: str) -> Path:
-    if not path.is_file():
-        raise SystemExit(
-            f"measure_combine_devices_determinism.py: {what} not found: {path}"
-        )
-    return path
 
 
 def _klt_identity(repo_root: Path, declared_ref: str | None) -> dict[str, Any]:
@@ -447,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--trials must be at least 1")
 
     record = args.record.resolve()
-    request_path = _require(record / REQUEST_NAME, "committed LVS request")
+    request_path = require_file(record / REQUEST_NAME, "committed LVS request", prog=PROG)
     committed = json.loads(request_path.read_text())
 
     out_dir = args.out_dir.resolve()
@@ -456,12 +449,7 @@ def main(argv: list[str] | None = None) -> int:
 
     repo_root = args.repo_root.resolve()
     repo_sha = git(repo_root, "rev-parse", "HEAD")
-    pin_line = ""
-    requirements = repo_root / "layout" / "requirements.txt"
-    if requirements.is_file():
-        for line in requirements.read_text().splitlines():
-            if line.strip().startswith("klayout-tools @"):
-                pin_line = line.strip()
+    pin_line = klt_requirements_pin(repo_root)
 
     supports_budget, budget_detail = _supports_max_attempts()
 
