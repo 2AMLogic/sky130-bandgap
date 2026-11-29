@@ -7,7 +7,7 @@
       "schematic": "design/bandgap_core.sch",
       "schematic_hash": "sha256:301b3dce52303359c755353582d2d00f27da071b61ee681a644ad9259a4b8891",
       "netlist": "design/netlist/bandgap_core.spice",
-      "netlist_hash": "sha256:f95027d282d4cca9b3bb603421f469992bdccad0298fe1aa05cc7cd9d7af63da"
+      "netlist_hash": "sha256:46027e47c2aee71d0b0969620b1743dfa01dbc3e06238179c401658e75f74435"
     },
     "error_amp": {
       "schematic": "design/error_amp.sch",

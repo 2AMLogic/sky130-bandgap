@@ -33,7 +33,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:f929ea765b49b32705eea7936dd52828d525e426dce0b850cbd72ae01279cd97",
+        "content_hash": "sha256:829efcfde73ad8aef615e2bbf5b31b46a4339eed3f371652d1464fadfed2f59c",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -42,7 +42,7 @@
             "path": "signoff/attest/design-sources.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:f929ea765b49b32705eea7936dd52828d525e426dce0b850cbd72ae01279cd97",
+          "content_hash": "sha256:829efcfde73ad8aef615e2bbf5b31b46a4339eed3f371652d1464fadfed2f59c",
           "input_verified": true,
           "summary": "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
           "source": "signoff/attest/design-sources.inventory.json"
