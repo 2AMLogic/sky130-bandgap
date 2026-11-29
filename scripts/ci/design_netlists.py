@@ -18,11 +18,13 @@ to a schematic that no longer exists, so this module owns three things:
   --check-regen  regenerate each netlist in a temp dir and diff it against the
                  committed one. Needs xschem; runs in the `pdk-smoke` job.
 
-The first line of an xschem netlist is `** sch_path: <absolute path>`, which
-differs per checkout, so `klt netlist --check` reports `drifted` on any
-machine other than the generating one. Committed netlists therefore carry the
-repo-relative path instead (the form sim/*/netlist-snapshots already use), and
---check-regen normalizes the same line before comparing.
+xschem stamps the absolute path of every schematic it touches into the
+netlist: line 0 (`** sch_path: <absolute path>`) and, for each subcircuit it
+expands through a symbol, a `** sym_path:` / `** sch_path:` pair. Those
+differ per checkout, so `klt netlist --check` reports `drifted` on any
+machine other than the generating one. Committed netlists therefore carry
+repo-relative paths instead (the form sim/*/netlist-snapshots already use),
+and normalize() rewrites every such line before --check-regen compares.
 
 xschem must be 3.4.7 (the version CI builds; 3.4.4 leaves the sky130 symbols'
 `expr(...)` attributes unevaluated, see .github/workflows/ci.yml).
@@ -54,14 +56,45 @@ XSCHEM_VERSION = "3.4.7"
 RED = "\033[31m"
 RESET = "\033[0m"
 
+PATH_COMMENT_PREFIXES = ("** sch_path: ", "** sym_path: ")
 
-def normalize(text: str, name: str) -> str:
-    """Replace the machine-local `** sch_path:` first line with the repo-relative one."""
+
+def normalize(text: str, name: str, repo_root: Path | None = None) -> str:
+    """Rewrite every `** sch_path:` / `** sym_path:` line to a repo-relative path.
+
+    Line 0 becomes `** sch_path: design/{name}.sch`. Every other such line
+    (xschem emits a `** sym_path:` / `** sch_path:` pair for each subcircuit
+    it expands through a symbol) has the checkout-root prefix stripped, so the
+    netlist reads the same from every checkout. A path that is still absolute
+    after that belongs to no checkout and raises ValueError rather than
+    committing a machine-local path.
+    """
+    root = REPO_ROOT if repo_root is None else repo_root
+    roots = tuple(sorted({root.resolve().as_posix(), root.as_posix()}))
     lines = text.splitlines(keepends=True)
     if not lines or not lines[0].startswith("** sch_path:"):
         raise ValueError(f"{name}: netlist does not start with a `** sch_path:` line")
     lines[0] = f"** sch_path: design/{name}.sch\n"
+    for offset, line in enumerate(lines[1:], start=1):
+        for prefix in PATH_COMMENT_PREFIXES:
+            if line.startswith(prefix):
+                lines[offset] = _make_relative(line, prefix, roots, name, offset + 1)
     return "".join(lines)
+
+
+def _make_relative(line: str, prefix: str, roots: tuple[str, ...], name: str, number: int) -> str:
+    """Strip the checkout root from one `** sch_path:` / `** sym_path:` line."""
+    body = line[len(prefix):]
+    path = body.rstrip("\r\n")
+    eol = body[len(path):]
+    for root in roots:
+        if path.startswith(root + "/"):
+            return prefix + path[len(root) + 1:] + eol
+    if os.path.isabs(path):
+        raise ValueError(
+            f"{name}: line {number} keeps an absolute path outside the checkout: {path}"
+        )
+    return line
 
 
 def generate(name: str, workdir: Path) -> str:
