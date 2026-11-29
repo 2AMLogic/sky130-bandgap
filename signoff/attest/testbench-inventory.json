@@ -60,7 +60,7 @@
     {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:8d0a8bdef02b63718590dfc2fcd3bfe7803aa0e09bb45072d3a191d749bc8fae"
+      "content_hash": "sha256:1f9a8a8041ee441ae3534f80952681bf6d6046c2ac5012c1e7c0927892ec2180"
     }
   ],
   "testbenches": [
@@ -248,7 +248,7 @@
         {
           "path": "sim/pnp-mismatch/run_pnp_mismatch.py",
           "role": "runner",
-          "content_hash": "sha256:14809fb6a1b1f82338e0467d77395c8f20de2719973c232d38f7e7615ad597ab"
+          "content_hash": "sha256:e7f19e0b4b3422349bf862aa4225b81e43d43d269a0be8f31fd9418630bbd998"
         }
       ]
     },
@@ -351,7 +351,7 @@
         {
           "path": "sim/res-array-head-resistance/run_res_array_head_resistance.py",
           "role": "runner",
-          "content_hash": "sha256:081d4ee7bd1322149daefaba8cdabbe129d4a1a6d26aa2d0438ae88b502e07f7"
+          "content_hash": "sha256:ccb9551124c8678766001c30f7ca14f28de85baf4bcf80b04fb8e12512edbd6e"
         }
       ]
     },
@@ -362,7 +362,7 @@
         {
           "path": "sim/res-array-resize/run_res_array_resize.py",
           "role": "runner",
-          "content_hash": "sha256:e3aab6ac3f4200a55be26464cb3ad83457e4c4c16ca6dad9bfc8c45b516e2f7b"
+          "content_hash": "sha256:8a54e6d47bb801031068f91517cf9baabd58663f9da99525738d9a002d80d470"
         }
       ]
     },
@@ -517,7 +517,7 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:fc89028076bf16e4b432eca32c8602dff61c9c8cbdc76727701444580814c4af"
+          "content_hash": "sha256:9d40724e465681d35c0d409f3ddb451a27d13d8cba8b7107d567dfbc063ad0f5"
         }
       ]
     },
@@ -528,7 +528,7 @@
         {
           "path": "sim/trim-range-monotonicity/run_trim_sweep.py",
           "role": "runner",
-          "content_hash": "sha256:a723f42000ad74d5c46737c81045b7d1fd688ce22e4cf54ba8e423e59a642147"
+          "content_hash": "sha256:3d674ec15a8b4c2d7911fff0759feb099e8414233821484592c27cc01b94b479"
         }
       ]
     }
