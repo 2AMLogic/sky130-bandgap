@@ -29,17 +29,21 @@
 # install (same pin as sim/pdk.json; `ciel enable --pdk-family sky130 <sha>`).
 #
 # Gate (the script's exit status): DRC clean, composed area within the
-# < 0.08 mm^2 (DR-007) budget *at the real 108-unit ladder count*, every
-# expected device class (`pnp`/`nfet`/`pfet`/`res_generic_po`) present in the
-# extracted netlist, and a non-zero promoted `pin_count`; plus, since
-# issue #620: every MOS finger bound to its 5 V thick-oxide wrapper in a
-# raw PDK-bound extraction, zero applicable HV violations from the pinned
-# PDK's FEOL-enabled source deck (negative enclosure control included),
-# and the supply/tie ERC gate passing on the exact composed GDS. `klt
-# lvs`-clean is recorded but NOT gated -- see
-# layout/generator-notes.md#res-trim-topology-note and
-# layout/generator-notes.md#routing-plane-note and the generated record.md
-# for why it is blocked upstream.
+# < 0.08 mm^2 (DR-007) budget *at the real ladder count* (2 legs x 49
+# coarse + 2 legs x 20 fine units -- `N_R2_COARSE`/`N_R2_TRIM_UNITS` in
+# layout/bin/layout_common.py), every expected device class
+# (`pnp`/`nfet`/`pfet`/`res_high_po`) present in the extracted netlist, and
+# a non-zero promoted `pin_count`; plus, since issue #620: every MOS finger
+# bound to its 5 V thick-oxide wrapper in a raw PDK-bound extraction, zero
+# applicable HV violations from the pinned PDK's FEOL-enabled source deck
+# (negative enclosure control included), and the supply/tie ERC gate
+# passing on the exact composed GDS. `klt lvs` is recorded but NOT gated:
+# it has not been blocked upstream since `MCC` was drawn as the `amp_cc`
+# block (layout/generator-notes.md#mcc-mim-infeasible-note) -- `lvs_clean`
+# is simply not wired into the exit status, so a budget-only regression
+# stays distinguishable from an LVS regression at a glance. See
+# `flow_gate`'s docstring in layout/bin/gen_bandgap_routed.py and the
+# generated record.md for the recorded verdict.
 set -euo pipefail
 
 LAYOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
