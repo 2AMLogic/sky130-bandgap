@@ -34,8 +34,9 @@ netlist. So the four pieces live here once:
 Why this directory: the same reason as `content_hash.py` (#538) and
 `script_module.py` (#555) -- the direction the repo's cross-tree imports
 already run. Neither tree imports from the other's `bin/`, and both already
-put this directory on `sys.path`. `gen_bandgap_routed.py` re-exports the
-four names so its callers and tests are unchanged; `post_layout_common.py`
+put this directory on `sys.path`. `layout/bin/routed_gates.py` (issue #799)
+re-exports the four names for `gen_bandgap_routed.main()` and the tests, as
+`gen_bandgap_routed.py` did before #799 split it; `post_layout_common.py`
 keeps `bound_mos_wrapper_census()` and `check_parasitics_mos_flavour()` as
 delegates, the latter still raising its `PostLayoutError` on an unclean
 verdict.

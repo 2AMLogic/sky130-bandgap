@@ -31,7 +31,9 @@ CI checks this directory in **two** places, and they catch different things:
 | `checks` | `scripts/ci/check_signoff_pins.py` (via `npm run check:ci`; stdlib-only, no klt/PDK) — re-hashes the committed artifact behind every `content_hash` | **a change to the artifact a pin describes** (the routed GDS behind items 3/11, the characterization report behind item 8) |
 
 The fix for either is the same one-liner: `./signoff/regenerate.sh`, then
-commit the refreshed report.
+commit the refreshed report. A *merge* conflict in the pinned files is the one
+case the one-liner cannot run through on its own — see "Resolving a pin
+conflict" below.
 
 ### What `klt signoff` cannot check, and why the pin check exists
 
@@ -229,6 +231,89 @@ Regenerate whenever:
 - the klt pin is bumped,
 - an inventoried file changes (a schematic, testbench, `sim/pdk.json`, the README, the CI workflow), or
 - `design/netlist/` is refreshed after a schematic edit (`scripts/ci/design_netlists.py --write`, needs xschem 3.4.7 and the pinned PDK, then `./signoff/regenerate.sh`).
+
+## Resolving a pin conflict
+
+Any two changes that touch a pinned input (`sim/bin/**`, `scripts/ci/**`, a
+testbench, a schematic, the CI workflow, …) each rewrite the same
+`content_hash` lines under `signoff/`, so whichever lands second conflicts on
+merge even though the code itself merges cleanly (issue #770: three consecutive
+conflicts on PR #733, each costing a Doctor repair, a CI run and a re-review of
+already-approved code). The conflict lands in some subset of these four
+files:
+
+| File | Who writes it |
+|---|---|
+| `attest/testbench-inventory.json` | `scripts/ci/attest_inventories.py --write` (step 1b) — every line is generator output |
+| `attest/item-9.evidence.json` | same — every line is generator output |
+| `block-manifest.json` | **mixed**: steps 1/1b/1c rewrite the item 1/2/5/8/9/10 pins; the item 3/4/6/7/11 citations, `block` and `kind` are written by hand or by other flows (`layout/bin/erc_signoff_citation.py`) and are only *preserved*, never re-derived, by regeneration |
+| `signoff-report.json` | `klt signoff` (step 2) — every line is grader output |
+
+The pins are **never hand-merged**. Neither side's hash is right — each
+describes a pre-merge tree — and the only correct value is the one
+`regenerate.sh` derives from the merged tree. So "resolving" means: keep git's
+merge result (every cleanly merged edit from both parents), take either side of
+each conflicting hash line just to get valid JSON, and let `regenerate.sh`
+overwrite it:
+
+```sh
+git merge origin/main
+git diff --name-only --diff-filter=U   # only the files above; code, docs or
+                                       # signoff/README.md conflicting is a real
+                                       # conflict — resolve that by hand first
+T="$(mktemp -d)"
+for f in $(git diff --name-only --diff-filter=U); do
+  git show ":1:$f" > "$T/base"; git show ":2:$f" > "$T/ours"; git show ":3:$f" > "$T/theirs"
+  git merge-file --ours "$T/ours" "$T/base" "$T/theirs"   # our side of each hunk (the side is irrelevant), clean merges from both kept
+  cp "$T/ours" "$f" && git add "$f"
+done
+./signoff/regenerate.sh                # re-derives every pin from the merged tree, re-grades, re-verifies
+npm run check:signoff-pins             # must pass before the merge is committed
+git add signoff/ && git commit --no-edit
+```
+
+`signoff/pinned-inputs.json` can conflict the same way and takes the same
+treatment. If step 1b's `design_netlists.py --check-lock` fails, a schematic
+changed without its netlist: run `scripts/ci/design_netlists.py --write` (needs
+xschem 3.4.7 and the pinned PDK), then `regenerate.sh` again.
+
+Measured on the PR #733 incident (head `efddae92` onto main `68bb7d8c`,
+2026-11-29): every conflict hunk in the four files was a single `content_hash`
+line, `sim/bin/post_layout_common.py` auto-merged, and regeneration changed
+exactly 10 lines versus the marker-resolved files — all of them `content_hash`
+values. A second `regenerate.sh` run on the result left `git status` and
+`git diff` empty.
+
+**Never take a whole file blindly.** `git checkout --ours -- <file>` (or
+`--theirs`) discards every cleanly merged edit in that file, and for the mixed
+files regeneration cannot bring them back: `attest_inventories.py --write`
+reads the item 11 citation from the manifest on disk and keeps it, so a
+citation main re-pointed (as `ed876fe4` did) is silently reverted,
+`check:signoff-pins` still passes (the older record exists and pins the same
+GDS), and a second `regenerate.sh` run shows no diff — nothing detects the
+loss. Reproduced on a scratch merge of a main that carried both a `sim/bin`
+change and an item 11 re-point into PR #733's head: markers-only resolution
+kept the new citation in the manifest and the re-graded report; whole-file
+`--ours` on the manifest lost it with the pin check green and the second run
+clean. A whole-file checkout is allowed only after `git diff :2:<file> :3:<file>`
+shows that **every** difference between the two versions is a value
+`regenerate.sh` rewrites — always the case for the three fully generated files,
+never to be assumed for `block-manifest.json` or `pinned-inputs.json`.
+
+**Step 2 needs the network.** `regenerate.sh` installs the pinned
+`klayout-tools` wheel from the PyPI registry into a throwaway venv (see
+"Grader distribution discipline" — it deliberately refuses any `klt` already on
+PATH). Steps 1, 1b and 1c are offline: run them by hand (step 1 is the inline
+Python block in the script; 1b and 1c are
+`python3 scripts/ci/design_netlists.py --check-lock`,
+`python3 scripts/ci/attest_inventories.py --write` and
+`python3 sim/signoff-envelopes/emit_klt_sim_envelopes.py --write`) and every
+pin is right while the item 11 citation is still preserved — but
+`signoff-report.json` can only be produced by the grader. It then stays stale,
+and CI's `signoff` job fails closed on the byte-compare (`T1 item 9 … same
+verdict, citation drifted`). Do not hand-edit the report or grade it with a
+non-registry `klt`: the merge has to be finished from a host that can reach
+the registry.
 
 ## Fleet context
 
