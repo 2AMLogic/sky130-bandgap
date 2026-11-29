@@ -597,7 +597,7 @@ failure mode that must never pass silently:
   one side (`via.4a_a`/`m2.4_a`; upstream
   [klayout-tools#5737](https://github.com/2AMLogic/klayout-tools/issues/5737)
   closed that gap after 0.8.0).
-- **R2 leg-length check** (`gen_bandgap_routed.r2_leg_length()`). The drawn
+- **R2 leg-length check** (`layout_common.r2_leg_length()`). The drawn
   divider leg's length against `design/bandgap_core.sch`'s own
   `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim`. `klt lvs` can only report a
   resistor's *value*, and only once both sides pair; `klt drc` has no opinion

@@ -22,19 +22,37 @@ through top-level pins, and runs `klt extract` + `klt lvs` against the
 xschem-derived reference netlist, recording the result rather than skipping
 it as not-yet-meaningful.
 
-The `*_NOTE` constants below (SUBSTRATE_NET_NOTE, DUMMY_DEVICE_NOTE,
-INTERNAL_NODE_LABEL_NOTE, RES_TRIM_LENGTH_NOTE, RES_BULK_ARITY_NOTE,
-RES_HEAD_SIZING_NOTE, MCC_AREA_UM2_NOTE, PNP_EMITTER_GEOMETRY_NOTE, etc.)
-each carry the inline rationale for one specific design or tool-capability
-decision, next to the code they explain -- these are the notes the record
-interpolates. The notes the record cites by name without interpolating are
-anchored sections in `layout/generator-notes.md` instead (issue #552).
+The `*_NOTE` constants the record interpolates (SUBSTRATE_NET_NOTE,
+DUMMY_DEVICE_NOTE, INTERNAL_NODE_LABEL_NOTE, RES_TRIM_LENGTH_NOTE,
+RES_BULK_ARITY_NOTE, RES_HEAD_SIZING_NOTE, MCC_AREA_UM2_NOTE,
+PNP_EMITTER_GEOMETRY_NOTE, HV_FIXUP_NOTE) each carry the inline rationale
+for one specific design or tool-capability decision. They live in
+`routed_record.py` next to the renderer that reads them -- their only
+reader since issue #227 moved Step 10 out, although until issue #781 they
+stayed here and `routed_record.py` imported them back. The notes the record
+cites by name without interpolating are anchored sections in
+`layout/generator-notes.md` instead (issue #552).
 
 `layout/matching-plan.md` is the single source of truth for this flow's
 design history -- every increment since issue #62 (device recognition,
 metal planes, resistor/PNP LVS-model transcription fixes, trim-ladder
 resizes, and the current disclosed-mismatch state) is recorded there, in
 more depth and kept current, rather than duplicated here.
+
+The routed flow's import graph is strictly acyclic (issue #384, completed
+by issue #781; `layout/tests/test_import_graph.py` keeps it so):
+
+    layout_common  <-  bus_routing  <-  routed_record  <-  gen_bandgap_routed
+
+Each module imports only from the modules to its left. So this module
+imports `render_record` at the top of the module rather than deferring it
+inside `main()`, `routed_record.py` never imports this one back, and the
+one thing it still needs from here -- `BLOCKS` -- reaches it as
+`render_record(blocks=BLOCKS)`. The sizing constants that `BLOCKS` draws
+and the record also states (`R_LSEG_UM`, `R_LSEG_TRIM_UM`,
+`N_R2_TRIM_CODES`, `AMP_M_CC`, the `SCH_*` leg specification) live in
+`layout_common.py` beside `N_R1`/`N_R2_COARSE`/`N_R2_TRIM_UNITS`, for the
+same reason.
 """
 
 from __future__ import annotations
@@ -52,10 +70,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 from bus_routing import build_bus_overlay, trim_tap_port  # noqa: E402
 from layout_common import (  # noqa: E402
+    AMP_M_CC,
     N_R1,
     N_R2_COARSE,
+    N_R2_TRIM_CODES,
     N_R2_TRIM_UNITS,
+    R2_LEG_SPEC_UM,
     RING_MARGIN_UM,
+    R_LSEG_TRIM_UM,
+    R_LSEG_UM,
+    SCH_N_R2,
     klt_gen,
     run_klt_json,
 )
@@ -65,286 +89,7 @@ from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ 
     check_mos_flavour,
     raw_mos_card_counts,
 )
-
-# routed_record.py reads this module's tables back (BLOCKS, the *_NOTE
-# strings), so it still imports this module. When this file is run directly
-# (`__name__ == "__main__"`), alias the registered name to the running
-# instance so that import does not execute the file a second time.
-sys.modules.setdefault("gen_bandgap_routed", sys.modules[__name__])
-
-# ---------------------------------------------------------------------------
-# Friction notes (upstream tool gaps this script works around or is limited
-# by). Each is filed at 2AMLogic/klayout-tools per CLAUDE.md's protocol as a
-# generic tool-gap description; the design-specific consequence lives here,
-# in layout/generator-notes.md (the notes the record cites by anchor rather
-# than interpolating) and in layout/matching-plan.md, never in that tracker.
-# ---------------------------------------------------------------------------
-#: Historical note, kept for context: through issue #62's thirteenth
-#: increment, sky130's curated extraction deck had no NMOS-body or
-#: resistor-bulk layer to derive from drawn geometry -- `extract.py`
-#: registered an *empty* `nfet_body` region, wired it into every nfet's `W`
-#: terminal, every `bulk_to_substrate` resistor's `W` terminal and every
-#: bipolar's collector, and then `connect_global`'d it to the deck's
-#: synthesized `vsubs` net, which no drawn shape could ever join. The
-#: correspondence to the schematic's real `VSS` had to be declared via
-#: `hints.same_nets` instead.
-#:
-#: 2AMLogic/klayout-tools#490 (merged via #495, picked up in issue #62's
-#: fourteenth increment) resolves the body/bulk/collector terminal to a real
-#: drawn `tap.drawing` ring outside `nwell` when one is present and
-#: contacted -- and this layout already draws exactly that shape (both NMOS
-#: groups' substrate guard-ring taps and both PNP base ties, wired to `VSS`
-#: by this flow). Once any such tap is drawn anywhere in the design, sky130's
-#: single shared `deck.substrate_net` global identity resolves to that real
-#: net everywhere it is used, not just at the tap itself -- confirmed by
-#: reading the extracted netlist back: every nfet's `b` terminal and every
-#: `res_high_po`'s `w` terminal now read `VSS`, not `vsubs`. There is no
-#: longer a `vsubs` net in this layout's extracted netlist at all, so
-#: `SUBSTRATE_SAME_NETS` is empty -- declaring a correspondence for a net
-#: that no longer exists is not a no-op, it is a hard `klt lvs` error
-#: (`hints.same_nets: layout net 'vsubs' not found`), which is exactly what
-#: shipping the klt pin bump without this change produced.
-SUBSTRATE_NET_NOTE = (
-    "Through issue #62's thirteenth increment, sky130's curated extraction "
-    "deck had no NMOS-body or resistor-bulk layer to derive from drawn "
-    "geometry and tied every such terminal to a synthesized, undrawable "
-    "`vsubs` global (2AMLogic/klayout-tools#490). Resolved via #495 "
-    "(picked up this flow's fourteenth increment): a real drawn substrate "
-    "tap -- which this layout already draws, wired to `VSS` -- now resolves "
-    "the whole design's substrate identity to the real `VSS` net directly. "
-    "Verified by reading the extracted netlist: every nfet body and every "
-    "`res_high_po` bulk terminal reads `VSS`, not `vsubs`."
-)
-DUMMY_DEVICE_NOTE = (
-    "Through issue #62's thirteenth increment: 2AMLogic/klayout-tools#462 "
-    "(merged via #471) extended `klt extract`'s dummy-device suppression "
-    "from MOS gates to resistors and bipolars, which was only the "
-    "extractor half of the gap. The other half was open on sky130: the "
-    "suppression keyed off `ExtractionDeck.dummy`, and the sky130 curated "
-    "deck declared no `dummy` layer at all, no `klt gen` generator drew "
-    "one, and `klt extract` exposed no override -- so there was no layer "
-    "for a layout to mark its dummies with, and every matched array's "
-    "dummy edge units extracted as ordinary devices with no schematic "
-    "counterpart. Resolved via 2AMLogic/klayout-tools#491 (merged via #494, "
-    "picked up in this flow's fourteenth increment): sky130's curated deck "
-    "now declares a `dummy` marker layer, and `mos_array`/`res_array`/ "
-    "`bjt_array` draw it over each array's own `dummy_cells` footprint, so "
-    "`klt extract` correctly drops them. Verified: `extract.json`'s "
-    "`dummy_devices_dropped` is non-zero and `pnp`/`res_high_po` device "
-    "counts dropped accordingly, with no change to the drawn GDS geometry "
-    "-- a dummy unit has no schematic counterpart by construction (it "
-    "exists only for layout-matching symmetry), so this is a strictly "
-    "*more* correct comparison, not a number chased by hiding matching "
-    "geometry."
-)
-#: Why no resistor could be paired by `klt lvs` at all, whatever the routing
-#: did -- found while isolating issue #72's 0/0 correspondence regression and
-#: filed as 2AMLogic/klayout-tools#504 (closed via #505) and, for the generic
-#: reconciliation #505 deferred, as #506 (closed as COMPLETED -- see below).
-#: **Fixed** on this flow's own side in issue #62's sixteenth increment --
-#: kept as a historical note plus the fix.
-RES_BULK_ARITY_NOTE = (
-    "The sky130 deck marks `res_high_po` `bulk_to_substrate`, so `klt "
-    "extract` writes a **three-node** R card "
-    "(`R<name> <a> <b> <bulk> <value> <model>`), which KLayout's SPICE "
-    "reader turns into `DeviceClassResistorWithBulk` (terminals A/B/W). "
-    "Through issue #62's fifteenth increment, `reference.spice` carried "
-    "only a **two-node** R card (`R<name> <a> <b> <value> <model>`), which "
-    "the same reader turns into the incompatible `DeviceClassResistor` "
-    "(terminals A/B) -- same model name on both sides, different terminal "
-    "count, so `NetlistComparer` could not pair them regardless of value. "
-    "2AMLogic/klayout-tools#505 (merged) added a dedicated "
-    "`device.class_arity` mismatch category for exactly this shape, "
-    "diagnostic only -- it does not itself make the two classes match, and "
-    "the generic reconciliation #504 proposed (a request-side hint "
-    "normalizing the reference class's implicit bulk terminal, or the "
-    "symmetric layout-side drop) was left unimplemented, filed by the "
-    "fifteenth increment as 2AMLogic/klayout-tools#506, since closed as "
-    "COMPLETED (`reference.device_bulk` now exists upstream). "
-    "**Fixed in the sixteenth increment, without needing #506**: "
-    "`reference.spice`'s `R2A`/`R2B`/"
-    "`R1` cards now carry the bulk node too (`VSS`), because "
-    "design/bandgap_core.sch's own schematic wires it there on every one of "
-    "them (`r2ab`/`r2bb`/`r1b` lab_pins) and the checked-in xschem netlist "
-    "`reference.spice` already cites as its source states it directly "
-    "(`XR2A VA VOUT VSS sky130_fd_pr__res_high_po ...`) -- this was a "
-    "transcription gap in `reference.spice`, not an invented connection, so "
-    "fixing it is not the reference-edit-to-accommodate-the-layout this "
-    "flow refuses elsewhere. That distinction is the whole reason #506 was "
-    "not needed here and is still a valid ask elsewhere: #506 asks `klt` to "
-    "reconcile the arity when the reference genuinely does *not* wire the "
-    "bulk net and so cannot state it; this reference always could, and the "
-    "fifteenth increment's premise that a reference edit was the only other "
-    "option and one this flow refuses was wrong for this device only. "
-    "Verified directly with "
-    "`klayout.db.NetlistSpiceReader`: `reference.spice` now registers "
-    "`RES_HIGH_PO` as `DeviceClassResistorWithBulk`, the same class the "
-    "layout side registers. Confirmed to change nothing else: rerunning "
-    "the full flow after the fix reproduces byte-identical "
-    "`mismatch_count`, `category_counts`, and the identical "
-    "`device.unmatched` entry list -- the arity mismatch was real and is "
-    "now retired, but was never the operative blocker for these three "
-    "devices; layout/generator-notes.md#res-trim-topology-note's "
-    "structural gap is. See "
-    "layout/matching-plan.md Section 7n."
-)
-#: Fixed in issue #62's twenty-first increment: the same transcription-gap shape
-#: RES_BULK_ARITY_NOTE closed for the resistor bulk terminal, applied to the
-#: PNP pair's emitter geometry.
-PNP_EMITTER_GEOMETRY_NOTE = (
-    "`klt lvs`'s SPICE reader recognises `AE`/`PE`/`AB`/`PB`/`AC`/`PC`/`NE` "
-    "on a `Q` card (KLayout's `DeviceClassBJT3Transistor` parameter set) but "
-    "has no notion of a `M`/`mult` field for that class at all -- unlike "
-    "`DeviceClassMOS3Transistor`, where a bare `m=` folds directly into `W` "
-    "at read time (confirmed directly with `klayout.db.NetlistSpiceReader`), "
-    "a Q-card's `m=8` is silently dropped and every unstated parameter "
-    "defaults to its class default (`AE`/`PE`/`AB`/`PB`/`AC`/`PC` = 0, "
-    "`NE` = 1). That is exactly the shape `klt lvs` reported before this fix: "
-    "`ne` 8 (layout) vs 1 (reference), plus zero-valued `ae`/`pe`/`ab`/`pb`/"
-    "`ac`/`pc`. `AE`/`PE` are knowable independent of this repo's own layout "
-    "generator: the instantiated model name IS the vendor's geometry "
-    "declaration. `sky130_fd_pr__pnp_05v5_W0p68L0p68`/`_W3p40L3p40` are "
-    "SkyWater's own fixed, non-parametric macro cells -- "
-    "`sky130_fd_pr/pnp_05v5.sym`'s netlist format is "
-    "`... sky130_fd_pr__@model m=@m`, with no W/L/area argument at all, and "
-    "the corresponding `.subckt`s in "
-    "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pnp_05v5_W*.model.spice take "
-    "only `Collector Base Emitter` plus a `mult` param; every geometry-"
-    "dependent SPICE parameter (`is`/`bf`/...) is baked into that specific "
-    "model's own cards. The vendor's own naming convention states the "
-    "emitter's W and L directly, so the standard SPICE rectangular-junction "
-    "formulae give `AE = W*L`, `PE = 2*(W+L)` per unit, and the schematic's "
-    "own `m='n_pnp_ctat'`/`m='n_pnp_ptat'` (= 8, design/bandgap_core.sch "
-    "lines 186-187) states the parallel count, which `klt lvs`'s "
-    "`combine_devices` sums into `AE`/`PE` (not just `NE`) when it folds the "
-    "layout's own 8 parallel unit devices into one -- confirmed directly "
-    "against this flow's own combined-LVS device table, where the layout's "
-    "post-fold Q1 reads `AE=3.6992 PE=21.76 NE=8` and Q2 reads "
-    "`AE=92.48 PE=108.8 NE=8`, i.e. exactly `8 * unit_AE` / `8 * unit_PE`, "
-    "not the unscaled per-unit value: Q1 (W0p68L0p68) unit AE = "
-    "0.68*0.68 = 0.4624 um^2, unit PE = 2*(0.68+0.68) = 2.72 um, x8 = "
-    "3.6992 um^2 / 21.76 um; Q2 (W3p40L3p40) unit AE = 3.40*3.40 = 11.56 "
-    "um^2, unit PE = 2*(3.40+3.40) = 13.6 um, x8 = 92.48 um^2 / 108.8 um. "
-    "`AB`/`PB`/`AC`/`PC` (base/collector area/perimeter) are deliberately "
-    "left unstated (0, the class default): unlike the emitter, base/"
-    "collector geometry is not part of the vendor's fixed macro at all -- "
-    "this layout does not instantiate `sky130_fd_pr__pnp_05v5_W*` as a "
-    "vendor cell; `klt gen bjt_array` draws a matching-faithful floorplan "
-    "from base layers (this record's own \"What this record does NOT "
-    "claim\" section), so the drawn base/collector geometry is this "
-    "repository's own generator's choice, not something "
-    "design/bandgap_core.sch's `model=pnp_05v5_W*` name declares or could "
-    "ever declare -- stating a value here would mean deriving it from the "
-    "layout to make the comparison pass, the workaround "
-    "RES_BULK_ARITY_NOTE's own convention refuses. Measured effect: fixing "
-    "only `AE`/`PE`/`NE` (leaving `AB`/`PB`/`AC`/`PC` unstated) drops "
-    "`mismatch_count` 18 -> 4 and removes every mismatch on both PNP "
-    "devices, all seven parameters, not just the three this fix states -- "
-    "because KLayout's own `NetlistComparer` decides whether a matched "
-    "device pair has a property difference using only that device class's "
-    "`is_primary` parameters (`AE` and `NE` for `DeviceClassBJT3Transistor`, "
-    "confirmed directly via `parameter_definitions()`'s own `is_primary` "
-    "flag); once those two agree, `PE`/`AB`/`PB`/`AC`/`PC` are never "
-    "compared at all, so this is not evidence that the base/collector "
-    "geometry also matches -- it does not, on either device -- only that "
-    "the tool's own equivalence check does not exercise it. See "
-    "layout/matching-plan.md Section 7s."
-)
-#: Why the trim ladder's nodes were unpairable, isolated in issue #62's
-#: eighteenth increment by removing four labels and re-running `klt lvs`
-#: against the otherwise-identical extracted netlist.
-INTERNAL_NODE_LABEL_NOTE = (
-    "A labelled met1 net is promoted by `klt extract` to a **top-level "
-    "pin**, and `klt lvs`'s `combine_devices` will not fold a series chain "
-    "through a pinned node -- folding one away would delete an externally "
-    "visible port. This flow labelled every declared inter-block net plus "
-    "four trim taps, including `TRIM_A`/`TRIM_B` (the junction between "
-    "`res_r2`'s leg and `res_trim`'s leg) and "
-    "`TRIM_A_CODE_0`/`TRIM_B_CODE_0`. Every one of those four sits on a node "
-    "*interior to the schematic's own R2A/R2B device*, which at DR-002's "
-    "code 0 the schematic does not have at all -- so each leg's series chain "
-    "was pinned into three pieces on the layout side and none of the three "
-    "could pair with the reference's single R2A/R2B, and the resulting "
-    "orphan nodes dragged `VBQ`, `R1` and `Q2` out of correspondence with "
-    "them. Measured in isolation before being fixed: re-running `klt lvs` on "
-    "the identical extracted netlist with only those four pins removed took "
-    "`mismatch_count` 26 -> 18 and `device.unmatched` 13 -> **1** (the "
-    "then-undrawn `MCC`), with `net.unmatched` going 6 -> 0. Fixed "
-    "here by not labelling a net declared `internal` to a schematic device, "
-    "and by reporting the trim taps into the record instead of into `pins[]` "
-    "-- the taps are still documented, they are just no longer asserted to "
-    "be device-level ports of this cell."
-)
-#: The genuine circuit defect the nineteenth increment's LVS clean-up
-#: exposed, and how the twentieth (issue #91) closed it.
-RES_TRIM_LENGTH_NOTE = (
-    "With INTERNAL_NODE_LABEL_NOTE's pins removed the comparer paired R2A "
-    "and R2B and reported a *value* difference -- the first time this flow "
-    "had been able to see one on these devices: layout 91,462.8 ohm against "
-    "the reference's 88,130 ohm. 91,462.8 / 319.8 ohm-per-square = **286 "
-    "squares**, i.e. a 286 um drawn leg where design/bandgap_core.sch's "
-    "`L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim` at `n_r2=54, r_lseg=5, "
-    "n_r2_trim=0` states 270 um. The 16 um was exactly `res_trim`'s 16 x 1 "
-    "um leg, which the layout wired in series *after* a full-length 270 um "
-    "`res_r2` leg: the drawn cell sat at trim code **+16**, and DR-002 "
-    "rejects every positive code outright (issue #46 found n_r2=55, i.e. "
-    "+5 um, already collapses the operating point at the ff/2.97 V and "
-    "fs/2.97 V hot corners; sim/trim-range-monotonicity/ finds +1/+2 "
-    "collapse too). Worse than the 5.9% value error: with the ladder wired "
-    "after the full leg, *every* tap moved the leg further up from 270, so "
-    "the drawn ladder could not express any of the 16 downward codes DR-002 "
-    "certifies. A real layout-vs-schematic defect, not an LVS bookkeeping "
-    "artifact. **Fixed in issue #91** by re-decomposing the leg instead of "
-    "extending it: `res_r2` draws 50 coarse 5 um units (250 um) and "
-    "`res_trim` the remaining 20 fine 1 um units (20 um), so the code-0 tap "
-    "-- the far end of the fine chain, which is what `VA`/`VB` join -- is "
-    "exactly 270 um and code -k skips k fine units for 270-k um. 50/20 is "
-    "the minimal integral decomposition that keeps 270 um and still reaches "
-    "DR-002's -16 (51 coarse + 15 fine also totals 270 but stops at -15). "
-    "The drawn ladder spans 0..-20; -17..-20 are physically drawn but "
-    "flagged out-of-certified-range in the tap table above, not offered as "
-    "valid codes. `r2_leg_length()` now reports `matches: true` and is a "
-    "**gated** flow condition (`r2_leg_length_matches`) rather than a "
-    "recorded number, so this cannot silently regress. See "
-    "layout/matching-plan.md Section 7r."
-)
-#: Why n_r2 moved again, 50 -> 51, and why N_R2_COARSE followed it 48 -> 49.
-#: Not a layout-side finding -- transcribes issue #178's schematic-side
-#: sizing decision, which is itself a consequence of finally MODELLING the
-#: chained topology layout/generator-notes.md#res-head-resistance-note
-#: quantifies instead of sizing around it.
-RES_HEAD_SIZING_NOTE = (
-    "DR-003 (layout/generator-notes.md#res-head-resistance-note) "
-    "established that this flow's drawn "
-    "decomposition pays the model card's per-instance head/end resistance "
-    "once per separately-contacted primitive, and issue #99 resized n_r2 "
-    "54 -> 50 so the DRAWN part's K = R2/R1 landed in spec. What it did "
-    "NOT do was model that chain in design/bandgap_core.sch, whose "
-    "XR1/XR2A/XR2B lines stayed single-device -- so the schematic-level "
-    "harness simulated a K about 9% below the drawn part's and read "
-    "VOUT(27 degC) ~1.165 V, ~36 mV low. Issue #178 closes that: the "
-    "schematic now carries an EXACT lumped equivalent of the N-instance "
-    "chain (a body device plus a replica whose drop is multiplied by N-1, "
-    "verified identical to an explicit 143-instance chain to 7 significant "
-    "figures over the whole -40..125 degC sweep), and with one model "
-    "describing both representations n_r2 was re-derived against DR-005's "
-    "RATIFIED +/-2 % untrimmed accuracy row (1.176-1.224 V) rather than "
-    "the superseded draft +/-1 % window: n_r2=50 leaves vref_min ~1.3 mV "
-    "under the floor at every corner, n_r2=52 puts vref_max over the "
-    "ceiling at 6 of 15 (process, supply) points, and n_r2=51 sits inside "
-    "with 10.0 mV bottom / 6.2 mV top margin at all 15 while cutting box "
-    "TC from 175-182 to 142-159 ppm/degC. n_r1 stays at 7 for "
-    "layout/generator-notes.md#res-resize-note's reason (branch current, "
-    "hot-corner headroom); no "
-    "operating-point collapse is seen at ff/2.97 V or fs/2.97 V at either "
-    "n_r2=51 or 52. Drawn-side consequence, and the only one: holding "
-    "`5*N_R2_COARSE + 0.5*N_R2_TRIM_UNITS == 5*SCH_N_R2` at the new "
-    "SCH_N_R2=51 moves N_R2_COARSE 48 -> 49 (255 um/leg). The fine "
-    "ladder's unit count, DR-002's certified 0..-16 downward range and "
-    "every other drawn parameter are untouched. Evidence: "
-    "sim/output-voltage-tc/records/ (45-point PVT, schematic) and "
-    "sim/output-voltage-tc-post-layout/records/ (extracted)."
-)
+from routed_record import render_record  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Floorplan geometry constants (um)
@@ -360,6 +105,13 @@ ROUTE_WIDTH_UM = 0.5
 # Schematic parameters, transcribed from design/bandgap_core.sch's CORE_PARAMS
 # and design/error_amp.sch. Every block's generator params below are derived
 # from these, so a schematic parameter change is a one-line edit here.
+#
+# The exceptions are the constants routed_record.py states as well:
+# R_LSEG_UM, R_LSEG_TRIM_UM, N_R2_TRIM_CODES, SCH_* and R2_LEG_SPEC_UM
+# (the R2 leg specification) and AMP_M_CC live in layout_common.py beside
+# N_R1/N_R2_COARSE/N_R2_TRIM_UNITS, and RES_CLASS, which only the record
+# reads, lives in routed_record.py -- neither may import this module
+# (issue #781).
 # ---------------------------------------------------------------------------
 N_PNP_CTAT = 8
 N_PNP_PTAT = 8
@@ -367,40 +119,7 @@ N_PNP_PTAT = 8
 #: (`sky130_fd_pr__res_high_po`), as the `klt gen res_array` `flavor` param
 #: names it and as the extraction deck's `ResistorDevice.name` reports it.
 RES_FLAVOR = "high"
-RES_CLASS = "res_high_po"
 R_W_UM = 1.0
-R_LSEG_UM = 5.0
-#: Fine trim-unit body length (um), design/bandgap_core.sch's
-#: `r_lseg_trim=0.5` (halved 1 -> 0.5 by issue #106/PR #111 to restore
-#: DR-002's chained-topology LSB comfort bound; see
-#: layout/generator-notes.md#res-trim-lsb-note).
-R_LSEG_TRIM_UM = 0.5
-#: DR-002's **certified** downward code range (0..-16, per leg). The drawn
-#: ladder can express 0..-20 -- codes -17..-20 are drawn metal but outside
-#: the range spec/decision-records/DR-002-trim-network-scoping.md certifies,
-#: and :func:`trim_tap_ladder` marks them as such rather than offering them
-#: as valid.
-N_R2_TRIM_CODES = 16
-#: The specified side of the same comparison, transcribed verbatim from
-#: design/bandgap_core.sch's CORE_PARAMS so :func:`r2_leg_length` can state
-#: both sides from one place. Deliberately kept as its own constants rather
-#: than folded into the drawn ones above: the whole point of the check is
-#: that the drawn decomposition and the specified length are independent
-#: statements that must agree.
-SCH_R_LSEG_UM = 5.0  # .param r_lseg=5
-#: 54 -> 50 by issue #99/PR #105 (DR-003's closure); 50 -> 51 by issue #178
-#: (chained-array model + DR-005 re-centring); see
-#: layout/generator-notes.md#res-resize-note and RES_HEAD_SIZING_NOTE.
-SCH_N_R2 = 51  # .param n_r2=51
-#: 1 -> 0.5 by issue #106/PR #111 (DR-002's chained-LSB revision); see
-#: layout/generator-notes.md#res-trim-lsb-note.
-SCH_R_LSEG_TRIM_UM = 0.5  # .param r_lseg_trim=0.5
-SCH_N_R2_TRIM = 0  # .param n_r2_trim=0 (DR-002's untrimmed code)
-#: The per-leg length design/bandgap_core.sch specifies, in um (250.0 since
-#: the issue #99/#108 resize -- unchanged by issue #112's r_lseg_trim
-#: halving, since SCH_N_R2_TRIM=0 makes the trim term a no-op here; was
-#: 270.0 before #99/#108).
-R2_LEG_SPEC_UM = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
 M_OUT = 2
 #: Halved 16 -> 8 by issue #170 (DR-008 Option B): design/error_amp.sch's
 #: `.param amp_m_in=8` -- the amp's own PSRR-band margin increase that
@@ -413,13 +132,6 @@ M_OUT = 2
 AMP_M_IN = 8
 AMP_M_NMIRR = 4
 AMP_M_PMIRR = 8
-#: MCC, the error amp's Miller compensation cap (design/error_amp.sch,
-#: `.param amp_m_cc=16`) -- a `pfet_g5v0d10v5` wired D=S=B=VDD, G=GDRV, so it
-#: sits in inversion and behaves as a ~21 pF MOS capacitor at every PVT
-#: corner (design/error_amp.sch's own MCC comment block). See
-#: layout/generator-notes.md#mcc-mim-infeasible-note for why this is drawn
-#: as the MOS cap the schematic states rather than a `cap_mim` overlay.
-AMP_M_CC = 16
 
 # ---------------------------------------------------------------------------
 # Startup-injector parameters, transcribed from design/startup_injector.sch's
@@ -515,34 +227,6 @@ HV_RULE_PREFIXES: tuple[str, ...] = (
 #: back clean has not executed the HV group and must not be trusted.
 HV_DRC_CONTROL_BLOCK = "su_inj"
 HV_DRC_CONTROL_CATEGORIES = ("hvdifftap.22",)
-
-HV_FIXUP_NOTE = (
-    "The pinned `klt`'s `voltage_flavor='hvi'` marker is necessary for a "
-    "5 V device but not sufficient for a legal one, and the overlay this "
-    "flow draws is what makes the geometry PDK-legal. Measured on the "
-    "isolated blocks with the pinned PDK's own source deck (FEOL enabled, "
-    "issue #620): the generator draws its 75/20 `hvi` marker 0.15 um past "
-    "each block's diffusion -- 0.03 um short of `hvdifftap.22` (min. hvi "
-    "enclosure of diff or tap, 0.18 um); on the PMOS blocks the marker "
-    "additionally fails `hvdifftap.17` (0.15 < 0.33 hvnwell enclosure of "
-    "diff) and `hvdifftap.20` (0.30 < 0.43 hvnwell spacing to the well "
-    "tap ring), and no hvi shape alone can fix those two -- the tap ring "
-    "either sits inside hvi (then `hvdifftap.19` binds and the generator's "
-    "nwell, only 0.2 um beyond the ring, fails its 0.33 um enclosure) or "
-    "outside it (then `.20` binds). `mos_array`'s own gate contact draws "
-    "its 95/20 npc with 0.095 um enclosure where `licon.15` wants 0.1. "
-    "The overlay therefore draws, per MOS block: an `hvi` rect at the "
-    "block's reported bbox + 0.2 um (covering diff, poly, implant and the "
-    "tap ring with margin over every threshold above), the *same* rect on "
-    "64/20 `nwell` for the pfet blocks (extending the generator's well "
-    "0.4 um past the ring, which is what closes `.19`/`.20` without "
-    "moving a device), and a 0.39 um npc square over each `mos_array` "
-    "gate licon (0.11 enclosure, still inside the 0.42 um poly landing "
-    "pad). Verified per block type against the FEOL-enabled deck: zero "
-    "HV-category markers on every corrected block. The generator-side "
-    "half of this (markers sized to the PDK's own enclosure thresholds) "
-    "is filed upstream as 2AMLogic/klayout-tools#7061."
-)
 
 # ---------------------------------------------------------------------------
 # Block definitions. Each maps to one `klt gen` call. `row` groups blocks into
@@ -1058,17 +742,6 @@ BLOCKS: list[dict[str, Any]] = [
 #: test that would catch the regression before a flow run does.
 SUBSTRATE_SAME_NETS: list[list[str]] = []
 
-MCC_AREA_UM2_NOTE = (
-    "MCC (amp compensation cap, amp_m_cc=16 x W=30 x L=20 = 9600 um^2 "
-    "analytic) is now drawn, as of issue #62's thirtieth increment -- see "
-    "the `amp_cc` block above and "
-    "layout/generator-notes.md#mcc-mim-infeasible-note for why it is a "
-    "MOS-as-capacitor block rather than a cap_mim overlay. Drawing it is why "
-    "the Area budget was relaxed to DR-007's ratified limit "
-    "(spec/decision-records/DR-007-mcc-area-budget.md); see this record's "
-    "own `within_budget` gate result"
-)
-
 
 # ---------------------------------------------------------------------------
 # klt drivers
@@ -1156,97 +829,6 @@ def place_blocks(
         y_cursor += row_height + ROW_MARGIN_UM
 
     return origins
-
-
-def r2_leg_length() -> dict[str, Any]:
-    """Drawn vs. specified length of one R2 divider leg, in um.
-
-    `klt lvs` can only report a resistor's *value*, and only once the two
-    sides pair at all -- which took until issue #62's eighteenth increment
-    (INTERNAL_NODE_LABEL_NOTE). This states the same fact in the units the
-    schematic actually specifies, unconditionally and from the flow's own
-    constants, so it appears in every record whether or not the comparer
-    reaches these devices: a future regression in either constant shows up
-    here immediately instead of hiding behind an unpaired device.
-
-    `drawn_um` is what the layout puts in series between `VOUT` and `VA`
-    (resp. `VB`) **at DR-002 code 0**: the `res_r2` coarse leg plus the whole
-    `res_trim` fine leg, because code 0 is the tap at the far end of the fine
-    chain (see INTER_BLOCK_MET1's `TRIM_A`/`VA` entries and
-    :func:`trim_tap_port`). `spec_um` is design/bandgap_core.sch's own
-    `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim` at that same code.
-
-    The two sides are independent statements -- the drawn constants describe
-    a coarse/fine decomposition, the specified one a single length -- so
-    `matches` is a real comparison, not a tautology: any change to the fold,
-    the unit length or either count moves `drawn_um` alone.
-    """
-    coarse_um = R_LSEG_UM * N_R2_COARSE
-    trim_um = R_LSEG_TRIM_UM * N_R2_TRIM_UNITS
-    drawn_um = coarse_um + trim_um
-    spec_um = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
-    delta_um = drawn_um - spec_um
-    return {
-        "coarse_um": coarse_um,
-        "trim_um": trim_um,
-        "drawn_um": drawn_um,
-        "spec_um": spec_um,
-        "delta_um": delta_um,
-        # The trim code the drawn metal option actually selects, in DR-002's
-        # own units. Positive is the direction DR-002 rejects outright.
-        "effective_trim_code": round(delta_um / SCH_R_LSEG_TRIM_UM),
-        "matches": abs(delta_um) < 1e-9,
-    }
-
-
-def trim_tap_ladder(reports: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every trim code the drawn metal option can select, per code, with the
-    leg length that code yields -- read off the block's own reported ports.
-
-    This is the whole ladder, not just its endpoints, because the ladder's
-    *direction* is the thing DR-002 constrains and a two-row table cannot
-    show a direction. Code 0 is the far end of the fine chain and yields the
-    schematic's own `L` exactly; code -k skips the last k fine units and
-    yields `L - k` um. `certified` is DR-002's own range (0..-16): the drawn
-    ladder can express four codes past it (-17..-20, down to the bare coarse
-    leg), and they are listed **flagged**, not silently offered, because
-    spec/decision-records/DR-002-trim-network-scoping.md certifies the
-    monotonic operating point only over 0..-16 (issue #46,
-    sim/trim-range-monotonicity/).
-
-    Every port index is validated against the block's own reported ports, so
-    a count-constant change fails loudly here instead of silently
-    mislabelling a tap.
-
-    These are **not** emitted as `pins[]` entries -- they are reported into
-    the record as documentation of where the metal option lands. See
-    INTERNAL_NODE_LABEL_NOTE: every one of these taps sits on a node interior
-    to the schematic's own `R2A`/`R2B` device, and promoting an interior node
-    to a top-level pin is what was splitting those two devices on the layout
-    side.
-    """
-
-    bid = "res_trim"
-    available = {p["name"] for p in reports[bid]["ports"]}
-    coarse_um = R_LSEG_UM * N_R2_COARSE
-    rows: list[dict[str, Any]] = []
-    for k in range(N_R2_TRIM_UNITS + 1):
-        ports: dict[str, str] = {}
-        for leg, name in ((0, "A"), (1, "B")):
-            port = trim_tap_port(leg, -k)
-            if port not in available:
-                raise KeyError(f"block '{bid}' has no trim-tap port '{port}'")
-            ports[name] = port
-        rows.append(
-            {
-                "code": -k,
-                "block": bid,
-                "ports": ports,
-                "leg_um": coarse_um + R_LSEG_TRIM_UM * (N_R2_TRIM_UNITS - k),
-                "certified": k <= N_R2_TRIM_CODES,
-            }
-        )
-    return rows
 
 
 def assert_no_merged_pin_names(netlist_path: Path) -> list[str]:
@@ -2140,75 +1722,6 @@ def run_supply_erc(
     return verdict
 
 
-#: The escape plane's two layers, in the (gds-label, role-layer-tuple) shape
-#: `drc.json["coverage"]["layers_in_stream_without_rules"]` reports them.
-ESCAPE_PLANE_LAYERS: tuple[tuple[str, tuple[int, int]], ...] = (
-    ("68/44", met1_bus.VIA1_LAYER),
-    ("69/20", met1_bus.MET2_LAYER),
-)
-
-
-def met2_drc_coverage_note(unchecked: list[str]) -> str:
-    """record.md's prose for the "does `klt drc` see the escape plane"
-    question, driven by `drc.json`'s own `coverage.layers_in_stream_without_rules`
-    rather than a hardcoded claim.
-
-    A pure function of that one list -- not inlined at the call site -- for
-    the same reason as :func:`flow_gate`: it is unit-testable without a
-    `klt` install, and it is the one place this flow used to state, as fact,
-    that `klt drc`'s curated sky130 deck "carries no met2.*/via.* rule at
-    all" unconditionally. That was true through issue #62's twenty-third
-    increment; klayout-tools#513 (merged via #515) added the met2/via1
-    width, spacing and enclosure rules, so the correct claim now depends on
-    what this run's own `coverage` block says, not on a fixed increment-era
-    fact -- a stale hardcoded version of this text once printed "does not
-    check any of this geometry" one sentence before quoting a `coverage`
-    list that named *neither* escape-plane layer as unchecked, contradicting
-    itself in the same paragraph.
-    """
-    escape_unchecked = [
-        gds for gds, layer in ESCAPE_PLANE_LAYERS
-        if f"{layer[0]}/{layer[1]}" in unchecked
-    ]
-    if escape_unchecked:
-        return (
-            "**`klt drc` does not fully check this geometry, and says so.** "
-            "The curated sky130 deck's `coverage` block "
-            "(klayout-tools#189) lists this run's unchecked stream layers as "
-            f"`{', '.join(unchecked) or '--'}`, which includes "
-            f"**{', '.join(escape_unchecked)}** of the escape plane's two "
-            "layers (`via.drawing` 68/44, `met2.drawing` 69/20) -- so its "
-            "`violation_count` above is *silent* about at least one of them "
-            "rather than clean about it. This flow checks them itself "
-            "against the installed sky130A PDK's own source deck "
-            "(`libs.tech/klayout/drc/sky130A_mr.drc`: `m2.1`, `m2.2`, "
-            "`m2.6`, `via.1a`, `via.2`, `via.4a`/`via.5a`, `m2.4`/`m2.5`) "
-            "in `layout/bin/met2_drc.py`, and gates on it -- see the met2 "
-            "DRC row in Results and [`met2-drc.json`](met2-drc.json)."
-        )
-    return (
-        "**`klt drc` now checks this geometry, and says so.** `drc.json`'s "
-        "own `coverage` block (klayout-tools#189) confirms neither "
-        "escape-plane layer (`via.drawing` 68/44, `met2.drawing` 69/20) is "
-        f"in this run's unchecked-layer list (`{', '.join(unchecked) or '--'}`), "
-        "and at this flow's pinned `klayout-tools==0.8.0` the curated "
-        "deck's met2/via1 rule set includes the min-area rule "
-        "(`met2.area.1`, `m2.6`) alongside the width, spacing and enclosure "
-        "rules klayout-tools#513 (merged via #515) added. "
-        "`layout/bin/met2_drc.py` still re-checks the full sky130A "
-        "source-deck rule set independently -- this plane is the "
-        "flow's own hand-drawn geometry, so a curated-deck regression is "
-        "caught here rather than at a tool upgrade. It applies a stricter "
-        "enclosure bar than the source deck (0.085 um on every edge, not "
-        "two adjacent edges), so a fully covered via can pass the curated "
-        "deck and fail this check; and it adds the one "
-        "check `klt drc` at the pinned build passes clean: an orphan via1 "
-        "cut with no metal on one side (`via.4a_a`/`m2.4_a`; upstream "
-        "klayout-tools#5737 closed that gap after 0.8.0). See the met2 "
-        "DRC row in Results and [`met2-drc.json`](met2-drc.json)."
-    )
-
-
 def compose_inner(
     klt: str,
     out_dir: Path,
@@ -2281,8 +1794,6 @@ def compose_inner(
 # Record
 # ---------------------------------------------------------------------------
 def main() -> int:
-    from routed_record import render_record  # local: routed_record imports this module
-
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-dir", required=True, type=Path)
     ap.add_argument("--record-id", required=True)
@@ -2631,6 +2142,7 @@ def main() -> int:
         met1_components=met1_components,
         met1_split_routed=met1_split_routed,
         merged_pin_names=merged_pin_names,
+        blocks=BLOCKS,
         reports=reports,
         bus_summary=bus_summary,
         gds_digest=sha256_of(compose["gds_path"]),
