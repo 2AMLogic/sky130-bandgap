@@ -216,6 +216,13 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
+def _sample_file(log: Path) -> Path:
+    """The file ``eky.load_vout_samples(log)`` reads: the log when it exists, else the
+    ``.samples.json`` a batch run wrote beside it. Same rule as the loader -- kept in
+    sync by hand -- so the digest names the file the draws came from (issue #738)."""
+    return log if log.is_file() else log.with_suffix(".samples.json")
+
+
 def _complete_pair(records: Path, envelope_id: str) -> tuple[Path, Path] | None:
     inp = records / f"{envelope_id}-klt-yield-input.json"
     env = records / f"{envelope_id}-klt-yield.json"
@@ -268,9 +275,10 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
     logs = {}
     for t in eky.TEMPS_C:
         log = HERE / "corners" / record_id / f"{eky.corner_id_for(t)}.log"
-        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t),
-                         "samples": eky.load_vout_samples(log)})
-        logs[eky.corner_id_for(t)] = {"path": _rel(log), "sha256": sha256_file(log)}
+        samples = eky.load_vout_samples(log)
+        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
+        source = _sample_file(log)
+        logs[eky.corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
 
 
@@ -335,6 +343,14 @@ def render_md(rec: dict) -> str:
 
 
 def conventions(q: dict) -> list[str]:
+    if q["joint_process_mismatch_available"]:
+        joint = ("Joint process x mismatch coverage is AVAILABLE in the committed evidence "
+                 "(joint_process_mismatch_available = True); a spec PASS is therefore attainable on this evidence "
+                 "when every temperature's 3-sigma bounds fit with sufficient converged N.")
+    else:
+        joint = ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence "
+                 f"(joint_process_mismatch_available = {q['joint_process_mismatch_available']}); a spec PASS is "
+                 "therefore unreachable on this evidence even if every temperature's 3-sigma bounds fit.")
     return [
         "Mean and sample standard deviation (n-1) of the converged draws; 3-sigma bounds are mean +/- 3 sigma; "
         "a bound exactly on a window limit passes.",
@@ -346,9 +362,7 @@ def conventions(q: dict) -> list[str]:
         "coverage. The process-corner matrix (report row 1a) is deterministic, mismatch-free evidence; its "
         "extrema are not combined with the MC spread because summing unrelated extrema is not a supported "
         "statistical claim.",
-        "Joint process x mismatch coverage is UNAVAILABLE in the committed evidence "
-        f"(joint_process_mismatch_available = {q['joint_process_mismatch_available']}); a spec PASS is therefore "
-        "unreachable on this evidence even if every temperature's 3-sigma bounds fit.",
+        joint,
         f"DR-005 requires N >= {q['n_required_converged']}; applied to CONVERGED draws (non-converged startup "
         "artifacts, issue #10, are not mismatch data). Short N cannot PASS but can FAIL.",
     ]
@@ -363,9 +377,15 @@ def determination(q: dict) -> str:
         s += f"Mean +/- 3 sigma extends outside the window at {', '.join(bad)}. "
     if short:
         s += f"Below the required converged N: {', '.join(short)}. "
+    if v == "INSUFFICIENT_EVIDENCE" and not bad and not short and not q["joint_process_mismatch_available"]:
+        s += ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS is "
+              "therefore unreachable on it even though every temperature's 3-sigma bounds fit. ")
     s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
-          "imply spec conformance. Circuit correction or broader Monte Carlo (joint process x mismatch, more "
-          "converged draws) is separate follow-up work; DR-005 is not relaxed by this record.")
+          "imply spec conformance.")
+    if v != "PASS":
+        s += (" Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+              "separate follow-up work;")
+    s += " DR-005 is not relaxed by this record."
     return s
 
 
