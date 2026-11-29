@@ -200,6 +200,74 @@ class ProseTests(unittest.TestCase):
         self.assertTrue(s.endswith("DR-005 is not relaxed by this record."))
 
 
+class SideVerdictProseTests(unittest.TestCase):
+    """The harness-sanity and evidence-existence wording follows the computed verdicts (issue #741).
+
+    `determination()` closed with one fixed phrase -- the >=50 % harness sanity floor
+    and the T1 item 6 evidence-existence verdict "are unchanged and do not imply spec
+    conformance" -- without reading either verdict, so a FAIL or an INCOMPLETE read as
+    unchanged. Each verdict is now named with its value, except harness sanity PASS with
+    evidence PRESENT: that is the committed record's combination, which keeps the wording
+    it was minted with (`records/` is append-only).
+    """
+
+    GOOD = {t: draws(1.2, 0.003, 300) for t in eky.TEMPS_C}
+    FAILING = [1.2] * 149 + [1.3] * 151
+    COMMITTED = ("PASS", "PRESENT")
+    COMMITTED_WORDING = ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are "
+                         "unchanged and do not imply spec conformance.")
+
+    def qualifications(self) -> dict[tuple[str, str], dict]:
+        """One qualification per reachable (harness sanity, evidence existence) pair."""
+        good = temps(self.GOOD)
+        failing = temps({t: self.FAILING for t in eky.TEMPS_C})
+        return {
+            ("PASS", "PRESENT"): q.qualify(good),
+            ("PASS", "INCOMPLETE"): q.qualify(good, klt_yield_pair_available=False),
+            ("FAIL", "PRESENT"): q.qualify(failing),
+            ("FAIL", "INCOMPLETE"): q.qualify(failing, klt_yield_pair_available=False),
+            ("INSUFFICIENT_EVIDENCE", "PRESENT"): q.qualify(temps({**self.GOOD, eky.TEMPS_C[-1]: [1.2]})),
+            ("INSUFFICIENT_EVIDENCE", "INCOMPLETE"): q.qualify(
+                temps({t: self.GOOD[t] for t in eky.TEMPS_C[:-1]})),
+        }
+
+    def test_the_committed_combination_keeps_its_minted_wording(self) -> None:
+        for joint in (False, True):
+            with self.subTest(joint_process_mismatch_available=joint):
+                rec = q.qualify(temps(self.GOOD), joint_process_mismatch_available=joint)
+                s = q.determination(rec)
+                self.assertIn(self.COMMITTED_WORDING, s)
+                self.assertNotIn("harness sanity floor verdict", s)
+
+    def test_every_other_combination_names_each_verdict(self) -> None:
+        for (sanity, evidence), rec in self.qualifications().items():
+            if (sanity, evidence) == self.COMMITTED:
+                continue
+            with self.subTest(harness_sanity=sanity, evidence_existence=evidence):
+                self.assertEqual((rec["verdicts"]["harness_sanity"], rec["verdicts"]["evidence_existence"]),
+                                 (sanity, evidence))
+                s = q.determination(rec)
+                self.assertIn(f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 "
+                              f"evidence-existence verdict ({evidence}) do not imply spec conformance.", s)
+                self.assertNotIn("are unchanged", s)
+
+    def test_failed_harness_sanity_determination_in_full(self) -> None:
+        rec = self.qualifications()[("FAIL", "PRESENT")]
+        self.assertEqual(
+            q.determination(rec),
+            "DR-005 spec verdict on the committed evidence: **FAIL**. "
+            "Mean +/- 3 sigma extends outside the window at -40 C, 27 C, 125 C. "
+            "The >=50 % harness sanity floor verdict (FAIL) and the T1 item 6 evidence-existence verdict "
+            "(PRESENT) do not imply spec conformance. "
+            "Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+            "separate follow-up work; DR-005 is not relaxed by this record.")
+
+    def test_module_docstring_conditions_the_unreachable_pass_on_joint_coverage(self) -> None:
+        doc = " ".join(q.__doc__.split())
+        self.assertIn("When joint process x mismatch coverage is unavailable", doc)
+        self.assertNotIn("No joint process x mismatch evidence exists", doc)
+
+
 def input_json(envelope_id: str) -> str:
     return json.dumps({"measurements": [], "envelope_id": envelope_id}) + "\n"
 

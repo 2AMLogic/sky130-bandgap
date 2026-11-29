@@ -28,8 +28,9 @@ Statistical convention (stated in every record it mints)
   process-plus-mismatch coverage; the committed corner matrix (process corners,
   no mismatch) is deterministic and its extrema are NOT combined with the MC
   spread, because adding unrelated extrema is not a statistically supported claim.
-  No joint process x mismatch evidence exists, so a spec PASS is unreachable and
-  the best attainable spec verdict on this evidence is INSUFFICIENT_EVIDENCE;
+  When joint process x mismatch coverage is unavailable
+  (``joint_process_mismatch_available`` False), a spec PASS is unreachable and
+  the best attainable spec verdict on that evidence is INSUFFICIENT_EVIDENCE;
 * N: DR-005 requires N >= 300. The requirement is applied to *converged* draws
   (issue #10 startup non-convergences are not mismatch data). A temperature below
   300 converged draws can still FAIL (a violation is a violation) but can never
@@ -380,8 +381,13 @@ def determination(q: dict) -> str:
     if v == "INSUFFICIENT_EVIDENCE" and not bad and not short and not q["joint_process_mismatch_available"]:
         s += ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS is "
               "therefore unreachable on it even though every temperature's 3-sigma bounds fit. ")
-    s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
-          "imply spec conformance.")
+    sanity, evidence = q["verdicts"]["harness_sanity"], q["verdicts"]["evidence_existence"]
+    if sanity == "PASS" and evidence == "PRESENT":
+        s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
+              "imply spec conformance.")
+    else:
+        s += (f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 evidence-existence verdict "
+              f"({evidence}) do not imply spec conformance.")
     if v != "PASS":
         s += (" Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
               "separate follow-up work;")
