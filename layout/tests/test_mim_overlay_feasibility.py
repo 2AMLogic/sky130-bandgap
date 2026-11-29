@@ -474,7 +474,7 @@ class TestRenderRecordConnectivityProse(unittest.TestCase):
         )
         self.assertNotIn("not a probe artifact", section)
         self.assertNotIn("unreachable by construction", section)
-        self.assertIn("no `via2` (`70/44`) cut", section)
+        self.assertIn("no `via2` (`69/44`) cut", section)
 
     def test_an_unrecognised_probe_has_no_terminals(self) -> None:
         payload = _payload(connectivity={
@@ -513,6 +513,37 @@ class TestRenderRecordConsequence(unittest.TestCase):
         self.assertIn("**overlay** branch is open", consequence)
         self.assertIn("Section 5's schematic-side gate", consequence)
         self.assertNotIn("**fallback**", consequence)
+        # DRC_020 leaves question 3 at **no**: prose must not claim every
+        # measured question answered yes.
+        self.assertIn("| Is drawn MiM geometry DRC-checked? | **no**", record)
+        self.assertNotIn("Every question this harness measures", consequence)
+        self.assertIn("question 3 does not", consequence)
+
+    def test_a_clean_drc_does_not_add_the_question_3_caveat(self) -> None:
+        drc = {
+            "status": "clean",
+            "violation_count": 0,
+            "mim_layers_without_rules": [],
+        }
+        record = mim.render_record(
+            _payload(connectivity=self.CONNECTABLE, drc=drc)
+        )
+        consequence = _section(record, "Consequence")
+        self.assertNotIn("question 3 does not", consequence)
+        self.assertIn("Both feasibility gates", consequence)
+
+    def test_violations_status_also_gets_the_question_3_caveat(self) -> None:
+        drc = {
+            "status": "violations",
+            "violation_count": 2,
+            "mim_layers_without_rules": [],
+        }
+        record = mim.render_record(
+            _payload(connectivity=self.CONNECTABLE, drc=drc)
+        )
+        self.assertIn(
+            "question 3 does not", _section(record, "Consequence")
+        )
 
     def test_the_infeasible_consequence_names_what_failed(self) -> None:
         record = mim.render_record(_payload())

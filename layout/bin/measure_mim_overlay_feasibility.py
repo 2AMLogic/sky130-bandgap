@@ -587,7 +587,7 @@ def render_record(payload: dict[str, Any]) -> str:
             )
             + "That is all this probe establishes, and it establishes less "
             "than a statement about the deck: the probe lays `met3` directly "
-            "over the two labelled `met2` wires with no `via2` (`70/44`) cut "
+            "over the two labelled `met2` wires with no `via2` (`69/44`) cut "
             "between them, so under the pinned `klt`'s deck this netlist is "
             "consistent both with the plates sitting outside the deck's "
             "connectivity graph and with the missing cut alone. Which levels "
@@ -663,8 +663,20 @@ def render_record(payload: dict[str, Any]) -> str:
     a("## Consequence")
     a("")
     if v["feasible"]:
+        drc_open = bool(drc["mim_layers_without_rules"]) or (
+            drc["status"] == "violations"
+        )
         a(
-            "Every question this harness measures answers yes, so the "
+            "Both feasibility gates this harness scores (questions 1 and 2) "
+            "answer yes"
+            + (
+                ", but question 3 does not: DRC coverage of the MiM stack "
+                "is not clean, so drawn MiM geometry is not yet "
+                "rule-checked"
+                if drc_open
+                else ""
+            )
+            + ", so the "
             "ruling's **overlay** branch is open as far as this harness "
             "goes: the area is there and a drawn MiM's plates can be wired, "
             "so MCC could be drawn as a `cap_mim` over the existing layout "
