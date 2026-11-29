@@ -75,7 +75,6 @@ failed, 1 on a harness/setup error (no record written).
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -93,17 +92,20 @@ from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     load_base_body,
     load_corner_run,
+    new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
     r1_segments_um,
     r2_segments_um,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
     publish_run_evidence,
     setup_record_paths,
     substitute_arrays,
     write_log,
+    write_record,
 )
 
 # Reuse the head-resistance record's own base body: the core netlist snapshot
@@ -578,13 +580,10 @@ def verify(timeout: int, author: str, supersedes: str, allow_pdk_mismatch: bool,
     pdk = check_pdk_and_ngspice(pin, allow_pdk_mismatch, verbose=False)
 
     base_body = load_base_body(BASE_SNAPSHOT, EXPECTED_PARAMS)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
-    records_dir, _, corners_dir, record_md, record_json, _ = setup_record_paths(
-        HERE, record_id, with_snapshot=False
-    )
+    record_paths = setup_record_paths(HERE, record_id, with_snapshot=False)
+    _, _, corners_dir, record_md, record_json, _ = record_paths
 
     ra = {
         "shipped": analytic_resistances(SHIPPED_N_R1, SHIPPED_N_R2),
@@ -659,16 +658,10 @@ def verify(timeout: int, author: str, supersedes: str, allow_pdk_mismatch: bool,
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str, print_logs=False,
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -690,8 +683,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_res_array_resize: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_res_array_resize")

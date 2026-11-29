@@ -9,7 +9,9 @@ literal row from the SAME committed corner logs (the samples `emit_klt_yield.py`
 already extracts), without any new simulation, and records three verdicts that
 must not be conflated:
 
-* ``evidence_existence`` -- the samples/envelope exist (what T1 item 6 means);
+* ``evidence_existence`` -- converged samples at every expected temperature *and* a
+  complete ``klt yield`` input/envelope pair on file for the source record (what
+  T1 item 6 means; see "`klt yield` pair resolution" below);
 * ``harness_sanity``     -- the retained >= 50 % in-window floor, per temperature;
 * ``spec``               -- DR-005: mean +/- 3 sigma inside [1.176, 1.224] V.
 
@@ -36,6 +38,18 @@ Statistical convention (stated in every record it mints)
 Verdict composition: any FAIL -> FAIL; else any INSUFFICIENT_EVIDENCE (short N,
 missing temperature, unavailable joint coverage) -> INSUFFICIENT_EVIDENCE; else PASS.
 
+`klt yield` pair resolution (issue #739)
+----------------------------------------
+``mint`` cites the ``klt yield`` sample-set input and envelope that belong to the
+record it qualifies, never a fixed file. A re-mint
+(``emit_klt_yield.py --envelope-id``) outranks the record's own pair: the newest
+complete ``<id>-klt-yield-input.json`` / ``<id>-klt-yield.json`` pair whose
+sibling ``<id>-klt-yield.md`` note names the source record exactly as its
+**Source record** -- newest by record id, whose ``<YYYYMMDD>-<HHMMSS>-`` prefix
+is chronological -- and failing that the complete pair named for the source
+record id itself. Both files always come from one id. No complete pair -> no
+citation and ``evidence_existence`` is ``INCOMPLETE``.
+
 Usage
 -----
     sim/monte-carlo-untrimmed/qualify_dr005.py <record_id> [--supersedes ID]
@@ -54,6 +68,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import statistics
 import subprocess
 import sys
@@ -152,9 +167,16 @@ def grade_temperature(temp_c: float, requested: int | None, samples: list[float]
 
 
 def qualify(per_temp: list[dict], *, joint_process_mismatch_available: bool = False,
-            expected_temps=tuple(eky.TEMPS_C), window=RATIFIED_VREF_WINDOW_V,
-            n_required: int = N_REQUIRED) -> dict:
-    """``per_temp``: dicts with ``temperature_c``, ``requested_n``, ``samples``."""
+            klt_yield_pair_available: bool = True, expected_temps=tuple(eky.TEMPS_C),
+            window=RATIFIED_VREF_WINDOW_V, n_required: int = N_REQUIRED) -> dict:
+    """``per_temp``: dicts with ``temperature_c``, ``requested_n``, ``samples``.
+
+    ``klt_yield_pair_available`` is whether a complete ``klt yield`` input/envelope
+    pair is on file for the source record (``klt_yield_pair``). It gates
+    ``evidence_existence`` alone. It defaults to ``True`` so the record minted
+    before the pair was resolved re-derives unchanged; ``mint`` passes the
+    resolved value.
+    """
     by_t = {float(p["temperature_c"]): p for p in per_temp}
     rows = []
     for t in expected_temps:
@@ -164,6 +186,7 @@ def qualify(per_temp: list[dict], *, joint_process_mismatch_available: bool = Fa
                                       window=window, n_required=n_required))
     specs = [r["spec"] for r in rows]
     sanities = [r["harness_sanity"] for r in rows]
+    draws_everywhere = all(r["converged_n"] > 0 for r in rows)
     if "FAIL" in specs:
         spec = "FAIL"
     elif "INSUFFICIENT_EVIDENCE" in specs or not joint_process_mismatch_available:
@@ -178,7 +201,7 @@ def qualify(per_temp: list[dict], *, joint_process_mismatch_available: bool = Fa
         sanity = "PASS"
     return {
         "verdicts": {
-            "evidence_existence": "PRESENT" if all(r["converged_n"] > 0 for r in rows) else "INCOMPLETE",
+            "evidence_existence": "PRESENT" if (klt_yield_pair_available and draws_everywhere) else "INCOMPLETE",
             "harness_sanity": sanity,
             "spec": spec,
         },
@@ -196,6 +219,51 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
+def _sample_file(log: Path) -> Path:
+    """The file ``eky.load_vout_samples(log)`` reads: the log when it exists, else the
+    ``.samples.json`` a batch run wrote beside it. Same rule as the loader -- kept in
+    sync by hand -- so the digest names the file the draws came from (issue #738)."""
+    return log if log.is_file() else log.with_suffix(".samples.json")
+
+
+def _complete_pair(records: Path, envelope_id: str) -> tuple[Path, Path] | None:
+    inp = records / f"{envelope_id}-klt-yield-input.json"
+    env = records / f"{envelope_id}-klt-yield.json"
+    return (inp, env) if inp.is_file() and env.is_file() else None
+
+
+SOURCE_RECORD_RE = re.compile(r"^- \*\*Source record\*\*: \[`([^`]+)`\]", re.MULTILINE)
+
+
+def klt_yield_pair(record_id: str) -> tuple[Path, Path] | None:
+    """The ``klt yield`` sample-set input and envelope on file for ``record_id``.
+
+    A re-mint (``emit_klt_yield.py --envelope-id``) outranks the record's own
+    pair: the newest complete ``<id>-klt-yield-input.json`` /
+    ``<id>-klt-yield.json`` pair whose sibling ``<id>-klt-yield.md`` note (the
+    producer's ``render_remint_note``) names ``record_id`` exactly as its
+    **Source record**. Newest by record id: its ``<YYYYMMDD>-<HHMMSS>-`` prefix
+    is chronological and the rest breaks ties. Failing that, the complete pair
+    named for ``record_id`` itself. Both files always come from one id, and an
+    incomplete pair is no pair. ``None`` when neither rule finds one.
+    """
+    records = HERE / "records"
+    remints = []
+    for note in records.glob("*-klt-yield.md"):
+        if not note.is_file():
+            continue
+        match = SOURCE_RECORD_RE.search(note.read_text())
+        if match is None or match.group(1) != record_id:
+            continue
+        envelope_id = note.name.removesuffix("-klt-yield.md")
+        pair = _complete_pair(records, envelope_id)
+        if pair is not None:
+            remints.append((envelope_id, pair))
+    if remints:
+        return max(remints, key=lambda item: item[0])[1]
+    return _complete_pair(records, record_id)
+
+
 def collect(record_id: str) -> tuple[list[dict], dict]:
     src = HERE / "records" / f"{record_id}.json"
     if not src.is_file():
@@ -210,15 +278,36 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
     logs = {}
     for t in eky.TEMPS_C:
         log = HERE / "corners" / record_id / f"{eky.corner_id_for(t)}.log"
-        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t),
-                         "samples": eky.load_vout_samples(log)})
-        logs[eky.corner_id_for(t)] = {"path": _rel(log), "sha256": sha256_file(log)}
+        samples = eky.load_vout_samples(log)
+        per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
+        source = _sample_file(log)
+        logs[eky.corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
+
+
+def evidence_gaps(rec: dict) -> list[str]:
+    """What ``evidence_existence`` is missing, as phrases; empty when complete.
+
+    ``mint`` writes the input and envelope citations together or not at all, so
+    the input citation alone says the pair was found -- including for records
+    minted before issue #739, which carry no envelope citation.
+    """
+    gaps = []
+    no_draws = [f"{r['temperature_c']:g} C" for r in rec["qualification"]["temperatures"]
+                if r["converged_n"] == 0]
+    if no_draws:
+        gaps.append(f"no converged samples at {', '.join(no_draws)}")
+    if "klt_yield_input" not in rec["source"]:
+        gaps.append(f"no complete `klt yield` input/envelope pair for source record "
+                    f"`{rec['source']['record_id']}`")
+    return gaps
 
 
 def render_md(rec: dict) -> str:
     q = rec["qualification"]
     v = q["verdicts"]
+    gaps = evidence_gaps(rec)
+    evidence = "; ".join(gaps) if gaps else "committed samples and `klt yield` envelope exist"
     L = [f"# Record {rec['record_id']}", "",
          f"- **Record ID**: {rec['record_id']}",
          "- **Experiment**: `monte-carlo-untrimmed` -- derived DR-005 untrimmed-accuracy qualification (issue #334)",
@@ -231,7 +320,7 @@ def render_md(rec: dict) -> str:
          f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
          "## Three separate verdicts", "",
          "| verdict | value | meaning |", "|---|---|---|",
-         f"| evidence existence | **{v['evidence_existence']}** | committed samples and `klt yield` envelope exist (T1 item 6; says nothing about conformance) |",
+         f"| evidence existence | **{v['evidence_existence']}** | {evidence} (T1 item 6; says nothing about conformance) |",
          f"| harness sanity (>= {q['sanity_floor']:.0%} in-window floor) | **{v['harness_sanity']}** | `run_mc_untrimmed.py`'s own per-point gate; a sanity floor, not the 3-sigma threshold |",
          f"| **DR-005 spec (mean +/- 3 sigma in [{q['window_v'][0]}, {q['window_v'][1]}] V)** | **{v['spec']}** | the literal specification row, on the evidence available |",
          "", "## Per-temperature results (converged `tt_mm` all-family draws)", "",
@@ -257,6 +346,14 @@ def render_md(rec: dict) -> str:
 
 
 def conventions(q: dict) -> list[str]:
+    if q["joint_process_mismatch_available"]:
+        joint = ("Joint process x mismatch coverage is AVAILABLE in the committed evidence "
+                 "(joint_process_mismatch_available = True); a spec PASS is therefore attainable on this evidence "
+                 "when every temperature's 3-sigma bounds fit with sufficient converged N.")
+    else:
+        joint = ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence "
+                 f"(joint_process_mismatch_available = {q['joint_process_mismatch_available']}); a spec PASS is "
+                 "therefore unreachable on this evidence even if every temperature's 3-sigma bounds fit.")
     return [
         "Mean and sample standard deviation (n-1) of the converged draws; 3-sigma bounds are mean +/- 3 sigma; "
         "a bound exactly on a window limit passes.",
@@ -268,9 +365,7 @@ def conventions(q: dict) -> list[str]:
         "coverage. The process-corner matrix (report row 1a) is deterministic, mismatch-free evidence; its "
         "extrema are not combined with the MC spread because summing unrelated extrema is not a supported "
         "statistical claim.",
-        "Joint process x mismatch coverage is UNAVAILABLE in the committed evidence "
-        f"(joint_process_mismatch_available = {q['joint_process_mismatch_available']}); a spec PASS is therefore "
-        "unreachable on this evidence even if every temperature's 3-sigma bounds fit.",
+        joint,
         f"DR-005 requires N >= {q['n_required_converged']}; applied to CONVERGED draws (non-converged startup "
         "artifacts, issue #10, are not mismatch data). Short N cannot PASS but can FAIL.",
     ]
@@ -285,13 +380,20 @@ def determination(q: dict) -> str:
         s += f"Mean +/- 3 sigma extends outside the window at {', '.join(bad)}. "
     if short:
         s += f"Below the required converged N: {', '.join(short)}. "
+    if v == "INSUFFICIENT_EVIDENCE" and not bad and not short and not q["joint_process_mismatch_available"]:
+        s += ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS is "
+              "therefore unreachable on it even though every temperature's 3-sigma bounds fit. ")
     s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
-          "imply spec conformance. Circuit correction or broader Monte Carlo (joint process x mismatch, more "
-          "converged draws) is separate follow-up work; DR-005 is not relaxed by this record.")
+          "imply spec conformance.")
+    if v != "PASS":
+        s += (" Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+              "separate follow-up work;")
+    s += " DR-005 is not relaxed by this record."
     return s
 
 
-def mint(record_id: str, author: str = "loom-builder (issue #334)", supersedes: str = "") -> tuple[Path, Path]:
+def mint(record_id: str, author: str = "loom-builder (issue #334)",
+         supersedes: str | None = None) -> tuple[Path, Path]:
     out_json = HERE / "records" / f"{record_id}-{SUFFIX}.json"
     out_md = out_json.with_suffix(".md")
     for p in (out_json, out_md):
@@ -299,10 +401,12 @@ def mint(record_id: str, author: str = "loom-builder (issue #334)", supersedes: 
             raise SystemExit(f"error: {_rel(p)} exists; records/* is append-only (sim/README.md)")
     per_temp, src = collect(record_id)
     src["record_id"] = record_id
-    ky = HERE / "records" / "20260923-062524-1e38c62-klt-yield-input.json"
-    if ky.is_file():
-        src["klt_yield_input"] = {"path": _rel(ky), "sha256": sha256_file(ky)}
-    q = qualify(per_temp)
+    pair = klt_yield_pair(record_id)
+    if pair is not None:
+        inp, env = pair
+        src["klt_yield_input"] = {"path": _rel(inp), "sha256": sha256_file(inp)}
+        src["klt_yield_envelope"] = {"path": _rel(env), "sha256": sha256_file(env)}
+    q = qualify(per_temp, klt_yield_pair_available=pair is not None)
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()
     rec = {"record_id": f"{record_id}-{SUFFIX}", "kind": "derived-qualification", "author": author,

@@ -11,9 +11,6 @@ module: #153, #154, #160, #162, #163):
                      carries a payload" exit codes (e.g. `klt drc`'s 3)
     klt_gen()        runs `klt gen <generator>` for one BLOCKS entry and
                      writes its report alongside the generated GDS
-    union_bbox()     computes the union bounding box of a set of placed
-                     block ids, given each one's own reported bbox_um and
-                     its placement origin
     git()            runs one `git -C <repo_root> <args>` and returns its
                      stripped stdout (issue #253, deduped out of
                      `gen_bandgap_routed.py` and `render-record.py`)
@@ -23,6 +20,19 @@ module: #153, #154, #160, #162, #163):
     git_repo_state() returns the (sha, branch, dirty) tuple used to stamp
                      record.md provenance (issue #263, deduped out of
                      `render-record.py` and `routed_record.py`)
+    klt_requirements_pin(repo_root)
+                     returns the `klayout-tools` requirement line of
+                     `layout/requirements.txt` in either form the pin has
+                     taken (`==<version>` or `@ git+...`), or "" (issue #758,
+                     deduped out of `measure_combine_devices_determinism.py`
+                     and `measure_fixed_offset_variants.py`, whose inline
+                     copies only knew the `@` form and went silently empty
+                     when #448 moved the pin to PyPI)
+    require_file(path, what, prog=...)
+                     the CLI input guard: returns `path` when it is a file,
+                     else raises SystemExit "<prog>: <what> not found: <path>"
+                     (issue #758, deduped out of the same two harnesses'
+                     `_require()`)
 
 `place_blocks()` is intentionally NOT here -- it lives in
 `gen_bandgap_routed.py` itself, which needs an `align` parameter
@@ -34,6 +44,7 @@ serve, was removed in issue #215 as superseded by the routed flow).
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -84,22 +95,6 @@ def klt_gen(klt: str, pdk: str, out_dir: Path, block: dict[str, Any]) -> dict[st
     return report
 
 
-def union_bbox(
-    block_ids: list[str],
-    reports: dict[str, dict[str, Any]],
-    origins: dict[str, dict[str, float]],
-) -> dict[str, float]:
-    x0s, y0s, x1s, y1s = [], [], [], []
-    for bid in block_ids:
-        bbox = reports[bid]["bbox_um"]
-        origin = origins[bid]
-        x0s.append(bbox["x0"] + origin["x"])
-        y0s.append(bbox["y0"] + origin["y"])
-        x1s.append(bbox["x1"] + origin["x"])
-        y1s.append(bbox["y1"] + origin["y"])
-    return {"x0": min(x0s), "y0": min(y0s), "x1": max(x1s), "y1": max(y1s)}
-
-
 def git(repo_root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(repo_root), *args],
@@ -120,6 +115,40 @@ def klt_version(klt: str) -> str:
     return subprocess.run(
         [klt, "--version"], check=True, capture_output=True, text=True
     ).stdout.strip()
+
+
+#: A requirements line for `klayout-tools` itself: the package name followed
+#: by a version operator, a PEP 508 `@` direct reference, an extras list, a
+#: marker, or end of line -- so `klayout-tools-extra==1.0` is not mistaken
+#: for the pin.
+_KLT_REQUIREMENT = re.compile(r"^klayout-tools(?=$|[=<>!~@;\[\s])")
+
+
+def klt_requirements_pin(repo_root: Path) -> str:
+    """The `klayout-tools` requirement line of `layout/requirements.txt`.
+
+    Both forms the pin has taken are matched -- the PEP 440 release
+    specifier `klayout-tools==<version>` (issue #448) and the PEP 508 direct
+    reference `klayout-tools @ git+...@<sha>` it replaced -- on non-comment
+    lines, so a bump in either direction keeps the `klt_pin` provenance
+    field truthful. Returns the last matching line, stripped, or "" when the
+    file is missing or names no `klayout-tools` requirement.
+    """
+    requirements = repo_root / "layout" / "requirements.txt"
+    if not requirements.is_file():
+        return ""
+    pin = ""
+    for line in requirements.read_text().splitlines():
+        stripped = line.strip()
+        if _KLT_REQUIREMENT.match(stripped):
+            pin = stripped
+    return pin
+
+
+def require_file(path: Path, what: str, *, prog: str) -> Path:
+    if not path.is_file():
+        raise SystemExit(f"{prog}: {what} not found: {path}")
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -150,11 +179,6 @@ MET1_BUS_NOTE = (
     "topology. Hand-placing what a router could plan remains the residual "
     "gap."
 )
-
-#: Outward `direction_deg` each `klt gen` port family faces.
-DIRECTION_EAST = 0
-DIRECTION_NORTH = 90
-DIRECTION_WEST = 180
 
 RING_MARGIN_UM = 8.0  # clearance between the composed content and the outer ring
 
