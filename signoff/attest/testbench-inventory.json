@@ -58,9 +58,14 @@
       "content_hash": "sha256:c6854c858931df64749bdb150c442f55bfc091eae9249141f309d2c0ce8a64aa"
     },
     {
+      "path": "sim/bin/res_array_common.py",
+      "role": "harness",
+      "content_hash": "sha256:406cfe4d7062ec1b1334c6a91a520bd44362bfa1e32920cfbd507716a3208f9b"
+    },
+    {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:9e1e58e5105db2561ca9e9560d33c8254b710e47b44d377588531b84ff83b760"
+      "content_hash": "sha256:6da4803a52116e4a6e5469e04ffb5410b67d6b39753df42b2bfc47ec4fc9e749"
     }
   ],
   "testbenches": [
@@ -351,7 +356,7 @@
         {
           "path": "sim/res-array-head-resistance/run_res_array_head_resistance.py",
           "role": "runner",
-          "content_hash": "sha256:ccb9551124c8678766001c30f7ca14f28de85baf4bcf80b04fb8e12512edbd6e"
+          "content_hash": "sha256:bfa15cdf414cbcbc903372a75893b8830bef1d7f8d90cfc0b71ee7653694f804"
         }
       ]
     },
@@ -362,7 +367,7 @@
         {
           "path": "sim/res-array-resize/run_res_array_resize.py",
           "role": "runner",
-          "content_hash": "sha256:8a54e6d47bb801031068f91517cf9baabd58663f9da99525738d9a002d80d470"
+          "content_hash": "sha256:1446c6bab76b9404d05f96480895301407cd6013f1a73a995e75d3f532832d64"
         }
       ]
     },
@@ -506,7 +511,7 @@
         {
           "path": "sim/tc-curvature-candidates/run_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:96a9f2f3c0824cd632f0a62cfe9df656d7ea0f9a4502f51bc07ff24bd7f706ea"
+          "content_hash": "sha256:0777c83e589039e5530dad1b3c95286e16773350785dc8348c9d351c33123edf"
         }
       ]
     },
@@ -517,7 +522,7 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:9d40724e465681d35c0d409f3ddb451a27d13d8cba8b7107d567dfbc063ad0f5"
+          "content_hash": "sha256:571ed8da48f011eeaee6c70a660a3cbde0b337b097d40d1c07744cf86c809eef"
         }
       ]
     },
@@ -528,7 +533,7 @@
         {
           "path": "sim/trim-range-monotonicity/run_trim_sweep.py",
           "role": "runner",
-          "content_hash": "sha256:3d674ec15a8b4c2d7911fff0759feb099e8414233821484592c27cc01b94b479"
+          "content_hash": "sha256:9551fc5d6d7dd8b5e165569d365901539e978afa63107e08609cc333d876f025"
         }
       ]
     }
