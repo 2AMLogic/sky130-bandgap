@@ -68,7 +68,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
-from bus_routing import build_bus_overlay, trim_tap_port  # noqa: E402
+from bus_routing import build_bus_overlay  # noqa: E402
 from layout_common import (  # noqa: E402
     AMP_M_CC,
     N_R1,
