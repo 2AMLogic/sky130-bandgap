@@ -322,6 +322,16 @@ RVOUT_t1 VOUT__t1 VOUT 4
 RVA_t0 VA__t0 VA 2
 RMOS_t0 M__t0 VB 7
 """
+PROBE_LOG = """v(vref) = 1.200000e+00
+v(xbg.va_int) = 8.045000e-01
+v(xbg.vb_int) = 1.100000e+00
+v(xbg.vbq_int) = 6.580000e-01
+"""
+VARIANTS = ["schematic", "extracted", "extracted_model_R", "array_parasitics_only", "no_parasitics"]
+
+
+def fake_pdk():
+    return mock.Mock(lib_file="/fake/pdk/sky130.lib.spice")
 
 
 class AttributeDelta(unittest.TestCase):
@@ -367,6 +377,90 @@ class AttributeDelta(unittest.TestCase):
         out = self.ad._model_resistors(FIXTURE)
         self.assertIn("XRM$1 VB__t0 n1__t0 VSS__t1 sky130_fd_pr__res_high_po W=1 L=5 mult=1 m=1", out)
         self.assertIn("XRM$3 VOUT__t0 VA__t0 VSS__t3 sky130_fd_pr__res_high_po W=1 L=0.5 mult=1 m=1", out)
+
+    def test_probe_block_parses_probe_nodes_and_dvbe(self):
+        """issue #746: the shared single-corner probe helper maps ngspice's
+        `print v(<node>)` lines through PROBE_NODES and adds dVBE."""
+        with mock.patch.object(self.ad, "_run_ngspice", return_value=PROBE_LOG) as run:
+            vals = self.ad.probe_block(extracted(), fake_pdk(), Path("wd") / "t", "t")
+        deck, workdir = run.call_args.args
+        self.assertEqual((deck.count("print v("), workdir), (4, Path("wd") / "t"))
+        self.assertIn("print v(xbg.va_int)", deck)
+        self.assertEqual(set(vals), {"VREF", "VA", "VB", "VBQ", "dVBE"})
+        self.assertAlmostEqual(vals["VREF"], 1.2)
+        self.assertAlmostEqual(vals["VA"], 0.8045)
+        self.assertAlmostEqual(vals["VB"], 1.1)
+        self.assertAlmostEqual(vals["VBQ"], 0.658)
+        self.assertAlmostEqual(vals["dVBE"], 1.1 - 0.658)
+
+    def test_probe_block_missing_node_raises_with_log_tail(self):
+        log = "v(vref) = 1.200000e+00\nError: there aren't any circuits defined.\n"
+        with mock.patch.object(self.ad, "_run_ngspice", return_value=log):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                r"(?s)probe t: missing nodes, got \{'VREF': 1\.2\}.*Error: there aren't any circuits defined\.",
+            ):
+                self.ad.probe_block(extracted(), fake_pdk(), Path("wd"), "t")
+
+    def test_run_probe_probes_each_variant_under_its_own_name(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            self.ad, "resolve_pdk", return_value=fake_pdk()
+        ), mock.patch.object(
+            self.ad, "probe_block", side_effect=lambda block, pdk, workdir, name: {"VREF": name}
+        ) as probe:
+            root = Path(tmp)
+            res = self.ad.run_probe(self.ad.DEFAULT_RECORD, root)
+        self.assertEqual(list(res), VARIANTS)
+        self.assertEqual([c.args[2:] for c in probe.call_args_list], [(root / n, n) for n in VARIANTS])
+        self.assertIn("XRM$", probe.call_args_list[2].args[0])  # extracted_model_R: PDK-model resistors
+        self.assertNotIn("XRM$", probe.call_args_list[1].args[0])  # extracted: fixed-R cards
+
+
+class GeometryProbe(unittest.TestCase):
+    """issue #746: geometry_probe.py drives attribute_delta's probe helpers."""
+
+    RVB8_NETLIST = "\n".join(
+        [
+            f".SUBCKT {pexlib.TOP} {' '.join(pexlib.ROUTED_PORTS)}",
+            "RVB_seg8 VB__t8 VB__t9 998.987062031",
+            f".ENDS {pexlib.TOP}",
+            "",
+        ]
+    )
+    # VREF the fake ngspice reports per RVB_seg8 value in the deck (None: the schematic deck)
+    FAKE_VREF = {None: 1.2, "998.987062031": 1.2001, "95": 1.1999, "399": 1.19995}
+
+    def test_main_prints_schematic_baseline_and_variant_deltas(self):
+        import io
+        import re
+        from contextlib import redirect_stdout
+
+        import geometry_probe
+
+        def fake_ngspice(deck: str, workdir: Path) -> str:
+            m = re.search(r"^RVB_seg8 \S+ \S+ (\S+)$", deck, re.M)
+            vref = self.FAKE_VREF[m.group(1) if m else None]
+            return PROBE_LOG.replace("1.200000e+00", f"{vref:.6e}")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            geometry_probe, "RECORD", Path(tmp)
+        ), mock.patch.object(tempfile, "tempdir", tmp), mock.patch.object(
+            geometry_probe.ad, "resolve_pdk", return_value=fake_pdk()
+        ), mock.patch.object(
+            geometry_probe.ad, "_run_ngspice", side_effect=fake_ngspice
+        ) as run, redirect_stdout(io.StringIO()) as out:
+            (Path(tmp) / "extracted.spice").write_text(self.RVB8_NETLIST)
+            self.assertEqual(geometry_probe.main(["95", "399"]), 0)
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(
+            out.getvalue().splitlines(),
+            [
+                "schematic VREF 1.200000 V",
+                "RVB_seg8=998.987 (record) ohm: VREF 1.200100 V, delta +0.100 mV",
+                "RVB_seg8=95 ohm: VREF 1.199900 V, delta -0.100 mV",
+                "RVB_seg8=399 ohm: VREF 1.199950 V, delta -0.050 mV",
+            ],
+        )
 
 
 class CornerIdPinning(unittest.TestCase):
