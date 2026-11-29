@@ -40,7 +40,6 @@ import json
 import math
 import shutil
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -62,6 +61,7 @@ from sim_common import (  # noqa: E402
     load_corner_run,
     mc_control_block,
     mv,
+    new_record_id,
     pdk_record_fields,
     per_vector_stats,
     render_mc_controls,
@@ -769,9 +769,7 @@ def main(argv: list[str]) -> int:
 
     offset_gain, offset_gain_record = load_offset_gain()
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id

@@ -92,6 +92,7 @@ from sim_common import (  # noqa: E402
     dc_temp_sweep_control,
     load_base_body,
     load_corner_run,
+    new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
     render_pdk_tools_repo_state,
@@ -622,9 +623,7 @@ def main(argv: list[str]) -> int:
     )
     baseline = load_phase_b_baseline()
 
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     record_paths = setup_record_paths(HERE, record_id)
     _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths

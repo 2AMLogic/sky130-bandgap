@@ -108,6 +108,7 @@ from sim_common import (  # noqa: E402
     chain_lines,
     check_pdk_and_ngspice,
     load_corner_run,
+    new_record_id,
     pdk_record_fields_compact,
     r1_segments_um,
     r2_segments_um,
@@ -1131,9 +1132,7 @@ def verify(args) -> int:
     sizing = read_design_sizing()
     n_r2 = int(args.n_r2) if args.n_r2 is not None else int(sizing["n_r2"])
     sizing = {**sizing, "n_r2": float(n_r2)}
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     print(f"experiment : {SLUG}")
     print(f"record id  : {record_id}")

@@ -154,7 +154,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
@@ -1727,9 +1726,7 @@ def run_post_layout_experiment(
         )
     reason = subset_reason if is_subset else ""
 
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = sim_common.new_record_id()
 
     records_dir = here / "records"
     snapshots_dir = here / "netlist-snapshots"
