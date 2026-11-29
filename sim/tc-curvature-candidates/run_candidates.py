@@ -19,7 +19,6 @@ sys.path.insert(0, str(SIM / "bin"))
 
 import batch_sim
 import sim_common
-from injector_common import new_record_id
 
 cr = sim_common.load_corner_run()
 SNAPSHOTS = {
@@ -147,7 +146,7 @@ def main(argv):
     exp, matrix = experiment(args.bench)
     base = snapshot(args.bench)
     body = variant_body(cr.netlist_body(base), args.variant)
-    stamp, git, now = new_record_id()
+    stamp, git, now = sim_common.new_record_id()
     record_id = f"{stamp}-{args.variant}-{args.bench}"
     work = (
         cr.BUILD_DIR / HERE.name / ("preview" if args.dry_run else "runs") / record_id

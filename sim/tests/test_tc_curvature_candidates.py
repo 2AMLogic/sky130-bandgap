@@ -3,6 +3,7 @@
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -73,6 +74,25 @@ class CandidateTests(unittest.TestCase):
             exp, {"iq_peak_ua": 50, "tc_ppm": 50}
         )
         self.assertFalse(any(c["pass"] for c in checks))
+
+    def test_dry_run_record_id_is_the_shared_stamp_plus_variant_and_bench(self):
+        """The stamp is minted by `sim_common.new_record_id()`, read through
+        the module at call time (issue #752), and the screen appends its own
+        `<variant>-<bench>` suffix to it."""
+        stamp = (
+            "20261129-012345-abc1234",
+            {"sha": "abc1234", "branch": "b", "dirty": False},
+            datetime(2026, 11, 29, 1, 23, 45, tzinfo=timezone.utc),
+        )
+        seen = []
+        with patch.object(screen.sim_common, "new_record_id", lambda: stamp), patch.object(
+            screen, "requests", lambda exp, matrix, body, work: seen.append(work) or []
+        ):
+            rc = screen.main(["unit-pair", "--bench", "output-voltage-tc", "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            [work.name for work in seen], ["20261129-012345-abc1234-unit-pair-output-voltage-tc"]
+        )
 
     def test_current_delta_uses_the_matching_temperature_and_baseline_corner(self):
         results = [
