@@ -132,10 +132,6 @@ MET1_BUS_NOTE = (
     "gap."
 )
 
-#: Outward `direction_deg` each `klt gen` port family faces.
-DIRECTION_EAST = 0
-DIRECTION_WEST = 180
-
 RING_MARGIN_UM = 8.0  # clearance between the composed content and the outer ring
 
 #: Held at 7, unchanged by issue #99/#108's n_r2 resize: DR-003's closure

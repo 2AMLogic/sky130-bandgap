@@ -29,8 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 
 from layout_common import (  # noqa: E402
-    DIRECTION_EAST,
-    DIRECTION_WEST,
     MET1_BUS_NOTE,
     N_R1,
     N_R2_COARSE,
@@ -235,28 +233,28 @@ def bus_bjt_parallel(
 #: schematic terminal it wants; these two tables turn that into a port name.
 MOS_HALVES: dict[str, dict[str, Any]] = {
     "core_mirror": {
-        "drain_suffix": "_D", "drain_facing": DIRECTION_EAST,
-        "source_suffix": "_S", "source_facing": DIRECTION_WEST,
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
         "devices": {"MPOUT": "M1", "MPAMP": "M2"},
     },
     "amp_input_pair": {
-        "drain_suffix": "_D", "drain_facing": DIRECTION_EAST,
-        "source_suffix": "_S", "source_facing": DIRECTION_WEST,
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
         "devices": {"MP1": "Q2", "MP2": "Q1"},
     },
     "amp_nload": {
-        "drain_suffix": "_S", "drain_facing": DIRECTION_WEST,
-        "source_suffix": "_D", "source_facing": DIRECTION_EAST,
+        "drain_suffix": "_S",
+        "source_suffix": "_D",
         "devices": {"MN1": "M1", "MN2": "M2"},
     },
     "amp_pmirr": {
-        "drain_suffix": "_D", "drain_facing": DIRECTION_EAST,
-        "source_suffix": "_S", "source_facing": DIRECTION_WEST,
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
         "devices": {"MP3": "M1", "MP4": "M2"},
     },
     "amp_nmirr": {
-        "drain_suffix": "_S", "drain_facing": DIRECTION_WEST,
-        "source_suffix": "_D", "source_facing": DIRECTION_EAST,
+        "drain_suffix": "_S",
+        "source_suffix": "_D",
         "devices": {"MN4": "M1", "MN3": "M2"},
     },
     "amp_cc": {
@@ -267,8 +265,8 @@ MOS_HALVES: dict[str, dict[str, Any]] = {
         # device (layout/generator-notes.md#mcc-mim-infeasible-note). The
         # drain/source suffix choice is arbitrary here (both terminals land
         # on VDD either way) -- kept consistent with the other "W"-spine PMOS blocks.
-        "drain_suffix": "_D", "drain_facing": DIRECTION_EAST,
-        "source_suffix": "_S", "source_facing": DIRECTION_WEST,
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
         "devices": {"MCC_A": "M1", "MCC_B": "M2"},
     },
     "su_ref": {
@@ -279,8 +277,8 @@ MOS_HALVES: dict[str, dict[str, Any]] = {
         # down -- a topology error DRC and the drawn-short check are both
         # blind to, which is exactly what
         # layout/generator-notes.md#mos-half-note exists for.
-        "drain_suffix": "_D", "drain_facing": DIRECTION_EAST,
-        "source_suffix": "_S", "source_facing": DIRECTION_WEST,
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
         "devices": {"MPC1": "M1", "MPC2": "M2"},
     },
 }
@@ -976,49 +974,6 @@ DETOUR_OFFSETS_UM = [0.0] + [
 ]
 
 
-def _li1_ports(
-    report: dict[str, Any],
-    origin: dict[str, float],
-    suffix: str,
-    facing: int,
-    half: str | None = None,
-) -> list[tuple[str, float, float]]:
-    """Every li1 port of one family on a block, in composed-cell coordinates.
-
-    Poly ports are filtered out here rather than at the call site: a gate port
-    is reported on `poly` (66/20), and there is no contactable poly landing
-    area outside the channel to place a via on
-    (layout/generator-notes.md#mos-gate-note), so a gate can
-    never be a met1 terminal.
-
-    `half` restricts the result to one of a `diff_pair`'s two devices (`"M1"` /
-    `"M2"`, the generator's own port-name prefix). Without it the caller gets
-    both, and the centroid-nearest pick below can hand a node a finger of the
-    *wrong* transistor -- geometrically plausible, electrically a different
-    device than the schematic names. See
-    layout/generator-notes.md#mos-half-note.
-    """
-    out: list[tuple[str, float, float]] = []
-    for port in report["ports"]:
-        layer = port.get("layer") or {}
-        if [layer.get("layer"), layer.get("datatype")] != met1_bus.LI1_LAYER:
-            continue
-        if not port["name"].endswith(suffix):
-            continue
-        if half is not None and not port["name"].startswith(f"{half}_"):
-            continue
-        if int(port.get("direction_deg", 0)) % 360 != facing:
-            continue
-        out.append(
-            (
-                port["name"],
-                float(port["x_um"]) + origin["x"],
-                float(port["y_um"]) + origin["y"],
-            )
-        )
-    return out
-
-
 #: The node that vetoed the most recent rolled-back path, so a hop that never
 #: routes can say *what* stopped it instead of only that it failed.
 _LAST_BLOCKER: list[str] = []
@@ -1655,10 +1610,10 @@ def _route_one_net(
         if "ports" in terminal:
             # Several *named* pads of one block, any one of which satisfies
             # this terminal -- the guard-ring bulk taps (BULK_TAP_PORTS).
-            # Unlike the `suffix`/`facing` form below, the names are given
-            # explicitly, because the taps of one ring do not share a facing
-            # (`TAP_S` faces 270 deg, `TAP_N` 90, `TAP_E` 0) and picking one
-            # facing is exactly the pinning this shape exists to undo.
+            # The names are given explicitly, because the taps of one ring
+            # do not share a facing (`TAP_S` faces 270 deg, `TAP_N` 90,
+            # `TAP_E` 0) and picking one facing is exactly the pinning this
+            # shape exists to undo.
             by_name = _ports_by_name(reports[bid])
             candidates = [
                 (
@@ -1708,24 +1663,7 @@ def _route_one_net(
             points.append(point)
             used_ports.add((bid, terminal["port"]))
             continue
-        candidates = [
-            c
-            for c in _li1_ports(
-                reports[bid],
-                origins[bid],
-                terminal["suffix"],
-                terminal["facing"],
-                terminal.get("half"),
-            )
-            if (bid, c[0]) not in used_ports
-        ]
-        if not candidates:
-            raise KeyError(
-                f"net {net}: no li1 '{terminal['suffix']}' port facing "
-                f"{terminal['facing']} deg on block {bid}"
-                + (f" half {terminal['half']}" if terminal.get("half") else "")
-            )
-        points.append({"block": bid, "candidates": candidates, "via": True})
+        raise ValueError(f"net {net}: unrecognised terminal spec {terminal!r}")
 
     # Resolve each block terminal to the candidate port nearest the net's
     # other terminals -- shortest wire, from the block's own geometry.

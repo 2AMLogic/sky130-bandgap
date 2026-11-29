@@ -71,18 +71,9 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         "B": {
             "bbox_um": {"x0": 8.0, "y0": -2.0, "x1": 12.0, "y1": 12.0},
             "ports": [
-                {
-                    "name": "Q1_X", "x_um": 10.0, "y_um": 0.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
-                {
-                    "name": "Q2_X", "x_um": 10.0, "y_um": 4.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
-                {
-                    "name": "Q3_X", "x_um": 10.0, "y_um": 10.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
+                {"name": "Q1_X", "x_um": 10.0, "y_um": 0.0},
+                {"name": "Q2_X", "x_um": 10.0, "y_um": 4.0},
+                {"name": "Q3_X", "x_um": 10.0, "y_um": 10.0},
             ],
         },
     }
@@ -90,7 +81,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
     SPECS = {
         "NET1": {
             "net": "NET1",
-            "terminals": [{"block": "B", "suffix": "_X", "facing": 180}],
+            "terminals": [{"block": "B", "ports": ["Q1_X", "Q2_X", "Q3_X"]}],
             "schematic": "test net",
         }
     }
@@ -143,6 +134,55 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
             )
             self.assertEqual(result["terminals"], [want])
             self.assertEqual(bus.via_count, 1)
+
+
+# ---------------------------------------------------------------------------
+# `_route_one_net`'s terminal-shape dispatch
+# ---------------------------------------------------------------------------
+class TestRouteOneNetTerminalSpec(unittest.TestCase):
+    """A terminal in none of the live shapes (`trunk`/`comb`/`ports`/`port`)
+    must fail by naming the offending spec. The retired `suffix`/`facing`
+    shape is the case worth pinning: it used to route, and once its lookup
+    was removed a bare fall-through would have surfaced as
+    `KeyError: 'suffix'` rather than a diagnosis.
+    """
+
+    REPORTS = {
+        "B": {
+            "bbox_um": {"x0": 8.0, "y0": -2.0, "x1": 12.0, "y1": 12.0},
+            "ports": [{"name": "Q1_X", "x_um": 10.0, "y_um": 0.0}],
+        }
+    }
+
+    def _route(self, terminal: dict[str, Any]) -> None:
+        specs = {
+            "NET1": {
+                "net": "NET1",
+                "terminals": [terminal],
+                "schematic": "test net",
+            }
+        }
+        bus_routing._route_one_net(
+            met1_bus.Met1Bus(), "NET1", specs, self.REPORTS,
+            {"B": {"x": 0.0, "y": 0.0}}, {}, {}, set(), {},
+        )
+
+    def test_retired_suffix_facing_shape_is_rejected_by_name(self) -> None:
+        with self.assertRaises(ValueError) as ctx:
+            self._route({"block": "B", "suffix": "_X", "facing": 180})
+        self.assertEqual(
+            str(ctx.exception),
+            "net NET1: unrecognised terminal spec "
+            "{'block': 'B', 'suffix': '_X', 'facing': 180}",
+        )
+
+    def test_block_only_terminal_is_rejected_by_name(self) -> None:
+        with self.assertRaises(ValueError) as ctx:
+            self._route({"block": "B"})
+        self.assertEqual(
+            str(ctx.exception),
+            "net NET1: unrecognised terminal spec {'block': 'B'}",
+        )
 
 
 # ---------------------------------------------------------------------------
