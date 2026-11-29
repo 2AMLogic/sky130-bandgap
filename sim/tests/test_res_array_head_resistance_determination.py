@@ -13,24 +13,25 @@ device), which must fail `r1_chain_exceeds_single_device_model` and
 
 No fleet, ngspice or PDK needed: `main()` is replayed with canned
 measurements substituted for simulator output and record paths redirected to
-a temporary directory, exactly the replay method issue #638 used.
+a temporary directory, exactly the replay method issue #638 used. The replay
+harness itself lives in `replay_shared.py` (issue #760); this file keeps only
+the `(phase_a, phase_b)` readings adapter.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
+sys.path.insert(0, str(SIM_DIR / "tests"))
 
+import replay_shared  # noqa: E402
+from replay_shared import check_map  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 
 rt = load_script_module(
@@ -40,14 +41,6 @@ rt = load_script_module(
 
 COMMITTED_RECORD = (
     SIM_DIR / "res-array-head-resistance" / "records" / "20260805-113409-6caa9f8.json"
-)
-
-FAKE_PDK = SimpleNamespace(
-    dir=Path("/nonexistent-pdk"),
-    installed_commit="pinned-commit",
-    variant="sky130A",
-    matches_pin=True,
-    lib_file=Path("/nonexistent-pdk/sky130.lib.spice"),
 )
 
 
@@ -78,51 +71,13 @@ def in_spec_phase_b() -> dict:
 
 
 def replay_main(meas_a: dict, phase_b: dict) -> tuple[int, dict, str]:
-    """Run the runner's `main()` with canned measurements and temp-dir
-    records; return (exit code, parsed record json, record markdown)."""
+    """Run the runner's `main()` with canned Phase A / Phase B measurements
+    and temp-dir records; return (exit code, parsed record json, record
+    markdown)."""
     readings = {"phase_a": dict(meas_a)}
     for (process, supply), values in phase_b.items():
         readings[f"phase_b_{process}_{supply:.2f}v"] = dict(values)
-
-    def fake_run_ngspice(run_dir, name, deck, timeout):
-        return name, 0, False
-
-    def fake_parse_measurements(raw):
-        return dict(readings[raw])
-
-    # The temp tree must sit inside the repo: the record's `links` block and
-    # `render_record()` derive repo-relative paths from REPO_ROOT.
-    tmp = Path(tempfile.mkdtemp(dir=SIM_DIR.parent, prefix="res-array-determination-"))
-    try:
-        def fake_setup_record_paths(here, record_id):
-            records_dir = tmp / "records"
-            corners_dir = tmp / "corners" / record_id
-            snapshots_dir = tmp / "netlist-snapshots"
-            return (
-                records_dir,
-                snapshots_dir,
-                corners_dir,
-                records_dir / f"{record_id}.md",
-                records_dir / f"{record_id}.json",
-                snapshots_dir / f"{record_id}.spice",
-            )
-
-        with mock.patch.object(rt, "check_pdk_and_ngspice", return_value=FAKE_PDK), \
-                mock.patch.object(rt, "run_ngspice", side_effect=fake_run_ngspice), \
-                mock.patch.object(rt, "parse_measurements", side_effect=fake_parse_measurements), \
-                mock.patch.object(rt, "setup_record_paths", side_effect=fake_setup_record_paths), \
-                mock.patch.object(rt, "publish_run_evidence", return_value=None):
-            rc = rt.main([])
-
-        record_json = next((tmp / "records").glob("*.json"))
-        record_md = next((tmp / "records").glob("*.md"))
-        return rc, json.loads(record_json.read_text()), record_md.read_text()
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-def check_map(record: dict) -> dict:
-    return {c["name"]: c["pass"] for c in record["checks"]}
+    return replay_shared.replay_main(rt, readings, prefix="res-array-determination-")
 
 
 class DeterminationReplayTests(unittest.TestCase):
