@@ -7,7 +7,45 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-29
+
+- **Issue #775** (closed): measure_mim_overlay_feasibility.py Section 3 says "Both plates" when only one labelled net reaches a terminal
+- **PR #779**: fix(layout): record per-net MiM probe result so Section 3 says "Both plates" only off two nets
+- **Issue #754** (closed): refactor(sim): share the publish-before-write record tail as sim_common.write_record()
+- **PR #769**: refactor(sim): share the five runners' record tail as write_record()
+- **Issue #776** (closed): sim/pex-native/run.sh hard-codes the klayout-tools pin instead of reading layout/requirements.txt
+- **PR #780**: fix(sim): resolve the pex-native klt pin from layout/requirements.txt
+- **Issue #767** (closed): Remove retired suffix/facing port-matching path, MOS_HALVES facing keys, and DIRECTION_EAST/WEST from layout/bin/
+- **PR #773**: refactor(layout): drop the retired suffix/facing li1 port-matching path
+- **Issue #771** (closed): Remove duplicated deck, batch-group, measurement-parsing, and grading logic from sim/pex-native/
+- **PR #774**: refactor(sim): build pex-native decks, batch groups and grading from sim/bin helpers
+- **Issue #751** (closed): Remove frozen 0.2.0 prose, wrong DRC-probe layer lookup, and gds_abs plumbing from measure_mim_overlay_feasibility.py
+- **PR #765**: fix(layout): derive MiM-overlay record prose from measured payload
+- **Issue #727** (closed): Deduplicate the PDK-bound MOS flavour census and scorer between gen_bandgap_routed.py and post_layout_common.py
+- **PR #733**: refactor: share one MOS flavour census and scorer between the layout and post-layout gates
+- **Issue #752** (closed): Share new_record_id() across simulation runners
+- **PR #768**: refactor(sim): share new_record_id() from sim_common across runners
+- **Issue #735** (closed): Remove dead union_bbox() helper, unused content_bbox write, and unused DIRECTION_NORTH constant from layout/bin/
+- **PR #743**: refactor(layout): drop dead union_bbox(), its overwritten content_bbox write and unused DIRECTION_NORTH
+
 ### 2026-11-28
+
+- **Issue #724** (closed): Remove the duplicate area limit from the routed-layout checklist
+- **PR #729**: fix(layout): state one DR-007 area limit in the routed-layout record
+- **Issue #748** (closed): Make conventions()/determination() prose conditional in qualify_dr005.py
+- **PR #755**: fix: condition DR-005 record prose on joint coverage and verdict
+- **Issue #753** (closed): refactor(sim): share the HarnessError CLI wrapper as sim_common.run_cli()
+- **PR #757**: refactor(sim): add sim_common.run_cli for HarnessError CLI dispatch
+- **Issue #738** (closed): Hash the sample file read by DR-005 qualification on batch runs
+- **PR #742**: fix: hash the batch samples file DR-005 qualification reads
+- **Issue #756** (closed): corner-run.py run as a script: a sim_common-raised HarnessError escapes the __main__ handler as a traceback
+- **Issue #708** (closed): Remove frozen klt-yield fallback and re-mint prose from monte-carlo-untrimmed
+- **PR #710**: fix(sim): state only on-file facts in the monte-carlo klt yield prose
+- **Issue #739** (closed): Resolve the untrimmed DR-005 yield evidence for the source record being qualified
+- **PR #745**: fix(sim): resolve the DR-005 qualification's klt yield pair per source record
+- **Issue #747** (closed): Resolve per-record klt yield input/envelope in qualify_dr005.py mint()
+- **Issue #722** (closed): Share duplicated Monte Carlo runner orchestration and record boilerplate in mc_common.py
+- **PR #723**: refactor(sim): extract Monte Carlo runner helpers to mc_common.py
 
 - **PR #721**: refactor(sim): share the matrix batch dry-run, executor and -j flag
 - **PR #719**: fix: derive psrr-injector-candidates Claim bullet from the shown variants' edits
