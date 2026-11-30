@@ -13,6 +13,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -488,19 +489,81 @@ class ModuleBoundaryTest(unittest.TestCase):
     """Issue #803: the runner and its two runner-only imports left
     `post_layout_common.py`, so the extraction/translation layer's other
     consumers (`sim/pex-native/`, `scripts/ci/tests/test_mos_flavour.py`)
-    no longer pull in `argparse` or `batch_sim` to reach it."""
+    no longer pull in `argparse` or `batch_sim` to reach it. Issue #816 put a
+    leaf under it and made the layering one-way end to end:
 
-    def test_the_extraction_layer_imports_neither_argparse_nor_batch_sim(self) -> None:
-        tree = ast.parse((SIM_DIR / "bin" / "post_layout_common.py").read_text())
+        post_layout_spice  <-  post_layout_common  <-  post_layout_runner
+
+    The AST checks see a module's own import statements only; the
+    fresh-interpreter probes see what a sibling pulls in transitively."""
+
+    @staticmethod
+    def _imports(path: Path) -> set[str]:
+        """Top-level names a module imports, from its own import statements."""
         imported = set()
-        for node in ast.walk(tree):
+        for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
                 imported |= {alias.name.split(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.add(node.module.split(".")[0])
+        return imported
+
+    @staticmethod
+    def _fresh_import_loads(module: str, *path_dirs: Path) -> set[str]:
+        """Modules a FRESH interpreter has loaded after `import module` (with
+        `path_dirs` prepended to `sys.path`): every `.py` stem under `sim/bin`,
+        `sim/pex-native` and `scripts/ci` found in `sys.modules`."""
+        roots = [str(SIM_DIR / "bin"), str(SIM_DIR / "pex-native"), str(SIM_DIR.parent / "scripts" / "ci")]
+        probe = (
+            "import sys\n"
+            + "".join(f"sys.path.insert(0, {str(d)!r})\n" for d in path_dirs)
+            + f"import {module}\n"
+            "import pathlib\n"
+            "names = {p.stem for r in %r for p in pathlib.Path(r).glob('*.py')}\n"
+            "print(sorted(n for n in sys.modules if n in names))\n" % roots
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+        )
+        return set(ast.literal_eval(out.stdout))
+
+    def test_the_extraction_layer_imports_neither_argparse_nor_batch_sim(self) -> None:
+        imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
         self.assertNotIn("argparse", imported)
         self.assertNotIn("batch_sim", imported)
         self.assertNotIn("post_layout_runner", imported)
+
+    def test_the_extraction_layer_no_longer_imports_mos_flavour_directly(self) -> None:
+        """Issue #816: the gate's delegates moved to `post_layout_spice`, so
+        the layout-record layer has no reason to import the shared gate."""
+        imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
+        self.assertNotIn("mos_flavour", imported)
+
+    def test_the_extraction_layer_takes_exactly_the_spice_layers_seam(self) -> None:
+        tree = ast.parse((SIM_DIR / "bin" / "post_layout_common.py").read_text())
+        (seam,) = [
+            node for node in tree.body if isinstance(node, ast.ImportFrom)
+            and node.module == "post_layout_spice"
+        ]
+        self.assertEqual(
+            sorted(alias.name for alias in seam.names),
+            [
+                "PostLayoutError",
+                "bound_mos_wrapper_census",
+                "build_core_wrapper",
+                "check_parasitics_mos_flavour",
+                "extract_subckt_block",
+                "parse_subckt_ports",
+                "strip_schematic_subckts",
+                "translate_extracted_netlist",
+            ],
+        )
+
+    def test_the_spice_leaf_imports_only_stdlib_and_the_shared_flavour_gate(self) -> None:
+        self.assertEqual(
+            self._imports(SIM_DIR / "bin" / "post_layout_spice.py"),
+            {"__future__", "re", "sys", "pathlib", "mos_flavour"},
+        )
 
     def test_the_runner_takes_exactly_the_extraction_layers_seam(self) -> None:
         tree = ast.parse((SIM_DIR / "bin" / "post_layout_runner.py").read_text())
@@ -518,6 +581,52 @@ class ModuleBoundaryTest(unittest.TestCase):
             self.assertIn(
                 name, {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}, name
             )
+
+    def test_importing_the_spice_leaf_loads_no_layout_or_runner_module(self) -> None:
+        """`import post_layout_spice` must load neither `post_layout_common`
+        (layout records, artifact store, `klt extract --parasitics` snapshots)
+        nor `post_layout_runner`, `sim_common`, `batch_sim` or
+        `content_hash` -- only the shared flavour gate beside itself."""
+        loaded = self._fresh_import_loads("post_layout_spice", SIM_DIR / "bin")
+        self.assertEqual(loaded, {"post_layout_spice", "mos_flavour"})
+
+    def test_importing_measure_command_loads_neither_post_layout_module(self) -> None:
+        """`sim/pex-native/measure_command.py` reaches the translator through
+        `post_layout_spice` and the harness through `sim_common` directly, so
+        the `klt pex --measure-command` hook no longer loads
+        `post_layout_common` (or the runner) to translate a netlist."""
+        loaded = self._fresh_import_loads(
+            "measure_command", SIM_DIR / "bin", SIM_DIR / "pex-native"
+        )
+        self.assertNotIn("post_layout_common", loaded)
+        self.assertNotIn("post_layout_runner", loaded)
+        self.assertLessEqual(
+            {"measure_command", "pexlib", "post_layout_spice", "mos_flavour",
+             "sim_common", "batch_sim", "content_hash"},
+            loaded,
+        )
+
+    def test_the_spice_leaf_owns_the_translator_and_nothing_layout_facing(self) -> None:
+        import post_layout_spice
+
+        for name in ("translate_extracted_netlist", "bound_mos_wrapper_census",
+                     "check_parasitics_mos_flavour", "extract_subckt_block",
+                     "parse_subckt_ports", "build_core_wrapper", "strip_schematic_subckts"):
+            self.assertTrue(callable(getattr(post_layout_spice, name, None)), name)
+        for name in ("resolve_latest_layout", "layout_record_lvs_status",
+                     "resolve_parasitics_snapshot", "build_extracted_body",
+                     "run_klt_extract_parasitics"):
+            self.assertFalse(hasattr(post_layout_spice, name), name)
+
+    def test_the_error_class_is_one_object_across_the_three_modules(self) -> None:
+        """`post_layout_common` re-exports `post_layout_spice.PostLayoutError`
+        and the runner re-exports it again, so an `except PostLayoutError`
+        written against any of the three catches what the others raise."""
+        import post_layout_common
+        import post_layout_spice
+
+        self.assertIs(post_layout_spice.PostLayoutError, post_layout_common.PostLayoutError)
+        self.assertIs(post_layout_spice.PostLayoutError, plr.PostLayoutError)
 
 
 if __name__ == "__main__":

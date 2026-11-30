@@ -180,8 +180,9 @@ class HarnessScopeTest(AttestTestCase):
         )
 
     def test_editing_the_shared_mos_helper_fails(self) -> None:
-        # Only the helper changes: the consumer sim/bin/post_layout_common.py
-        # is untouched, yet the item-9 inventory must report stale evidence.
+        # Only the helper changes: the consumer sim/bin/post_layout_spice.py
+        # (issue #816; post_layout_common.py before it) is untouched, yet the
+        # item-9 inventory must report stale evidence.
         helper = self.root / "scripts" / "ci" / "mos_flavour.py"
         original = helper.read_text()
         helper.write_text(original + "\n# edited\n")
@@ -191,7 +192,7 @@ class HarnessScopeTest(AttestTestCase):
         self.assertIn("testbench-inventory.json: stale", err)
 
     def test_editing_a_shared_bin_module_fails(self) -> None:
-        for name in ("batch_sim.py", "post_layout_common.py", "injector_common.py"):
+        for name in ("batch_sim.py", "post_layout_common.py", "post_layout_spice.py", "injector_common.py"):
             with self.subTest(name=name):
                 module = self.root / "sim" / "bin" / name
                 original = module.read_text()

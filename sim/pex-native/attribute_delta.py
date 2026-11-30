@@ -192,9 +192,9 @@ def analyse_legs(text: str) -> dict:
 
 
 def resolve_pdk():
-    import post_layout_common as plc
+    import sim_common
 
-    cr = plc.sim_common.load_corner_run()
+    cr = sim_common.load_corner_run()
     return cr.resolve_pdk(cr.load_pin())
 
 

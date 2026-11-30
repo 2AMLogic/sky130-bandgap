@@ -399,6 +399,25 @@ that experiment's testbench, and its claim sentence (see
 example). Only pass `temp_override`/`supply_override`/`subset_reason` if the
 bench's own deck sweeps that axis internally.
 
+That runner sits on two `sim/bin` modules, each importing only the layer
+below it: `post_layout_common.py` (layout-record resolution, `klt extract
+--parasitics`, the cross-bench parasitics-snapshot lookup,
+`build_extracted_body()`) and, under it since issue #816, the leaf
+`post_layout_spice.py` -- the pure SPICE-text layer
+(`translate_extracted_netlist()`, the MOS-flavour wrapper gate, the
+`.subckt` slicing/wrapping helpers), which imports nothing but the stdlib
+and `scripts/ci/mos_flavour.py`:
+
+```
+post_layout_spice  <-  post_layout_common  <-  post_layout_runner
+```
+
+`sim/pex-native/measure_command.py` imports `sim_common` and
+`post_layout_spice` directly for the same reason (a `klt pex
+--measure-command` hook needs the translator, not the layout-record and
+snapshot machinery), and `sim/tests/test_post_layout_batch.py`'s
+`ModuleBoundaryTest` pins the boundary with a fresh-interpreter import.
+
 Such a script still has to behave like the harness:
 
 - reuse `sim/bin/corner-run.py`'s PDK resolution and **pin enforcement**

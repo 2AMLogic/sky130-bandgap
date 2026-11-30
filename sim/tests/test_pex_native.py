@@ -74,12 +74,12 @@ class PexNative(unittest.TestCase):
         self.assertTrue(rc.returncode == 1 and "REFUSED" in rc.stderr)
 
     def test_normalize_klt_resistors_keeps_value_and_is_translatable(self):
-        import post_layout_common as plc
+        import post_layout_spice
 
         raw = "X$98 A__t0 B__t0 VSS__t24 res_high_po r=2003.841367 L=5U W=1U\n"
         text, n = pexlib.normalize_klt_resistors(raw)
         self.assertEqual(n, 1)
-        translated, counts = plc.translate_extracted_netlist(text)
+        translated, counts = post_layout_spice.translate_extracted_netlist(text)
         self.assertTrue(counts["res"] == 1 and "R$98 A__t0 B__t0 2003.841367" in translated)
 
     def test_normalize_klt_resistors_is_noop_on_bound_netlist(self):
@@ -322,10 +322,10 @@ class PexNative(unittest.TestCase):
         import batch_sim
         import io
         import measure_command
-        import post_layout_common as plc
+        import sim_common
         from contextlib import redirect_stdout
 
-        cr = plc.sim_common.load_corner_run()
+        cr = sim_common.load_corner_run()
         pin = cr.load_pin()
         wrong_rev = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 
@@ -425,9 +425,9 @@ class PexNative(unittest.TestCase):
     def _fake_pdk(root: Path):
         """`(pin, cr.Pdk)` for a fake install of the pinned variant at the
         pinned open_pdks revision under `root`."""
-        import post_layout_common as plc
+        import sim_common
 
-        cr = plc.sim_common.load_corner_run()
+        cr = sim_common.load_corner_run()
         pin = cr.load_pin()
         pdk_dir = PexNative._write_fake_pdk(
             root, pin["variant"], pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n"
@@ -498,9 +498,9 @@ class PexNative(unittest.TestCase):
         `pass`, just outside it `fail`, a missing measurement `error`; the
         corner-level `error` string is passed through."""
         import measure_command
-        import post_layout_common as plc
+        import sim_common
 
-        cr = plc.sim_common.load_corner_run()
+        cr = sim_common.load_corner_run()
         exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
         names = [m.name for m in exp.measurements]
         good = {"vref_27": 1.2, "vref_min": 1.176, "vref_max": 1.224, "tc_ppm": 50.0, "n_temp_points": 16}
@@ -528,9 +528,9 @@ class PexNative(unittest.TestCase):
         `sim_common.run_ngspice()`; the `meas_*` lines are read by
         `corner-run.parse_measurements()` and the log kept in the workdir."""
         import measure_command
-        import post_layout_common as plc
+        import sim_common
 
-        cr = plc.sim_common.load_corner_run()
+        cr = sim_common.load_corner_run()
         exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -539,7 +539,7 @@ class PexNative(unittest.TestCase):
             work = tmp_path / "probe"
             log = "noise\nmeas_vref_27 =   1.200000e+00\nmeas_tc_ppm = -3.4e+01\ntrailing\n"
             with mock.patch.object(
-                plc.sim_common, "run_ngspice", return_value=(log, 0, False)
+                sim_common, "run_ngspice", return_value=(log, 0, False)
             ) as run_mock:
                 values, rc = measure_command.measure_local(exp, block, ("tt", 3.3), pdk, work)
             self.assertEqual((values, rc), ({"vref_27": 1.2, "tc_ppm": -34.0}, 0))
@@ -561,14 +561,14 @@ class PexNative(unittest.TestCase):
         coming back as rc -1, which would print an all-`error` document and
         exit 0 -- the raw `subprocess.run(timeout=...)` raised too."""
         import measure_command
-        import post_layout_common as plc
+        import sim_common
 
-        cr = plc.sim_common.load_corner_run()
+        cr = sim_common.load_corner_run()
         exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             _, pdk = self._fake_pdk(tmp_path)
-            with mock.patch.object(plc.sim_common, "run_ngspice", return_value=("", -1, True)):
+            with mock.patch.object(sim_common, "run_ngspice", return_value=("", -1, True)):
                 with self.assertRaisesRegex(pexlib.PexNativeError, "timed out"):
                     measure_command.measure_local(exp, extracted(), ("tt", 3.3), pdk, tmp_path / "probe")
 

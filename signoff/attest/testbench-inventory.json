@@ -30,7 +30,7 @@
     {
       "path": "scripts/ci/mos_flavour.py",
       "role": "harness",
-      "content_hash": "sha256:ba15225fa5b9e34810d9e9e168cffa4b5fc18ef3253a1824b871127fdb1cc77d"
+      "content_hash": "sha256:073f1baff7239ee4dad2f46181978c065a23df6d48c47642b504e560f694efd9"
     },
     {
       "path": "sim/bin/batch_sim.py",
@@ -60,12 +60,17 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:7635a79fe1d60784081607e74a4493239ec8ea62d5d886a9fa45b8c1cacbba89"
+      "content_hash": "sha256:ddbc3da1aceb57c18a2f9cd3fdeaa689cfe1dacbbf2b8580cf644be00f95b11f"
     },
     {
       "path": "sim/bin/post_layout_runner.py",
       "role": "harness",
       "content_hash": "sha256:c319865628826544e30d31f9773c2bb48218ddf9248bc0529fc8da81350bb9b1"
+    },
+    {
+      "path": "sim/bin/post_layout_spice.py",
+      "role": "harness",
+      "content_hash": "sha256:f1b7e4b563331d80c011fb77124eb9086cd9eb3674ab51741141391d033587be"
     },
     {
       "path": "sim/bin/res_array_common.py",

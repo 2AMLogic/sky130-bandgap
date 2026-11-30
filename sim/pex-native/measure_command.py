@@ -33,9 +33,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bin"))
 import pexlib  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_spice  # noqa: E402
+import sim_common  # noqa: E402
 
-cr = plc.sim_common.load_corner_run()
+cr = sim_common.load_corner_run()
 LOCAL_TIMEOUT_S = 1800
 
 
@@ -44,14 +45,14 @@ def side_block(side: str, text: str) -> str:
     the `.param` lines it needs) from the netlist klt pex hands us."""
     if side == "extracted":
         text, n_res = pexlib.normalize_klt_resistors(text)
-        translated, counts = plc.translate_extracted_netlist(text)
+        translated, counts = post_layout_spice.translate_extracted_netlist(text)
         if counts["res"] != n_res and n_res:
             raise pexlib.PexNativeError(
                 f"resistor translation coverage mismatch: normalised {n_res}, translated {counts['res']}")
-        return plc.extract_subckt_block(translated, pexlib.TOP)
+        return post_layout_spice.extract_subckt_block(translated, pexlib.TOP)
     if side == "schematic":
         params = [ln for ln in text.splitlines() if ln.lstrip().lower().startswith(".param")]
-        return "\n".join(params + [plc.extract_subckt_block(text, pexlib.TOP)])
+        return "\n".join(params + [post_layout_spice.extract_subckt_block(text, pexlib.TOP)])
     raise pexlib.PexNativeError(f"unknown KLT_PEX_SIDE {side!r}")
 
 
@@ -69,7 +70,7 @@ def measure_local(exp, block: str, corner: tuple[str, float], pdk, workdir: Path
     process, supply = corner
     workdir.mkdir(parents=True, exist_ok=True)
     deck = cr.build_deck(exp, pdk, cr.Corner(process, 27.0, supply), pexlib.dut_body(block) + [""])
-    log, rc, timed_out = plc.sim_common.run_ngspice(workdir, "deck", deck, LOCAL_TIMEOUT_S)
+    log, rc, timed_out = sim_common.run_ngspice(workdir, "deck", deck, LOCAL_TIMEOUT_S)
     (workdir / "ngspice.log").write_text(log)
     if timed_out:
         raise pexlib.PexNativeError(f"ngspice timed out after {LOCAL_TIMEOUT_S} s")
@@ -117,7 +118,7 @@ def measure_batch(exp, block: str, corners, pdk, workdir: Path) -> list[dict]:
             values = {batch_sim.plain_name(m["name"], o.group.request): m["value"]
                       for m in kc.get("measurements") or [] if m.get("value") is not None}
             err = None if values else json.dumps(kc.get("diagnostics") or [])
-            out.append(doc_corner(exp, plc.sim_common.corner_id(kc["process"], 27.0, o.group.supply_v), values, err))
+            out.append(doc_corner(exp, sim_common.corner_id(kc["process"], 27.0, o.group.supply_v), values, err))
     return out
 
 
@@ -137,7 +138,7 @@ def main(argv: list[str]) -> int:
     backend = os.environ.get("PEX_NATIVE_BACKEND", "batch")
     if backend not in ("batch", "local"):
         raise pexlib.PexNativeError(f"PEX_NATIVE_BACKEND must be batch|local, got {backend!r}")
-    pdk = plc.sim_common.check_pdk_and_ngspice(
+    pdk = sim_common.check_pdk_and_ngspice(
         cr.load_pin(), allow_mismatch, require_ngspice=(backend == "local")
     )
     exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
@@ -151,7 +152,7 @@ def main(argv: list[str]) -> int:
                 "PEX_NATIVE_BACKEND=local runs exactly one corner (set PEX_NATIVE_CORNERS=tt:3.30); "
                 "a corner grid must go to the batch fleet")
         values, rc = measure_local(exp, block, corners[0], pdk, work)
-        cs = [doc_corner(exp, plc.sim_common.corner_id(corners[0][0], 27.0, corners[0][1]), values,
+        cs = [doc_corner(exp, sim_common.corner_id(corners[0][0], 27.0, corners[0][1]), values,
                          None if rc == 0 else f"ngspice exit {rc}")]
     else:
         cs = measure_batch(exp, block, corners, pdk, work)

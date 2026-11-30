@@ -21,7 +21,7 @@
 # given), so device cards come out bound to their PDK subcircuits -- resistors
 # as sky130_fd_pr__res_high_po with geometry and bulk (temperature-behaved,
 # retiring the hand fixed-R rewrite), PNPs as the fixed macros, MOS as the
-# flavour-keyed wrappers (see sim/bin/post_layout_common.py's bound-dialect
+# flavour-keyed wrappers (see sim/bin/post_layout_spice.py's bound-dialect
 # notes for the MOS class).
 set -euo pipefail
 

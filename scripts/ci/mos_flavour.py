@@ -12,7 +12,7 @@ that raw binding, on opposite sides of the handoff:
 * `layout/bin/gen_bandgap_routed.py` (issue #620) scores the layout flow's
   own raw extraction against the schematic's finger counts and writes
   `flavour.json`;
-* `sim/bin/post_layout_common.py` (issue #621) re-scores the parasitics
+* `sim/bin/post_layout_spice.py` (issue #621) re-scores the parasitics
   snapshot against `flavour.json["expected"]` before
   `translate_extracted_netlist()` rewrites a single MOS card.
 
@@ -36,7 +36,8 @@ Why this directory: the same reason as `content_hash.py` (#538) and
 already run. Neither tree imports from the other's `bin/`, and both already
 put this directory on `sys.path`. `layout/bin/routed_gates.py` (issue #799)
 re-exports the four names for `gen_bandgap_routed.main()` and the tests, as
-`gen_bandgap_routed.py` did before #799 split it; `post_layout_common.py`
+`gen_bandgap_routed.py` did before #799 split it; `post_layout_spice.py`
+(the SPICE-text layer split out of `post_layout_common.py` by issue #816)
 keeps `bound_mos_wrapper_census()` and `check_parasitics_mos_flavour()` as
 delegates, the latter still raising its `PostLayoutError` on an unclean
 verdict.
