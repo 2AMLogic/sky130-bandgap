@@ -53,7 +53,8 @@ def copy_inputs(dest: Path) -> None:
     for name in ("check_signoff_freshness.py", "design_netlists.py", "mos_flavour.py"):
         shutil.copy(CI_DIR / name, dest / "scripts" / "ci" / name)
     (dest / ".github" / "workflows").mkdir(parents=True)
-    shutil.copy(REAL_ROOT / ".github/workflows/ci.yml", dest / ".github/workflows/ci.yml")
+    for name in ("ci.yml", "pdk-smoke.yml"):
+        shutil.copy(REAL_ROOT / ".github/workflows" / name, dest / ".github/workflows" / name)
     for name in ("README.md", "LICENSE", "package.json"):
         shutil.copy(REAL_ROOT / name, dest / name)
     gds = dest / attest.ROUTED_GDS
@@ -251,7 +252,7 @@ class NegativeControlTest(AttestTestCase):
         self.assertEqual(self.run_attest()[0], 1)
 
     def test_editing_ci_workflow_or_readme_fails(self) -> None:
-        for name in (".github/workflows/ci.yml", "README.md"):
+        for name in (".github/workflows/ci.yml", ".github/workflows/pdk-smoke.yml", "README.md"):
             with self.subTest(name=name):
                 path = self.root / name
                 original = path.read_text()
@@ -260,6 +261,13 @@ class NegativeControlTest(AttestTestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("repo-hygiene.inventory.json: stale", err)
                 path.write_text(original)
+
+    def test_removing_the_pdk_smoke_workflow_fails_loudly(self) -> None:
+        workflow = self.root / ".github" / "workflows" / "pdk-smoke.yml"
+        workflow.unlink()
+        with self.assertRaises(FileNotFoundError) as caught:
+            self.run_attest()
+        self.assertIn(".github/workflows/pdk-smoke.yml", str(caught.exception))
 
     def test_editing_the_routed_gds_fails_the_pin_check(self) -> None:
         gds = self.root / attest.ROUTED_GDS

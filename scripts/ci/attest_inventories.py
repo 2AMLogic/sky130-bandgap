@@ -13,7 +13,8 @@ What it writes (all under signoff/attest/, plus the manifest pins):
 
   item 1   design-sources.inventory.json   .sch/.sym sources + derived netlists
   item 9   testbench-inventory.json        every runnable testbench + cold start
-  item 10  repo-hygiene.inventory.json     README, LICENSE, CI workflow, commands
+  item 10  repo-hygiene.inventory.json     README, LICENSE, both CI workflows,
+                                            the commands of the push/PR one
   item 2   (no inventory)                  the envelope pins the routed GDS
   item-{1,2,9,10}.evidence.json            the envelopes `klt signoff` grades
 
@@ -269,14 +270,18 @@ def repo_hygiene() -> dict:
         "schema_version": 1,
         "t1_item": 10,
         "description": (
-            "Repo hygiene: README, LICENSE, and the CI workflow that runs on "
-            "every push/PR, with the commands it runs."
+            "Repo hygiene: README, LICENSE, and the two CI workflows -- "
+            ".github/workflows/ci.yml, which runs on every push/PR, and "
+            ".github/workflows/pdk-smoke.yml, the opt-in PDK-gated job that "
+            "builds the xschem the item-9 tool versions record and runs the "
+            "item-1 netlist regeneration check -- with the commands ci.yml runs."
         ),
         "files": entries(
             [
                 ("README.md", "readme"),
                 ("LICENSE", "license"),
                 (".github/workflows/ci.yml", "ci-workflow"),
+                (".github/workflows/pdk-smoke.yml", "pdk-smoke-workflow"),
                 ("package.json", "ci-entry-points"),
             ]
         ),
@@ -332,7 +337,7 @@ def build() -> dict[Path, str]:
     summaries = {
         1: "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
         9: "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
-        10: "Repo hygiene: README, LICENSE, CI workflow and the commands it runs.",
+        10: "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
     }
     pins: dict[int, tuple[str, str]] = {}
     for item, (filename, inventory) in inventories.items():
