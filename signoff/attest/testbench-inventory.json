@@ -11,7 +11,7 @@
     "note": "Records the revision in force when this inventory was written. A PDK re-pin (#369) or requalification (#370) changes sim/pdk.json; this inventory then goes stale and must be regenerated."
   },
   "tools": {
-    "xschem": "3.4.7 (built from source by .github/workflows/ci.yml)",
+    "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
     "ngspice": "see the `tools` block of each sim/*/records/*.json",
     "klayout-tools": "0.8.0",
     "python": "3.9+, standard library only (sim/README.md)"
