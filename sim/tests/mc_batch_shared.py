@@ -11,6 +11,14 @@ the shared collector gets one assertion site here; the subclasses in
 reads their own bench's constants, driving their own `R.collect_batch(...)`
 call path (the same shape `test_psrr_injector_shared.py` uses one layer up).
 
+Issue #759 moved the rest of what the two files still copied: the deck
+fixtures (`PIN`, `SPICEINIT`, `DEFAULT_ARGS`, the newest snapshot's body), the
+role / `let` request tests, the seed-wording record tests and the
+no-private-copy guards. The copies had drifted -- the untrimmed file never
+checked the mismatch seed or the statistical convention -- so each now has one
+assertion site here. Only the untrimmed bench's convergence-table wording stays
+bench-local.
+
 The filename deliberately does not match `test_*.py`, and the classes below
 are plain-object mixins, NOT `unittest.TestCase`: discovery must not collect
 them standalone, because every assertion reads class attributes (runner
@@ -46,10 +54,22 @@ from script_module import load_script_module  # noqa: E402
 
 cr = sim_common.load_corner_run()
 
+PIN = json.loads((SIM_DIR / "pdk.json").read_text())
+SPICEINIT = (SIM_DIR / "spiceinit").read_text()
+DEFAULT_ARGS = SimpleNamespace(timeout=mc_batch.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
+                               batch_runner_version_check="enforce")
+
 
 def _load_runner(path, name):
     """Import one bench's runner under its own module name."""
     return load_script_module(path, name)
+
+
+def latest_snapshot_body(bench_dir):
+    """The circuit body of a bench's newest committed netlist snapshot, the
+    deck both of its backends run."""
+    snapshot = sorted((bench_dir / "netlist-snapshots").glob("*.spice"))[-1]
+    return cr.netlist_body(snapshot)
 
 
 def _shard_ids(point, shards):
@@ -91,7 +111,12 @@ def _report(point, measurements, step_size, *, n=None, lib_sha="abc", drop=(),
 class BatchRequestsShared:
     """`build_batch_groups()` request-shape tests that read no bench constant.
 
-    The subclass supplies `R`, `PIN`, `BODY`, `SPICEINIT` and `ARGS`."""
+    The subclass supplies `R`, `PIN`, `BODY`, `SPICEINIT` and `ARGS`, plus two
+    facts about its own deck: `MISMATCH_COUNT` (how many mismatch points its
+    `build_points()` yields) and `LET_NAME_WIDTH` (the name column its local
+    `.control` loop pads each `let` to; 0 for no padding)."""
+
+    LET_NAME_WIDTH = 0
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -146,6 +171,26 @@ class BatchRequestsShared:
             with self.subTest(label=g.label):
                 self.assertNotIn("max_concurrent_jobs", g.request["batch"])
                 self.assertIs(g.resume, False)
+
+    def test_roles_map_to_sections(self):
+        by_role = {}
+        for g, p in zip(self.groups, self.points):
+            by_role.setdefault(p.role, []).append(g.request)
+        self.assertEqual([r["corners"]["process"] for r in by_role["control"]], [["tt"]])
+        self.assertEqual(by_role["control"][0]["monte_carlo"]["n"], self.R.N_CONTROL)
+        self.assertEqual(len(by_role["mismatch"]), self.MISMATCH_COUNT)
+        self.assertEqual({r["corners"]["process"][0] for r in by_role["mismatch"]}, {"tt_mm"})
+        (seed_b,) = by_role["seed-check"]
+        self.assertEqual(seed_b["monte_carlo"]["seed"], self.R.SEED_B)
+        self.assertEqual(by_role["mismatch"][0]["monte_carlo"]["seed"], self.R.SEED_A)
+
+    def test_measurements_are_the_local_loops_lets(self):
+        req = self.groups[0].request
+        self.assertEqual([m["name"] for m in req["measurements"]], list(self.R.VECTORS))
+        control = self.R.control_block(self.points[0])
+        for name, expr in self.R.VECTOR_EXPRS:
+            self.assertIn(f"let {name:<{self.LET_NAME_WIDTH}} = {expr}", control)
+            self.assertIn({"name": name, "expr": expr}, req["measurements"])
 
 
 class OverCeilingBudgetShared:
@@ -480,3 +525,101 @@ class CommittedRecordsShared:
                 self.R.render_record(r)
         self.assertEqual({p: p.stat().st_mtime_ns for p in self.BENCH_DIR.glob("records/*")},
                          before)
+
+
+class SeedWordingShared:
+    """On the batch path klt derives every sample's own `.options seed=` from
+    the request's `monte_carlo.seed`; there is no `setseed` / `reset` loop, so
+    a record that says `setseed` names a mechanism that did not run (#523).
+    The local wording must stay byte for byte what it was.
+
+    The subclass supplies `R` and `BENCH_DIR`. The committed records it reads
+    are read-only fixtures: `sim/` is append-only evidence, never rewritten."""
+
+    LOCAL = {"backend": "local"}
+    BATCH = {"backend": "batch"}
+
+    def test_local_seed_prose_is_unchanged_byte_for_byte(self):
+        for execution in (None, {}, self.LOCAL):
+            with self.subTest(execution=execution):
+                self.assertEqual(
+                    mc_batch.seed_mechanism(execution, self.R.SEED_A, self.R.SEED_B),
+                    f"`setseed {self.R.SEED_A}` (second-seed point uses {self.R.SEED_B})")
+                self.assertEqual(
+                    mc_batch.seed_label(execution, self.R.SEED_B), f"`setseed {self.R.SEED_B}`")
+                self.assertEqual(
+                    mc_batch.seed_convention(execution, self.R.SEED_A),
+                    f"fixed setseed {self.R.SEED_A}")
+
+    def test_batch_seed_prose_names_the_monte_carlo_seed_and_never_setseed(self):
+        for text in (mc_batch.seed_mechanism(self.BATCH, self.R.SEED_A, self.R.SEED_B),
+                     mc_batch.seed_label(self.BATCH, self.R.SEED_B),
+                     mc_batch.seed_convention(self.BATCH, self.R.SEED_A)):
+            with self.subTest(text=text):
+                self.assertNotIn("setseed", text)
+                self.assertIn("monte_carlo", text)
+        self.assertIn(str(self.R.SEED_A),
+                      mc_batch.seed_mechanism(self.BATCH, self.R.SEED_A, self.R.SEED_B))
+        self.assertIn(str(self.R.SEED_B), mc_batch.seed_label(self.BATCH, self.R.SEED_B))
+        self.assertIn(str(self.R.SEED_A), mc_batch.seed_convention(self.BATCH, self.R.SEED_A))
+
+    def test_statistical_convention_follows_the_backend(self):
+        self.assertIn("fixed setseed", mc_batch.seed_convention(None, self.R.SEED_A))
+        self.assertNotIn("setseed", mc_batch.seed_convention(self.BATCH, self.R.SEED_A))
+
+    def _record(self, backend):
+        for path in sorted(self.BENCH_DIR.glob("records/*.json")):
+            r = json.loads(path.read_text())
+            if "points" in r and (r.get("execution") or {}).get("backend") == backend:
+                return r
+        self.skipTest(f"no committed {backend} record for this bench")
+
+    def test_a_batch_record_renders_with_no_setseed_anywhere(self):
+        md = self.R.render_record(self._record("batch"))
+        self.assertNotIn("setseed", md)
+        self.assertIn(f"Reproducible: klt `monte_carlo` seed {self.R.SEED_A}", md)
+        self.assertIn(f"`monte_carlo` seed {self.R.SEED_B}", md)
+
+    def test_a_local_record_still_renders_the_setseed_wording(self):
+        md = self.R.render_record(self._record(None))
+        self.assertIn(
+            f"Reproducible: `setseed {self.R.SEED_A}` (second-seed point uses {self.R.SEED_B}). "
+            f"N matches", md)
+        self.assertIn(f"`setseed {self.R.SEED_B}`", md)
+
+
+class SharedHelpersMixin:
+    """The report helpers, the collector that drives them AND the seed-contract
+    predicates are `mc_batch`'s, shared by the sibling MC runner (issues #514,
+    #522, #533), so a defect -- or a fix -- shows up in one place for both
+    benches.
+
+    The subclass supplies `R`. `SHARED_HELPERS` names what `mc_batch` owns for
+    both runners: the report helpers (#514), the collector (#522) and the
+    seed-contract predicates (#533); no runner may carry a private copy of any
+    of them."""
+
+    SHARED_HELPERS = ("samples_from_report", "shard_loss", "record_tools", "samples_path",
+                      "collect_mc_batch", "is_batch", "seed_label", "seed_convention",
+                      "seed_mechanism")
+
+    def test_runner_has_no_private_copy_of_the_report_helpers(self):
+        for name in self.SHARED_HELPERS:
+            self.assertFalse(hasattr(self.R, name), f"{name} should come from mc_batch")
+        # the pre-#533 private name must not come back either
+        self.assertFalse(hasattr(self.R, "_is_batch"), "_is_batch should come from mc_batch")
+
+    def test_mc_batch_exposes_the_shared_helpers(self):
+        for name in self.SHARED_HELPERS:
+            self.assertTrue(callable(getattr(mc_batch, name, None)),
+                            f"mc_batch.{name} should be a callable")
+
+    def test_shard_loss_names_unlaunched_and_lost_counts(self):
+        report = {
+            "environment": {"remote": {"unlaunched_shards": 11}},
+            "corners": [{"diagnostics": [{"code": "lost_shard"}]}, {"diagnostics": []}],
+        }
+        msg = mc_batch.shard_loss(report)
+        self.assertIn("11 unlaunched_shards", msg)
+        self.assertIn("1 lost_shard", msg)
+        self.assertEqual(mc_batch.shard_loss({"corners": []}), "")
