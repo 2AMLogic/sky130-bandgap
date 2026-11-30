@@ -22,6 +22,7 @@ import copy
 import io
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,11 @@ EXP = cr.load_experiment(EXP_DIR)
 PIN = json.loads((SIM_DIR / "pdk.json").read_text())
 LIB_SHA = "a" * 64
 BODY = ["V1 VDDA 0 'vsup'", "VALPHA ALPHA 0 0"]
+FRESHNESS_SCRIPT = SIM_DIR.parent / "scripts" / "ci" / "check_signoff_freshness.py"
+
+
+def pinned_klt_version() -> str:
+    return runpy.run_path(str(FRESHNESS_SCRIPT))["KLT_VERSION"]
 
 
 def full_matrix():
@@ -328,7 +334,31 @@ class RequestFidelity(unittest.TestCase):
         klt = shutil.which("klt")
         if not klt:
             self.skipTest("klt not installed")
-        py = Path(klt).read_text(errors="replace").splitlines()[0].removeprefix("#!").strip()
+        try:
+            lines = Path(klt).read_text(errors="replace").splitlines()
+        except OSError as exc:
+            self.skipTest(f"cannot determine host klt version: {exc}")
+        if not lines or not lines[0].startswith("#!") or not lines[0][2:].strip():
+            self.skipTest(f"cannot determine host klt version: {klt} has no shebang interpreter")
+        shebang = lines[0][2:].strip()
+        py = shebang.split() if shebang.startswith("/usr/bin/env ") else [shebang]
+        try:
+            ver_proc = subprocess.run(
+                [*py, "-c", "import importlib.metadata; print(importlib.metadata.version('klayout-tools'))"],
+                capture_output=True,
+                text=True,
+            )
+        except OSError as exc:
+            self.skipTest(f"cannot determine host klt version: {exc}")
+        if ver_proc.returncode != 0:
+            detail = (ver_proc.stderr.strip() or ver_proc.stdout.strip())[-200:]
+            self.skipTest(f"cannot determine host klt version (exit {ver_proc.returncode}): {detail}")
+        host_version = ver_proc.stdout.strip()
+        if not host_version:
+            self.skipTest("cannot determine host klt version: empty version output")
+        pinned = pinned_klt_version()
+        if host_version != pinned:
+            self.skipTest(f"host klt is {host_version}, repo pins {pinned}")
         script = f"""
 import json, sys
 from pathlib import Path
@@ -339,7 +369,10 @@ pt = sim.CornerPoint('ss', {{}}, -40.0)
 sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={str(self.groups[0].netlist_path)!r},
     models_lib=lib, point=pt, analysis=req['analysis'], measurements_spec=req['measurements'], raw_path=None)
 """
-        proc = subprocess.run([py, "-c", script], capture_output=True, text=True)
+        try:
+            proc = subprocess.run([*py, "-c", script], capture_output=True, text=True)
+        except OSError as exc:
+            self.skipTest(f"klt private deck writer unavailable: {exc}")
         if proc.returncode != 0:
             self.skipTest(f"klt private deck writer unavailable: {proc.stderr[-200:]}")
         klt_deck = (self.tmp / "klt.deck").read_text().replace(
@@ -369,6 +402,110 @@ sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={s
         for m in EXP.measurements:
             self.assertIn(f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}", klt_deck.splitlines())
             self.assertIn(f"let meas_{m.name} = {m.expr}", local.splitlines())
+
+    def test_klt_deck_skips_when_host_klt_differs_from_pin(self):
+        pinned = pinned_klt_version()
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        for host_ver in ("0.9.3.dev5972+g04a6292b3f69", f"{pinned}.dev1", f"{pinned}rc1", f"{pinned}+local"):
+            with self.subTest(host_ver=host_ver):
+                calls = []
+
+                def fake_run(cmd, **_kwargs):
+                    calls.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{host_ver}\n", stderr="")
+
+                with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                        mock.patch.object(subprocess, "run", side_effect=fake_run):
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn(host_ver, str(cm.exception))
+                self.assertIn(pinned, str(cm.exception))
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0], "/fake/py")
+
+    def test_klt_deck_skips_when_host_klt_version_cannot_be_determined(self):
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        no_shebang = self.tmp / "no-shebang-klt"
+        no_shebang.write_text("not a script\n")
+        empty_klt = self.tmp / "empty-klt"
+        empty_klt.write_text("")
+        missing_klt = self.tmp / "missing-klt"
+
+        for label, klt_path in (
+            ("missing-shebang", no_shebang),
+            ("empty-file", empty_klt),
+            ("unreadable-file", missing_klt),
+        ):
+            with self.subTest(case=label):
+                with mock.patch.object(shutil, "which", return_value=str(klt_path)), \
+                        mock.patch.object(subprocess, "run") as run_mock:
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn("cannot determine host klt version", str(cm.exception))
+                run_mock.assert_not_called()
+
+        probe_failures = [
+            ("oserror", OSError("missing interpreter"), "missing interpreter"),
+            ("nonzero-exit", subprocess.CompletedProcess([], 1, stdout="", stderr="PackageNotFoundError"),
+             "PackageNotFoundError"),
+            ("empty-stdout", subprocess.CompletedProcess([], 0, stdout="  \n", stderr=""), "empty"),
+        ]
+        for label, effect, expected_substr in probe_failures:
+            with self.subTest(case=label):
+                side_effect = [effect]
+                with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                        mock.patch.object(subprocess, "run", side_effect=side_effect) as run_mock:
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn("cannot determine host klt version", str(cm.exception))
+                self.assertIn(expected_substr, str(cm.exception))
+                self.assertEqual(run_mock.call_count, 1)
+
+    def test_klt_deck_runs_assertions_when_host_klt_matches_pin(self):
+        pinned = pinned_klt_version()
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        _, lets, _cards = batch_sim.split_analyses(EXP.raw["deck"]["analyses"])
+        deck_lines = [
+            f'.lib "/PDK/{PIN["ngspice_lib"]}" ss',
+            ".temp -40.0",
+            f".include {self.groups[0].netlist_path}",
+            ".control",
+            "save all",
+            "dc valpha 0 1 0.004",
+            *[f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}" for m in EXP.measurements],
+            *[f"print {m.name}" for m in EXP.measurements],
+            "quit",
+            ".endc",
+            ".end",
+        ]
+
+        def make_runner(calls, extra_line=None):
+            def fake_run(cmd, **_kwargs):
+                calls.append(cmd)
+                if "importlib.metadata" in cmd[-1]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pinned}\n", stderr="")
+                lines = list(deck_lines)
+                if extra_line:
+                    lines.insert(-2, extra_line)
+                (self.tmp / "klt.deck").write_text("\n".join(lines) + "\n")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            return fake_run
+
+        ok_calls = []
+        with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                mock.patch.object(subprocess, "run", side_effect=make_runner(ok_calls)):
+            self.test_klt_generated_deck_matches_the_local_deck()
+        self.assertEqual(len(ok_calls), 2)
+
+        bad_calls = []
+        with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                mock.patch.object(subprocess, "run", side_effect=make_runner(bad_calls, "echo klt_expr_begin vref_dut")):
+            with self.assertRaises(AssertionError):
+                self.test_klt_generated_deck_matches_the_local_deck()
+        self.assertEqual(len(bad_calls), 2)
 
     def test_not_enabled_for_other_experiments(self):
         other = SimpleNamespace(slug="error-amp-loop", raw={}, measurements=[])
