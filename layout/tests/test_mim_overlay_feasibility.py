@@ -22,6 +22,13 @@ cell instead of the probe. The `TestRenderRecord*` classes below feed it the
 payload shapes a pin bump can produce and check every narrative claim is
 derived from the numbers next to it.
 
+The third, added with issue #777, is the same contradiction one level up:
+the connectivity flag behind question 2 was `any(...)` over the two labelled
+nets, so a one-net probe read FEASIBLE -- summary row "yes", `## Consequence`
+"plates can be wired" -- while Section 3 correctly said one net reached. The
+flag is now `all(...)`, and `TestVerdict` and `TestRenderRecordConsequence`
+pin a one-net payload to the fallback branch on every section at once.
+
 `klayout` is imported lazily inside the harness's two geometry functions, so
 this file runs on a plain interpreter with no layout venv and no PDK — same
 convention as `test_met2_drc.py`'s import guard, reached differently.
@@ -239,9 +246,9 @@ class TestDeckCoefficients(unittest.TestCase):
 class TestLabelledNetsFound(unittest.TestCase):
     """`_labelled_nets_found()` is the per-net record behind
     `cap_terminals_reach_a_labelled_net`: which of the probe's two labelled
-    nets appear in the extracted netlist. The flag is `bool()` of it, so the
-    verdict keeps its `any(...)` meaning while Section 3 can say which plate
-    reached a net -- and stop saying "Both" off one."""
+    nets appear in the extracted netlist. The flag is `all(...)` over it
+    (issue #777, DR-023), so Section 3 can say which plate reached a net and
+    the verdict stops passing a probe that names only one."""
 
     #: `PLATE_HI` is written first in the both-nets text on purpose: the
     #: record must follow the probe's draw order, not the netlist's.
@@ -276,26 +283,37 @@ class TestLabelledNetsFound(unittest.TestCase):
             mim._labelled_nets_found(netlist), ["PLATE_LO", "PLATE_HI"]
         )
 
-    def test_the_flag_stays_any_over_the_nets(self) -> None:
-        """`verdict()` reads the flag, so it has to keep meaning "a labelled
-        net reached the netlist": an `all` would move a recorded verdict,
-        which issue #775 leaves to its own decision."""
+    def test_the_flag_is_all_over_the_nets(self) -> None:
+        """`verdict()` scores question 2 off this record, and a cap with one
+        plate on a net is no more wireable than one with none: the flag is
+        true only when both labelled nets appear (issue #777, DR-023)."""
+        expected = {
+            "neither": False,
+            "only PLATE_LO": False,
+            "only PLATE_HI": False,
+            "both": True,
+        }
         for name, netlist in self.NETLISTS.items():
             with self.subTest(netlist=name):
+                found = mim._labelled_nets_found(netlist)
                 self.assertEqual(
-                    bool(mim._labelled_nets_found(netlist)),
-                    any(
-                        label in netlist for label in ("PLATE_LO", "PLATE_HI")
+                    mim._both_plates_on_labelled_nets(found), expected[name]
+                )
+                self.assertEqual(
+                    mim._both_plates_on_labelled_nets(found),
+                    all(
+                        label in netlist
+                        for label in ("PLATE_LO", "PLATE_HI")
                     ),
                 )
-        self.assertTrue(
-            mim._labelled_nets_found(self.NETLISTS["only PLATE_LO"])
-        )
+        self.assertFalse(mim._both_plates_on_labelled_nets(["PLATE_LO"]))
 
     def test_the_committed_records_verdict_is_unchanged(self) -> None:
         """The committed record predates the per-net key. Re-deriving its
-        flag from its own netlist, and its verdict from its own inputs, must
-        give exactly what it was recorded with."""
+        flag from its own netlist under the `all(...)` meaning, and its
+        verdict from its own inputs, must give exactly what it was recorded
+        with: the probe found no net, so tightening the flag from `any(...)`
+        moves no committed verdict (issue #777)."""
         recorded = json.loads(
             (
                 REPO_ROOT
@@ -308,8 +326,10 @@ class TestLabelledNetsFound(unittest.TestCase):
         found = mim._labelled_nets_found(connectivity["extracted_netlist"])
         self.assertEqual(found, [])
         self.assertEqual(
-            bool(found), connectivity["cap_terminals_reach_a_labelled_net"]
+            mim._both_plates_on_labelled_nets(found),
+            connectivity["cap_terminals_reach_a_labelled_net"],
         )
+        self.assertFalse(recorded["verdict"]["mim_terminals_connectable"])
         self.assertEqual(
             mim.verdict(
                 recorded["overlay_area"],
@@ -322,18 +342,71 @@ class TestLabelledNetsFound(unittest.TestCase):
 
 class TestVerdict(unittest.TestCase):
     """`verdict()` is the branch selector between the operator ruling's two
-    paths, so both of its inputs have to be able to veto on their own."""
+    paths, so both of its inputs have to be able to veto on their own -- and
+    the connectivity input is scored off the per-net record, `all(...)` over
+    both labelled nets (issue #777), not off the flag alone."""
 
     @staticmethod
-    def _verdict(available: float, needed: float, connectable: bool):
+    def _connectivity(found: list[str], flag: bool) -> dict[str, Any]:
+        return {
+            "cap_terminals_reach_a_labelled_net": flag,
+            "labelled_nets_found": found,
+        }
+
+    @classmethod
+    def _verdict(cls, available: float, needed: float, connectable: bool):
         return mim.verdict(
             {"available_overlay_um2": available},
             {"variants": [{"plate_area_um2": needed}]},
-            {"cap_terminals_reach_a_labelled_net": connectable},
+            cls._connectivity(
+                list(mim.PROBE_LABELLED_NETS) if connectable else [],
+                connectable,
+            ),
+        )
+
+    def _one_net_verdict(self, found: list[str], flag: bool) -> dict[str, Any]:
+        return mim.verdict(
+            {"available_overlay_um2": 45968.0},
+            {"variants": [{"plate_area_um2": 10742.0}]},
+            self._connectivity(found, flag),
         )
 
     def test_feasible_needs_both_area_and_connectivity(self) -> None:
-        self.assertTrue(self._verdict(45968.0, 10742.0, True)["feasible"])
+        v = self._verdict(45968.0, 10742.0, True)
+        self.assertTrue(v["mim_terminals_connectable"])
+        self.assertTrue(v["feasible"])
+
+    def test_one_net_is_not_connectable_whichever_plate_it_is(self) -> None:
+        """A `cap_mim` with one plate on a named net is still a floating
+        device as far as MCC is concerned. The flag a #779-era harness wrote
+        off that one net was `any(...)`, so it is set; it must not carry the
+        probe to FEASIBLE, and the clear flag the probe writes now agrees."""
+        for found in (["PLATE_LO"], ["PLATE_HI"]):
+            for flag in (True, False):
+                with self.subTest(found=found, flag=flag):
+                    v = self._one_net_verdict(found, flag)
+                    self.assertTrue(v["overlay_area_sufficient"])
+                    self.assertFalse(v["mim_terminals_connectable"])
+                    self.assertFalse(v["feasible"])
+
+    def test_a_bare_flag_cannot_establish_both_plates(self) -> None:
+        """A payload that predates `labelled_nets_found` carries no evidence
+        that both plates reached, so its flag alone scores no."""
+        for flag in (True, False):
+            with self.subTest(flag=flag):
+                v = mim.verdict(
+                    {"available_overlay_um2": 45968.0},
+                    {"variants": [{"plate_area_um2": 10742.0}]},
+                    {"cap_terminals_reach_a_labelled_net": flag},
+                )
+                self.assertFalse(v["mim_terminals_connectable"])
+                self.assertFalse(v["feasible"])
+
+    def test_zero_nets_stay_infeasible_whatever_the_flag_says(self) -> None:
+        for flag in (True, False):
+            with self.subTest(flag=flag):
+                v = self._one_net_verdict([], flag)
+                self.assertFalse(v["mim_terminals_connectable"])
 
     def test_connectivity_alone_vetoes_it(self) -> None:
         v = self._verdict(45968.0, 10742.0, False)
@@ -591,29 +664,36 @@ class TestRenderRecordConnectivityProse(unittest.TestCase):
 
     def test_one_net_found_names_it_and_never_says_both(self) -> None:
         """A pin bump that lands `met3` connectivity without the top-plate
-        cut gives a netlist with one labelled net. The `any(...)` flag is
-        set, so the verdict still reads question 2 as yes -- but the prose
-        may not turn one plate into "Both plates"."""
+        cut gives a netlist with one labelled net. Section 3 may not turn
+        one plate into "Both plates" -- and since issue #777 it must not
+        fall into "Neither plate" once the `all(...)` flag clears: the
+        per-net record, not the flag, routes the sentence, whichever value
+        a harness wrote the flag with."""
         for found, missing in (
             ("PLATE_LO", "PLATE_HI"),
             ("PLATE_HI", "PLATE_LO"),
         ):
-            with self.subTest(found=found):
-                payload = _payload(connectivity={
-                    **self.CONNECTED, "labelled_nets_found": [found],
-                })
-                self.assertTrue(
-                    payload["verdict"]["mim_terminals_connectable"]
-                )
-                section = _section(mim.render_record(payload), "3.")
-                self.assertIn(
-                    f"Only `{found}` of the two labelled nets", section
-                )
-                self.assertIn(f"`{missing}` does not.", section)
-                self.assertIn("is `any(...)` over the two nets", section)
-                self.assertNotIn("Both plates", section)
-                self.assertNotIn("overlay branch is open", section)
-                self.assertNotIn("Neither plate", section)
+            for flag in (True, False):
+                with self.subTest(found=found, flag=flag):
+                    payload = _payload(connectivity={
+                        "cap_terminals_reach_a_labelled_net": flag,
+                        "labelled_nets_found": [found],
+                    })
+                    self.assertFalse(
+                        payload["verdict"]["mim_terminals_connectable"]
+                    )
+                    section = _section(mim.render_record(payload), "3.")
+                    self.assertIn(
+                        f"**Only `{found}` of the two labelled nets reaches "
+                        f"the extracted netlist; `{missing}` does not.**",
+                        section,
+                    )
+                    self.assertIn("question 2 reads **no**", section)
+                    self.assertIn("is `all(...)` over the two nets", section)
+                    self.assertNotIn("`any(...)`", section)
+                    self.assertNotIn("Both plates", section)
+                    self.assertNotIn("overlay branch is open", section)
+                    self.assertNotIn("Neither plate", section)
 
     def test_no_per_net_record_cannot_say_both(self) -> None:
         """A payload written before the per-net key existed, or one whose
@@ -634,12 +714,19 @@ class TestRenderRecordConnectivityProse(unittest.TestCase):
 
 class TestRenderRecordConsequence(unittest.TestCase):
     """Section 5 and `## Consequence` assumed the verdict is always
-    INFEASIBLE, and numbered the questions wrong while doing so."""
+    INFEASIBLE, and numbered the questions wrong while doing so. A
+    "connectable" payload names both labelled nets: since issue #777 the
+    verdict is scored off the per-net record, so a bare flag no longer
+    reaches the FEASIBLE branch."""
 
-    CONNECTABLE = {"cap_terminals_reach_a_labelled_net": True}
+    CONNECTABLE = {
+        "cap_terminals_reach_a_labelled_net": True,
+        "labelled_nets_found": ["PLATE_LO", "PLATE_HI"],
+    }
 
     def test_a_feasible_verdict_is_not_told_it_changes_nothing(self) -> None:
         payload = _payload(connectivity=self.CONNECTABLE)
+        self.assertTrue(payload["verdict"]["mim_terminals_connectable"])
         self.assertTrue(payload["verdict"]["feasible"])
         record = mim.render_record(payload)
         self.assertIn("**Verdict: MiM overlay is FEASIBLE.**", record)
@@ -724,6 +811,93 @@ class TestRenderRecordConsequence(unittest.TestCase):
             "even when upstream finishes closing that", consequence
         )
 
+    def test_a_one_net_probe_takes_the_fallback_on_every_section(self) -> None:
+        """Issue #777: Section 3 said one net reached while the summary row
+        and `## Consequence` followed the `any(...)` flag into "plates can
+        be wired". All three now read off the per-net record: the row says
+        no, the Consequence takes the fallback branch and names the net
+        that did not reach, and nothing in the record claims both plates --
+        whichever value a harness wrote the flag with."""
+        row = (
+            "| Can a drawn MiM cap's plates reach a named net? | **no** -- "
+            "see the connectivity probe below |"
+        )
+        for found, missing in (
+            ("PLATE_LO", "PLATE_HI"),
+            ("PLATE_HI", "PLATE_LO"),
+        ):
+            for flag in (True, False):
+                with self.subTest(found=found, flag=flag):
+                    payload = _payload(connectivity={
+                        "cap_terminals_reach_a_labelled_net": flag,
+                        "labelled_nets_found": [found],
+                    })
+                    self.assertFalse(payload["verdict"]["feasible"])
+                    record = mim.render_record(payload)
+                    self.assertIn(
+                        "**Verdict: MiM overlay is INFEASIBLE.**", record
+                    )
+                    self.assertIn(row, record)
+                    self.assertIn(
+                        f"Only `{found}` of the two labelled nets",
+                        _section(record, "3."),
+                    )
+                    consequence = _section(record, "Consequence")
+                    self.assertIn(
+                        "The ruling's **fallback** branch applies.",
+                        consequence,
+                    )
+                    self.assertIn(
+                        "the connectivity is not (question 2)", consequence
+                    )
+                    self.assertIn(
+                        f"only `{found}` of the two labelled nets reaches "
+                        f"the extracted netlist and `{missing}` does not",
+                        consequence,
+                    )
+                    self.assertIn(
+                        "even when upstream finishes closing that",
+                        consequence,
+                    )
+                    for text in (
+                        "overlay branch is open",
+                        "plates can be wired",
+                        "Both plates",
+                        "Neither plate",
+                    ):
+                        self.assertNotIn(text, record)
+
+    def test_area_short_and_one_net_names_both_gaps(self) -> None:
+        """The edge the issue's test plan names: with the area short as
+        well, the fallback consequence reports both failed gates and still
+        names the plate that did not reach."""
+        payload = _payload(
+            overlay={"available_overlay_um2": 5000.0},
+            connectivity={
+                "cap_terminals_reach_a_labelled_net": True,
+                "labelled_nets_found": ["PLATE_LO"],
+            },
+        )
+        consequence = _section(mim.render_record(payload), "Consequence")
+        self.assertIn(
+            "The area is not there (question 1); the connectivity is not "
+            "(question 2)",
+            consequence,
+        )
+        self.assertIn("`PLATE_HI` does not", consequence)
+
+    def test_a_zero_net_record_renders_like_the_committed_shape(self) -> None:
+        """A zero-net payload's verdict and record are unchanged: the
+        per-net record the probe writes now (`[]`) renders byte-identically
+        to the committed record's shape, which predates the key."""
+        legacy = mim.render_record(_payload())
+        modern = mim.render_record(
+            _payload(connectivity={"labelled_nets_found": []})
+        )
+        self.assertEqual(modern, legacy)
+        self.assertIn("Neither plate", _section(legacy, "3."))
+        self.assertNotIn("Only `", legacy)
+
 
 class TestProbePlumbing(unittest.TestCase):
     """`probe_connectivity()` needs `klayout`, so what can be checked offline
@@ -763,7 +937,10 @@ class TestProbePlumbing(unittest.TestCase):
     def test_the_probe_records_which_nets_were_found(self) -> None:
         source = inspect.getsource(mim.probe_connectivity)
         self.assertIn("nets_found = _labelled_nets_found(netlist)", source)
-        self.assertIn("terminals_named = bool(nets_found)", source)
+        self.assertIn(
+            "terminals_named = _both_plates_on_labelled_nets(nets_found)",
+            source,
+        )
         self.assertIn('"labelled_nets_found": nets_found', source)
 
 
