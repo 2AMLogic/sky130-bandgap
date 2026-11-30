@@ -2,15 +2,22 @@
 """Unit coverage for the routed layout record renderer (issue #731).
 
 `layout/bin/routed_record.py` renders the flavour table in `record.md` from
-`gen_bandgap_routed.HVI_MOS_MODELS`, the same polarity-to-5 V-wrapper mapping
-the layout flavour gate scores against. These tests exercise `render_record()`
-directly with stubbed environment lookups (`git_repo_state`, `klt_version`)
-and no PDK or `klt` install:
+`mos_flavour.HVI_MOS_MODELS` (`scripts/ci/mos_flavour.py`), the single
+definition of the polarity-to-5 V-wrapper mapping the layout flavour gate
+scores against (issue #727). The generator `gen_bandgap_routed.py` imports
+the renderer (`from routed_record import render_record`), so the renderer
+must never import the generator back: that reverse edge would be circular,
+and `layout/tests/test_import_graph.py` pins it. These tests therefore patch
+`mos_flavour.HVI_MOS_MODELS` directly instead of reaching the table through
+`gen_bandgap_routed`, which is imported here only for its `BLOCKS` fixture.
+
+These tests exercise `render_record()` directly with stubbed environment
+lookups (`git_repo_state`, `klt_version`) and no PDK or `klt` install:
 
 * With the unpatched mapping, the header and both polarity rows render with
   the expected wrapper names, expected/observed finger counts, and zero
   default for a missing observation.
-* Patching `gen_bandgap_routed.HVI_MOS_MODELS` with stand-in model names and
+* Patching `mos_flavour.HVI_MOS_MODELS` with stand-in model names and
   alternate ordering/entry count proves the renderer iterates the shared
   mapping in order rather than a literal copy.
 
@@ -33,10 +40,12 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
 import bus_routing  # noqa: E402
 import gen_bandgap_routed  # noqa: E402
 import layout_common  # noqa: E402
+import mos_flavour  # noqa: E402
 import routed_record  # noqa: E402
 
 
@@ -148,7 +157,7 @@ class TestRoutedRecordFlavourTable(unittest.TestCase):
 
     def test_flavour_table_reads_model_names_from_hvi_mos_models(self) -> None:
         with mock.patch.dict(
-            gen_bandgap_routed.HVI_MOS_MODELS,
+            mos_flavour.HVI_MOS_MODELS,
             {
                 "nfet": "standin_nfet_wrapper",
                 "pfet": "standin_pfet_wrapper",
@@ -175,7 +184,7 @@ class TestRoutedRecordFlavourTable(unittest.TestCase):
 
     def test_flavour_table_emits_rows_in_mapping_order(self) -> None:
         with mock.patch.dict(
-            gen_bandgap_routed.HVI_MOS_MODELS,
+            mos_flavour.HVI_MOS_MODELS,
             {
                 "pfet": "standin_pfet_first",
                 "nfet": "standin_nfet_second",
