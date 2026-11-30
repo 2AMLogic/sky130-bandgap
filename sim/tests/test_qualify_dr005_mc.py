@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
@@ -200,6 +203,74 @@ class ProseTests(unittest.TestCase):
         self.assertTrue(s.endswith("DR-005 is not relaxed by this record."))
 
 
+class SideVerdictProseTests(unittest.TestCase):
+    """The harness-sanity and evidence-existence wording follows the computed verdicts (issue #741).
+
+    `determination()` closed with one fixed phrase -- the >=50 % harness sanity floor
+    and the T1 item 6 evidence-existence verdict "are unchanged and do not imply spec
+    conformance" -- without reading either verdict, so a FAIL or an INCOMPLETE read as
+    unchanged. Each verdict is now named with its value, except harness sanity PASS with
+    evidence PRESENT: that is the committed record's combination, which keeps the wording
+    it was minted with (`records/` is append-only).
+    """
+
+    GOOD = {t: draws(1.2, 0.003, 300) for t in eky.TEMPS_C}
+    FAILING = [1.2] * 149 + [1.3] * 151
+    COMMITTED = ("PASS", "PRESENT")
+    COMMITTED_WORDING = ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are "
+                         "unchanged and do not imply spec conformance.")
+
+    def qualifications(self) -> dict[tuple[str, str], dict]:
+        """One qualification per reachable (harness sanity, evidence existence) pair."""
+        good = temps(self.GOOD)
+        failing = temps({t: self.FAILING for t in eky.TEMPS_C})
+        return {
+            ("PASS", "PRESENT"): q.qualify(good),
+            ("PASS", "INCOMPLETE"): q.qualify(good, klt_yield_pair_available=False),
+            ("FAIL", "PRESENT"): q.qualify(failing),
+            ("FAIL", "INCOMPLETE"): q.qualify(failing, klt_yield_pair_available=False),
+            ("INSUFFICIENT_EVIDENCE", "PRESENT"): q.qualify(temps({**self.GOOD, eky.TEMPS_C[-1]: [1.2]})),
+            ("INSUFFICIENT_EVIDENCE", "INCOMPLETE"): q.qualify(
+                temps({t: self.GOOD[t] for t in eky.TEMPS_C[:-1]})),
+        }
+
+    def test_the_committed_combination_keeps_its_minted_wording(self) -> None:
+        for joint in (False, True):
+            with self.subTest(joint_process_mismatch_available=joint):
+                rec = q.qualify(temps(self.GOOD), joint_process_mismatch_available=joint)
+                s = q.determination(rec)
+                self.assertIn(self.COMMITTED_WORDING, s)
+                self.assertNotIn("harness sanity floor verdict", s)
+
+    def test_every_other_combination_names_each_verdict(self) -> None:
+        for (sanity, evidence), rec in self.qualifications().items():
+            if (sanity, evidence) == self.COMMITTED:
+                continue
+            with self.subTest(harness_sanity=sanity, evidence_existence=evidence):
+                self.assertEqual((rec["verdicts"]["harness_sanity"], rec["verdicts"]["evidence_existence"]),
+                                 (sanity, evidence))
+                s = q.determination(rec)
+                self.assertIn(f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 "
+                              f"evidence-existence verdict ({evidence}) do not imply spec conformance.", s)
+                self.assertNotIn("are unchanged", s)
+
+    def test_failed_harness_sanity_determination_in_full(self) -> None:
+        rec = self.qualifications()[("FAIL", "PRESENT")]
+        self.assertEqual(
+            q.determination(rec),
+            "DR-005 spec verdict on the committed evidence: **FAIL**. "
+            "Mean +/- 3 sigma extends outside the window at -40 C, 27 C, 125 C. "
+            "The >=50 % harness sanity floor verdict (FAIL) and the T1 item 6 evidence-existence verdict "
+            "(PRESENT) do not imply spec conformance. "
+            "Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+            "separate follow-up work; DR-005 is not relaxed by this record.")
+
+    def test_module_docstring_conditions_the_unreachable_pass_on_joint_coverage(self) -> None:
+        doc = " ".join(q.__doc__.split())
+        self.assertIn("When joint process x mismatch coverage is unavailable", doc)
+        self.assertNotIn("No joint process x mismatch evidence exists", doc)
+
+
 def input_json(envelope_id: str) -> str:
     return json.dumps({"measurements": [], "envelope_id": envelope_id}) + "\n"
 
@@ -315,6 +386,25 @@ class MintEvidenceTests(unittest.TestCase):
         self.assertEqual(
             evidence_row(md), f"| evidence existence | **INCOMPLETE** | {'; '.join(gaps)}{self.TAIL}"
         )
+
+    def assert_cli_supersedes(self, expected: str | None, *args: str) -> None:
+        self.source(self.RECORD)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(q.main([self.RECORD, *args]), 0)
+        record = self.records / f"{self.RECORD}-{q.SUFFIX}.json"
+        self.assertEqual(json.loads(record.read_text())["supersedes"], expected)
+        self.assertIn(f"- **Supersedes**: {expected or '(none specified)'}",
+                      record.with_suffix(".md").read_text().splitlines())
+
+    def test_cli_records_superseded_qualification(self) -> None:
+        prior = f"{self.OTHER}-{q.SUFFIX}"
+        self.assert_cli_supersedes(prior, "--supersedes", prior)
+
+    def test_cli_without_supersedes_records_none(self) -> None:
+        self.assert_cli_supersedes(None)
+
+    def test_cli_empty_supersedes_records_none(self) -> None:
+        self.assert_cli_supersedes(None, "--supersedes", "")
 
     def test_direct_pair_is_cited(self) -> None:
         self.source(self.RECORD)
@@ -585,6 +675,72 @@ class CommittedRecordTests(unittest.TestCase):
     def test_mint_refuses_to_overwrite(self) -> None:
         with self.assertRaises(SystemExit):
             q.mint(self.RID)
+
+
+class MintSupersedesTests(unittest.TestCase):
+    RID = "20991231-000000-0000740"
+    PRIOR = "20260817-121131-d7d85b6-dr005-qualification"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(dir=REPO_ROOT, prefix="qualify-dr005-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        records = self.tmp / "records"
+        records.mkdir()
+        corners = self.tmp / "corners" / self.RID
+        corners.mkdir(parents=True)
+        points = []
+        for t in q.eky.TEMPS_C:
+            corner_id = q.eky.corner_id_for(t)
+            (corners / f"{corner_id}.log").write_text(
+                "".join(f"vout = {v:.9e}\nvgdrv = 2.0e+00\n" for v in draws(1.2, 0.003, 300)))
+            points.append({"corner_id": corner_id, "role": "mismatch", "config": "all",
+                           "section": "tt_mm", "temperature_c": t, "requested_samples": 300})
+        (records / f"{self.RID}.json").write_text(json.dumps({"points": points}))
+        self.addCleanup(setattr, q, "HERE", q.HERE)
+        q.HERE = self.tmp
+
+    def outputs(self) -> tuple[dict, str]:
+        out_json = self.tmp / "records" / f"{self.RID}-{q.SUFFIX}.json"
+        return json.loads(out_json.read_text()), out_json.with_suffix(".md").read_text()
+
+    def test_cli_stamps_supersedes_in_both_outputs(self) -> None:
+        with mock.patch("builtins.print"):
+            rc = q.main([self.RID, "--supersedes", self.PRIOR])
+        self.assertEqual(rc, 0)
+        rec, md = self.outputs()
+        self.assertEqual(rec["supersedes"], self.PRIOR)
+        self.assertIn(f"- **Supersedes**: {self.PRIOR}", md.splitlines())
+        self.assertNotIn("first DR-005", md)
+
+    def test_cli_omission_leaves_supersedes_unspecified(self) -> None:
+        with mock.patch("builtins.print"):
+            rc = q.main([self.RID])
+        self.assertEqual(rc, 0)
+        rec, md = self.outputs()
+        self.assertIsNone(rec["supersedes"])
+        self.assertIn("- **Supersedes**: (none specified)", md.splitlines())
+        self.assertNotIn("first DR-005", md)
+
+    def test_mint_callers_may_omit_supersedes_and_keep_positional_author(self) -> None:
+        q.mint(self.RID, "test author")
+        rec, md = self.outputs()
+        self.assertEqual(rec["author"], "test author")
+        self.assertIsNone(rec["supersedes"])
+        self.assertIn("- **Supersedes**: (none specified)", md.splitlines())
+
+    def test_collision_refuses_to_overwrite_either_output(self) -> None:
+        out_json = self.tmp / "records" / f"{self.RID}-{q.SUFFIX}.json"
+        out_md = out_json.with_suffix(".md")
+        for existing, other in ((out_json, out_md), (out_md, out_json)):
+            with self.subTest(existing=existing.suffix):
+                existing.write_text("committed\n")
+                with self.assertRaises(SystemExit) as cm:
+                    q.main([self.RID, "--supersedes", self.PRIOR])
+                self.assertIn("append-only", str(cm.exception))
+                self.assertEqual(existing.read_text(), "committed\n")
+                self.assertFalse(other.exists())
+                existing.unlink()
 
 
 if __name__ == "__main__":

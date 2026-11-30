@@ -75,7 +75,6 @@ failed, 1 on a harness/setup error (no record written).
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -87,24 +86,29 @@ REPO_ROOT = SIM_DIR.parent
 BUILD_DIR = SIM_DIR / "build" / "res-array-resize"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from res_array_common import (  # noqa: E402
+    build_deck,
+    r1_segments_um,
+    r2_segments_um,
+    substitute_arrays,
+)
 from sim_common import (  # noqa: E402
     add_common_args,
-    build_deck,
+    append_only_notice,
     check_pdk_and_ngspice,
     load_base_body,
     load_corner_run,
+    new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
-    r1_segments_um,
-    r2_segments_um,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
     run_cli,
     run_ngspice,
     publish_run_evidence,
     setup_record_paths,
-    substitute_arrays,
     write_log,
+    write_record,
 )
 
 # Reuse the head-resistance record's own base body: the core netlist snapshot
@@ -130,9 +134,8 @@ TITLE = (
 # layout/bin/gen_bandgap_routed.py (N_R1 / R_LSEG_UM) and
 # design/bandgap_core.sch's CORE_PARAMS. The fine-ladder constants
 # (R_LSEG_TRIM_UM / N_R2_FINE_UNITS, and the COARSE_R2_OFFSET derived from
-# them) now live as sim_common.r2_segments_um()'s defaults (issue #198).
+# them) now live as res_array_common.r2_segments_um()'s defaults (issue #198).
 # --------------------------------------------------------------------------
-R_W_UM = 1.0
 R_LSEG_UM = 5.0
 
 # --------------------------------------------------------------------------
@@ -173,8 +176,9 @@ VREF_SANITY_V = (1.10, 1.30)  # regulation-loss guard (a collapse jumps VOUT to 
 # --------------------------------------------------------------------------
 # chained-array geometry
 #
-# r2_segments_um()/TARGET_LINES/substitute_arrays() moved to sim_common.py
-# (issue #198) -- byte-for-byte identical (module constants aside) to
+# r2_segments_um()/TARGET_LINES/substitute_arrays() moved to
+# sim/bin/res_array_common.py (issue #788; previously sim_common.py since
+# issue #198) -- byte-for-byte identical (module constants aside) to
 # sim/trim-lsb-chained/run_trim_lsb_chained.py's own copies, which #143 left
 # behind when it consolidated the rest of this array-substitution machinery.
 # --------------------------------------------------------------------------
@@ -477,10 +481,7 @@ def render_record(r: dict) -> str:
     add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
     add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/run_res_array_resize.py`. Append-only: never edit this file — "
-        "a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/run_res_array_resize.py"))
     add("")
     return "\n".join(L)
 
@@ -579,13 +580,10 @@ def verify(timeout: int, author: str, supersedes: str, allow_pdk_mismatch: bool,
     pdk = check_pdk_and_ngspice(pin, allow_pdk_mismatch, verbose=False)
 
     base_body = load_base_body(BASE_SNAPSHOT, EXPECTED_PARAMS)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
-    records_dir, _, corners_dir, record_md, record_json, _ = setup_record_paths(
-        HERE, record_id, with_snapshot=False
-    )
+    record_paths = setup_record_paths(HERE, record_id, with_snapshot=False)
+    _, _, corners_dir, record_md, record_json, _ = record_paths
 
     ra = {
         "shipped": analytic_resistances(SHIPPED_N_R1, SHIPPED_N_R2),
@@ -660,16 +658,10 @@ def verify(timeout: int, author: str, supersedes: str, allow_pdk_mismatch: bool,
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str, print_logs=False,
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

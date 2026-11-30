@@ -203,8 +203,8 @@ ER1_HD R1_HD1 R1_HD2 VBQ R1_HD1 'n_r1_ov-1'
 **.ends
 
 * expanding   symbol:  design/error_amp.sym # of pins=6
-** sym_path: /home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-387/design/error_amp.sym
-** sch_path: /home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-387/design/error_amp.sch
+** sym_path: design/error_amp.sym
+** sch_path: design/error_amp.sch
 .subckt error_amp VINP VINN AOUT ITAIL VDD VSS
 *.ipin VINP
 *.ipin VINN

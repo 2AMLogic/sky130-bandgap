@@ -22,7 +22,7 @@ Five legs:
   the block and asserts the rendered text carries the canonical wording and none
   of the three pre-#544 ones. This is the operator-facing surface the issue is
   actually about, and it covers the post-layout benches, which reach the block
-  through `post_layout_common.parse_post_layout_args()`.
+  through `post_layout_runner.parse_post_layout_args()`.
 - `NoHandRolledCopiesTests` is the recurrence guard: it fails if any harness
   under `sim/` declares either flag name itself again instead of calling the
   helper. Without it, the next harness copies whichever block it starts from and
@@ -45,12 +45,12 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 import sim_common  # noqa: E402
 
 #: Every entry point whose `--help` exposes the shared block. The post-layout
 #: benches are globbed rather than listed so a new one is covered the day it
-#: lands (they all parse through `post_layout_common.parse_post_layout_args()`).
+#: lands (they all parse through `post_layout_runner.parse_post_layout_args()`).
 ENTRY_POINTS = [
     SIM_DIR / "bin" / "corner-run.py",
     SIM_DIR / "monte-carlo-untrimmed" / "run_mc_untrimmed.py",
@@ -62,7 +62,7 @@ ENTRY_POINTS = [
 
 #: The two PVT-matrix runners that expose the shared `-j`/`--jobs` flag
 #: (issue #720): `corner-run.py`, and the post-layout benches through
-#: `post_layout_common.parse_post_layout_args()` (globbed for the same reason
+#: `post_layout_runner.parse_post_layout_args()` (globbed for the same reason
 #: as above). The PSRR injector benches' `--jobs` is a different flag
 #: (`injector_common.py`: no `-j`, default 2) and is not in this list.
 MATRIX_ENTRY_POINTS = [
@@ -290,13 +290,13 @@ class MatrixRunnerDelegationTests(unittest.TestCase):
     def parsers(self):
         return (
             ("corner-run.py", self.cr.parse_args),
-            ("post_layout_common.py", plc.parse_post_layout_args),
+            ("post_layout_runner.py", plr.parse_post_layout_args),
         )
 
     def mains(self):
         return (
             ("corner-run.py", self.cr.main),
-            ("post_layout_common.py", plc.run_post_layout_experiment),
+            ("post_layout_runner.py", plr.run_post_layout_experiment),
         )
 
     def test_both_parsers_register_the_shared_jobs_flag(self) -> None:
@@ -319,7 +319,7 @@ class MatrixRunnerDelegationTests(unittest.TestCase):
             self.cr.main(["--backend", "batch", "-j", "2", "sim/does-not-exist"])
         self.assertEqual(str(cm.exception), sim_common.BATCH_JOBS_MESSAGE)
         with self.assertRaises(self.cr.HarnessError) as cm:
-            plc.run_post_layout_experiment(
+            plr.run_post_layout_experiment(
                 self.cr,
                 here=SIM_DIR / "does-not-exist-post-layout",
                 slug="does-not-exist-post-layout",

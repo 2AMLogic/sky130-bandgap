@@ -11,6 +11,17 @@ module: #153, #154, #160, #162, #163):
                      carries a payload" exit codes (e.g. `klt drc`'s 3)
     klt_gen()        runs `klt gen <generator>` for one BLOCKS entry and
                      writes its report alongside the generated GDS
+    write_synthetic_gen_report()
+                     writes the hand-written `schema_version: 1`
+                     `generator_report` this repo declares for a cell no
+                     `klt gen` generator produced -- a drawn overlay, or the
+                     routed inner cell the outer guard-ring pass places
+                     (issue #804, deduped out of `met1_bus.py`,
+                     `routed_gates.py` and `gen_bandgap_routed.py`)
+    klt_draw_overlay()
+                     writes one overlay's `klt draw` params, runs `klt draw`
+                     and declares the zero-area report above for it (issue
+                     #804, deduped out of `met1_bus.py` and `routed_gates.py`)
     git()            runs one `git -C <repo_root> <args>` and returns its
                      stripped stdout (issue #253, deduped out of
                      `gen_bandgap_routed.py` and `render-record.py`)
@@ -20,6 +31,23 @@ module: #153, #154, #160, #162, #163):
     git_repo_state() returns the (sha, branch, dirty) tuple used to stamp
                      record.md provenance (issue #263, deduped out of
                      `render-record.py` and `routed_record.py`)
+    r2_leg_length()  drawn vs. specified length of one R2 divider leg (issue
+                     #91; moved here from `gen_bandgap_routed.py` by issue
+                     #781 together with the sizing constants it reads, so
+                     `BLOCKS` and `routed_record.py` state them once)
+    klt_requirements_pin(repo_root)
+                     returns the `klayout-tools` requirement line of
+                     `layout/requirements.txt` in either form the pin has
+                     taken (`==<version>` or `@ git+...`), or "" (issue #758,
+                     deduped out of `measure_combine_devices_determinism.py`
+                     and `measure_fixed_offset_variants.py`, whose inline
+                     copies only knew the `@` form and went silently empty
+                     when #448 moved the pin to PyPI)
+    require_file(path, what, prog=...)
+                     the CLI input guard: returns `path` when it is a file,
+                     else raises SystemExit "<prog>: <what> not found: <path>"
+                     (issue #758, deduped out of the same two harnesses'
+                     `_require()`)
 
 `place_blocks()` is intentionally NOT here -- it lives in
 `gen_bandgap_routed.py` itself, which needs an `align` parameter
@@ -31,9 +59,10 @@ serve, was removed in issue #215 as superseded by the routed flow).
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 
 def run_klt_json(klt: str, *args: str, allow_exit: tuple[int, ...] = (0,)) -> dict[str, Any]:
@@ -81,6 +110,112 @@ def klt_gen(klt: str, pdk: str, out_dir: Path, block: dict[str, Any]) -> dict[st
     return report
 
 
+#: The degenerate (zero-area) bbox every overlay `generator_report` declares
+#: on purpose: `klt gen-compose` treats each placed block's reported bbox as
+#: a routing obstacle, so an overlay spanning the whole floorplan with a
+#: real bbox would veto every remaining inter-block route. The overlay's
+#: geometry is still copied into the composed cell in full -- only the
+#: router's obstacle test ever reads the bbox.
+ZERO_BBOX_UM = {"x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0}
+
+
+def write_synthetic_gen_report(
+    out_dir: Path,
+    *,
+    generator: str,
+    cell_name: str,
+    gds_path: str,
+    pdk: dict[str, Any],
+    bbox_um: dict[str, float] | None = None,
+    notes: Sequence[str] = (),
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Write the `schema_version: 1` `generator_report` `<cell>.gen.json`.
+
+    For a cell no `klt gen` generator produced -- a `klt draw` overlay, or
+    the routed inner cell -- so `klt gen-compose` can place it like any
+    other block. `gds_path` is recorded verbatim (an overlay passes its own
+    resolved path; the inner cell passes the path `gen-compose` just
+    reported). `bbox_um` of `None` declares `ZERO_BBOX_UM`; the inner cell
+    passes its real composed bbox, which the ring pass sizes against.
+    `notes` fill `drc_hints.notes`; `extra` are appended as further
+    top-level keys after the envelope's own, in the caller's order.
+    """
+    report: dict[str, Any] = {
+        "schema_version": 1,
+        "generator": generator,
+        "cell_name": cell_name,
+        "gds_path": gds_path,
+        "pdk": pdk,
+        "bbox_um": dict(ZERO_BBOX_UM) if bbox_um is None else bbox_um,
+        "device_count": 0,
+        "ports": [],
+        "drc_hints": {
+            "min_spacing_um": None,
+            "matched_group_id": None,
+            "snapped_to_grid": False,
+            "notes": list(notes),
+        },
+        "warnings": [],
+    }
+    if extra:
+        report.update(extra)
+    (out_dir / f"{cell_name}.gen.json").write_text(json.dumps(report, indent=2) + "\n")
+    return report
+
+
+def klt_draw_overlay(
+    klt: str,
+    out_dir: Path,
+    *,
+    cell_name: str,
+    pdk: dict[str, Any],
+    shapes: list[dict[str, Any]],
+    labels: list[dict[str, Any]],
+    note: str,
+    extra: dict[str, Any] | None = None,
+    save_draw_report: bool = False,
+) -> dict[str, Any]:
+    """Draw one overlay cell with `klt draw` and declare its report.
+
+    Writes `<cell>.draw.json` (`{"shapes": ..., "labels": ...}`), runs
+    `klt draw` into `<cell>.gds`, optionally persists the draw response as
+    `<cell>.draw.report.json`, and declares the zero-area
+    `generator_report` (`write_synthetic_gen_report`) that lets
+    `gen-compose` place the overlay without treating the whole floorplan
+    as a routing obstacle. Returns that report; `extra` becomes its
+    caller-specific top-level keys.
+    """
+    params_path = out_dir / f"{cell_name}.draw.json"
+    params_path.write_text(
+        json.dumps({"shapes": shapes, "labels": labels}, indent=2) + "\n"
+    )
+    gds_path = out_dir / f"{cell_name}.gds"
+    draw_report = run_klt_json(
+        klt,
+        "draw",
+        "--params",
+        str(params_path),
+        "--cell-name",
+        cell_name,
+        "-o",
+        str(gds_path),
+    )
+    if save_draw_report:
+        (out_dir / f"{cell_name}.draw.report.json").write_text(
+            json.dumps(draw_report, indent=2) + "\n"
+        )
+    return write_synthetic_gen_report(
+        out_dir,
+        generator="draw",
+        cell_name=cell_name,
+        gds_path=str(gds_path.resolve()),
+        pdk=pdk,
+        notes=(note,),
+        extra=extra,
+    )
+
+
 def git(repo_root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(repo_root), *args],
@@ -103,11 +238,47 @@ def klt_version(klt: str) -> str:
     ).stdout.strip()
 
 
+#: A requirements line for `klayout-tools` itself: the package name followed
+#: by a version operator, a PEP 508 `@` direct reference, an extras list, a
+#: marker, or end of line -- so `klayout-tools-extra==1.0` is not mistaken
+#: for the pin.
+_KLT_REQUIREMENT = re.compile(r"^klayout-tools(?=$|[=<>!~@;\[\s])")
+
+
+def klt_requirements_pin(repo_root: Path) -> str:
+    """The `klayout-tools` requirement line of `layout/requirements.txt`.
+
+    Both forms the pin has taken are matched -- the PEP 440 release
+    specifier `klayout-tools==<version>` (issue #448) and the PEP 508 direct
+    reference `klayout-tools @ git+...@<sha>` it replaced -- on non-comment
+    lines, so a bump in either direction keeps the `klt_pin` provenance
+    field truthful. Returns the last matching line, stripped, or "" when the
+    file is missing or names no `klayout-tools` requirement.
+    """
+    requirements = repo_root / "layout" / "requirements.txt"
+    if not requirements.is_file():
+        return ""
+    pin = ""
+    for line in requirements.read_text().splitlines():
+        stripped = line.strip()
+        if _KLT_REQUIREMENT.match(stripped):
+            pin = stripped
+    return pin
+
+
+def require_file(path: Path, what: str, *, prog: str) -> Path:
+    if not path.is_file():
+        raise SystemExit(f"{prog}: {what} not found: {path}")
+    return path
+
+
 # ---------------------------------------------------------------------------
 # Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py and
 # routed_record.py (issue #384). They live here so the three modules form an
 # acyclic import graph: each imports from this one, never from each other
-# in a loop.
+# in a loop -- layout_common <- bus_routing <- routed_record <-
+# gen_bandgap_routed, strictly layered since issue #781 removed the last
+# back-edge (layout/tests/test_import_graph.py keeps it so).
 # ---------------------------------------------------------------------------
 MET1_BUS_NOTE = (
     "Every intra-block bus and every inter-block net in this cell is drawn "
@@ -131,10 +302,6 @@ MET1_BUS_NOTE = (
     "topology. Hand-placing what a router could plan remains the residual "
     "gap."
 )
-
-#: Outward `direction_deg` each `klt gen` port family faces.
-DIRECTION_EAST = 0
-DIRECTION_WEST = 180
 
 RING_MARGIN_UM = 8.0  # clearance between the composed content and the outer ring
 
@@ -185,6 +352,97 @@ N_R1 = 7
 #: length and DR-002's certified 0..-16 downward range is still reachable.
 N_R2_COARSE = 49
 N_R2_TRIM_UNITS = 20
+
+# The unit lengths behind those two counts, the schematic-side constants the
+# R2 leg-length check compares them with, and the error amp's MCC finger
+# count -- all transcribed from design/bandgap_core.sch's and
+# design/error_amp.sch's own parameter blocks. Moved here from
+# gen_bandgap_routed.py by issue #781 for the same reason as
+# N_R1/N_R2_COARSE/N_R2_TRIM_UNITS above: `BLOCKS` (there) draws them and
+# routed_record.py states them, so neither module may import the other.
+R_LSEG_UM = 5.0
+#: Fine trim-unit body length (um), design/bandgap_core.sch's
+#: `r_lseg_trim=0.5` (halved 1 -> 0.5 by issue #106/PR #111 to restore
+#: DR-002's chained-topology LSB comfort bound; see
+#: layout/generator-notes.md#res-trim-lsb-note).
+R_LSEG_TRIM_UM = 0.5
+#: DR-002's **certified** downward code range (0..-16, per leg). The drawn
+#: ladder can express 0..-20 -- codes -17..-20 are drawn metal but outside
+#: the range spec/decision-records/DR-002-trim-network-scoping.md certifies,
+#: and :func:`trim_tap_ladder` (routed_record.py) marks them as such rather
+#: than offering them as valid.
+N_R2_TRIM_CODES = 16
+#: The specified side of the same comparison, transcribed verbatim from
+#: design/bandgap_core.sch's CORE_PARAMS so :func:`r2_leg_length` can state
+#: both sides from one place. Deliberately kept as its own constants rather
+#: than folded into the drawn ones above: the whole point of the check is
+#: that the drawn decomposition and the specified length are independent
+#: statements that must agree.
+SCH_R_LSEG_UM = 5.0  # .param r_lseg=5
+#: 54 -> 50 by issue #99/PR #105 (DR-003's closure); 50 -> 51 by issue #178
+#: (chained-array model + DR-005 re-centring); see
+#: layout/generator-notes.md#res-resize-note and RES_HEAD_SIZING_NOTE
+#: (routed_record.py).
+SCH_N_R2 = 51  # .param n_r2=51
+#: 1 -> 0.5 by issue #106/PR #111 (DR-002's chained-LSB revision); see
+#: layout/generator-notes.md#res-trim-lsb-note.
+SCH_R_LSEG_TRIM_UM = 0.5  # .param r_lseg_trim=0.5
+SCH_N_R2_TRIM = 0  # .param n_r2_trim=0 (DR-002's untrimmed code)
+#: The per-leg length design/bandgap_core.sch specifies, in um (250.0 since
+#: the issue #99/#108 resize -- unchanged by issue #112's r_lseg_trim
+#: halving, since SCH_N_R2_TRIM=0 makes the trim term a no-op here; was
+#: 270.0 before #99/#108).
+R2_LEG_SPEC_UM = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
+#: MCC, the error amp's Miller compensation cap (design/error_amp.sch,
+#: `.param amp_m_cc=16`) -- a `pfet_g5v0d10v5` wired D=S=B=VDD, G=GDRV, so it
+#: sits in inversion and behaves as a ~21 pF MOS capacitor at every PVT
+#: corner (design/error_amp.sch's own MCC comment block). See
+#: layout/generator-notes.md#mcc-mim-infeasible-note for why this is drawn
+#: as the MOS cap the schematic states rather than a `cap_mim` overlay. The
+#: `amp_cc` BLOCKS entry (gen_bandgap_routed.py) draws it and the record's
+#: terminal-census line (routed_record.py) counts it, hence here (issue #781).
+AMP_M_CC = 16
+
+
+def r2_leg_length() -> dict[str, Any]:
+    """Drawn vs. specified length of one R2 divider leg, in um.
+
+    `klt lvs` can only report a resistor's *value*, and only once the two
+    sides pair at all -- which took until issue #62's eighteenth increment
+    (INTERNAL_NODE_LABEL_NOTE). This states the same fact in the units the
+    schematic actually specifies, unconditionally and from the flow's own
+    constants, so it appears in every record whether or not the comparer
+    reaches these devices: a future regression in either constant shows up
+    here immediately instead of hiding behind an unpaired device.
+
+    `drawn_um` is what the layout puts in series between `VOUT` and `VA`
+    (resp. `VB`) **at DR-002 code 0**: the `res_r2` coarse leg plus the whole
+    `res_trim` fine leg, because code 0 is the tap at the far end of the fine
+    chain (see INTER_BLOCK_MET1's `TRIM_A`/`VA` entries and
+    :func:`trim_tap_port`). `spec_um` is design/bandgap_core.sch's own
+    `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim` at that same code.
+
+    The two sides are independent statements -- the drawn constants describe
+    a coarse/fine decomposition, the specified one a single length -- so
+    `matches` is a real comparison, not a tautology: any change to the fold,
+    the unit length or either count moves `drawn_um` alone.
+    """
+    coarse_um = R_LSEG_UM * N_R2_COARSE
+    trim_um = R_LSEG_TRIM_UM * N_R2_TRIM_UNITS
+    drawn_um = coarse_um + trim_um
+    spec_um = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
+    delta_um = drawn_um - spec_um
+    return {
+        "coarse_um": coarse_um,
+        "trim_um": trim_um,
+        "drawn_um": drawn_um,
+        "spec_um": spec_um,
+        "delta_um": delta_um,
+        # The trim code the drawn metal option actually selects, in DR-002's
+        # own units. Positive is the direction DR-002 rejects outright.
+        "effective_trim_code": round(delta_um / SCH_R_LSEG_TRIM_UM),
+        "matches": abs(delta_um) < 1e-9,
+    }
 
 
 #: The bar criterion 1 is measured against: every node of

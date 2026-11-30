@@ -20,12 +20,14 @@ post-layout bench. These tests pin the three halves of the fix:
   `reference.spice` resolves the tracked copy named by its companion
   artifact-store summary, digest-verified BEFORE the injector check reads
   it;
-- `check_parasitics_mos_flavour` / `layout_record_lvs_status` /
-  `check_claim_matches_lvs_verdict`: the raw PDK-bound wrapper binding is
-  gated against the record's geometry-derived counts before any local MOS
-  translation (a single wrong-flavour card fails even when the total MOS
-  count agrees), the record's own LVS verdict is read for provenance, and
-  a claim asserting "LVS-clean" is refused when that verdict disagrees.
+- `check_parasitics_mos_flavour` / `layout_record_lvs_status`: the raw
+  PDK-bound wrapper binding is gated against the record's geometry-derived
+  counts before any local MOS translation (a single wrong-flavour card fails
+  even when the total MOS count agrees), and the record's own LVS verdict is
+  read for provenance. The claim-vs-verdict guard that reads that verdict,
+  `check_claim_matches_lvs_verdict`, moved to `post_layout_runner.py` with the
+  rest of the runner (issue #803) and is covered in
+  `test_post_layout_claim_shape.py`.
 
 `klt` is exercised through a stub script (the same technique
 `test_artifact_store.py` uses), so no broker, PDK or ngspice is needed
@@ -456,51 +458,6 @@ class TestLayoutRecordLvsStatus(unittest.TestCase):
         with self.assertRaises(plc.PostLayoutError) as caught:
             plc.layout_record_lvs_status(self.record_dir, RECORD_ID)
         self.assertIn(RECORD_ID, str(caught.exception))
-
-
-class TestClaimMatchesLvsVerdict(unittest.TestCase):
-    def _provenance(self, mismatch_count):
-        return {
-            "layout_record_id": RECORD_ID,
-            "layout_lvs": {"status": "mismatch", "mismatch_count": mismatch_count},
-        }
-
-    def test_an_lvs_clean_claim_against_a_mismatching_record_is_refused(self) -> None:
-        with self.assertRaises(ValueError) as caught:
-            plc.check_claim_matches_lvs_verdict(
-                "a-bench",
-                "Measures the ROUTED, LVS-clean bandgap-core layout (issue #62) ...",
-                self._provenance(5),
-                ValueError,
-            )
-        self.assertIn("a-bench", str(caught.exception))
-        self.assertIn(RECORD_ID, str(caught.exception))
-        self.assertIn("mismatch_count=5", str(caught.exception))
-
-    def test_a_claim_without_the_assertion_passes_on_the_same_record(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED bandgap-core layout (LVS verdict cited under "
-            "'Netlist provenance') ...",
-            self._provenance(5),
-            ValueError,
-        )
-
-    def test_the_assertion_passes_only_on_a_clean_verdict(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
-            self._provenance(0),
-            ValueError,
-        )
-
-    def test_a_record_with_no_verdict_has_nothing_to_contradict(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
-            {"layout_record_id": RECORD_ID, "layout_lvs": None},
-            ValueError,
-        )
 
 
 if __name__ == "__main__":

@@ -28,8 +28,9 @@ Statistical convention (stated in every record it mints)
   process-plus-mismatch coverage; the committed corner matrix (process corners,
   no mismatch) is deterministic and its extrema are NOT combined with the MC
   spread, because adding unrelated extrema is not a statistically supported claim.
-  No joint process x mismatch evidence exists, so a spec PASS is unreachable and
-  the best attainable spec verdict on this evidence is INSUFFICIENT_EVIDENCE;
+  When joint process x mismatch coverage is unavailable
+  (``joint_process_mismatch_available`` False), a spec PASS is unreachable and
+  the best attainable spec verdict on that evidence is INSUFFICIENT_EVIDENCE;
 * N: DR-005 requires N >= 300. The requirement is applied to *converged* draws
   (issue #10 startup non-convergences are not mismatch data). A temperature below
   300 converged draws can still FAIL (a violation is a violation) but can never
@@ -52,10 +53,13 @@ citation and ``evidence_existence`` is ``INCOMPLETE``.
 
 Usage
 -----
-    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id>
+    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id> [--supersedes ID]
 
 Writes ``records/<record_id>-dr005-qualification.{json,md}`` (append-only: refuses
-to overwrite). Stdlib + the sibling ``emit_klt_yield`` sample loader,
+to overwrite). ``--supersedes ID`` names the prior DR-005 qualification record
+this one corrects or re-runs and is written to the record's ``supersedes`` field
+and its **Supersedes** line; omitted, both leave the predecessor unspecified.
+Stdlib + the sibling ``emit_klt_yield`` sample loader,
 ``scripts/ci/content_hash``, and ``sim/bin/sim_common``'s RATIFIED_VREF_WINDOW_V
 only.
 """
@@ -80,7 +84,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 import emit_klt_yield as eky  # noqa: E402
 from content_hash import sha256_file  # noqa: E402
-from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
+from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
 N_REQUIRED = 300
 SANITY_FLOOR = 0.50
@@ -314,7 +318,7 @@ def render_md(rec: dict) -> str:
          f"- **Source**: `{rec['source']['source_record']}` (sha256 `{rec['source']['source_sha256']}`)",
          f"- **Repo state**: `{rec['git_sha']}`",
          f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
-         "- **Supersedes**: (none -- first DR-005 3-sigma qualification of the untrimmed output)", "",
+         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
          "## Three separate verdicts", "",
          "| verdict | value | meaning |", "|---|---|---|",
          f"| evidence existence | **{v['evidence_existence']}** | {evidence} (T1 item 6; says nothing about conformance) |",
@@ -337,8 +341,7 @@ def render_md(rec: dict) -> str:
     L += ["", "## Statistical convention and coverage disclosure", ""]
     L += [f"- {s}" for s in rec["conventions"]]
     L += ["", "## Determination", "", rec["determination"], "",
-          "Written by `sim/monte-carlo-untrimmed/qualify_dr005.py`. Append-only: never edit this file -- a correction "
-          "is a new record with a `Supersedes` field (see `sim/README.md`).", ""]
+          append_only_notice("sim/monte-carlo-untrimmed/qualify_dr005.py"), ""]
     return "\n".join(L)
 
 
@@ -380,8 +383,13 @@ def determination(q: dict) -> str:
     if v == "INSUFFICIENT_EVIDENCE" and not bad and not short and not q["joint_process_mismatch_available"]:
         s += ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS is "
               "therefore unreachable on it even though every temperature's 3-sigma bounds fit. ")
-    s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
-          "imply spec conformance.")
+    sanity, evidence = q["verdicts"]["harness_sanity"], q["verdicts"]["evidence_existence"]
+    if sanity == "PASS" and evidence == "PRESENT":
+        s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
+              "imply spec conformance.")
+    else:
+        s += (f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 evidence-existence verdict "
+              f"({evidence}) do not imply spec conformance.")
     if v != "PASS":
         s += (" Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
               "separate follow-up work;")
@@ -389,7 +397,8 @@ def determination(q: dict) -> str:
     return s
 
 
-def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Path, Path]:
+def mint(record_id: str, author: str = "loom-builder (issue #334)",
+         supersedes: str | None = None) -> tuple[Path, Path]:
     out_json = HERE / "records" / f"{record_id}-{SUFFIX}.json"
     out_md = out_json.with_suffix(".md")
     for p in (out_json, out_md):
@@ -407,7 +416,7 @@ def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Pat
                          cwd=REPO_ROOT).stdout.strip()
     rec = {"record_id": f"{record_id}-{SUFFIX}", "kind": "derived-qualification", "author": author,
            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "git_sha": sha,
-           "supersedes": None, "source": src, "qualification": q,
+           "supersedes": supersedes or None, "source": src, "qualification": q,
            "conventions": conventions(q), "determination": determination(q)}
     out_json.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
     out_md.write_text(render_md(rec))
@@ -418,8 +427,10 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("record_id")
     ap.add_argument("--author", default="loom-builder (issue #334)")
+    ap.add_argument("--supersedes", default="", metavar="ID",
+                    help="prior DR-005 qualification record id this one corrects or re-runs")
     a = ap.parse_args(argv)
-    md, js = mint(a.record_id, a.author)
+    md, js = mint(a.record_id, a.author, a.supersedes)
     print(f"wrote {_rel(md)}\nwrote {_rel(js)}")
     return 0
 

@@ -5,7 +5,7 @@ a `setseed` / `reset` / `dowhile` ngspice loop, and the `config` axis (which
 mismatch coefficients are zeroed) rides in the request's netlist.
 
 The bench-independent half of this coverage -- the request-shape, budget, seed
-wording and collector tests of the ONE `batch_sim` collector both MC benches
+wording and collector tests of the ONE `mc_batch` collector both MC benches
 drive -- lives in `mc_batch_shared.py` (issues #536, #759); only what reads
 this bench's own constants stays here.
 
@@ -29,6 +29,7 @@ sys.path.insert(0, str(SIM_DIR / "tests"))
 sys.path.insert(0, str(SIM_DIR / "monte-carlo-untrimmed"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_batch_shared  # noqa: E402
 import sim_common  # noqa: E402
 
@@ -135,7 +136,7 @@ class CliBlock(_UntrimmedBench, mc_batch_shared.CliBlockShared, unittest.TestCas
         )
         self.assertEqual(args.batch_max_concurrent_jobs, 20)
         self.assertIs(args.batch_resume, True)
-        self.assertEqual(args.timeout, batch_sim.MC_BATCH_TIMEOUT_S)
+        self.assertEqual(args.timeout, mc_batch.MC_BATCH_TIMEOUT_S)
         plain = self.R.parse_args(["--backend", "batch"])
         self.assertIsNone(plain.batch_max_concurrent_jobs)
         self.assertIs(plain.batch_resume, False)
@@ -158,7 +159,7 @@ class BatchCollection(_UntrimmedBench, mc_batch_shared.BatchCollectionShared,
         right after `section` (issue #522)."""
         self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["config"], point.config)
         self.assertEqual(list(written)[:3], ["point", "section", "config"])
 
@@ -194,7 +195,7 @@ class SeedWording(_UntrimmedBench, mc_batch_shared.SeedWordingShared, unittest.T
 
     def test_batch_convergence_note_claims_only_the_verified_property(self):
         """The rows are prefixes of one `monte_carlo.sample_index`-ordered draw
-        sequence -- that much `batch_sim.samples_from_report()` guarantees. That
+        sequence -- that much `mc_batch.samples_from_report()` guarantees. That
         a standalone K-sample request reproduces the first K draws of an
         N-sample one is a local `setseed` property this repo has not shown for
         klt's derived per-sample seeds, so the batch wording must not claim it."""
@@ -241,7 +242,7 @@ class CommittedRecordsAreNotRewritten(_UntrimmedBench, mc_batch_shared.Committed
 
 class SharedHelpers(_UntrimmedBench, mc_batch_shared.SharedHelpersMixin, unittest.TestCase):
     """The report helpers, the collector and the seed-contract predicates are
-    `batch_sim`'s for this runner too (issues #514, #522, #533); this bench's
+    `mc_batch`'s for this runner too (issues #514, #522, #533); this bench's
     `BatchRequests` no longer carries the guard, so it no longer materializes
     its requests just to call `shard_loss()` on an in-memory dict."""
 

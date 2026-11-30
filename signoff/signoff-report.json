@@ -33,7 +33,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:350f918aea145833fca70d6aa0bd1bf502f241de69d4ccaf1b0e43c3aa56ecce",
+        "content_hash": "sha256:561366806b36cc35f3e9906124a63ab1dd2c49098a515c3a218227021958ca8f",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -42,7 +42,7 @@
             "path": "signoff/attest/design-sources.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:350f918aea145833fca70d6aa0bd1bf502f241de69d4ccaf1b0e43c3aa56ecce",
+          "content_hash": "sha256:561366806b36cc35f3e9906124a63ab1dd2c49098a515c3a218227021958ca8f",
           "input_verified": true,
           "summary": "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
           "source": "signoff/attest/design-sources.inventory.json"
@@ -391,7 +391,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:256cdcf2e0e30e668ca87525152eff3cd943c395f1c17bdfd443571ce9fb6d40",
+        "content_hash": "sha256:5dbfe45117d17b81549d9e4b4a723f107942367729a583aa6152133f13864be0",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -400,7 +400,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:256cdcf2e0e30e668ca87525152eff3cd943c395f1c17bdfd443571ce9fb6d40",
+          "content_hash": "sha256:5dbfe45117d17b81549d9e4b4a723f107942367729a583aa6152133f13864be0",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"

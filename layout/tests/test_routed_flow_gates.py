@@ -10,7 +10,7 @@ that no external tool performs for it:
    short reads as *connectivity* to `klt extract`, i.e. as a better LVS
    result, which is precisely the false evidence this repo's "verification
    is the product" rule exists to prevent.
-2. **The label-collision check** -- `gen_bandgap_routed.assert_no_merged_pin_names()`.
+2. **The label-collision check** -- `routed_gates.assert_no_merged_pin_names()`.
    A `pins[]` label is drawn on a pad; a label landing on a pad some other
    node's metal already contacts renames *that* node, and `klt extract`
    silently emits the result as a single `A|B` net
@@ -23,7 +23,7 @@ that no external tool performs for it:
    a miss. It also drives the router's ordering search, so a scoring bug
    silently changes which layout gets drawn.
 4. **The split-node check** -- `met1_bus.Met1Bus.components()` scored by
-   `gen_bandgap_routed.split_routed_nets()`. The exact inverse of check 1: a
+   `routed_gates.split_routed_nets()`. The exact inverse of check 1: a
    node this router reports as fully routed whose own met1 is still in two
    pieces that never touch. Invisible to all three checks above and to DRC --
    `klt extract` just emits two anonymous nets, and check 3 scores the
@@ -67,6 +67,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import layout_common  # noqa: E402
 import met1_bus  # noqa: E402
+import routed_gates  # noqa: E402  -- issue #799: split out of gen_bandgap_routed.py
 import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
 
 
@@ -306,7 +307,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
         has nothing to say."""
         routes = [{"net": "VDD", "routed": True}, {"net": "TAIL", "routed": True}]
         self.assertEqual(
-            gen_bandgap_routed.split_routed_nets(routes, {"VDD": 1, "TAIL": 1}), {}
+            routed_gates.split_routed_nets(routes, {"VDD": 1, "TAIL": 1}), {}
         )
 
     def test_a_routed_net_in_two_pieces_is_reported_with_its_count(self) -> None:
@@ -314,7 +315,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
         a failing run says how badly, not only that."""
         routes = [{"net": "VDD", "routed": True}]
         self.assertEqual(
-            gen_bandgap_routed.split_routed_nets(routes, {"VDD": 3}), {"VDD": 3}
+            routed_gates.split_routed_nets(routes, {"VDD": 3}), {"VDD": 3}
         )
 
     def test_an_unrouted_net_in_two_pieces_is_not_reported(self) -> None:
@@ -322,7 +323,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
         *supposed* to be in more than one piece. Gating on it would fire on
         every partial run and would only restate the coverage table."""
         routes = [{"net": "VSS", "routed": False}]
-        self.assertEqual(gen_bandgap_routed.split_routed_nets(routes, {"VSS": 2}), {})
+        self.assertEqual(routed_gates.split_routed_nets(routes, {"VSS": 2}), {})
 
     def test_only_the_offending_nets_are_reported(self) -> None:
         """A mixed run: one clean routed node, one split routed node, one
@@ -333,7 +334,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
             {"net": "VSS", "routed": False},
         ]
         self.assertEqual(
-            gen_bandgap_routed.split_routed_nets(
+            routed_gates.split_routed_nets(
                 routes, {"TAIL": 1, "VDD": 2, "VSS": 4}
             ),
             {"VDD": 2},
@@ -344,7 +345,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
         node missing from it must read as "nothing to report", not as a
         KeyError that takes the whole flow down at the last step."""
         routes = [{"net": "GDRV", "routed": True}]
-        self.assertEqual(gen_bandgap_routed.split_routed_nets(routes, {}), {})
+        self.assertEqual(routed_gates.split_routed_nets(routes, {}), {})
 
     def test_end_to_end_against_real_drawn_geometry(self) -> None:
         """The two halves wired together on a real `Met1Bus`, not on a hand-
@@ -359,7 +360,7 @@ class TestSplitRoutedNetsGate(unittest.TestCase):
         bus.hseg(80.0, 81.0, 80.0)  # never reaches the first piece
         routes = [{"net": "TAIL", "routed": True}, {"net": "VDD", "routed": True}]
         self.assertEqual(
-            gen_bandgap_routed.split_routed_nets(routes, bus.components()),
+            routed_gates.split_routed_nets(routes, bus.components()),
             {"VDD": 2},
         )
 
@@ -576,7 +577,7 @@ class TestLabelCollisionGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cell.extract.spice"
             path.write_text(netlist_text)
-            return gen_bandgap_routed.assert_no_merged_pin_names(path)
+            return routed_gates.assert_no_merged_pin_names(path)
 
     CLEAN_NETLIST = """* extracted by klt extract --deck sky130
 
@@ -631,21 +632,21 @@ class TestLabelCollisionGate(unittest.TestCase):
             "nets": [{"name": "VDD"}, {"name": "TAIL,VOUT"}],
         }
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(extract),
+            routed_gates.merged_pin_names_from_extract(extract),
             ["TAIL,VOUT"],
         )
 
     def test_extract_view_reports_pipe_merged_name_in_nets(self) -> None:
         extract = {"nets": [{"name": "VDD"}, {"name": "TAIL|VOUT"}]}
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(extract),
+            routed_gates.merged_pin_names_from_extract(extract),
             ["TAIL|VOUT"],
         )
 
     def test_extract_view_reports_nonempty_merged_net_labels(self) -> None:
         extract = {"merged_net_labels": ["TAIL", "VOUT"], "nets": []}
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(extract),
+            routed_gates.merged_pin_names_from_extract(extract),
             ["TAIL", "VOUT"],
         )
 
@@ -655,13 +656,13 @@ class TestLabelCollisionGate(unittest.TestCase):
             "nets": [{"name": "VDD"}, {"name": "VSS"}],
         }
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(extract), []
+            routed_gates.merged_pin_names_from_extract(extract), []
         )
 
     def test_extract_view_legacy_schema_with_labelled_nets_is_clean(self) -> None:
         legacy = {"nets": [{"name": "VA"}, {"name": "VB"}]}
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(legacy), []
+            routed_gates.merged_pin_names_from_extract(legacy), []
         )
 
     def test_extract_view_without_any_signal_raises(self) -> None:
@@ -676,7 +677,7 @@ class TestLabelCollisionGate(unittest.TestCase):
         ):
             with self.subTest(extract=bad):
                 with self.assertRaises(ValueError):
-                    gen_bandgap_routed.merged_pin_names_from_extract(bad)
+                    routed_gates.merged_pin_names_from_extract(bad)
 
     def test_extract_view_flags_the_historical_collision_on_real_klt_output(
         self,
@@ -689,7 +690,7 @@ class TestLabelCollisionGate(unittest.TestCase):
         )
         extract = json.loads((record / "extract.json").read_text())
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(extract),
+            routed_gates.merged_pin_names_from_extract(extract),
             [
                 "TAIL,VOUT",
                 "TRIM_A_CODE_MINUS16,VA",
@@ -711,7 +712,7 @@ class TestLabelCollisionGate(unittest.TestCase):
         reports = REPO_ROOT / "layout/bandgap-core/reports"
         checked = 0
         for extract_json in sorted(reports.glob("*/extract.json")):
-            flagged = gen_bandgap_routed.merged_pin_names_from_extract(
+            flagged = routed_gates.merged_pin_names_from_extract(
                 json.loads(extract_json.read_text())
             )
             with self.subTest(record=extract_json.parent.name):
@@ -744,7 +745,7 @@ class TestLabelCollisionGate(unittest.TestCase):
             / "bandgap_core_routed.extract.spice"
         )
         self.assertEqual(
-            gen_bandgap_routed.assert_no_merged_pin_names(netlist),
+            routed_gates.assert_no_merged_pin_names(netlist),
             ["TAIL|VOUT", "TRIM_A_CODE_MINUS16|VA", "TRIM_B_CODE_MINUS16|VB"],
         )
 
@@ -771,7 +772,7 @@ class TestLabelCollisionGate(unittest.TestCase):
             else:
                 self._assert_store_backed_record_is_clean(latest)
                 return
-        self.assertEqual(gen_bandgap_routed.assert_no_merged_pin_names(netlist), [])
+        self.assertEqual(routed_gates.assert_no_merged_pin_names(netlist), [])
 
     def _assert_store_backed_record_is_clean(self, record: Path) -> None:
         """Headless pin for a store-backed record: the label-collision
@@ -783,7 +784,7 @@ class TestLabelCollisionGate(unittest.TestCase):
             f"at {extract_json} to pin the label-collision gate against",
         )
         self.assertEqual(
-            gen_bandgap_routed.merged_pin_names_from_extract(
+            routed_gates.merged_pin_names_from_extract(
                 json.loads(extract_json.read_text())
             ),
             [],
@@ -1216,14 +1217,14 @@ class TestMosFlavourGate(unittest.TestCase):
             REPO_ROOT / "layout/bandgap-core/reference.spice"
         ).read_text()
         self.assertEqual(
-            gen_bandgap_routed.expected_mos_fingers(reference),
+            routed_gates.expected_mos_fingers(reference),
             self.EXPECTED,
         )
 
     def test_m_multiplier_defaults_to_one(self) -> None:
         """A card with no `m=` is one finger, not zero or an error."""
         self.assertEqual(
-            gen_bandgap_routed.expected_mos_fingers(
+            routed_gates.expected_mos_fingers(
                 "MMPC2 NG NG NC1 VDD pfet L=20U W=1U\n"
             ),
             {"nfet": 0, "pfet": 1},
@@ -1232,7 +1233,7 @@ class TestMosFlavourGate(unittest.TestCase):
     def test_non_mos_cards_are_ignored(self) -> None:
         """Q cards, R cards, comments and continuations carry no finger."""
         self.assertEqual(
-            gen_bandgap_routed.expected_mos_fingers(
+            routed_gates.expected_mos_fingers(
                 "* comment\n"
                 "Q$1 (C=VSS,B=VSS,E=VA) PNP\n"
                 "XR2A VA VOUT VSS sky130_fd_pr__res_high_po w=1.05 l=255\n"
@@ -1261,7 +1262,7 @@ class TestMosFlavourGate(unittest.TestCase):
         return "\n".join(lines) + "\n"
 
     def test_all_fingers_on_the_5v_wrappers_passes(self) -> None:
-        verdict = gen_bandgap_routed.check_mos_flavour(
+        verdict = routed_gates.check_mos_flavour(
             self._raw_netlist(19, 54), self.EXPECTED
         )
         self.assertTrue(verdict["clean"], verdict)
@@ -1282,7 +1283,7 @@ class TestMosFlavourGate(unittest.TestCase):
                 "X$BAD VSS GDRV VSS VSS sky130_fd_pr__nfet_01v8 L=0.5 W=10"
             ),
         )
-        verdict = gen_bandgap_routed.check_mos_flavour(netlist, self.EXPECTED)
+        verdict = routed_gates.check_mos_flavour(netlist, self.EXPECTED)
         self.assertFalse(verdict["clean"])
         self.assertIn("nfet", verdict["mismatches"])
         self.assertEqual(verdict["mismatches"]["nfet"]["observed"], 18)
@@ -1295,14 +1296,14 @@ class TestMosFlavourGate(unittest.TestCase):
         """A gate that only checked 'no unexpected models' would pass a
         layout that simply dropped a device; the exact-count half catches
         it."""
-        verdict = gen_bandgap_routed.check_mos_flavour(
+        verdict = routed_gates.check_mos_flavour(
             self._raw_netlist(18, 54), self.EXPECTED
         )
         self.assertFalse(verdict["clean"])
         self.assertEqual(verdict["mismatches"]["nfet"]["expected"], 19)
 
     def test_one_extra_card_fails(self) -> None:
-        verdict = gen_bandgap_routed.check_mos_flavour(
+        verdict = routed_gates.check_mos_flavour(
             self._raw_netlist(20, 54), self.EXPECTED
         )
         self.assertFalse(verdict["clean"])
@@ -1311,7 +1312,7 @@ class TestMosFlavourGate(unittest.TestCase):
         """A PDK-bound extraction of this cell also emits X cards with
         empty/param models for resistors and PNPs; the census is a MOS-only
         census (`*fet*` match) and must not choke or count them."""
-        counts = gen_bandgap_routed.raw_mos_card_counts(
+        counts = routed_gates.raw_mos_card_counts(
             "X$1 VOUT TRIM_A VSS l=5 w=1.05 N=1\n"
             "+ sky130_fd_pr__res_high_po\n"
             "X$2 (C=VSS,B=VSS,E=VA) sky130_fd_pr__pnp_05v5_W0p68L0p68\n"
@@ -1329,7 +1330,7 @@ class TestMosFlavourGate(unittest.TestCase):
             REPO_ROOT
             / "layout/tests/fixtures/20260923-070209-dbd57a9.pdk-extract.spice"
         ).read_text()
-        verdict = gen_bandgap_routed.check_mos_flavour(netlist, self.EXPECTED)
+        verdict = routed_gates.check_mos_flavour(netlist, self.EXPECTED)
         self.assertFalse(verdict["clean"])
         self.assertEqual(
             verdict["observed"], {"nfet": 0, "pfet": 0}
@@ -1347,7 +1348,7 @@ class TestMosFlavourGate(unittest.TestCase):
         capacitor, startup injector, both polarities) draws the thick-oxide
         flavour; a block added without it is a 1.8 V device in a 5 V
         schematic."""
-        hvi = gen_bandgap_routed.mos_hvi_blocks()
+        hvi = routed_gates.mos_hvi_blocks(gen_bandgap_routed.BLOCKS)
         self.assertEqual(
             {b["id"] for b in hvi},
             {
@@ -1377,7 +1378,7 @@ class TestHvRuleScoring(unittest.TestCase):
         `hvdifftap.22` (hvi enclosure of diffusion) plus non-HV findings.
         This is the failing-enclosure shape the flow's negative control
         must produce from the raw generator output."""
-        scored = gen_bandgap_routed.score_hv_rule_counts(
+        scored = routed_gates.score_hv_rule_counts(
             {"hvdifftap.22": 3, "licon.15": 4}
         )
         self.assertFalse(scored["clean"])
@@ -1390,7 +1391,7 @@ class TestHvRuleScoring(unittest.TestCase):
         rpm, OFFGRID, ...) are the same findings the curated deck reports
         or the generator geometry triggers regardless of oxide flavour --
         they do not gate this check."""
-        scored = gen_bandgap_routed.score_hv_rule_counts(
+        scored = routed_gates.score_hv_rule_counts(
             {"licon.1": 2676, "rpm.2": 120, "ct_OFFGRID": 240}
         )
         self.assertTrue(scored["clean"])
@@ -1405,11 +1406,11 @@ class TestHvRuleScoring(unittest.TestCase):
         ):
             with self.subTest(category=cat):
                 self.assertFalse(
-                    gen_bandgap_routed.score_hv_rule_counts({cat: 1})["clean"]
+                    routed_gates.score_hv_rule_counts({cat: 1})["clean"]
                 )
 
     def test_empty_counts_are_clean(self) -> None:
-        scored = gen_bandgap_routed.score_hv_rule_counts({})
+        scored = routed_gates.score_hv_rule_counts({})
         self.assertTrue(scored["clean"])
         self.assertEqual(scored["hv_violations"], {})
 
@@ -1428,7 +1429,7 @@ class TestWellBoxClassification(unittest.TestCase):
     ]
 
     def test_vdd_and_vss_points_split_the_wells(self) -> None:
-        assigned = gen_bandgap_routed.classify_well_boxes(
+        assigned = routed_gates.classify_well_boxes(
             self.BOXES,
             vdd_points=[(5.0, 5.0), (25.0, 5.0)],
             vss_points=[(45.0, 5.0)],
@@ -1438,13 +1439,13 @@ class TestWellBoxClassification(unittest.TestCase):
 
     def test_a_well_matching_neither_net_raises(self) -> None:
         with self.assertRaises(RuntimeError):
-            gen_bandgap_routed.classify_well_boxes(
+            routed_gates.classify_well_boxes(
                 self.BOXES, vdd_points=[(5.0, 5.0)], vss_points=[(25.0, 5.0)]
             )
 
     def test_a_well_matching_both_nets_raises(self) -> None:
         with self.assertRaises(RuntimeError):
-            gen_bandgap_routed.classify_well_boxes(
+            routed_gates.classify_well_boxes(
                 self.BOXES,
                 vdd_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
                 vss_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
@@ -1472,14 +1473,14 @@ class TestAmpTerminalCensus(unittest.TestCase):
     """`check_amp_terminal_census` (issue #669)."""
 
     def test_schematic_wiring_passes(self) -> None:
-        self.assertTrue(gen_bandgap_routed.check_amp_terminal_census(_amp_cards())["clean"])
+        self.assertTrue(routed_gates.check_amp_terminal_census(_amp_cards())["clean"])
 
     def test_diffusion_pair_is_unordered(self) -> None:
         text = _amp_cards().replace("X$b0 GDRV PN VDD", "X$b0 VDD PN GDRV")
-        self.assertTrue(gen_bandgap_routed.check_amp_terminal_census(text)["clean"])
+        self.assertTrue(routed_gates.check_amp_terminal_census(text)["clean"])
 
     def test_floating_island_terminals_fail(self) -> None:
-        result = gen_bandgap_routed.check_amp_terminal_census(_amp_cards(floating=11))
+        result = routed_gates.check_amp_terminal_census(_amp_cards(floating=11))
         self.assertFalse(result["clean"])
         self.assertEqual(sum(c["cards"] for c in result["bad_cards"]), 11)
 
@@ -1499,7 +1500,7 @@ class TestAmpTerminalCensus(unittest.TestCase):
                 " ".join(parent.get(token, token) for token in row)
                 for row in lines if row and row[0].startswith(("X", "+"))
             ]
-            return gen_bandgap_routed.check_amp_terminal_census("\n".join(cards))
+            return routed_gates.check_amp_terminal_census("\n".join(cards))
 
         split = census("20261121-082021-3f43042b")
         self.assertFalse(split["clean"])
@@ -1518,13 +1519,13 @@ class TestAmpTerminalCensus(unittest.TestCase):
         self.assertTrue(census("20261124-181030-d436ab4c")["clean"])
 
     def test_missing_card_fails(self) -> None:
-        result = gen_bandgap_routed.check_amp_terminal_census(_amp_cards(drop=1))
+        result = routed_gates.check_amp_terminal_census(_amp_cards(drop=1))
         self.assertFalse(result["clean"])
         self.assertTrue(result["count_mismatches"])
 
     def test_wrong_named_net_fails(self) -> None:
         text = _amp_cards().replace("X$a0 PN PN VDD VDD", "X$a0 PN PN VDD VSS")
-        self.assertFalse(gen_bandgap_routed.check_amp_terminal_census(text)["clean"])
+        self.assertFalse(routed_gates.check_amp_terminal_census(text)["clean"])
 
 
 class TestFlowGate(unittest.TestCase):
@@ -1551,7 +1552,7 @@ class TestFlowGate(unittest.TestCase):
     }
 
     def test_all_conditions_met_passes(self) -> None:
-        gate = gen_bandgap_routed.flow_gate(**self.PASSING)
+        gate = routed_gates.flow_gate(**self.PASSING)
         self.assertTrue(all(gate.values()), gate)
 
     def test_each_condition_can_fail_the_flow_on_its_own(self) -> None:
@@ -1598,12 +1599,12 @@ class TestFlowGate(unittest.TestCase):
             "amp_terminals_named": {"amp_terminals_named": False},
         }
         self.assertEqual(
-            set(failures), set(gen_bandgap_routed.flow_gate(**self.PASSING)),
+            set(failures), set(routed_gates.flow_gate(**self.PASSING)),
             "a gate condition was added or renamed without a failure case here",
         )
         for name, override in failures.items():
             with self.subTest(condition=name):
-                gate = gen_bandgap_routed.flow_gate(**{**self.PASSING, **override})
+                gate = routed_gates.flow_gate(**{**self.PASSING, **override})
                 self.assertFalse(gate[name])
                 failed = [key for key, passed in gate.items() if not passed]
                 self.assertEqual(failed, [name])
@@ -1615,7 +1616,7 @@ class TestFlowGate(unittest.TestCase):
         pin). Gating on them would stop the flow producing the very record
         that measures how far short it falls -- and the record's own
         scoreboard, not the exit status, is the evidence."""
-        gate = gen_bandgap_routed.flow_gate(**self.PASSING)
+        gate = routed_gates.flow_gate(**self.PASSING)
         self.assertNotIn("lvs_clean", gate)
         self.assertNotIn("full_connectivity", gate)
 

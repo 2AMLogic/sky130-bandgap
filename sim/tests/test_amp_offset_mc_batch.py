@@ -6,7 +6,7 @@ per-sample reports are collected back into the sample list the local path
 parses out of an ngspice log.
 
 The bench-independent half of this coverage -- the request-shape, budget, seed
-wording and collector tests of the ONE `batch_sim` collector both MC benches
+wording and collector tests of the ONE `mc_batch` collector both MC benches
 drive -- lives in `mc_batch_shared.py` (issues #536, #759); only what reads
 this bench's own constants stays here.
 
@@ -147,7 +147,7 @@ class SeedStabilityKeys(unittest.TestCase):
 
 
 class SeedWording(_AmpBench, mc_batch_shared.SeedWordingShared, unittest.TestCase):
-    """The seed wording is `batch_sim`'s and reads no amp-offset constant: the
+    """The seed wording is `mc_batch`'s and reads no amp-offset constant: the
     shared tests need only this bench's runner and committed records."""
 
 
@@ -158,7 +158,7 @@ class CommittedRecordsAreNotRewritten(_AmpBench, mc_batch_shared.CommittedRecord
 
 class SharedHelpers(_AmpBench, mc_batch_shared.SharedHelpersMixin, unittest.TestCase):
     """The report helpers, the collector and the seed-contract predicates are
-    `batch_sim`'s for this runner too (issues #514, #522, #533)."""
+    `mc_batch`'s for this runner too (issues #514, #522, #533)."""
 
 
 if __name__ == "__main__":

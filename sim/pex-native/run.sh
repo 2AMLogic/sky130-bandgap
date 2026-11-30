@@ -25,8 +25,36 @@
 # notes for the MOS class).
 set -euo pipefail
 
-KLT_PIN="klayout-tools==0.8.0"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The klt pin comes from layout/requirements.txt, the layout flow's single
+# source of truth, so a deliberate bump there reaches both `uvx --from` calls
+# and the recorded `klt_pin` together (issue #776). It is read by
+# layout_common.klt_requirements_pin(), the one reader the layout/bin harnesses
+# share (issue #758; issue #778 retired this script's inline copy of it). That
+# reader returns "" rather than exiting for a missing file or no active
+# requirement, so the refusal stays here, ahead of `uvx` and the record
+# directory, still naming the file.
+KLT_PIN="$(python3 -I - "$ROOT" <<'PY'
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "layout" / "bin"))
+import layout_common
+
+requirements = root / "layout" / "requirements.txt"
+if not requirements.is_file():
+    print(f"refusing: {requirements} not found -- it must hold the klayout-tools pin "
+          "both uvx calls and the record's klt_pin are taken from", file=sys.stderr)
+    sys.exit(1)
+pin = layout_common.klt_requirements_pin(root)
+if not pin:
+    print(f"refusing: no active klayout-tools requirement in {requirements} -- expected a "
+          "non-comment line such as klayout-tools==0.8.0", file=sys.stderr)
+    sys.exit(1)
+print(pin)
+PY
+)"
 if [[ $# -gt 0 && "$1" != --* ]]; then STAMP="$1"; shift; else
   STAMP="$(date -u +%Y%m%d-%H%M%S)-$(git -C "$ROOT" rev-parse --short HEAD)"; fi
 CRITICAL_NETS=()

@@ -18,8 +18,8 @@ SIM = HERE.parent
 sys.path.insert(0, str(SIM / "bin"))
 
 import batch_sim
+import res_array_common
 import sim_common
-from injector_common import new_record_id
 
 cr = sim_common.load_corner_run()
 SNAPSHOTS = {
@@ -59,7 +59,7 @@ def variant_body(base, variant):
         edits = {
             Q2: [
                 Q2,
-                *sim_common.chain_lines("TC_RE", "VOUT", "TC_E", [5] * 3, "VSS"),
+                *res_array_common.chain_lines("TC_RE", "VOUT", "TC_E", [5] * 3, "VSS"),
                 f"XTC_Q VSS VA TC_E {SMALL} m=1 mult=1",
             ]
         }
@@ -147,7 +147,7 @@ def main(argv):
     exp, matrix = experiment(args.bench)
     base = snapshot(args.bench)
     body = variant_body(cr.netlist_body(base), args.variant)
-    stamp, git, now = new_record_id()
+    stamp, git, now = sim_common.new_record_id()
     record_id = f"{stamp}-{args.variant}-{args.bench}"
     work = (
         cr.BUILD_DIR / HERE.name / ("preview" if args.dry_run else "runs") / record_id

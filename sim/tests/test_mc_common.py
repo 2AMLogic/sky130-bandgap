@@ -4,7 +4,7 @@ orchestration and record boilerplate (issue #722).
 
 Pins the four blocks lifted out of `run_amp_offset_mc.py`,
 `run_mc_untrimmed.py`, and (for `## Checks` / footer) `run_pnp_mismatch.py`:
-- `handle_mc_dry_run()` (batch via `batch_sim.print_mc_batch_dry_run`, local
+- `handle_mc_dry_run()` (batch via `mc_batch.print_mc_batch_dry_run`, local
   deck-head + control-block preview with per-bench 8/10-line head counts)
 - `run_local_mc_point()` / `collect_operating_samples()` (batch vs local
   dispatch, exit/timeout/empty-parse/<2-converged `HarnessError` guards,
@@ -31,7 +31,6 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
 
-import batch_sim  # noqa: E402
 import mc_common  # noqa: E402
 import sim_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402

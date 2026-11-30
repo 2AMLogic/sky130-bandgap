@@ -28,34 +28,54 @@
       "content_hash": "sha256:7b5350d05d41130e5473ca284e89fbb2cac330e7ac023ab0226190acd961d917"
     },
     {
+      "path": "scripts/ci/mos_flavour.py",
+      "role": "harness",
+      "content_hash": "sha256:ba15225fa5b9e34810d9e9e168cffa4b5fc18ef3253a1824b871127fdb1cc77d"
+    },
+    {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:e25cffcbffe27bc392dbf5d9d4471538ab4e04a055e664b59743ee4ff097db5b"
+      "content_hash": "sha256:4d96e31c24b00a3405db4a51d04d3b29670153e71755e9e9b6910a13af4eae65"
     },
     {
       "path": "sim/bin/corner-run.py",
       "role": "harness",
-      "content_hash": "sha256:d8dca7010b4bc5e0ede43a89e798ede3a36226431fcd52eb84e3d40f6a65da03"
+      "content_hash": "sha256:b8dfa9943bbc5e291a999405605c682d899eac13f67d778398dae183d93ec2b0"
     },
     {
       "path": "sim/bin/injector_common.py",
       "role": "harness",
-      "content_hash": "sha256:07ec6b2782e72eac833e1a46335608c48fe92e79aee4178ac66590e94de3ac00"
+      "content_hash": "sha256:4954841facd5836ef04be9365a31cb7d2be9eeb546393f75f2b5c41a7adc7c4d"
+    },
+    {
+      "path": "sim/bin/mc_batch.py",
+      "role": "harness",
+      "content_hash": "sha256:2ed0ddd0095c3d7bb9baf31161a5d3edc93ee718810c32a8acffd80805d6a0ff"
     },
     {
       "path": "sim/bin/mc_common.py",
       "role": "harness",
-      "content_hash": "sha256:64b80926667e498b97baf88593ef5fb673fc03ba421c495f3d0074519abf08da"
+      "content_hash": "sha256:5f90fec412ad6232d31ef1481cdf707a55d898b79df248374b8e4b8c66779f90"
     },
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:28acd70924110499266cee3922e3fd88ee8cb605bf7504bcd6a93bae7e608b35"
+      "content_hash": "sha256:7635a79fe1d60784081607e74a4493239ec8ea62d5d886a9fa45b8c1cacbba89"
+    },
+    {
+      "path": "sim/bin/post_layout_runner.py",
+      "role": "harness",
+      "content_hash": "sha256:c319865628826544e30d31f9773c2bb48218ddf9248bc0529fc8da81350bb9b1"
+    },
+    {
+      "path": "sim/bin/res_array_common.py",
+      "role": "harness",
+      "content_hash": "sha256:406cfe4d7062ec1b1334c6a91a520bd44362bfa1e32920cfbd507716a3208f9b"
     },
     {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:155bafe393b3bac79c818155b7e4fe8b9a9663759e0971c1fef81ab3dc29ff0a"
+      "content_hash": "sha256:91671bf505736d6865b224cb94f763bd601e3ab7c753d8055b1dfb93f39c8ca2"
     }
   ],
   "testbenches": [
@@ -103,7 +123,7 @@
         {
           "path": "sim/error-amp-offset-mc/run_amp_offset_mc.py",
           "role": "runner",
-          "content_hash": "sha256:b5c970bcfa6180e1fadd56a879c5c9f529f7249ee0b1eed0881b9e748cafec1d"
+          "content_hash": "sha256:e556cd3ec4c9e83d6725926fba760cc6f494be710aeafffd82d701c36d077fb3"
         }
       ]
     },
@@ -130,7 +150,7 @@
         {
           "path": "sim/line-regulation-post-layout/run_post_layout_linereg.py",
           "role": "runner",
-          "content_hash": "sha256:4d45fdac4b0d72326b3011845bda3bf6cf29bdb57f6742a08deaffd372023ea4"
+          "content_hash": "sha256:2ca79c3ccea51a11765b3da86d2fd647ca69d6969849de0929e01650a7701480"
         }
       ]
     },
@@ -141,7 +161,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:f65dc31d1f320b7f05cfcfa92ba513e2166faa2ea1a70e89b1c42b09157025ea"
+          "content_hash": "sha256:45a132d403d6fd69988d003a8e1f9a82ecf5dc86056a08e85ff6c5b672289d7c"
         }
       ]
     },
@@ -200,7 +220,7 @@
         {
           "path": "sim/output-voltage-tc-post-layout/run_post_layout_vref_tc.py",
           "role": "runner",
-          "content_hash": "sha256:710fa71e5ebe8c26aa53935cdd77f2ef7eabd7aaf889ea008a4f4acfe0d827a6"
+          "content_hash": "sha256:262c5fe41b54f941dee41efbfd40f937d13f6cfc0545f0b3532cb2ec7cfd7d92"
         }
       ]
     },
@@ -243,7 +263,7 @@
         {
           "path": "sim/pnp-mismatch/run_pnp_mismatch.py",
           "role": "runner",
-          "content_hash": "sha256:84cc3da9bea516b16401470b55436b755c5db3517b64162a9be67e08f7aa906c"
+          "content_hash": "sha256:2fb5c32dcee502889e9ee5fd8228bae687fc5a2c35aeb6061b59248cb069f5d3"
         }
       ]
     },
@@ -270,7 +290,7 @@
         {
           "path": "sim/psrr-dc-post-layout/run_post_layout_psrr.py",
           "role": "runner",
-          "content_hash": "sha256:49cf9cfca00eb39b0de481772765275780c9c173a8b4273c02425795b04a9eb0"
+          "content_hash": "sha256:e1c7a7a5cef5f8320383f8eb70506e42125714062cf7d68c06212139aaa170be"
         }
       ]
     },
@@ -308,7 +328,7 @@
         {
           "path": "sim/psrr-injector-candidates/run_psrr_injector_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:ca6e04619610bc60ed89d9c21899655464763ec606f654aebf1c4e06abd2200d"
+          "content_hash": "sha256:eb2faeaca01daa637f0fd1029da17e7e9f8f36edf6ed34a320c4b0df596bd859"
         }
       ]
     },
@@ -335,7 +355,7 @@
         {
           "path": "sim/quiescent-current-post-layout/run_post_layout_iq.py",
           "role": "runner",
-          "content_hash": "sha256:0154b8e37f65339b3d15af8f9631b7249531fc21c83e8bc97000c9eafd87ee29"
+          "content_hash": "sha256:a817b4b01a7b1b72b5968877c42f2cd929181424a415b1d76af85f24762454d6"
         }
       ]
     },
@@ -346,7 +366,7 @@
         {
           "path": "sim/res-array-head-resistance/run_res_array_head_resistance.py",
           "role": "runner",
-          "content_hash": "sha256:74dfbfcefae93572b799dbd9cd6c4e11064f0f633f9165add2158a1be56693fc"
+          "content_hash": "sha256:d3870e9e0fe451b3dd39cd341610108ea831ea3eeb5e8cc24cadc00fa9838519"
         }
       ]
     },
@@ -357,7 +377,7 @@
         {
           "path": "sim/res-array-resize/run_res_array_resize.py",
           "role": "runner",
-          "content_hash": "sha256:f99426e5a1cb317d60b18f7679919b55eeea4bd2f210a321d222772c4d693fa0"
+          "content_hash": "sha256:9c0c64ced27bb884c019cfd61d9bd2b10f4915e33d68d6412f7e6b791fa9c93d"
         }
       ]
     },
@@ -426,7 +446,7 @@
         {
           "path": "sim/startup-ramp-post-layout/run_post_layout_startup_ramp.py",
           "role": "runner",
-          "content_hash": "sha256:966c7d07dd386374a3ded796a055b12c3d8bf80042d3c378c756bf55eb69b620"
+          "content_hash": "sha256:61c5f4ebd857ae6ea20122cbfd62bac5d7cddb769948a8103dd5fca8d8d80777"
         }
       ]
     },
@@ -463,7 +483,7 @@
         {
           "path": "sim/startup-stability-post-layout/run_post_layout_startup_stability.py",
           "role": "runner",
-          "content_hash": "sha256:6fffda2a24974fb2a86001db4bd947eca1fe4d1ab42a88ef625bd2bbe657e937"
+          "content_hash": "sha256:9d6f779839a2d7ddc9357fe07cb021d2ba8ae834b9113056e8ffc4586975817d"
         }
       ]
     },
@@ -490,7 +510,7 @@
         {
           "path": "sim/startup-time-post-layout/run_post_layout_startup_time.py",
           "role": "runner",
-          "content_hash": "sha256:2bfc97fe06ba1f30b559cd226be3907a3fb05b2526a04f09a2b49187959898c7"
+          "content_hash": "sha256:f66abd10eade2ab62d486b1dc6e5696e1ed40e5ee1457d8b2e91b5e1724d742b"
         }
       ]
     },
@@ -501,7 +521,7 @@
         {
           "path": "sim/tc-curvature-candidates/run_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:aa98589683503f6976e28fbb6a7b4b583ffe6501bbbc3d52b4208ec923912b24"
+          "content_hash": "sha256:0777c83e589039e5530dad1b3c95286e16773350785dc8348c9d351c33123edf"
         }
       ]
     },
@@ -512,7 +532,7 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:e6c4103ede9dc7cfcbbf24df0a34c4f501ba132d5fe41f5680c5ee29349bec34"
+          "content_hash": "sha256:034469e1886f3ee0d93c62f1e30497c6237c9ade8103782f1cd7e5c8c27bc410"
         }
       ]
     },
@@ -523,7 +543,7 @@
         {
           "path": "sim/trim-range-monotonicity/run_trim_sweep.py",
           "role": "runner",
-          "content_hash": "sha256:31caa1044ce2a7848577479eac414f77242688b32fad1a6d1e30751561d6f9ef"
+          "content_hash": "sha256:bd81d7d58942022f9ab07af227bb72f8c2bffeafa3b9f903038b7c9d33e99720"
         }
       ]
     }

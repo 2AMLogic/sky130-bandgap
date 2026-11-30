@@ -2,7 +2,7 @@
 """Coverage for the shared Monte Carlo control/seed/convergence narrative (#691).
 
 The three Monte Carlo mismatch runners (`pnp-mismatch`, `error-amp-offset-mc`,
-and `monte-carlo-untrimmed`) and their shared `sim_common` helpers must derive
+and `monte-carlo-untrimmed`) and their shared `mc_common` helpers must derive
 control, seed-stability, sibling-N comparability, and convergence prose from
 each run's actual measurements and checks, so a failing or smoke-sized run
 never writes a self-contradicting record.
@@ -21,8 +21,8 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
 
-import batch_sim  # noqa: E402
-import sim_common  # noqa: E402
+import mc_batch  # noqa: E402
+import mc_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 
 PNP = load_script_module(SIM_DIR / "pnp-mismatch" / "run_pnp_mismatch.py", "run_pnp_mismatch")
@@ -66,12 +66,12 @@ def _controls_section(md: str) -> str:
 
 
 class SeedStabilityChecksTests(unittest.TestCase):
-    """`sim_common.seed_stability_checks` must not claim an identical draw changed."""
+    """`mc_common.seed_stability_checks` must not claim an identical draw changed."""
 
     def test_differing_worst_sample_keeps_pass_detail(self):
         a = {"stats": {"vout": {"sigma": 0.008, "max_abs": 0.020, "max": 1.220}}}
         b = {"stats": {"vout": {"sigma": 0.0082, "max_abs": 0.022, "max": 1.222}}}
-        default_checks = sim_common.seed_stability_checks(a, b, "vout", 101, 102, 0.25)
+        default_checks = mc_common.seed_stability_checks(a, b, "vout", 101, 102, 0.25)
         self.assertTrue(default_checks[1]["pass"])
         self.assertEqual(default_checks[1]["name"], "seed_sample_differs[vout]")
         self.assertIn(
@@ -82,7 +82,7 @@ class SeedStabilityChecksTests(unittest.TestCase):
 
     def test_equal_worst_sample_fails_without_claiming_draw_changed(self):
         pt = {"stats": {"vout": {"sigma": 0.008, "max_abs": 0.020, "max": 1.215}}}
-        checks = sim_common.seed_stability_checks(
+        checks = mc_common.seed_stability_checks(
             pt,
             copy.deepcopy(pt),
             "vout",
@@ -105,7 +105,7 @@ class SeedStabilityChecksTests(unittest.TestCase):
 
 
 class SharedControlsDeduplicationTests(unittest.TestCase):
-    """The `## Controls` heading and MC-off / second-seed bullets live in `sim_common`."""
+    """The `## Controls` heading and MC-off / second-seed bullets live in `mc_common`."""
 
     TRIPLICATED_PROSE = (
         "## Controls (the reason this record can be believed)",
@@ -114,8 +114,8 @@ class SharedControlsDeduplicationTests(unittest.TestCase):
         "the individual samples change, σ does not",
     )
 
-    def test_sim_common_exposes_render_mc_controls(self):
-        self.assertTrue(callable(getattr(sim_common, "render_mc_controls", None)))
+    def test_mc_common_exposes_render_mc_controls(self):
+        self.assertTrue(callable(getattr(mc_common, "render_mc_controls", None)))
 
     def test_runners_delegate_controls_without_private_copies(self):
         for name, mod, _ in RUNNERS:
@@ -148,7 +148,7 @@ class ControlsAndComparabilityNarrativeTests(unittest.TestCase):
         self.assertIn(f"`setseed {AMP.SEED_B}`", local_md)
         batch_md = AMP.render_record(_load(AMP_BATCH_RECORD))
         self.assertNotIn("setseed", batch_md)
-        self.assertIn(batch_sim.seed_label({"backend": "batch"}, AMP.SEED_B), batch_md)
+        self.assertIn(mc_batch.seed_label({"backend": "batch"}, AMP.SEED_B), batch_md)
 
     def test_nonzero_mc_off_sigma_never_claims_exactly_zero(self):
         for name, mod, path in RUNNERS:
@@ -435,17 +435,17 @@ class ZeroReferenceSigmaNarrativeTests(unittest.TestCase):
             with self.subTest(sigma_b=sigma_b):
                 a = {"stats": {"vout": {"sigma": 0.0, "max": 1.200}}}
                 b = {"stats": {"vout": {"sigma": sigma_b, "max": 1.201}}}
-                checks = sim_common.seed_stability_checks(
+                checks = mc_common.seed_stability_checks(
                     a, b, "vout", 1, 2, 0.25, sample_field="max"
                 )
                 self.assertFalse(checks[0]["pass"])
-                self.assertIn(sim_common.SEED_REF_ZERO_NOTE, checks[0]["detail"])
+                self.assertIn(mc_common.SEED_REF_ZERO_NOTE, checks[0]["detail"])
 
     def test_nonzero_reference_detail_has_no_undefined_note(self):
         a = {"stats": {"vout": {"sigma": 0.01, "max": 1.2}}}
         b = {"stats": {"vout": {"sigma": 0.02, "max": 1.3}}}
-        checks = sim_common.seed_stability_checks(a, b, "vout", 1, 2, 0.25, sample_field="max")
-        self.assertNotIn(sim_common.SEED_REF_ZERO_NOTE, checks[0]["detail"])
+        checks = mc_common.seed_stability_checks(a, b, "vout", 1, 2, 0.25, sample_field="max")
+        self.assertNotIn(mc_common.SEED_REF_ZERO_NOTE, checks[0]["detail"])
 
     def test_all_renderers_do_not_claim_drift_for_zero_reference_sigma(self):
         for name, mod, path in RUNNERS:

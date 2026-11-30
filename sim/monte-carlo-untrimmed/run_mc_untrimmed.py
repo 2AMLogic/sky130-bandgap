@@ -41,7 +41,6 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -55,23 +54,27 @@ BUILD_DIR = SIM_DIR / "build" / "monte-carlo-untrimmed"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_common  # noqa: E402
-from sim_common import (  # noqa: E402
+from mc_common import (  # noqa: E402
     MismatchPoint,
+    mc_control_block,
+    mean,
+    mv,
+    render_mc_controls,
+    seed_stability_checks,
+    stdev,
+)
+from sim_common import (  # noqa: E402
     RATIFIED_VREF_WINDOW_V,
     check_pdk_and_ngspice,
     deck_sections,
     load_corner_run,
-    mc_control_block,
-    mean,
-    mv,
+    new_record_id,
     pdk_record_fields,
-    render_mc_controls,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
-    seed_stability_checks,
     setup_record_paths,
-    stdev,
     write_corner_log,
 )
 
@@ -98,7 +101,7 @@ SEED_B = 20260804  # second seed, for the seed-stability check
 
 #: `--timeout` default for `--backend local`, where one timeout bounds a whole
 #: point: the `.control` loop runs all N samples in one ngspice process. The
-#: batch default is `batch_sim.MC_BATCH_TIMEOUT_S`, which bounds one sample.
+#: batch default is `mc_batch.MC_BATCH_TIMEOUT_S`, which bounds one sample.
 LOCAL_TIMEOUT_S = 3600
 
 # --------------------------------------------------------------------------
@@ -349,10 +352,10 @@ def batch_netlist(point: Point, body: list[str]) -> str:
 def build_batch_groups(pin, body, points, spiceinit_text, out_dir, args) -> list:
     """One `klt sim` request per `Point`; the shared contract (request layout,
     seed handling, the #528 timeout refusal) is
-    `batch_sim.build_mc_batch_groups`. The `config` axis rides in the netlist
+    `mc_batch.build_mc_batch_groups`. The `config` axis rides in the netlist
     as `.param` overrides, so the netlist is built per point."""
     try:
-        return batch_sim.build_mc_batch_groups(
+        return mc_batch.build_mc_batch_groups(
             pin, SUPPLY_V, points, spiceinit_text, out_dir, args,
             netlist_for=lambda p: batch_netlist(p, body),
             measurements=[{"name": n, "expr": e} for n, e in VECTOR_EXPRS],
@@ -379,13 +382,13 @@ def convergence_sequence_note(execution: dict | None) -> str:
 
     Locally one `setseed` stream is drawn sequentially, so the first K of N
     draws *are* a standalone K-sample run. On the batch path klt runs one
-    ngspice per sample with its own derived seed; `batch_sim.samples_from_report()`
+    ngspice per sample with its own derived seed; `mc_batch.samples_from_report()`
     restores the draw order from `monte_carlo.sample_index`, so the rows are
     still prefixes of one fixed sequence -- but this repo has not established
     that a standalone K-sample request reproduces the first K draws of an
     N-sample one, so the batch wording claims only the part that is verified
     (issue #523)."""
-    if batch_sim.is_batch(execution):
+    if mc_batch.is_batch(execution):
         return (
             "klt runs one ngspice per sample with its own derived seed and "
             "`monte_carlo.sample_index` fixes the draw order, so each row is a prefix of "
@@ -410,7 +413,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
     """Submit one request per point and fold the reports into
     `{corner_id: parsed samples}` plus the record's `execution` block.
 
-    The collection itself is `batch_sim.collect_mc_batch()`, shared with
+    The collection itself is `mc_batch.collect_mc_batch()`, shared with
     `sim/error-amp-offset-mc` so one defect in reading a klt Monte Carlo report
     -- or in deciding a batch is untrustworthy -- cannot behave differently
     between the two benches (issues #514, #522). This bench's extra per-point
@@ -421,7 +424,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
         pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
     )
     try:
-        return batch_sim.collect_mc_batch(
+        return mc_batch.collect_mc_batch(
             groups, points, batch_sim.sha256_file(pdk.lib_file), VECTORS, corners_dir,
             extra_fields=lambda p: {"config": p.config},
         )
@@ -625,7 +628,7 @@ def convergence_sequence_clause(execution: dict | None, n: int, k: int) -> str:
     Same split as `convergence_sequence_note()`: "the first K draws are a
     standalone K-sample run" is a local `setseed`-stream property, so a batch
     record must not assert it (issue #523)."""
-    if batch_sim.is_batch(execution):
+    if mc_batch.is_batch(execution):
         return ("one klt monte_carlo draw sequence, ordered by sample_index; the "
                 f"N={k} row is a prefix of the same N={n} sequence, not a re-run")
     return (f"same seed stream, the {n}-sample run's first {k} draws are identical "
@@ -854,7 +857,7 @@ def render_record(r: dict) -> str:
         f"mismatch only (section `{MM_SECTION}`: `MC_MM_SWITCH=1`, `MC_PR_SWITCH=0`). Spread "
         f"is the sample standard deviation (N−1) reported as **1 σ**, with 3 σ alongside; "
         f"σ's own relative standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. "
-        f"Reproducible: {batch_sim.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
+        f"Reproducible: {mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
         f"{comparable_clause} See 'Sample-count justification' below for the "
         f"empirical convergence check."
     )
@@ -1010,7 +1013,7 @@ def render_record(r: dict) -> str:
             r,
             ctrl_vectors=(("vout", "VOUT"),),
             seed_vectors=(("vout", "VOUT"),),
-            seed_label=batch_sim.seed_label(r.get("execution"), SEED_B),
+            seed_label=mc_batch.seed_label(r.get("execution"), SEED_B),
             ctrl_deck_note="identical deck, no coefficient overrides, `MC_MM_SWITCH=0`",
         )
     )
@@ -1108,7 +1111,7 @@ def render_record(r: dict) -> str:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    batch_sim.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
+    mc_batch.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
     p.add_argument("--batch-max-concurrent-jobs", type=int, default=None, metavar="N",
                    help="batch only: keep at most N shard jobs in flight (request field "
                         "batch.max_concurrent_jobs) so a large split stays under the fleet's "
@@ -1118,7 +1121,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         "checkpoint under sim/build/monte-carlo-untrimmed/batch/<point>/"
                         "klt-out/ and runs only the shards an earlier attempt did not "
                         "finish; with no matching checkpoint klt does a full submit")
-    return batch_sim.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
+    return mc_batch.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
 
 
 def main(argv: list[str]) -> int:
@@ -1138,9 +1141,7 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch, require_ngspice=not batch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id
@@ -1229,7 +1230,7 @@ def main(argv: list[str]) -> int:
             "statistical_convention": (
                 f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
                 f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
-                f"standard deviation (N-1), {batch_sim.seed_convention(execution, SEED_A)}"
+                f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
             ),
         },
         "mismatch_model": {
@@ -1249,7 +1250,7 @@ def main(argv: list[str]) -> int:
         "spec_window_v": list(RATIFIED_VREF_WINDOW_V),
         "statistics": {"n_samples": args.samples, "seed_a": SEED_A, "seed_b": SEED_B},
         "pdk": pdk_record_fields(pdk, pin),
-        "tools": batch_sim.record_tools(cr.tool_versions(), execution),
+        "tools": mc_batch.record_tools(cr.tool_versions(), execution),
         "git": git_info,
         "execution": execution or {"backend": "local"},
         "points": ordered,
