@@ -40,16 +40,17 @@ flow's import graph therefore stays strictly acyclic
 `routed_gates` and the `bus_routing <- routed_record` chain are siblings:
 neither imports the other, and this module never imports
 `gen_bandgap_routed`. Its own dependencies are `layout_common` (`klt_gen`,
-`run_klt_json`), the leaf helpers `met1_bus` and `erc_supply_record` under
-`layout/bin/`, and the repo-owned `scripts/ci/mos_flavour.py` and
-`scripts/ci/content_hash.py`. It re-exports `mos_flavour`'s four shared
-names (`HVI_MOS_MODELS`, `X_CARD_MODEL_FIELD`, `check_mos_flavour`,
-`raw_mos_card_counts`) for the generator's `main()` and the tests -- the
-re-export `gen_bandgap_routed.py` carried since issue #727.
+`klt_draw_overlay`, `run_klt_json`), the leaf helpers `met1_bus` and
+`erc_supply_record` under `layout/bin/`, and the repo-owned
+`scripts/ci/mos_flavour.py` and `scripts/ci/content_hash.py`. It re-exports
+`mos_flavour`'s four shared names (`HVI_MOS_MODELS`, `X_CARD_MODEL_FIELD`,
+`check_mos_flavour`, `raw_mos_card_counts`) for the generator's `main()` and
+the tests -- the re-export `gen_bandgap_routed.py` carried since issue #727.
 
 Standard library only, like every other script under `layout/bin/`: the
 two `klayout.db` needs (`met2_drc.py`, `gds_layer_boxes.py`) are shelled
-out to the layout venv's interpreter rather than imported.
+out to the layout venv's interpreter rather than imported -- both through
+`run_venv_script()`, the one shell-out the two runners share (issue #804).
 """
 
 from __future__ import annotations
@@ -70,7 +71,7 @@ from erc_supply_record import (  # noqa: E402  -- local leaf module
     gate_supply_report,
     gate_tie_report,
 )
-from layout_common import klt_gen, run_klt_json  # noqa: E402
+from layout_common import klt_draw_overlay, klt_gen, run_klt_json  # noqa: E402
 from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ (issue #727)
     HVI_MOS_MODELS,  # noqa: F401  -- re-exported, see the module docstring
     X_CARD_MODEL_FIELD,
@@ -227,40 +228,64 @@ def split_routed_nets(
     }
 
 
-def run_met2_drc(
-    klt: str, gds_path: Path, top: str, out_dir: Path
+def run_venv_script(
+    klt: str,
+    script_name: str,
+    *args: str,
+    out_path: Path,
+    allow_exit: tuple[int, ...] = (0,),
 ) -> dict[str, Any]:
-    """Run `layout/bin/met2_drc.py` on the composed GDS and persist its report.
+    """Run one `layout/bin/<script_name>` under the layout venv's `klayout.db`.
 
-    Shelled out rather than imported because this script is deliberately
-    stdlib-only (it drives `klt` as a subprocess and never imports it), while
-    the met2 check needs `klayout.db`. The interpreter is taken from the same
-    venv the `--klt` executable lives in, which is where `layout/bin/
-    setup-venv.sh` puts both.
+    Shelled out rather than imported because this module is deliberately
+    stdlib-only (it drives `klt` as a subprocess and never imports
+    `klayout.db`), while `met2_drc.py` and `gds_layer_boxes.py` need it.
+    The interpreter is taken from the same venv the `--klt` executable
+    lives in, which is where `layout/bin/setup-venv.sh` puts both; a
+    non-venv `klt` on `PATH` falls back to the interpreter running this
+    flow. The script writes its JSON report to `out_path` (`-o`) and that
+    file is what gets parsed; `allow_exit` lists the exit codes that still
+    wrote one (`met2_drc.py`'s 3 is "ran, found violations").
     """
     python = Path(klt).with_name("python")
     if not python.exists():  # pragma: no cover -- non-venv klt on PATH
         python = Path(sys.executable)
-    report_path = out_dir / "met2-drc.json"
     result = subprocess.run(
         [
             str(python),
-            str(Path(__file__).resolve().parent / "met2_drc.py"),
-            str(gds_path),
-            "--top",
-            top,
+            str(Path(__file__).resolve().parent / script_name),
+            *args,
             "-o",
-            str(report_path),
+            str(out_path),
         ],
         check=False,
         capture_output=True,
         text=True,
     )
-    if result.returncode not in (0, 3):
+    if result.returncode not in allow_exit:
         raise RuntimeError(
-            f"met2_drc.py failed ({result.returncode}):\n{result.stderr}"
+            f"{script_name} failed ({result.returncode}):\n{result.stderr}"
         )
-    return json.loads(report_path.read_text())
+    return json.loads(out_path.read_text())
+
+
+def run_met2_drc(
+    klt: str, gds_path: Path, top: str, out_dir: Path
+) -> dict[str, Any]:
+    """Run `layout/bin/met2_drc.py` on the composed GDS and persist its report.
+
+    Exit 3 is a recorded result, not a crash: the script exits 0 clean and 3
+    with violations, and writes `met2-drc.json` either way.
+    """
+    return run_venv_script(
+        klt,
+        "met2_drc.py",
+        str(gds_path),
+        "--top",
+        top,
+        out_path=out_dir / "met2-drc.json",
+        allow_exit=(0, 3),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +334,8 @@ def build_hv_fixup_overlay(
     Returns a `klt gen`-shaped report with a degenerate bbox, for the same
     reason :meth:`met1_bus.Met1Bus.emit` declares one: a real bbox would
     make `gen-compose`'s router treat the whole floorplan as an obstacle.
+    Both overlays draw and declare through `layout_common.klt_draw_overlay`
+    (issue #804); this one keeps no `klt draw` report of its own.
     """
     cell_name = "bandgap_core_hv_fixup"
     shapes: list[dict[str, Any]] = []
@@ -355,42 +382,15 @@ def build_hv_fixup_overlay(
                 )
         summary.append(entry)
 
-    params_path = out_dir / f"{cell_name}.draw.json"
-    params_path.write_text(
-        json.dumps({"shapes": shapes, "labels": []}, indent=2) + "\n"
-    )
-    gds_path = out_dir / f"{cell_name}.gds"
-    run_klt_json(
+    report = klt_draw_overlay(
         klt,
-        "draw",
-        "--params",
-        str(params_path),
-        "--cell-name",
-        cell_name,
-        "-o",
-        str(gds_path),
-    )
-    report = {
-        "schema_version": 1,
-        "generator": "draw",
-        "cell_name": cell_name,
-        "gds_path": str(gds_path.resolve()),
-        "pdk": pdk_info,
-        "bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0},
-        "device_count": 0,
-        "ports": [],
-        "drc_hints": {
-            "min_spacing_um": None,
-            "matched_group_id": None,
-            "snapped_to_grid": False,
-            "notes": ["thick-oxide legality overlay (issue #620)"],
-        },
-        "warnings": [],
-        "shape_count": len(shapes),
-        "blocks": summary,
-    }
-    (out_dir / f"{cell_name}.gen.json").write_text(
-        json.dumps(report, indent=2) + "\n"
+        out_dir,
+        cell_name=cell_name,
+        pdk=pdk_info,
+        shapes=shapes,
+        labels=[],
+        note="thick-oxide legality overlay (issue #620)",
+        extra={"shape_count": len(shapes), "blocks": summary},
     )
     (out_dir / f"{cell_name}.summary.json").write_text(
         json.dumps(summary, indent=2) + "\n"
@@ -876,32 +876,17 @@ def run_supply_erc(
     tie net. Gating is erc_supply_record's own -- the same gate the
     committed item-11 evidence passes, negative control included.
     """
-    python = Path(klt).with_name("python")
-    if not python.exists():  # pragma: no cover -- non-venv klt on PATH
-        python = Path(sys.executable)
     boxes_path = out_dir / "nwell-boxes.json"
-    result = subprocess.run(
-        [
-            str(python),
-            str(Path(__file__).resolve().parent / "gds_layer_boxes.py"),
-            gds_path,
-            "--layer",
-            "64",
-            "--datatype",
-            "20",
-            "-o",
-            str(boxes_path),
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"gds_layer_boxes.py failed ({result.returncode}):\n"
-            f"{result.stderr[-2000:]}"
-        )
-    boxes = json.loads(boxes_path.read_text())["shapes"]
+    boxes = run_venv_script(
+        klt,
+        "gds_layer_boxes.py",
+        gds_path,
+        "--layer",
+        "64",
+        "--datatype",
+        "20",
+        out_path=boxes_path,
+    )["shapes"]
 
     def block_centre(bid: str) -> tuple[float, float]:
         bbox = reports[bid]["bbox_um"]

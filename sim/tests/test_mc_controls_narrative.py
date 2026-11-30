@@ -21,7 +21,7 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
 
-import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 
@@ -148,7 +148,7 @@ class ControlsAndComparabilityNarrativeTests(unittest.TestCase):
         self.assertIn(f"`setseed {AMP.SEED_B}`", local_md)
         batch_md = AMP.render_record(_load(AMP_BATCH_RECORD))
         self.assertNotIn("setseed", batch_md)
-        self.assertIn(batch_sim.seed_label({"backend": "batch"}, AMP.SEED_B), batch_md)
+        self.assertIn(mc_batch.seed_label({"backend": "batch"}, AMP.SEED_B), batch_md)
 
     def test_nonzero_mc_off_sigma_never_claims_exactly_zero(self):
         for name, mod, path in RUNNERS:

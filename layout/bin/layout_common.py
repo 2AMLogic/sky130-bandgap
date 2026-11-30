@@ -11,6 +11,17 @@ module: #153, #154, #160, #162, #163):
                      carries a payload" exit codes (e.g. `klt drc`'s 3)
     klt_gen()        runs `klt gen <generator>` for one BLOCKS entry and
                      writes its report alongside the generated GDS
+    write_synthetic_gen_report()
+                     writes the hand-written `schema_version: 1`
+                     `generator_report` this repo declares for a cell no
+                     `klt gen` generator produced -- a drawn overlay, or the
+                     routed inner cell the outer guard-ring pass places
+                     (issue #804, deduped out of `met1_bus.py`,
+                     `routed_gates.py` and `gen_bandgap_routed.py`)
+    klt_draw_overlay()
+                     writes one overlay's `klt draw` params, runs `klt draw`
+                     and declares the zero-area report above for it (issue
+                     #804, deduped out of `met1_bus.py` and `routed_gates.py`)
     git()            runs one `git -C <repo_root> <args>` and returns its
                      stripped stdout (issue #253, deduped out of
                      `gen_bandgap_routed.py` and `render-record.py`)
@@ -51,7 +62,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 
 def run_klt_json(klt: str, *args: str, allow_exit: tuple[int, ...] = (0,)) -> dict[str, Any]:
@@ -97,6 +108,112 @@ def klt_gen(klt: str, pdk: str, out_dir: Path, block: dict[str, Any]) -> dict[st
     )
     (out_dir / f"{cell_name}.gen.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
+
+
+#: The degenerate (zero-area) bbox every overlay `generator_report` declares
+#: on purpose: `klt gen-compose` treats each placed block's reported bbox as
+#: a routing obstacle, so an overlay spanning the whole floorplan with a
+#: real bbox would veto every remaining inter-block route. The overlay's
+#: geometry is still copied into the composed cell in full -- only the
+#: router's obstacle test ever reads the bbox.
+ZERO_BBOX_UM = {"x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0}
+
+
+def write_synthetic_gen_report(
+    out_dir: Path,
+    *,
+    generator: str,
+    cell_name: str,
+    gds_path: str,
+    pdk: dict[str, Any],
+    bbox_um: dict[str, float] | None = None,
+    notes: Sequence[str] = (),
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Write the `schema_version: 1` `generator_report` `<cell>.gen.json`.
+
+    For a cell no `klt gen` generator produced -- a `klt draw` overlay, or
+    the routed inner cell -- so `klt gen-compose` can place it like any
+    other block. `gds_path` is recorded verbatim (an overlay passes its own
+    resolved path; the inner cell passes the path `gen-compose` just
+    reported). `bbox_um` of `None` declares `ZERO_BBOX_UM`; the inner cell
+    passes its real composed bbox, which the ring pass sizes against.
+    `notes` fill `drc_hints.notes`; `extra` are appended as further
+    top-level keys after the envelope's own, in the caller's order.
+    """
+    report: dict[str, Any] = {
+        "schema_version": 1,
+        "generator": generator,
+        "cell_name": cell_name,
+        "gds_path": gds_path,
+        "pdk": pdk,
+        "bbox_um": dict(ZERO_BBOX_UM) if bbox_um is None else bbox_um,
+        "device_count": 0,
+        "ports": [],
+        "drc_hints": {
+            "min_spacing_um": None,
+            "matched_group_id": None,
+            "snapped_to_grid": False,
+            "notes": list(notes),
+        },
+        "warnings": [],
+    }
+    if extra:
+        report.update(extra)
+    (out_dir / f"{cell_name}.gen.json").write_text(json.dumps(report, indent=2) + "\n")
+    return report
+
+
+def klt_draw_overlay(
+    klt: str,
+    out_dir: Path,
+    *,
+    cell_name: str,
+    pdk: dict[str, Any],
+    shapes: list[dict[str, Any]],
+    labels: list[dict[str, Any]],
+    note: str,
+    extra: dict[str, Any] | None = None,
+    save_draw_report: bool = False,
+) -> dict[str, Any]:
+    """Draw one overlay cell with `klt draw` and declare its report.
+
+    Writes `<cell>.draw.json` (`{"shapes": ..., "labels": ...}`), runs
+    `klt draw` into `<cell>.gds`, optionally persists the draw response as
+    `<cell>.draw.report.json`, and declares the zero-area
+    `generator_report` (`write_synthetic_gen_report`) that lets
+    `gen-compose` place the overlay without treating the whole floorplan
+    as a routing obstacle. Returns that report; `extra` becomes its
+    caller-specific top-level keys.
+    """
+    params_path = out_dir / f"{cell_name}.draw.json"
+    params_path.write_text(
+        json.dumps({"shapes": shapes, "labels": labels}, indent=2) + "\n"
+    )
+    gds_path = out_dir / f"{cell_name}.gds"
+    draw_report = run_klt_json(
+        klt,
+        "draw",
+        "--params",
+        str(params_path),
+        "--cell-name",
+        cell_name,
+        "-o",
+        str(gds_path),
+    )
+    if save_draw_report:
+        (out_dir / f"{cell_name}.draw.report.json").write_text(
+            json.dumps(draw_report, indent=2) + "\n"
+        )
+    return write_synthetic_gen_report(
+        out_dir,
+        generator="draw",
+        cell_name=cell_name,
+        gds_path=str(gds_path.resolve()),
+        pdk=pdk,
+        notes=(note,),
+        extra=extra,
+    )
 
 
 def git(repo_root: Path, *args: str) -> str:

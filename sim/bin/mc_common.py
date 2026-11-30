@@ -18,6 +18,12 @@ tables/prose, `run_mc_untrimmed.py`'s `klt_yield_links` merge and
 `render_klt_yield_section()`, and `run_pnp_mismatch.py`'s local-only runner
 loop. `RATIFIED_VREF_WINDOW_V` and `pdk_record_fields()` stay in
 `sim_common.py`: they have callers outside the Monte Carlo family.
+
+`--dry-run` handling (`handle_mc_dry_run()`) lives in `mc_batch.py`, not
+here: only the two batch-capable runners call it, and this module stays
+importable by the local-only consumers (`sim/pnp-mismatch`,
+`emit_klt_yield.py`, `qualify_dr005.py`) without the fleet request/collection
+code -- it imports no `sim/bin` sibling but `sim_common` (issue #811).
 """
 
 from __future__ import annotations
@@ -29,12 +35,11 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import batch_sim  # noqa: E402  (importers put sim/bin on sys.path first)
 import sim_common  # noqa: E402
 from sim_common import (  # noqa: E402
     REPO_DIR,
-    SPICEINIT_FILE,
     _cr,
+    append_only_notice,
     publish_run_evidence,
     run_ngspice,
 )
@@ -533,44 +538,6 @@ def _display_path(path: Path) -> Path:
         return path
 
 
-def handle_mc_dry_run(
-    args,
-    *,
-    slug: str,
-    pin,
-    pdk,
-    body,
-    points,
-    build_dir: Path,
-    build_batch_groups,
-    build_deck,
-    control_block,
-    deck_head_lines: int,
-) -> bool:
-    """Handle `--dry-run` for a batch-capable Monte Carlo runner.
-
-    Returns `True` when `args.dry_run` is set (caller should `return 0`) and
-    `False` otherwise. Batch dry runs build the `klt sim` requests and print
-    through `batch_sim.print_mc_batch_dry_run()`; local dry runs print the
-    first `deck_head_lines` lines of `points[0]`'s deck plus its control block.
-    """
-    if not args.dry_run:
-        return False
-    if args.backend == "batch":
-        groups = build_batch_groups(
-            pin, body, points, SPICEINIT_FILE.read_text(), build_dir / "batch", args
-        )
-        batch_sim.print_mc_batch_dry_run(groups, slug)
-        return True
-    print("\n-- deck head + control block for the first point --")
-    deck = build_deck(pdk, points[0], body)
-    print("\n".join(deck.splitlines()[:deck_head_lines]))
-    print("...")
-    print(control_block(points[0]))
-    print(f"(dry run: nothing written under sim/{slug}/)")
-    return True
-
-
 def run_local_mc_point(
     point,
     *,
@@ -716,10 +683,6 @@ def render_mc_footer(
     supersedes = r["supersedes"] or "(none — first record for this claim)"
     lines.append(f"- **Supersedes**: {supersedes}")
     lines.append("")
-    lines.append(
-        f"Written by `{runner_path}`. Append-only: never edit this "
-        "file — a correction is a new record with a `Supersedes` field (see "
-        "`sim/README.md`)."
-    )
+    lines.append(append_only_notice(runner_path))
     lines.append("")
     return lines
