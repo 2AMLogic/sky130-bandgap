@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import layout_common  # noqa: E402  -- issue #781: r2_leg_length() and its constants
 import met1_bus  # noqa: E402
-import bus_routing  # noqa: E402
+import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
 import routed_record  # noqa: E402  -- issue #781: trim_tap_ladder()
 
 
@@ -207,11 +207,11 @@ class TestTrimTapLadder(unittest.TestCase):
                 for terminal in spec["terminals"]
                 if terminal.get("block") == "res_trim"
             ]
-            for spec in bus_routing.INTER_BLOCK_MET1
+            for spec in inter_block_routing.INTER_BLOCK_MET1
             if spec["net"] in ("VA", "VB")
         }
-        self.assertEqual(wired["VA"], [bus_routing.trim_tap_port(0, 0)])
-        self.assertEqual(wired["VB"], [bus_routing.trim_tap_port(1, 0)])
+        self.assertEqual(wired["VA"], [layout_common.trim_tap_port(0, 0)])
+        self.assertEqual(wired["VB"], [layout_common.trim_tap_port(1, 0)])
 
     def test_the_coarse_leg_hands_off_to_the_head_of_the_fine_chain(
         self,
@@ -221,7 +221,7 @@ class TestTrimTapLadder(unittest.TestCase):
         #108's resize of issue #91's 270 um) is one device per leg."""
         trims = {
             spec["net"]: {t["block"]: t["port"] for t in spec["terminals"]}
-            for spec in bus_routing.INTER_BLOCK_MET1
+            for spec in inter_block_routing.INTER_BLOCK_MET1
             if spec["net"] in ("TRIM_A", "TRIM_B")
         }
         coarse = 2 * layout_common.N_R2_COARSE
@@ -232,9 +232,9 @@ class TestTrimTapLadder(unittest.TestCase):
 
     def test_a_positive_code_is_not_addressable_at_all(self) -> None:
         with self.assertRaises(ValueError):
-            bus_routing.trim_tap_port(0, 1)
+            layout_common.trim_tap_port(0, 1)
         with self.assertRaises(ValueError):
-            bus_routing.trim_tap_port(
+            layout_common.trim_tap_port(
                 0, -(layout_common.N_R2_TRIM_UNITS + 1)
             )
 
@@ -261,7 +261,7 @@ class TestInternalNetLabelling(unittest.TestCase):
     def _route(self, internal: str | None) -> met1_bus.Met1Bus:
         bus = met1_bus.Met1Bus()
         trunks = {("L", "T"): (0.0, 0.0), ("R", "T"): (10.0, 5.0)}
-        bus_routing._route_one_net(
+        inter_block_routing._route_one_net(
             bus, "T", self._spec(internal), {}, {}, trunks, {}, set(), {},
         )
         return bus
@@ -280,7 +280,7 @@ class TestInternalNetLabelling(unittest.TestCase):
         re-adding a label at the call site."""
         internal = {
             spec["net"]: spec["internal"]
-            for spec in bus_routing.INTER_BLOCK_MET1
+            for spec in inter_block_routing.INTER_BLOCK_MET1
             if spec.get("internal")
         }
         self.assertEqual(internal, {"TRIM_A": "R2A", "TRIM_B": "R2B"})

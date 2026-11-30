@@ -49,11 +49,12 @@ record changed -- and read the block table as an argument (`blocks=BLOCKS`)
 the same way `routed_record.py` does.
 
 The routed flow's import graph is strictly acyclic (issue #384, completed
-by issue #781; `layout/tests/test_import_graph.py` keeps it so):
+by issue #781, and with the routing layer split in two by issue #818;
+`layout/tests/test_import_graph.py` keeps it so):
 
-                          +-> routed_gates ---------------------------+-> gen_bandgap_routed
-    layout_common <-------+
-                          +-> bus_routing <- routed_record -----------+
+                          +-> routed_gates -----------------------------+
+    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> inter_block_routing -------+
 
 Each module imports only from the modules below it. So this module
 imports `render_record` and the gates at the top of the module rather than
@@ -76,7 +77,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bus_routing import build_bus_overlay  # noqa: E402
+from inter_block_routing import build_bus_overlay  # noqa: E402
 from layout_common import (  # noqa: E402
     AMP_M_CC,
     N_R1,
@@ -767,7 +768,8 @@ def run_explicit_compose(
 # ---------------------------------------------------------------------------
 # Intra-block bussing / inter-block routing
 # ---------------------------------------------------------------------------
-# Moved to bus_routing.py (issue #221); see its docstring for what moved.
+# Moved to bus_routing.py (issue #221), whose inter-block half moved on to
+# inter_block_routing.py (issue #818); see those docstrings for what moved.
 
 
 # ---------------------------------------------------------------------------
