@@ -203,6 +203,74 @@ class ProseTests(unittest.TestCase):
         self.assertTrue(s.endswith("DR-005 is not relaxed by this record."))
 
 
+class SideVerdictProseTests(unittest.TestCase):
+    """The harness-sanity and evidence-existence wording follows the computed verdicts (issue #741).
+
+    `determination()` closed with one fixed phrase -- the >=50 % harness sanity floor
+    and the T1 item 6 evidence-existence verdict "are unchanged and do not imply spec
+    conformance" -- without reading either verdict, so a FAIL or an INCOMPLETE read as
+    unchanged. Each verdict is now named with its value, except harness sanity PASS with
+    evidence PRESENT: that is the committed record's combination, which keeps the wording
+    it was minted with (`records/` is append-only).
+    """
+
+    GOOD = {t: draws(1.2, 0.003, 300) for t in eky.TEMPS_C}
+    FAILING = [1.2] * 149 + [1.3] * 151
+    COMMITTED = ("PASS", "PRESENT")
+    COMMITTED_WORDING = ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are "
+                         "unchanged and do not imply spec conformance.")
+
+    def qualifications(self) -> dict[tuple[str, str], dict]:
+        """One qualification per reachable (harness sanity, evidence existence) pair."""
+        good = temps(self.GOOD)
+        failing = temps({t: self.FAILING for t in eky.TEMPS_C})
+        return {
+            ("PASS", "PRESENT"): q.qualify(good),
+            ("PASS", "INCOMPLETE"): q.qualify(good, klt_yield_pair_available=False),
+            ("FAIL", "PRESENT"): q.qualify(failing),
+            ("FAIL", "INCOMPLETE"): q.qualify(failing, klt_yield_pair_available=False),
+            ("INSUFFICIENT_EVIDENCE", "PRESENT"): q.qualify(temps({**self.GOOD, eky.TEMPS_C[-1]: [1.2]})),
+            ("INSUFFICIENT_EVIDENCE", "INCOMPLETE"): q.qualify(
+                temps({t: self.GOOD[t] for t in eky.TEMPS_C[:-1]})),
+        }
+
+    def test_the_committed_combination_keeps_its_minted_wording(self) -> None:
+        for joint in (False, True):
+            with self.subTest(joint_process_mismatch_available=joint):
+                rec = q.qualify(temps(self.GOOD), joint_process_mismatch_available=joint)
+                s = q.determination(rec)
+                self.assertIn(self.COMMITTED_WORDING, s)
+                self.assertNotIn("harness sanity floor verdict", s)
+
+    def test_every_other_combination_names_each_verdict(self) -> None:
+        for (sanity, evidence), rec in self.qualifications().items():
+            if (sanity, evidence) == self.COMMITTED:
+                continue
+            with self.subTest(harness_sanity=sanity, evidence_existence=evidence):
+                self.assertEqual((rec["verdicts"]["harness_sanity"], rec["verdicts"]["evidence_existence"]),
+                                 (sanity, evidence))
+                s = q.determination(rec)
+                self.assertIn(f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 "
+                              f"evidence-existence verdict ({evidence}) do not imply spec conformance.", s)
+                self.assertNotIn("are unchanged", s)
+
+    def test_failed_harness_sanity_determination_in_full(self) -> None:
+        rec = self.qualifications()[("FAIL", "PRESENT")]
+        self.assertEqual(
+            q.determination(rec),
+            "DR-005 spec verdict on the committed evidence: **FAIL**. "
+            "Mean +/- 3 sigma extends outside the window at -40 C, 27 C, 125 C. "
+            "The >=50 % harness sanity floor verdict (FAIL) and the T1 item 6 evidence-existence verdict "
+            "(PRESENT) do not imply spec conformance. "
+            "Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
+            "separate follow-up work; DR-005 is not relaxed by this record.")
+
+    def test_module_docstring_conditions_the_unreachable_pass_on_joint_coverage(self) -> None:
+        doc = " ".join(q.__doc__.split())
+        self.assertIn("When joint process x mismatch coverage is unavailable", doc)
+        self.assertNotIn("No joint process x mismatch evidence exists", doc)
+
+
 def input_json(envelope_id: str) -> str:
     return json.dumps({"measurements": [], "envelope_id": envelope_id}) + "\n"
 
@@ -451,7 +519,7 @@ def stored_converged(path: Path) -> list[float]:
                   if line.startswith("vout = ")]
     else:
         values = [s["vout"] for s in json.loads(path.read_text())["samples"]]
-    lo, hi = q.eky.OPERATING_VOUT_V
+    lo, hi = eky.OPERATING_VOUT_V
     return [v for v in values if lo <= v <= hi]
 
 
@@ -489,15 +557,15 @@ class SampleProvenanceTests(unittest.TestCase):
         (self.here / "corners" / self.RID).mkdir(parents=True)
         (self.here / "records").mkdir()
         (self.here / "records" / f"{self.RID}.json").write_text(json.dumps({
-            "points": [{"corner_id": q.eky.corner_id_for(t), "config": "all", "section": "tt_mm",
+            "points": [{"corner_id": eky.corner_id_for(t), "config": "all", "section": "tt_mm",
                         "role": "mismatch", "temperature_c": t, "requested_samples": self.N + 1}
-                       for t in q.eky.TEMPS_C]}))
+                       for t in eky.TEMPS_C]}))
 
     def _base(self, kind: str) -> dict[float, float]:
         return self.LOG_BASE if kind == "log" else self.BATCH_BASE
 
     def _corner_file(self, t: float, kind: str) -> Path:
-        return self.here / "corners" / self.RID / (q.eky.corner_id_for(t) + (
+        return self.here / "corners" / self.RID / (eky.corner_id_for(t) + (
             ".log" if kind == "log" else ".samples.json"))
 
     def _expected(self, t: float, kind: str) -> list[float]:
@@ -517,9 +585,9 @@ class SampleProvenanceTests(unittest.TestCase):
     def _assert_provenance(self, src: dict, kind_of: dict[float, str]) -> None:
         """Every `source.logs[corner_id]` names -- repo-relative -- and digests the
         selected file, and that file holds exactly the converged draws."""
-        self.assertEqual(sorted(src["logs"]), sorted(q.eky.corner_id_for(t) for t in q.eky.TEMPS_C))
+        self.assertEqual(sorted(src["logs"]), sorted(eky.corner_id_for(t) for t in eky.TEMPS_C))
         for t, kind in kind_of.items():
-            cid, path = q.eky.corner_id_for(t), self._corner_file(t, kind)
+            cid, path = eky.corner_id_for(t), self._corner_file(t, kind)
             self.assertEqual(src["logs"][cid]["path"],
                              f"sim/monte-carlo-untrimmed/corners/{self.RID}/{path.name}", f"{t:g} C")
             self.assertEqual(src["logs"][cid]["sha256"],
@@ -533,24 +601,24 @@ class SampleProvenanceTests(unittest.TestCase):
             self.assertEqual(row["requested_n"], self.N + 1)
 
     def test_batch_only_mint_completes_and_digests_the_samples_file(self) -> None:
-        for t in q.eky.TEMPS_C:
+        for t in eky.TEMPS_C:
             self._write(t, "batch")
         md, js = q.mint(self.RID)
         self.assertEqual(js, self.here / "records" / f"{self.RID}-{q.SUFFIX}.json")
         self.assertEqual(md, js.with_suffix(".md"))
         rec = json.loads(js.read_text())
-        self._assert_provenance(rec["source"], {t: "batch" for t in q.eky.TEMPS_C})
+        self._assert_provenance(rec["source"], {t: "batch" for t in eky.TEMPS_C})
         for row in rec["qualification"]["temperatures"]:
             expected = self._expected(row["temperature_c"], "batch")
             self.assertEqual(row["converged_n"], len(expected))
             self.assertEqual((row["sample_min_v"], row["sample_max_v"]), (min(expected), max(expected)))
 
     def test_log_is_preferred_when_both_files_exist(self) -> None:
-        for t in q.eky.TEMPS_C:
+        for t in eky.TEMPS_C:
             for kind in self.KINDS:
                 self._write(t, kind)
         per_temp, src = q.collect(self.RID)
-        kind_of = {t: "log" for t in q.eky.TEMPS_C}
+        kind_of = {t: "log" for t in eky.TEMPS_C}
         self._assert_provenance(src, kind_of)
         self._assert_draws(per_temp, kind_of)
 
@@ -568,7 +636,7 @@ class SampleProvenanceTests(unittest.TestCase):
         for t in (-40.0, 27.0):
             self._write(t, "batch")
         with self.assertRaises(SystemExit) as direct:
-            q.eky.load_vout_samples(self._corner_file(125.0, "log"))
+            eky.load_vout_samples(self._corner_file(125.0, "log"))
         with self.assertRaises(SystemExit) as via_collect:
             q.collect(self.RID)
         self.assertEqual(str(via_collect.exception), str(direct.exception))
@@ -622,8 +690,8 @@ class MintSupersedesTests(unittest.TestCase):
         corners = self.tmp / "corners" / self.RID
         corners.mkdir(parents=True)
         points = []
-        for t in q.eky.TEMPS_C:
-            corner_id = q.eky.corner_id_for(t)
+        for t in eky.TEMPS_C:
+            corner_id = eky.corner_id_for(t)
             (corners / f"{corner_id}.log").write_text(
                 "".join(f"vout = {v:.9e}\nvgdrv = 2.0e+00\n" for v in draws(1.2, 0.003, 300)))
             points.append({"corner_id": corner_id, "role": "mismatch", "config": "all",

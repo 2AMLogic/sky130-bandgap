@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 from bus_routing import MOS_HALVES, trim_tap_port  # noqa: E402
@@ -57,6 +58,7 @@ from layout_common import (  # noqa: E402
     r2_leg_length,
     schematic_net_coverage,
 )
+from mos_flavour import HVI_MOS_MODELS  # noqa: E402  -- shared with sim/ (issue #727)
 
 
 @dataclass(frozen=True)
@@ -1102,10 +1104,7 @@ def render_record(
         a("| polarity | 5 V wrapper card | expected fingers | observed |")
         a("| --- | --- | --- | --- |")
         obs = flavour.get("observed", {})
-        for polarity, model in (
-            ("nfet", "sky130_fd_pr__nfet_g5v0d10v5"),
-            ("pfet", "sky130_fd_pr__pfet_g5v0d10v5"),
-        ):
+        for polarity, model in HVI_MOS_MODELS.items():
             a(
                 f"| {polarity} | `{model}` | "
                 f"{flavour.get('expected', {}).get(polarity)} | "

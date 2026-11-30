@@ -90,6 +90,7 @@ from layout_common import (  # noqa: E402
     SCH_N_R2,
     klt_gen,
     run_klt_json,
+    write_synthetic_gen_report,
 )
 from routed_gates import (  # noqa: E402
     MOS_VOLTAGE_FLAVOUR,
@@ -709,6 +710,60 @@ SUBSTRATE_SAME_NETS: list[list[str]] = []
 # imported above.
 
 
+def run_explicit_compose(
+    klt: str,
+    out_dir: Path,
+    pdk: str,
+    cell_name: str,
+    block_ids: list[str],
+    origins: dict[str, dict[str, float]],
+    *,
+    tag: str = "",
+    extra_request: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run one explicit-placement `klt gen-compose` pass and record it.
+
+    The request both compose passes share (issue #804): every block in
+    `block_ids` placed by `origins` under the "explicit" strategy, composed
+    into `<cell_name>.gds`. Written as `compose<tag>.request.json` and the
+    response as `compose<tag>.json`; `tag` is ".inner" for the routed inner
+    pass and "" for the outer guard-ring pass. `extra_request` are further
+    top-level request keys, inserted between `placement` and `options` --
+    only the inner pass carries any (`connectivity`, `pins`, `routing`).
+
+    Exit 3 is allowed: "partial success: `unrouted_nets[]` non-empty" is a
+    result this flow records, and the split-node gate judges, rather than a
+    crash. Resolves `run_klt_json` through this module's namespace, which
+    is what the tests patch.
+    """
+    request = {
+        "schema": "klt.gen_compose.request/1",
+        "pdk": {"variant": pdk},
+        "blocks": [
+            {
+                "id": bid,
+                "generator_report": str((out_dir / f"{bid}.gen.json").resolve()),
+            }
+            for bid in block_ids
+        ],
+        "placement": {
+            "strategy": "explicit",
+            "order": block_ids,
+            "origins_um": origins,
+        },
+        **(extra_request or {}),
+        "options": {
+            "cell_name": cell_name,
+            "output": str((out_dir / f"{cell_name}.gds").resolve()),
+        },
+    }
+    request_path = out_dir / f"compose{tag}.request.json"
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+    compose = run_klt_json(klt, "gen-compose", str(request_path), allow_exit=(0, 3))
+    (out_dir / f"compose{tag}.json").write_text(json.dumps(compose, indent=2) + "\n")
+    return compose
+
+
 # ---------------------------------------------------------------------------
 # Intra-block bussing / inter-block routing
 # ---------------------------------------------------------------------------
@@ -830,37 +885,25 @@ def compose_inner(
     they are deliberately NOT folded into `pins[]` either -- see
     INTERNAL_NODE_LABEL_NOTE and the record's own trim-tap table.
 
-    Returns the compose response.
+    Returns the compose response, as `run_explicit_compose` (issue #804)
+    writes and runs it -- the same runner the outer guard-ring pass uses,
+    with only these three inner-pass keys differing.
     """
 
-    request = {
-        "schema": "klt.gen_compose.request/1",
-        "pdk": {"variant": pdk},
-        "blocks": [
-            {
-                "id": bid,
-                "generator_report": str((out_dir / f"{bid}.gen.json").resolve()),
-            }
-            for bid in block_ids
-        ],
-        "placement": {
-            "strategy": "explicit",
-            "order": block_ids,
-            "origins_um": origins,
+    return run_explicit_compose(
+        klt,
+        out_dir,
+        pdk,
+        cell_name,
+        block_ids,
+        origins,
+        tag=".inner",
+        extra_request={
+            "connectivity": [],
+            "pins": [],
+            "routing": {"layer_role": "metal", "width_um": ROUTE_WIDTH_UM},
         },
-        "connectivity": [],
-        "pins": [],
-        "routing": {"layer_role": "metal", "width_um": ROUTE_WIDTH_UM},
-        "options": {
-            "cell_name": cell_name,
-            "output": str((out_dir / f"{cell_name}.gds").resolve()),
-        },
-    }
-    request_path = out_dir / "compose.inner.request.json"
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    compose = run_klt_json(klt, "gen-compose", str(request_path), allow_exit=(0, 3))
-    (out_dir / "compose.inner.json").write_text(json.dumps(compose, indent=2) + "\n")
-    return compose
+    )
 
 
 
@@ -948,25 +991,13 @@ def main() -> int:
     # second pass can place it: `gen-compose`'s own response already carries
     # everything the contract needs from a block (`cell_name`, `gds_path`,
     # `bbox_um`) except `ports[]`, which the outer pass never routes to.
-    inner_report = {
-        "schema_version": 1,
-        "generator": "gen-compose",
-        "cell_name": inner_compose["cell_name"],
-        "gds_path": inner_compose["gds_path"],
-        "pdk": inner_compose["pdk"],
-        "bbox_um": inner_compose["bbox_um"],
-        "device_count": 0,
-        "ports": [],
-        "drc_hints": {
-            "min_spacing_um": None,
-            "matched_group_id": None,
-            "snapped_to_grid": False,
-            "notes": [],
-        },
-        "warnings": [],
-    }
-    (out_dir / f"{inner_cell}.gen.json").write_text(
-        json.dumps(inner_report, indent=2) + "\n"
+    write_synthetic_gen_report(
+        out_dir,
+        generator="gen-compose",
+        cell_name=inner_compose["cell_name"],
+        gds_path=inner_compose["gds_path"],
+        pdk=inner_compose["pdk"],
+        bbox_um=inner_compose["bbox_um"],
     )
     content_bbox = inner_compose["bbox_um"]
 
@@ -999,35 +1030,17 @@ def main() -> int:
         - (ring_bbox["y0"] + ring_bbox["y1"]) / 2.0,
     }
 
-    order = [inner_cell, "guard_ring_outer"]
-    request = {
-        "schema": "klt.gen_compose.request/1",
-        "pdk": {"variant": pdk},
-        "blocks": [
-            {
-                "id": bid,
-                "generator_report": str((out_dir / f"{bid}.gen.json").resolve()),
-            }
-            for bid in order
-        ],
-        "placement": {
-            "strategy": "explicit",
-            "order": order,
-            "origins_um": {
-                inner_cell: {"x": 0.0, "y": 0.0},
-                "guard_ring_outer": all_origins["guard_ring_outer"],
-            },
+    compose = run_explicit_compose(
+        klt,
+        out_dir,
+        pdk,
+        cell,
+        [inner_cell, "guard_ring_outer"],
+        {
+            inner_cell: {"x": 0.0, "y": 0.0},
+            "guard_ring_outer": all_origins["guard_ring_outer"],
         },
-        "options": {
-            "cell_name": cell,
-            "output": str((out_dir / f"{cell}.gds").resolve()),
-        },
-    }
-    (out_dir / "compose.request.json").write_text(json.dumps(request, indent=2) + "\n")
-    compose = run_klt_json(
-        klt, "gen-compose", str(out_dir / "compose.request.json"), allow_exit=(0, 3)
     )
-    (out_dir / "compose.json").write_text(json.dumps(compose, indent=2) + "\n")
 
     # --- 6. DRC -------------------------------------------------------------
     drc = run_klt_json(

@@ -35,7 +35,7 @@
     {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:4afb47134f07b73b814ff6200059e8ca15436e1ba206fbc2add27d5cfc8e2206"
+      "content_hash": "sha256:4d96e31c24b00a3405db4a51d04d3b29670153e71755e9e9b6910a13af4eae65"
     },
     {
       "path": "sim/bin/corner-run.py",
@@ -48,14 +48,24 @@
       "content_hash": "sha256:4954841facd5836ef04be9365a31cb7d2be9eeb546393f75f2b5c41a7adc7c4d"
     },
     {
+      "path": "sim/bin/mc_batch.py",
+      "role": "harness",
+      "content_hash": "sha256:8ae9e632aaad1f4ee589cb2b2e569a9f87e75c0d28cc2c0b7ab9a3b346e1af97"
+    },
+    {
       "path": "sim/bin/mc_common.py",
       "role": "harness",
-      "content_hash": "sha256:da289b0fc17332fbb8e04fb10f88268c28a0a97cb9e3fb64d76c8ac84aa0beaf"
+      "content_hash": "sha256:a3fe1e93b57ad43395d444e70832e5b94a8810b64fa52f63479c5d4f89f219e6"
     },
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:c6854c858931df64749bdb150c442f55bfc091eae9249141f309d2c0ce8a64aa"
+      "content_hash": "sha256:7635a79fe1d60784081607e74a4493239ec8ea62d5d886a9fa45b8c1cacbba89"
+    },
+    {
+      "path": "sim/bin/post_layout_runner.py",
+      "role": "harness",
+      "content_hash": "sha256:c319865628826544e30d31f9773c2bb48218ddf9248bc0529fc8da81350bb9b1"
     },
     {
       "path": "sim/bin/res_array_common.py",
@@ -113,7 +123,7 @@
         {
           "path": "sim/error-amp-offset-mc/run_amp_offset_mc.py",
           "role": "runner",
-          "content_hash": "sha256:4e4ebcdf3ecef7ff2e453120e9ed7b2ac546d605d9529ac8d37bd9ad5dbb121b"
+          "content_hash": "sha256:1531ae6c31c61aabb907663cc43c1e06018fefe754871b9f1fc91dbe41189f8b"
         }
       ]
     },
@@ -140,7 +150,7 @@
         {
           "path": "sim/line-regulation-post-layout/run_post_layout_linereg.py",
           "role": "runner",
-          "content_hash": "sha256:4d45fdac4b0d72326b3011845bda3bf6cf29bdb57f6742a08deaffd372023ea4"
+          "content_hash": "sha256:2ca79c3ccea51a11765b3da86d2fd647ca69d6969849de0929e01650a7701480"
         }
       ]
     },
@@ -151,7 +161,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:36afee0e18e74d8b0e3c6c94963f1392a840ad935d931ed202e56a10f20d33df"
+          "content_hash": "sha256:a35395ea1feb76c4477bd496f4f89f21a5a042c4e189918ddab145a42a0325b4"
         }
       ]
     },
@@ -210,7 +220,7 @@
         {
           "path": "sim/output-voltage-tc-post-layout/run_post_layout_vref_tc.py",
           "role": "runner",
-          "content_hash": "sha256:710fa71e5ebe8c26aa53935cdd77f2ef7eabd7aaf889ea008a4f4acfe0d827a6"
+          "content_hash": "sha256:262c5fe41b54f941dee41efbfd40f937d13f6cfc0545f0b3532cb2ec7cfd7d92"
         }
       ]
     },
@@ -280,7 +290,7 @@
         {
           "path": "sim/psrr-dc-post-layout/run_post_layout_psrr.py",
           "role": "runner",
-          "content_hash": "sha256:49cf9cfca00eb39b0de481772765275780c9c173a8b4273c02425795b04a9eb0"
+          "content_hash": "sha256:e1c7a7a5cef5f8320383f8eb70506e42125714062cf7d68c06212139aaa170be"
         }
       ]
     },
@@ -345,7 +355,7 @@
         {
           "path": "sim/quiescent-current-post-layout/run_post_layout_iq.py",
           "role": "runner",
-          "content_hash": "sha256:0154b8e37f65339b3d15af8f9631b7249531fc21c83e8bc97000c9eafd87ee29"
+          "content_hash": "sha256:a817b4b01a7b1b72b5968877c42f2cd929181424a415b1d76af85f24762454d6"
         }
       ]
     },
@@ -436,7 +446,7 @@
         {
           "path": "sim/startup-ramp-post-layout/run_post_layout_startup_ramp.py",
           "role": "runner",
-          "content_hash": "sha256:966c7d07dd386374a3ded796a055b12c3d8bf80042d3c378c756bf55eb69b620"
+          "content_hash": "sha256:61c5f4ebd857ae6ea20122cbfd62bac5d7cddb769948a8103dd5fca8d8d80777"
         }
       ]
     },
@@ -473,7 +483,7 @@
         {
           "path": "sim/startup-stability-post-layout/run_post_layout_startup_stability.py",
           "role": "runner",
-          "content_hash": "sha256:6fffda2a24974fb2a86001db4bd947eca1fe4d1ab42a88ef625bd2bbe657e937"
+          "content_hash": "sha256:9d6f779839a2d7ddc9357fe07cb021d2ba8ae834b9113056e8ffc4586975817d"
         }
       ]
     },
@@ -500,7 +510,7 @@
         {
           "path": "sim/startup-time-post-layout/run_post_layout_startup_time.py",
           "role": "runner",
-          "content_hash": "sha256:2bfc97fe06ba1f30b559cd226be3907a3fb05b2526a04f09a2b49187959898c7"
+          "content_hash": "sha256:f66abd10eade2ab62d486b1dc6e5696e1ed40e5ee1457d8b2e91b5e1724d742b"
         }
       ]
     },

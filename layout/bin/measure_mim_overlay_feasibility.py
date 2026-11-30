@@ -238,12 +238,41 @@ def measure_required_area() -> dict[str, Any]:
 def _labelled_nets_found(netlist: str) -> list[str]:
     """Which of `PROBE_LABELLED_NETS` appear in `netlist`, in draw order.
 
-    `cap_terminals_reach_a_labelled_net` is `bool()` of this list -- the same
-    `any(...)` over the two nets it has always been -- so `verdict()` is
-    untouched. What the list adds is *which* plate reached a net, which
-    `render_record()` needs before it may say "Both".
+    This is the per-net record: `_both_plates_on_labelled_nets()` turns it
+    into question 2's flag, and `render_record()` reads it to say *which*
+    plate reached a net and which did not.
     """
     return [label for label in PROBE_LABELLED_NETS if label in netlist]
+
+
+def _recorded_labelled_nets(connectivity: dict[str, Any]) -> list[str]:
+    """Which of `PROBE_LABELLED_NETS` the payload's per-net record names, in
+    draw order.
+
+    Empty for a payload that predates `labelled_nets_found` -- the shape the
+    one committed record has -- so such a payload carries no evidence that
+    both plates reached, and `verdict()` scores it accordingly.
+    """
+    found = connectivity.get("labelled_nets_found") or []
+    return [label for label in PROBE_LABELLED_NETS if label in found]
+
+
+def _both_plates_on_labelled_nets(found: list[str]) -> bool:
+    """Question 2's connectivity gate, and the meaning of
+    `cap_terminals_reach_a_labelled_net`: `all(...)` over
+    `PROBE_LABELLED_NETS` (issue #777, DR-023).
+
+    A MiM cap with one plate on a named net is no more a realization of MCC
+    than one with none, so a single net is a partial result that fails the
+    gate. Before issue #777 the flag was `any(...)` over the two nets, and a
+    one-net probe read FEASIBLE.
+    """
+    return all(label in found for label in PROBE_LABELLED_NETS)
+
+
+def _missing_labelled_nets(found: list[str]) -> list[str]:
+    """The nets of `PROBE_LABELLED_NETS` absent from `found`, in draw order."""
+    return [label for label in PROBE_LABELLED_NETS if label not in found]
 
 
 def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
@@ -296,10 +325,12 @@ def probe_connectivity(klt: str, work_dir: Path) -> dict[str, Any]:
     recognised = sum(
         count for name, count in device_counts.items() if "cap_mim" in name
     )
-    # The probe's own labelled nets are the thing to look for: if either plate
-    # joined the deck's connectivity graph, the cap's terminals carry them.
+    # The probe's own labelled nets are the thing to look for. Both plates
+    # have to carry one for the cap to be wireable: one net is a partial
+    # result (a met3-connectivity pin bump without the top-plate cut), not a
+    # pass, so the flag is `all(...)` over the two (issue #777).
     nets_found = _labelled_nets_found(netlist)
-    terminals_named = bool(nets_found)
+    terminals_named = _both_plates_on_labelled_nets(nets_found)
     try:
         gds_label = str(gds_path.relative_to(repo_root))
     except ValueError:
@@ -343,7 +374,11 @@ def verdict(
 ) -> dict[str, Any]:
     worst = max(row["plate_area_um2"] for row in required["variants"])
     area_ok = overlay["available_overlay_um2"] >= worst
-    connect_ok = bool(connectivity["cap_terminals_reach_a_labelled_net"])
+    # Scored off the per-net record, not the flag: before issue #777 the flag
+    # was `any(...)`, so a payload written then could set it off one net. A
+    # payload that predates the record names no nets and scores no.
+    found = _recorded_labelled_nets(connectivity)
+    connect_ok = _both_plates_on_labelled_nets(found)
     return {
         "overlay_area_sufficient": area_ok,
         "required_plate_area_um2": worst,
@@ -454,41 +489,38 @@ def _sizing_correction_clause(available: float, measured: float) -> str:
 
 
 def _connected_nets_sentence(connectivity: dict[str, Any]) -> str:
-    """Section 3's closing sentence for a probe whose
-    `cap_terminals_reach_a_labelled_net` flag is set.
+    """Section 3's closing sentence for a probe whose per-net record or flag
+    says a labelled net reached the netlist; the caller handles the probe
+    for which neither does.
 
-    That flag is `any(...)` over `PROBE_LABELLED_NETS`, so on its own it
-    supports "a plate", not "Both plates". Which nets reached the netlist is
-    read off the per-net record; a payload without one, or with one that
-    does not name both, cannot say "Both".
+    Which plates reached is read off the per-net record, and question 2 is
+    `all(...)` over it (issue #777): one net is a partial result that fails
+    the gate, and a payload whose record does not name both cannot say
+    "Both" -- the flag alone once meant `any(...)`.
     """
-    found = [
-        label
-        for label in PROBE_LABELLED_NETS
-        if label in (connectivity.get("labelled_nets_found") or [])
-    ]
-    if len(found) == len(PROBE_LABELLED_NETS):
+    found = _recorded_labelled_nets(connectivity)
+    if _both_plates_on_labelled_nets(found):
         return (
             "Both plates carry the labelled nets, so a MiM MCC could be "
             "wired to `VDD`/`GDRV` and the overlay branch is open."
         )
-    if len(found) == 1:
-        missing = next(
-            label for label in PROBE_LABELLED_NETS if label not in found
-        )
+    if found:
+        reached, missing = found[0], _missing_labelled_nets(found)[0]
         return (
-            f"**Only `{found[0]}` of the two labelled nets reaches the "
+            f"**Only `{reached}` of the two labelled nets reaches the "
             f"extracted netlist; `{missing}` does not.** A MiM MCC wired to "
             "`VDD`/`GDRV` needs both plates on named nets, and this probe "
-            "shows one. `cap_terminals_reach_a_labelled_net` is `any(...)` "
-            "over the two nets, so the verdict's question 2 still reads yes "
-            "off this one net."
+            "shows one, so question 2 reads **no**: "
+            "`cap_terminals_reach_a_labelled_net` is `all(...)` over the two "
+            "nets, and one plate on a net is a partial result, not a "
+            "wireable cap."
         )
     return (
         "**This payload does not establish that the two plates both carry "
-        "a labelled net.** `cap_terminals_reach_a_labelled_net` is "
-        "`any(...)` over `PLATE_LO`/`PLATE_HI`, and its per-net record does "
-        "not name both."
+        "a labelled net.** `cap_terminals_reach_a_labelled_net` is set, but "
+        "the per-net record does not name both `PLATE_LO` and `PLATE_HI`, "
+        "and before issue #777 the flag was `any(...)` over the two nets, so "
+        "one net could have set it. Question 2 reads **no** off this payload."
     )
 
 
@@ -622,7 +654,10 @@ def render_record(payload: dict[str, Any]) -> str:
     a(connectivity["extracted_netlist"].rstrip())
     a("```")
     a("")
-    if connectivity["cap_terminals_reach_a_labelled_net"]:
+    # A one-net probe is a partial result, not "neither": the per-net record
+    # routes it to the sentence that names the net, whatever the flag says.
+    found = _recorded_labelled_nets(connectivity)
+    if found or connectivity["cap_terminals_reach_a_labelled_net"]:
         a(_connected_nets_sentence(connectivity))
     else:
         a(
@@ -736,11 +771,21 @@ def render_record(payload: dict[str, Any]) -> str:
     else:
         area_ok = v["overlay_area_sufficient"]
         connect_ok = v["mim_terminals_connectable"]
+        found = _recorded_labelled_nets(connectivity)
+        partial = ""
+        if not connect_ok and found:
+            missing = _missing_labelled_nets(found)[0]
+            partial = (
+                f"only `{found[0]}` of the two labelled nets reaches the "
+                f"extracted netlist and `{missing}` does not, so one plate "
+                "could be wired and not both; "
+            )
         a(
             "The ruling's **fallback** branch applies. "
             f"The area {'is' if area_ok else 'is not'} there (question 1); "
             f"the connectivity {'is' if connect_ok else 'is not'} "
             "(question 2); "
+            + partial
             + (
                 "and even when upstream finishes closing that, the "
                 "schematic-side gate (Section 5) stands. "
