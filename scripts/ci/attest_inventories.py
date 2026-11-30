@@ -250,7 +250,7 @@ def testbench_inventory() -> dict:
             ),
         },
         "tools": {
-            "xschem": "3.4.7 (built from source by .github/workflows/ci.yml)",
+            "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
             "ngspice": "see the `tools` block of each sim/*/records/*.json",
             "klayout-tools": klt_version(),
             "python": "3.9+, standard library only (sim/README.md)",
