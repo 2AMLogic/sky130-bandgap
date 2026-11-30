@@ -9,6 +9,8 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-11-30
 
+- **PR #795**: fix(layout): score MiM-overlay question 2 as all(...) over both plates so a one-net probe reads INFEASIBLE
+- **Issue #777** (closed): measure_mim_overlay_feasibility.py: summary row and ## Consequence follow the any(...) flag, so a one-net probe still reads "plates can be wired"
 - **PR #764**: refactor(sim): share one single-corner probe helper between attribute_delta and geometry_probe
 - **PR #812**: refactor(sim): share klt yield helpers via klt_yield_common; move handle_mc_dry_run to mc_batch
 - **PR #737**: fix(sim): skip klt deck-fidelity test when host klt differs from pin
