@@ -267,6 +267,7 @@ class MonteCarloCli(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 mc_batch.print_mc_batch_dry_run(groups, "error-amp-offset-mc")
             after = {p: p.stat().st_mtime_ns for p in root.rglob("*")}
+        self.assertEqual(after, before)
 
 
 #: The Monte Carlo layer, whole: one constant and fourteen functions that

@@ -310,7 +310,7 @@ class CliBlockShared:
     def test_main_prints_the_dry_run_through_the_shared_printer(self):
         # Everything in main() before the dry-run branch needs the PDK, so
         # what can be pinned here is that main() delegates dry-run handling to
-        # mc_common.handle_mc_dry_run(), which calls batch_sim's shared printer.
+        # mc_common.handle_mc_dry_run(), which calls mc_batch's shared printer.
         self.assertIn("handle_mc_dry_run", self.R.main.__code__.co_names)
         self.assertIn("print_mc_batch_dry_run", mc_common.handle_mc_dry_run.__code__.co_names)
 
