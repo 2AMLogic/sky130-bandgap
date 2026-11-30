@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The bench-independent half of the two Monte Carlo batch test files (#536).
 
-`batch_sim` has held the ONE collector both MC runners drive since PR #532
-(#522); until #536 its tests lived as two per-bench copies that drifted --
+`mc_batch` has held the ONE collector both MC runners drive since issue #808
+moved it out of `batch_sim` (which had held it since PR #532, #522); until
+#536 its tests lived as two per-bench copies that drifted --
 amp-offset's `_report` grew `unlaunched`/`lost` and the `dropped_without_values`
 sidecar check, and the untrimmed copies of neither landed. Each guarantee of
 the shared collector gets one assertion site here; the subclasses in
@@ -38,6 +39,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_common  # noqa: E402
 import sim_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402
@@ -115,7 +117,7 @@ class BatchRequestsShared:
         self.assertEqual(self.points[0].samples, 300)
         self.assertEqual(
             self.groups[0].request["remote"]["hosts"],
-            batch_sim.shard_hosts(300, batch_sim.MC_BATCH_TIMEOUT_S),
+            batch_sim.shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S),
         )
         self.assertEqual(self.groups[0].request["remote"]["hosts"], 22)
 
@@ -132,7 +134,7 @@ class BatchRequestsShared:
     def test_default_timeout_is_the_batch_default_under_backend_batch(self):
         for g in self.groups:
             self.assertEqual(
-                g.request["options"]["timeout_s"], batch_sim.MC_BATCH_TIMEOUT_S
+                g.request["options"]["timeout_s"], mc_batch.MC_BATCH_TIMEOUT_S
             )
 
     def test_batch_flags_are_absent_from_a_default_request(self):
@@ -177,7 +179,7 @@ class OverCeilingBudgetShared:
         self.assertIn(f"{self.LOCAL_TIMEOUT_S + batch_sim.FLEET_JOB_OVERHEAD_S}s", msg)
         self.assertIn(f"{batch_sim.FLEET_JOB_CEILING_S}s", msg)  # the ceiling
         self.assertIn("3480s", msg)  # the largest budget that fits
-        self.assertIn(f"{batch_sim.MC_BATCH_TIMEOUT_S}s", msg)  # the MC default
+        self.assertIn(f"{mc_batch.MC_BATCH_TIMEOUT_S}s", msg)  # the MC default
         self.assertNotIn("post-layout", msg)
 
     def test_nothing_is_written_before_the_refusal(self):
@@ -203,7 +205,7 @@ class OverCeilingBudgetShared:
         points = self.R.build_points(20)
         groups = self.R.build_batch_groups(
             self.PIN, self.BODY, points, self.SPICEINIT, self.out / "small",
-            self._args(batch_sim.MC_BATCH_TIMEOUT_S),
+            self._args(mc_batch.MC_BATCH_TIMEOUT_S),
         )
         self.assertEqual(groups[0].request["remote"]["hosts"], 2)
 
@@ -217,7 +219,7 @@ class TimeoutDefaultShared:
 
     def test_batch_default_is_the_mc_batch_budget(self):
         self.assertEqual(
-            self.R.parse_args(["--backend", "batch"]).timeout, batch_sim.MC_BATCH_TIMEOUT_S
+            self.R.parse_args(["--backend", "batch"]).timeout, mc_batch.MC_BATCH_TIMEOUT_S
         )
 
     def test_local_default_is_unchanged(self):
@@ -232,10 +234,11 @@ class TimeoutDefaultShared:
 
 
 class CliBlockShared:
-    """`parse_args()` and the batch `--dry-run` branch are `batch_sim`'s
-    (issue #653): the flag block and the backend-dependent `--timeout` default
-    through `batch_sim.add_mc_batch_args()` / `batch_sim.parse_mc_args()`, the
-    printed requests through `batch_sim.print_mc_batch_dry_run()`. Before #653
+    """`parse_args()` and the batch `--dry-run` branch are `mc_batch`'s (issue
+    #653; `batch_sim`'s until #808 moved them): the flag block and the
+    backend-dependent `--timeout` default
+    through `mc_batch.add_mc_batch_args()` / `mc_batch.parse_mc_args()`, the
+    printed requests through `mc_batch.print_mc_batch_dry_run()`. Before #653
     each runner carried its own byte-for-byte copy of both, so #528 and #544
     each had to be landed twice.
 
@@ -254,19 +257,19 @@ class CliBlockShared:
     )
 
     def _runner_parser(self):
-        """The parser `R.parse_args()` hands to `batch_sim.parse_mc_args()`,
+        """The parser `R.parse_args()` hands to `mc_batch.parse_mc_args()`,
         and the local `--timeout` default it resolves against."""
         seen = {}
-        real = batch_sim.parse_mc_args
+        real = mc_batch.parse_mc_args
 
         def spy(parser, argv, *, local_timeout_s):
             seen["parser"] = parser
             seen["local_timeout_s"] = local_timeout_s
             return real(parser, argv, local_timeout_s=local_timeout_s)
 
-        with mock.patch.object(batch_sim, "parse_mc_args", spy):
+        with mock.patch.object(mc_batch, "parse_mc_args", spy):
             self.R.parse_args(["--backend", "batch"])
-        self.assertTrue(seen, "R.parse_args() does not parse through batch_sim.parse_mc_args()")
+        self.assertTrue(seen, "R.parse_args() does not parse through mc_batch.parse_mc_args()")
         return seen["parser"], seen["local_timeout_s"]
 
     @staticmethod
@@ -288,7 +291,7 @@ class CliBlockShared:
         parser, local_timeout_s = self._runner_parser()
         self.assertEqual(local_timeout_s, self.LOCAL_TIMEOUT_S)
         reference = argparse.ArgumentParser(prog=parser.prog, add_help=True)
-        batch_sim.add_mc_batch_args(
+        mc_batch.add_mc_batch_args(
             reference, samples_default=self.R.N_SAMPLES, local_timeout_s=self.LOCAL_TIMEOUT_S
         )
         want, got = self._shapes(reference), self._shapes(parser)
@@ -384,8 +387,8 @@ class BatchCollectionShared:
                          [f"job-{p.corner_id}" for p in self.points])
         tools = cr.tool_versions()
         self.assertIn("ngspice-45 (remote, batch fleet",
-                      batch_sim.record_tools(tools, execution)["ngspice"])
-        self.assertNotIn("remote", batch_sim.record_tools(tools, None)["ngspice"])
+                      mc_batch.record_tools(tools, execution)["ngspice"])
+        self.assertNotIn("remote", mc_batch.record_tools(tools, None)["ngspice"])
 
     def test_sharded_request_records_every_fleet_job_id(self):
         """klt splits a 300-sample point across shards; the ids live under
@@ -399,21 +402,21 @@ class BatchCollectionShared:
     def test_samples_sidecar_carries_the_shard_ids(self):
         self._run(lambda p: self._report(p, lib_sha=self.sha, shards=3))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertIsNone(written["job_id"])
         self.assertEqual(written["job_ids"], _shard_ids(point, 3))
 
     def test_samples_sidecar_is_unchanged_for_an_unsharded_request(self):
         self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["job_id"], f"job-{point.corner_id}")
         self.assertEqual(written["job_ids"], [f"job-{point.corner_id}"])
 
     def test_samples_file_and_request_copy_land_next_to_the_record(self):
         by_point, _ = self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["point"], point.corner_id)
         self.assertEqual(written["section"], point.section)
         self.assertEqual(written["seed"], point.seed)
@@ -430,7 +433,7 @@ class BatchCollectionShared:
         self.assertEqual(len(by_point[self.points[0].corner_id]), self.points[0].samples - 2)
         self.assertEqual(execution["jobs"][0]["samples_dropped"], 2)
         written = json.loads(
-            batch_sim.samples_path(self.corners_dir, self.points[0].corner_id).read_text())
+            mc_batch.samples_path(self.corners_dir, self.points[0].corner_id).read_text())
         self.assertEqual(written["dropped_without_values"], 2)
 
     def test_short_report_is_refused_naming_the_point_and_the_shard_loss(self):

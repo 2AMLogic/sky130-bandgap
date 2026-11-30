@@ -6,7 +6,7 @@ per-sample reports are collected back into the sample list the local path
 parses out of an ngspice log.
 
 The bench-independent half of this coverage -- the request-shape, budget and
-collector tests of the ONE `batch_sim` collector both MC benches drive --
+collector tests of the ONE `mc_batch` collector both MC benches drive --
 lives in `mc_batch_shared.py` (issue #536); only what reads this bench's own
 constants stays here.
 
@@ -34,7 +34,7 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR / "tests"))
 
-import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_batch_shared  # noqa: E402
 import sim_common  # noqa: E402
 
@@ -46,7 +46,7 @@ R = mc_batch_shared._load_runner(SIM_DIR / "error-amp-offset-mc" / "run_amp_offs
                                  "amp_offset_mc")
 SNAPSHOT = sorted((SIM_DIR / "error-amp-offset-mc" / "netlist-snapshots").glob("*.spice"))[-1]
 BODY = cr.netlist_body(SNAPSHOT)
-ARGS = SimpleNamespace(timeout=batch_sim.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
+ARGS = SimpleNamespace(timeout=mc_batch.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
                        batch_runner_version_check="enforce")
 
 
@@ -188,23 +188,23 @@ class SeedWording(unittest.TestCase):
         for execution in (None, {}, self.LOCAL):
             with self.subTest(execution=execution):
                 self.assertEqual(
-                    batch_sim.seed_mechanism(execution, R.SEED_A, R.SEED_B),
+                    mc_batch.seed_mechanism(execution, R.SEED_A, R.SEED_B),
                     f"`setseed {R.SEED_A}` (second-seed point uses {R.SEED_B})")
                 self.assertEqual(
-                    batch_sim.seed_label(execution, R.SEED_B), f"`setseed {R.SEED_B}`")
+                    mc_batch.seed_label(execution, R.SEED_B), f"`setseed {R.SEED_B}`")
                 self.assertEqual(
-                    batch_sim.seed_convention(execution, R.SEED_A), f"fixed setseed {R.SEED_A}")
+                    mc_batch.seed_convention(execution, R.SEED_A), f"fixed setseed {R.SEED_A}")
 
     def test_batch_seed_prose_names_the_monte_carlo_seed_and_never_setseed(self):
-        for text in (batch_sim.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B),
-                     batch_sim.seed_label(self.BATCH, R.SEED_B),
-                     batch_sim.seed_convention(self.BATCH, R.SEED_A)):
+        for text in (mc_batch.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B),
+                     mc_batch.seed_label(self.BATCH, R.SEED_B),
+                     mc_batch.seed_convention(self.BATCH, R.SEED_A)):
             with self.subTest(text=text):
                 self.assertNotIn("setseed", text)
                 self.assertIn("monte_carlo", text)
-        self.assertIn(str(R.SEED_A), batch_sim.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B))
-        self.assertIn(str(R.SEED_B), batch_sim.seed_label(self.BATCH, R.SEED_B))
-        self.assertIn(str(R.SEED_A), batch_sim.seed_convention(self.BATCH, R.SEED_A))
+        self.assertIn(str(R.SEED_A), mc_batch.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B))
+        self.assertIn(str(R.SEED_B), mc_batch.seed_label(self.BATCH, R.SEED_B))
+        self.assertIn(str(R.SEED_A), mc_batch.seed_convention(self.BATCH, R.SEED_A))
 
     # The committed records are read-only fixtures here: they are this repo's
     # append-only evidence and are never rewritten (see the issue's scope note).
@@ -229,8 +229,8 @@ class SeedWording(unittest.TestCase):
         self.assertIn(f"`setseed {R.SEED_B}`", md)
 
     def test_statistical_convention_follows_the_backend(self):
-        self.assertIn("fixed setseed", batch_sim.seed_convention(None, R.SEED_A))
-        self.assertNotIn("setseed", batch_sim.seed_convention(self.BATCH, R.SEED_A))
+        self.assertIn("fixed setseed", mc_batch.seed_convention(None, R.SEED_A))
+        self.assertNotIn("setseed", mc_batch.seed_convention(self.BATCH, R.SEED_A))
 
 
 class CommittedRecordsAreNotRewritten(_AmpBench, mc_batch_shared.CommittedRecordsShared,
@@ -240,7 +240,7 @@ class CommittedRecordsAreNotRewritten(_AmpBench, mc_batch_shared.CommittedRecord
 
 class SharedHelpers(unittest.TestCase):
     """The report helpers, the collector that drives them AND the seed-contract
-    predicates are `batch_sim`'s, shared with the sibling MC runner (issues #514,
+    predicates are `mc_batch`'s, shared with the sibling MC runner (issues #514,
     #522, #533), so a defect -- or a fix -- shows up in one place for both
     benches."""
 
@@ -249,23 +249,23 @@ class SharedHelpers(unittest.TestCase):
                      "collect_mc_batch",
                      "is_batch", "_is_batch", "seed_label", "seed_convention",
                      "seed_mechanism"):
-            self.assertFalse(hasattr(R, name), f"{name} should come from batch_sim")
+            self.assertFalse(hasattr(R, name), f"{name} should come from mc_batch")
 
-    def test_batch_sim_exposes_the_seed_contract_predicates(self):
+    def test_mc_batch_exposes_the_seed_contract_predicates(self):
         for name in ("is_batch", "seed_label", "seed_convention", "seed_mechanism"):
-            self.assertTrue(callable(getattr(batch_sim, name, None)),
-                            f"batch_sim.{name} should be a callable")
-            self.assertTrue(callable(getattr(batch_sim, name)))
+            self.assertTrue(callable(getattr(mc_batch, name, None)),
+                            f"mc_batch.{name} should be a callable")
+            self.assertTrue(callable(getattr(mc_batch, name)))
 
     def test_shard_loss_names_unlaunched_and_lost_counts(self):
         report = {
             "environment": {"remote": {"unlaunched_shards": 11}},
             "corners": [{"diagnostics": [{"code": "lost_shard"}]}, {"diagnostics": []}],
         }
-        msg = batch_sim.shard_loss(report)
+        msg = mc_batch.shard_loss(report)
         self.assertIn("11 unlaunched_shards", msg)
         self.assertIn("1 lost_shard", msg)
-        self.assertEqual(batch_sim.shard_loss({"corners": []}), "")
+        self.assertEqual(mc_batch.shard_loss({"corners": []}), "")
 
 
 if __name__ == "__main__":
