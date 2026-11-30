@@ -793,7 +793,7 @@ def main(argv: list[str]) -> int:
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
     body = cr.netlist_body(netlist)
 
-    if mc_common.handle_mc_dry_run(
+    if mc_batch.handle_mc_dry_run(
         args,
         slug=SLUG,
         pin=pin,

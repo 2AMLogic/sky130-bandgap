@@ -2,10 +2,8 @@
 """Coverage for `sim/bin/mc_common.py` -- shared Monte Carlo runner
 orchestration and record boilerplate (issue #722).
 
-Pins the four blocks lifted out of `run_amp_offset_mc.py`,
+Pins the blocks lifted out of `run_amp_offset_mc.py`,
 `run_mc_untrimmed.py`, and (for `## Checks` / footer) `run_pnp_mismatch.py`:
-- `handle_mc_dry_run()` (batch via `mc_batch.print_mc_batch_dry_run`, local
-  deck-head + control-block preview with per-bench 8/10-line head counts)
 - `run_local_mc_point()` / `collect_operating_samples()` (batch vs local
   dispatch, exit/timeout/empty-parse/<2-converged `HarnessError` guards,
   optional `enrich` hook, operating-window partitioning)
@@ -58,115 +56,6 @@ def _point(cid: str = "tt_mm_27c_3.30v", *, role: str = "mismatch") -> SimpleNam
         role=role,
         purpose="unit test point",
     )
-
-
-class HandleMcDryRunTests(unittest.TestCase):
-    """Batch and local `--dry-run` short-circuits."""
-
-    def test_returns_false_and_does_nothing_when_dry_run_is_false(self) -> None:
-        args = SimpleNamespace(dry_run=False, backend="local")
-        build_groups = mock.Mock()
-        build_deck = mock.Mock()
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            handled = mc_common.handle_mc_dry_run(
-                args,
-                slug="error-amp-offset-mc",
-                pin={},
-                pdk=SimpleNamespace(),
-                body=[],
-                points=[_point()],
-                build_dir=Path("/tmp/unused"),
-                build_batch_groups=build_groups,
-                build_deck=build_deck,
-                control_block=lambda p: ".control",
-                deck_head_lines=8,
-            )
-        self.assertFalse(handled)
-        build_groups.assert_not_called()
-        build_deck.assert_not_called()
-        self.assertEqual(buf.getvalue(), "")
-
-    def test_batch_dry_run_builds_groups_and_delegates_to_shared_printer(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            req_path = tmp_path / "req.json"
-            req_path.write_text('{"backend": "batch"}\n')
-            group = SimpleNamespace(
-                label="tt_mm_27c_3.30v",
-                request_path=req_path,
-                request={"monte_carlo": {"n": 10, "seed": 20260803, "vary": "mismatch"}},
-            )
-            seen = {}
-
-            def fake_build_groups(pin, body, points, spiceinit, batch_dir, args):
-                seen["pin"] = pin
-                seen["body"] = body
-                seen["points"] = points
-                seen["spiceinit"] = spiceinit
-                seen["batch_dir"] = batch_dir
-                seen["args"] = args
-                return [group]
-
-            args = SimpleNamespace(dry_run=True, backend="batch")
-            pts = [_point()]
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                handled = mc_common.handle_mc_dry_run(
-                    args,
-                    slug="error-amp-offset-mc",
-                    pin={"family": "sky130"},
-                    pdk=SimpleNamespace(),
-                    body=["* body"],
-                    points=pts,
-                    build_dir=tmp_path,
-                    build_batch_groups=fake_build_groups,
-                    build_deck=mock.Mock(side_effect=AssertionError("should not build local deck")),
-                    control_block=mock.Mock(side_effect=AssertionError("should not build control")),
-                    deck_head_lines=8,
-                )
-            self.assertTrue(handled)
-            self.assertEqual(seen["batch_dir"], tmp_path / "batch")
-            self.assertEqual(seen["spiceinit"], sim_common.SPICEINIT_FILE.read_text())
-            out = buf.getvalue()
-            self.assertIn("-- batch requests (one klt sim Monte Carlo request per point) --", out)
-            self.assertIn("-- request for tt_mm_27c_3.30v --", out)
-            self.assertIn("(dry run: nothing submitted, nothing written under sim/error-amp-offset-mc/)", out)
-
-    def test_local_dry_run_preserves_deck_head_line_count(self) -> None:
-        deck_lines = [f"* line {i}" for i in range(1, 15)]
-        deck_text = "\n".join(deck_lines)
-        for head_lines, slug in ((8, "error-amp-offset-mc"), (10, "monte-carlo-untrimmed")):
-            with self.subTest(head_lines=head_lines, slug=slug):
-                args = SimpleNamespace(dry_run=True, backend="local")
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    handled = mc_common.handle_mc_dry_run(
-                        args,
-                        slug=slug,
-                        pin={},
-                        pdk=SimpleNamespace(),
-                        body=[],
-                        points=[_point()],
-                        build_dir=Path("/tmp/unused"),
-                        build_batch_groups=mock.Mock(side_effect=AssertionError("no batch")),
-                        build_deck=lambda pdk, pt, body: deck_text,
-                        control_block=lambda pt: ".control\nquit\n.endc",
-                        deck_head_lines=head_lines,
-                    )
-                self.assertTrue(handled)
-                expected = "\n".join([
-                    "",
-                    "-- deck head + control block for the first point --",
-                    *deck_lines[:head_lines],
-                    "...",
-                    ".control",
-                    "quit",
-                    ".endc",
-                    f"(dry run: nothing written under sim/{slug}/)",
-                    "",
-                ])
-                self.assertEqual(buf.getvalue(), expected)
 
 
 class CollectOperatingSamplesTests(unittest.TestCase):
@@ -510,7 +399,9 @@ class RenderChecksAndFooterTests(unittest.TestCase):
         ):
             with self.subTest(runner=name):
                 main_src = inspect.getsource(mod.main)
-                self.assertIn("handle_mc_dry_run", main_src)
+                # `mc_batch`'s since issue #811: both runners are batch-capable,
+                # and it was `mc_common`'s one edge onto the fleet code.
+                self.assertIn("mc_batch.handle_mc_dry_run", main_src)
                 self.assertIn(f"deck_head_lines={head_lines}", main_src)
                 self.assertIn("collect_operating_samples", main_src)
                 self.assertIn("write_mc_record", main_src)
