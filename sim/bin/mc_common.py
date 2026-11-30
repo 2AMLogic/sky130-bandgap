@@ -29,7 +29,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import batch_sim  # noqa: E402  (importers put sim/bin on sys.path first)
+import mc_batch  # noqa: E402  (importers put sim/bin on sys.path first)
 import sim_common  # noqa: E402
 from sim_common import (  # noqa: E402
     REPO_DIR,
@@ -552,7 +552,7 @@ def handle_mc_dry_run(
 
     Returns `True` when `args.dry_run` is set (caller should `return 0`) and
     `False` otherwise. Batch dry runs build the `klt sim` requests and print
-    through `batch_sim.print_mc_batch_dry_run()`; local dry runs print the
+    through `mc_batch.print_mc_batch_dry_run()`; local dry runs print the
     first `deck_head_lines` lines of `points[0]`'s deck plus its control block.
     """
     if not args.dry_run:
@@ -561,7 +561,7 @@ def handle_mc_dry_run(
         groups = build_batch_groups(
             pin, body, points, SPICEINIT_FILE.read_text(), build_dir / "batch", args
         )
-        batch_sim.print_mc_batch_dry_run(groups, slug)
+        mc_batch.print_mc_batch_dry_run(groups, slug)
         return True
     print("\n-- deck head + control block for the first point --")
     deck = build_deck(pdk, points[0], body)

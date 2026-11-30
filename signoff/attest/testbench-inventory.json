@@ -35,7 +35,7 @@
     {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:4afb47134f07b73b814ff6200059e8ca15436e1ba206fbc2add27d5cfc8e2206"
+      "content_hash": "sha256:4d96e31c24b00a3405db4a51d04d3b29670153e71755e9e9b6910a13af4eae65"
     },
     {
       "path": "sim/bin/corner-run.py",
@@ -48,9 +48,14 @@
       "content_hash": "sha256:4954841facd5836ef04be9365a31cb7d2be9eeb546393f75f2b5c41a7adc7c4d"
     },
     {
+      "path": "sim/bin/mc_batch.py",
+      "role": "harness",
+      "content_hash": "sha256:2ed0ddd0095c3d7bb9baf31161a5d3edc93ee718810c32a8acffd80805d6a0ff"
+    },
+    {
       "path": "sim/bin/mc_common.py",
       "role": "harness",
-      "content_hash": "sha256:da289b0fc17332fbb8e04fb10f88268c28a0a97cb9e3fb64d76c8ac84aa0beaf"
+      "content_hash": "sha256:5f90fec412ad6232d31ef1481cdf707a55d898b79df248374b8e4b8c66779f90"
     },
     {
       "path": "sim/bin/post_layout_common.py",
@@ -118,7 +123,7 @@
         {
           "path": "sim/error-amp-offset-mc/run_amp_offset_mc.py",
           "role": "runner",
-          "content_hash": "sha256:4e4ebcdf3ecef7ff2e453120e9ed7b2ac546d605d9529ac8d37bd9ad5dbb121b"
+          "content_hash": "sha256:e556cd3ec4c9e83d6725926fba760cc6f494be710aeafffd82d701c36d077fb3"
         }
       ]
     },
@@ -156,7 +161,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:36afee0e18e74d8b0e3c6c94963f1392a840ad935d931ed202e56a10f20d33df"
+          "content_hash": "sha256:45a132d403d6fd69988d003a8e1f9a82ecf5dc86056a08e85ff6c5b672289d7c"
         }
       ]
     },

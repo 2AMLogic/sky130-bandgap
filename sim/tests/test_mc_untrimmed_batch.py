@@ -5,7 +5,7 @@ a `setseed` / `reset` / `dowhile` ngspice loop, and the `config` axis (which
 mismatch coefficients are zeroed) rides in the request's netlist.
 
 The bench-independent half of this coverage -- the request-shape, budget and
-collector tests of the ONE `batch_sim` collector both MC benches drive --
+collector tests of the ONE `mc_batch` collector both MC benches drive --
 lives in `mc_batch_shared.py` (issue #536); only what reads this bench's own
 constants stays here.
 
@@ -29,6 +29,7 @@ sys.path.insert(0, str(SIM_DIR / "tests"))
 sys.path.insert(0, str(SIM_DIR / "monte-carlo-untrimmed"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_batch_shared  # noqa: E402
 import sim_common  # noqa: E402
 
@@ -40,7 +41,7 @@ R = mc_batch_shared._load_runner(SIM_DIR / "monte-carlo-untrimmed" / "run_mc_unt
                                  "mc_untrimmed")
 SNAPSHOT = sorted((SIM_DIR / "monte-carlo-untrimmed" / "netlist-snapshots").glob("*.spice"))[-1]
 BODY = cr.netlist_body(SNAPSHOT)
-ARGS = SimpleNamespace(timeout=batch_sim.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
+ARGS = SimpleNamespace(timeout=mc_batch.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
                        batch_runner_version_check="enforce")
 
 
@@ -89,25 +90,25 @@ class BatchRequests(_UntrimmedBench, mc_batch_shared.BatchRequestsShared, unitte
 
     def test_shard_loss_names_unlaunched_and_lost_counts(self):
         # `shard_loss`/`samples_from_report` moved into batch_sim (issue #514),
-        # then `record_tools`/`samples_path` and the collector itself (#522), and
-        # then the seed-contract predicates (#533), so both MC runners read a klt
-        # report -- and describe how their draws were seeded -- through one
-        # implementation.
+        # then `record_tools`/`samples_path` and the collector itself (#522),
+        # then the seed-contract predicates (#533), and the whole layer into
+        # `mc_batch` (#808), so both MC runners read a klt report -- and
+        # describe how their draws were seeded -- through one implementation.
         for name in ("shard_loss", "samples_from_report", "record_tools", "samples_path",
                      "collect_mc_batch",
                      "is_batch", "seed_label", "seed_convention", "seed_mechanism"):
-            self.assertFalse(hasattr(R, name), f"{name} should come from batch_sim")
-            self.assertTrue(callable(getattr(batch_sim, name)))
+            self.assertFalse(hasattr(R, name), f"{name} should come from mc_batch")
+            self.assertTrue(callable(getattr(mc_batch, name)))
         # the pre-#533 private name must not come back either
-        self.assertFalse(hasattr(R, "_is_batch"), "_is_batch should come from batch_sim")
+        self.assertFalse(hasattr(R, "_is_batch"), "_is_batch should come from mc_batch")
         report = {
             "environment": {"remote": {"unlaunched_shards": 11}},
             "corners": [{"diagnostics": [{"code": "lost_shard"}]}, {"diagnostics": []}],
         }
-        msg = batch_sim.shard_loss(report)
+        msg = mc_batch.shard_loss(report)
         self.assertIn("11 unlaunched_shards", msg)
         self.assertIn("1 lost_shard", msg)
-        self.assertEqual(batch_sim.shard_loss({"corners": []}), "")
+        self.assertEqual(mc_batch.shard_loss({"corners": []}), "")
 
     def test_roles_map_to_sections(self):
         by_role = {}
@@ -178,7 +179,7 @@ class CliBlock(_UntrimmedBench, mc_batch_shared.CliBlockShared, unittest.TestCas
         )
         self.assertEqual(args.batch_max_concurrent_jobs, 20)
         self.assertIs(args.batch_resume, True)
-        self.assertEqual(args.timeout, batch_sim.MC_BATCH_TIMEOUT_S)
+        self.assertEqual(args.timeout, mc_batch.MC_BATCH_TIMEOUT_S)
         plain = self.R.parse_args(["--backend", "batch"])
         self.assertIsNone(plain.batch_max_concurrent_jobs)
         self.assertIs(plain.batch_resume, False)
@@ -201,7 +202,7 @@ class BatchCollection(_UntrimmedBench, mc_batch_shared.BatchCollectionShared,
         right after `section` (issue #522)."""
         self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["config"], point.config)
         self.assertEqual(list(written)[:3], ["point", "section", "config"])
 
@@ -230,12 +231,12 @@ class SeedWording(unittest.TestCase):
         for execution in (None, {}, self.LOCAL):
             with self.subTest(execution=execution):
                 self.assertEqual(
-                    batch_sim.seed_mechanism(execution, R.SEED_A, R.SEED_B),
+                    mc_batch.seed_mechanism(execution, R.SEED_A, R.SEED_B),
                     f"`setseed {R.SEED_A}` (second-seed point uses {R.SEED_B})")
                 self.assertEqual(
-                    batch_sim.seed_label(execution, R.SEED_B), f"`setseed {R.SEED_B}`")
+                    mc_batch.seed_label(execution, R.SEED_B), f"`setseed {R.SEED_B}`")
                 self.assertEqual(
-                    batch_sim.seed_convention(execution, R.SEED_A), f"fixed setseed {R.SEED_A}")
+                    mc_batch.seed_convention(execution, R.SEED_A), f"fixed setseed {R.SEED_A}")
                 self.assertEqual(
                     R.convergence_sequence_note(execution),
                     "ngspice draws sequentially per `setseed`, so the first K samples of "
@@ -244,9 +245,9 @@ class SeedWording(unittest.TestCase):
                     "at each row")
 
     def test_batch_seed_prose_never_says_setseed(self):
-        for text in (batch_sim.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B),
-                     batch_sim.seed_label(self.BATCH, R.SEED_B),
-                     batch_sim.seed_convention(self.BATCH, R.SEED_A),
+        for text in (mc_batch.seed_mechanism(self.BATCH, R.SEED_A, R.SEED_B),
+                     mc_batch.seed_label(self.BATCH, R.SEED_B),
+                     mc_batch.seed_convention(self.BATCH, R.SEED_A),
                      R.convergence_sequence_note(self.BATCH)):
             with self.subTest(text=text):
                 self.assertNotIn("setseed", text)
@@ -254,7 +255,7 @@ class SeedWording(unittest.TestCase):
 
     def test_batch_convergence_note_claims_only_the_verified_property(self):
         """The rows are prefixes of one `monte_carlo.sample_index`-ordered draw
-        sequence -- that much `batch_sim.samples_from_report()` guarantees. That
+        sequence -- that much `mc_batch.samples_from_report()` guarantees. That
         a standalone K-sample request reproduces the first K draws of an
         N-sample one is a local `setseed` property this repo has not shown for
         klt's derived per-sample seeds, so the batch wording must not claim it."""
