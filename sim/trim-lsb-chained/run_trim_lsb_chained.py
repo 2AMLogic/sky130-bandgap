@@ -110,6 +110,7 @@ from res_array_common import (  # noqa: E402
 )
 from sim_common import (  # noqa: E402
     add_common_args,
+    append_only_notice,
     check_pdk_and_ngspice,
     load_corner_run,
     new_record_id,
@@ -897,8 +898,7 @@ def mint_dr005_record(source_json: Path, author: str = "", supersedes: str = "")
     L.append("")
     L.append(rec["determination"])
     L.append("")
-    L.append(f"Written by `sim/{SLUG}/run_trim_lsb_chained.py --qualify-dr005`. Append-only: never edit this "
-             "file -- a correction is a new record with a `Supersedes` field (see `sim/README.md`).")
+    L.append(append_only_notice(f"sim/{SLUG}/run_trim_lsb_chained.py --qualify-dr005"))
     L.append("")
     out_md.write_text("\n".join(L))
     return out_md, out_json
@@ -1072,10 +1072,7 @@ def render_record(r: dict) -> str:
     add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
     add(f"- **Supersedes**: {r['supersedes'] or '(none specified)'}")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/run_trim_lsb_chained.py`. Append-only: never edit this file — "
-        "a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/run_trim_lsb_chained.py"))
     add("")
     return "\n".join(L)
 
