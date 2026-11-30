@@ -59,7 +59,8 @@ Writes ``records/<record_id>-dr005-qualification.{json,md}`` (append-only: refus
 to overwrite). ``--supersedes ID`` names the prior DR-005 qualification record
 this one corrects or re-runs and is written to the record's ``supersedes`` field
 and its **Supersedes** line; omitted, both leave the predecessor unspecified.
-Stdlib + the sibling ``emit_klt_yield`` sample loader,
+Stdlib + the sibling ``klt_yield_common`` sample loader and ``klt yield`` pair
+resolver (shared with the runner and ``emit_klt_yield.py``, issue #811),
 ``scripts/ci/content_hash``, and ``sim/bin/sim_common``'s RATIFIED_VREF_WINDOW_V
 only.
 """
@@ -69,7 +70,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import re
 import statistics
 import subprocess
 import sys
@@ -82,7 +82,13 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-import emit_klt_yield as eky  # noqa: E402
+import klt_yield_common  # noqa: E402
+from klt_yield_common import (  # noqa: E402
+    TEMPS_C,
+    corner_id_for,
+    load_vout_samples,
+    resolve_sample_file,
+)
 from content_hash import sha256_file  # noqa: E402
 from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
@@ -168,7 +174,7 @@ def grade_temperature(temp_c: float, requested: int | None, samples: list[float]
 
 
 def qualify(per_temp: list[dict], *, joint_process_mismatch_available: bool = False,
-            klt_yield_pair_available: bool = True, expected_temps=tuple(eky.TEMPS_C),
+            klt_yield_pair_available: bool = True, expected_temps=tuple(TEMPS_C),
             window=RATIFIED_VREF_WINDOW_V, n_required: int = N_REQUIRED) -> dict:
     """``per_temp``: dicts with ``temperature_c``, ``requested_n``, ``samples``.
 
@@ -220,49 +226,12 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
-def _sample_file(log: Path) -> Path:
-    """The file ``eky.load_vout_samples(log)`` reads: the log when it exists, else the
-    ``.samples.json`` a batch run wrote beside it. Same rule as the loader -- kept in
-    sync by hand -- so the digest names the file the draws came from (issue #738)."""
-    return log if log.is_file() else log.with_suffix(".samples.json")
-
-
-def _complete_pair(records: Path, envelope_id: str) -> tuple[Path, Path] | None:
-    inp = records / f"{envelope_id}-klt-yield-input.json"
-    env = records / f"{envelope_id}-klt-yield.json"
-    return (inp, env) if inp.is_file() and env.is_file() else None
-
-
-SOURCE_RECORD_RE = re.compile(r"^- \*\*Source record\*\*: \[`([^`]+)`\]", re.MULTILINE)
-
-
 def klt_yield_pair(record_id: str) -> tuple[Path, Path] | None:
-    """The ``klt yield`` sample-set input and envelope on file for ``record_id``.
-
-    A re-mint (``emit_klt_yield.py --envelope-id``) outranks the record's own
-    pair: the newest complete ``<id>-klt-yield-input.json`` /
-    ``<id>-klt-yield.json`` pair whose sibling ``<id>-klt-yield.md`` note (the
-    producer's ``render_remint_note``) names ``record_id`` exactly as its
-    **Source record**. Newest by record id: its ``<YYYYMMDD>-<HHMMSS>-`` prefix
-    is chronological and the rest breaks ties. Failing that, the complete pair
-    named for ``record_id`` itself. Both files always come from one id, and an
-    incomplete pair is no pair. ``None`` when neither rule finds one.
-    """
-    records = HERE / "records"
-    remints = []
-    for note in records.glob("*-klt-yield.md"):
-        if not note.is_file():
-            continue
-        match = SOURCE_RECORD_RE.search(note.read_text())
-        if match is None or match.group(1) != record_id:
-            continue
-        envelope_id = note.name.removesuffix("-klt-yield.md")
-        pair = _complete_pair(records, envelope_id)
-        if pair is not None:
-            remints.append((envelope_id, pair))
-    if remints:
-        return max(remints, key=lambda item: item[0])[1]
-    return _complete_pair(records, record_id)
+    """The ``klt yield`` sample-set input and envelope on file for ``record_id``
+    under this script's ``records/`` -- the re-mint-outranks-the-own-pair rule
+    spelled out in the module docstring and implemented once in
+    ``klt_yield_common.klt_yield_pair`` (issue #739)."""
+    return klt_yield_common.klt_yield_pair(HERE / "records", record_id)
 
 
 def collect(record_id: str) -> tuple[list[dict], dict]:
@@ -277,12 +246,13 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
             reqs[float(pt["temperature_c"])] = pt.get("requested_samples")
     per_temp = []
     logs = {}
-    for t in eky.TEMPS_C:
-        log = HERE / "corners" / record_id / f"{eky.corner_id_for(t)}.log"
-        samples = eky.load_vout_samples(log)
+    for t in TEMPS_C:
+        # One resolution, used for both the draws and their digest: the
+        # digest names the very file the loader read (issue #738).
+        source = resolve_sample_file(HERE / "corners" / record_id / f"{corner_id_for(t)}.log")
+        samples = load_vout_samples(source)
         per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
-        source = _sample_file(log)
-        logs[eky.corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
+        logs[corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
 
 

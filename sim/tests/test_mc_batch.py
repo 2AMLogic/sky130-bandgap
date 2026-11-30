@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Coverage for `sim/bin/mc_batch.py` -- the Monte Carlo layer on top of the
 Spot-batch execution boundary (issue #808): one `klt sim` Monte Carlo
-request per point, the flag block both Monte Carlo runners share, and the
-batch `--dry-run` printer. Until #808 this lived in `batch_sim.py`; it moved
-out along a one-way edge (`mc_batch` -> `batch_sim`, never back), which
-`ModuleBoundary` below holds in place.
+request per point, the flag block both Monte Carlo runners share, the
+`--dry-run` short-circuit (`handle_mc_dry_run()`, moved here from
+`mc_common.py` by issue #811) and the batch `--dry-run` printer. Until #808
+this lived in `batch_sim.py`; it moved out along a one-way edge (`mc_batch`
+-> `batch_sim`, never back), which `ModuleBoundary` below holds in place --
+together with `mc_common.py`'s own freedom from the fleet code, which that
+move completed.
 
 What stays elsewhere, deliberately: the request shape each bench builds from
 its committed netlist and the collector driven through hand-built klt
@@ -23,10 +26,12 @@ import contextlib
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -270,14 +275,140 @@ class MonteCarloCli(unittest.TestCase):
         self.assertEqual(after, before)
 
 
-#: The Monte Carlo layer, whole: one constant and fourteen functions that
-#: `batch_sim.py` carried until #808 and `mc_batch.py` carries now.
+def _point(cid: str = "tt_mm_27c_3.30v", *, role: str = "mismatch") -> SimpleNamespace:
+    return SimpleNamespace(
+        corner_id=cid,
+        section="tt_mm",
+        temp_c=27.0,
+        seed=20260803,
+        samples=10,
+        role=role,
+        purpose="unit test point",
+    )
+
+
+class HandleMcDryRunTests(unittest.TestCase):
+    """The `--dry-run` short-circuit both batch-capable runners share, which
+    `mc_common.py` carried until issue #811 -- its one reason to import the
+    fleet request/collection code -- and `mc_batch.py` carries now beside the
+    printer it delegates to."""
+
+    def test_returns_false_and_does_nothing_when_dry_run_is_false(self) -> None:
+        args = SimpleNamespace(dry_run=False, backend="local")
+        build_groups = mock.Mock()
+        build_deck = mock.Mock()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            handled = mc_batch.handle_mc_dry_run(
+                args,
+                slug="error-amp-offset-mc",
+                pin={},
+                pdk=SimpleNamespace(),
+                body=[],
+                points=[_point()],
+                build_dir=Path("/tmp/unused"),
+                build_batch_groups=build_groups,
+                build_deck=build_deck,
+                control_block=lambda p: ".control",
+                deck_head_lines=8,
+            )
+        self.assertFalse(handled)
+        build_groups.assert_not_called()
+        build_deck.assert_not_called()
+        self.assertEqual(buf.getvalue(), "")
+
+    def test_batch_dry_run_builds_groups_and_delegates_to_shared_printer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            req_path = tmp_path / "req.json"
+            req_path.write_text('{"backend": "batch"}\n')
+            group = SimpleNamespace(
+                label="tt_mm_27c_3.30v",
+                request_path=req_path,
+                request={"monte_carlo": {"n": 10, "seed": 20260803, "vary": "mismatch"}},
+            )
+            seen = {}
+
+            def fake_build_groups(pin, body, points, spiceinit, batch_dir, args):
+                seen["pin"] = pin
+                seen["body"] = body
+                seen["points"] = points
+                seen["spiceinit"] = spiceinit
+                seen["batch_dir"] = batch_dir
+                seen["args"] = args
+                return [group]
+
+            args = SimpleNamespace(dry_run=True, backend="batch")
+            pts = [_point()]
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                handled = mc_batch.handle_mc_dry_run(
+                    args,
+                    slug="error-amp-offset-mc",
+                    pin={"family": "sky130"},
+                    pdk=SimpleNamespace(),
+                    body=["* body"],
+                    points=pts,
+                    build_dir=tmp_path,
+                    build_batch_groups=fake_build_groups,
+                    build_deck=mock.Mock(side_effect=AssertionError("should not build local deck")),
+                    control_block=mock.Mock(side_effect=AssertionError("should not build control")),
+                    deck_head_lines=8,
+                )
+            self.assertTrue(handled)
+            self.assertEqual(seen["batch_dir"], tmp_path / "batch")
+            self.assertEqual(seen["spiceinit"], sim_common.SPICEINIT_FILE.read_text())
+            out = buf.getvalue()
+            self.assertIn("-- batch requests (one klt sim Monte Carlo request per point) --", out)
+            self.assertIn("-- request for tt_mm_27c_3.30v --", out)
+            self.assertIn("(dry run: nothing submitted, nothing written under sim/error-amp-offset-mc/)", out)
+
+    def test_local_dry_run_preserves_deck_head_line_count(self) -> None:
+        deck_lines = [f"* line {i}" for i in range(1, 15)]
+        deck_text = "\n".join(deck_lines)
+        for head_lines, slug in ((8, "error-amp-offset-mc"), (10, "monte-carlo-untrimmed")):
+            with self.subTest(head_lines=head_lines, slug=slug):
+                args = SimpleNamespace(dry_run=True, backend="local")
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    handled = mc_batch.handle_mc_dry_run(
+                        args,
+                        slug=slug,
+                        pin={},
+                        pdk=SimpleNamespace(),
+                        body=[],
+                        points=[_point()],
+                        build_dir=Path("/tmp/unused"),
+                        build_batch_groups=mock.Mock(side_effect=AssertionError("no batch")),
+                        build_deck=lambda pdk, pt, body: deck_text,
+                        control_block=lambda pt: ".control\nquit\n.endc",
+                        deck_head_lines=head_lines,
+                    )
+                self.assertTrue(handled)
+                expected = "\n".join([
+                    "",
+                    "-- deck head + control block for the first point --",
+                    *deck_lines[:head_lines],
+                    "...",
+                    ".control",
+                    "quit",
+                    ".endc",
+                    f"(dry run: nothing written under sim/{slug}/)",
+                    "",
+                ])
+                self.assertEqual(buf.getvalue(), expected)
+
+
+#: The Monte Carlo layer, whole: one constant and fifteen functions that
+#: `batch_sim.py` carried until #808 and `mc_batch.py` carries now -- plus
+#: `handle_mc_dry_run`, which `mc_common.py` carried until #811.
 MC_SYMBOLS = (
     "MC_BATCH_TIMEOUT_S",
     "build_mc_group",
     "build_mc_batch_groups",
     "add_mc_batch_args",
     "parse_mc_args",
+    "handle_mc_dry_run",
     "print_mc_batch_dry_run",
     "samples_from_report",
     "shard_loss",
@@ -293,12 +424,14 @@ MC_SYMBOLS = (
 
 class ModuleBoundary(unittest.TestCase):
     """The split is a one-way edge: `mc_batch` depends on `batch_sim` and
-    `sim_common`, and `batch_sim` on neither it nor any other `sim/bin`
-    sibling -- so the PVT-corner boundary stays importable without the
-    Monte Carlo layer, and the layer can never reach back into it
-    (issue #808). Before the split `batch_sim.py` was the one module every
-    batch path went through, so an MC-only edit could still move the hash of
-    a file the PVT and post-layout benches import."""
+    `sim_common`, `mc_common` on `sim_common` alone, and `batch_sim` on
+    neither it nor any other `sim/bin` sibling -- so the PVT-corner boundary
+    stays importable without the Monte Carlo layer, the layer can never reach
+    back into it (issue #808), and the local-only Monte Carlo consumers can
+    import `mc_common` without the fleet code (issue #811). Before the split
+    `batch_sim.py` was the one module every batch path went through, so an
+    MC-only edit could still move the hash of a file the PVT and post-layout
+    benches import."""
 
     @staticmethod
     def _sibling_imports(module_path: Path) -> set[str]:
@@ -326,6 +459,34 @@ class ModuleBoundary(unittest.TestCase):
             self._sibling_imports(SIM_DIR / "bin" / "mc_batch.py"),
             {"batch_sim", "sim_common"},
         )
+
+    def test_mc_common_imports_only_sim_common_from_sim_bin(self):
+        # `import mc_batch` for `handle_mc_dry_run()` was the one edge, and it
+        # defeated the isolation above: `mc_common` is what the local-only
+        # consumers (`sim/pnp-mismatch`, `emit_klt_yield.py`,
+        # `qualify_dr005.py`) import (issue #811).
+        self.assertEqual(self._sibling_imports(SIM_DIR / "bin" / "mc_common.py"), {"sim_common"})
+
+    @staticmethod
+    def _fresh_import_loads(module: str, *path_dirs: Path) -> set[str]:
+        """The `sim/bin` modules a FRESH interpreter has loaded after
+        `import module` (with `path_dirs` prepended to `sys.path`). The AST
+        checks see a module's own import statements only; a fleet module
+        reached through a sibling shows up here and nowhere else."""
+        probe = (
+            "import sys\n"
+            + "".join(f"sys.path.insert(0, {str(d)!r})\n" for d in path_dirs)
+            + f"import {module}\n"
+            "names = {p.stem for p in __import__('pathlib').Path(%r).glob('*.py')}\n"
+            "print(sorted(n for n in sys.modules if n in names))\n" % str(SIM_DIR / "bin")
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+        )
+        return set(ast.literal_eval(out.stdout))
+
+    def test_importing_mc_common_loads_neither_mc_batch_nor_batch_sim(self):
+        self.assertEqual(self._fresh_import_loads("mc_common", SIM_DIR / "bin"), {"mc_common", "sim_common"})
 
 
 if __name__ == "__main__":

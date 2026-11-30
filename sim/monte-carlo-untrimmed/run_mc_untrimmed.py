@@ -35,9 +35,7 @@ Exit status: 0 every check passed, 2 a record was written but a check failed,
 from __future__ import annotations
 
 import argparse
-import json
 import math
-import re
 import shutil
 import sys
 from dataclasses import dataclass
@@ -53,9 +51,17 @@ SCHEMATIC = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 BUILD_DIR = SIM_DIR / "build" / "monte-carlo-untrimmed"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+sys.path.insert(0, str(HERE))
 import batch_sim  # noqa: E402
 import mc_batch  # noqa: E402
 import mc_common  # noqa: E402
+import klt_yield_common  # noqa: E402
+from klt_yield_common import (  # noqa: E402
+    MM_SECTION,
+    OPERATING_VOUT_V,
+    SUPPLY_V,
+    TEMPS_C,
+)
 from mc_common import (  # noqa: E402
     MismatchPoint,
     mc_control_block,
@@ -90,10 +96,11 @@ TITLE = (
     "window, with a PNP / resistor / amp-mirror contributor breakdown"
 )
 
-MM_SECTION = "tt_mm"  # nominal process + MC_MM_SWITCH=1 (local mismatch on)
+# The spec-relevant `all`-config constants (`MM_SECTION`, `TEMPS_C`,
+# `SUPPLY_V`, `OPERATING_VOUT_V`) are imported above from `klt_yield_common`,
+# which the offline readers (`emit_klt_yield.py`, `qualify_dr005.py`) share
+# (issue #811); the control section and the per-family knobs stay here.
 OFF_SECTION = "tt"  # nominal process + MC_MM_SWITCH=0 (control: sigma must be 0)
-TEMPS_C = [-40.0, 27.0, 125.0]  # full CLAUDE.md temperature axis (both extremes + nominal)
-SUPPLY_V = 3.3
 N_SAMPLES = 300  # matches sim/pnp-mismatch and sim/error-amp-offset-mc
 N_CONTROL = 30  # the control point is deterministic; N only has to be > 1
 SEED_A = 20260803
@@ -192,14 +199,9 @@ CONFIG_LABELS = {
 # see the CLAIM string below.
 VOUT_NOMINAL_V = 1.20
 
-# A Monte Carlo sample only counts if the core actually came up. bandgap_core
-# is bistable by construction (no startup circuit -- issue #10) and this
-# testbench's `.nodeset` is a solver hint, not a forced solution. A draw that
-# converged to the degenerate zero-current branch is a startup datum, not a
-# mismatch one; folding it into sigma(VOUT) would report a spurious
-# hundreds-of-millivolts spread. Same convention and thresholds as
-# sim/error-amp-offset-mc.
-OPERATING_VOUT_V = (0.9, 1.5)
+# The operating window that decides which draws count (`OPERATING_VOUT_V`,
+# its rationale included) is `klt_yield_common`'s; this is the floor on the
+# converged fraction a point must clear.
 MIN_SOLVE_YIELD = 0.5
 
 # --- check tolerances ---
@@ -689,106 +691,16 @@ CLAIM = (
 )
 
 
-def _klt_yield_paths(record_id: str) -> tuple[Path, Path]:
-    records_dir = HERE / "records"
-    return (
-        records_dir / f"{record_id}-klt-yield-input.json",
-        records_dir / f"{record_id}-klt-yield.json",
-    )
-
-
-def klt_yield_source(envelope: Path) -> str | None:
-    """An original envelope takes its source ID from its filename. A re-mint's
-    note identifies the record that supplied its samples.
-    """
-    note = envelope.with_suffix(".md")
-    if not note.is_file():
-        return envelope.name.removesuffix("-klt-yield.json")
-    match = re.search(r"^- \*\*Source record\*\*: \[`([^`]+)`\]", note.read_text(), re.MULTILINE)
-    return match.group(1) if match else None
-
-
 def klt_yield_links(record_id: str) -> list[tuple[str, str]]:
-    """Extra `- **Links**:` rows for the klt yield envelope, if it was emitted."""
-    input_path, output_path = _klt_yield_paths(record_id)
-    if not (input_path.is_file() and output_path.is_file()):
-        return []
-    if klt_yield_source(output_path) != record_id:
-        return []
-    return [
-        ("klt_yield_input", str(input_path.relative_to(REPO_ROOT))),
-        ("klt_yield_envelope", str(output_path.relative_to(REPO_ROOT))),
-    ]
+    """Extra `- **Links**:` rows for this record's `klt yield` envelope, bound
+    to the runner's own `HERE` / `REPO_ROOT` (see `klt_yield_common.klt_yield_links`)."""
+    return klt_yield_common.klt_yield_links(HERE / "records", record_id, REPO_ROOT)
 
 
 def render_klt_yield_section(record_id: str) -> list[str]:
-    """`## klt yield envelope` section: the machine-checkable envelope
-    `emit_klt_yield.py` produces from this record's own converged `all`-config
-    samples, per issue #180's acceptance criteria ("if the pinned klt build
-    exposes klt yield, emit its JSON envelope alongside the ngspice-driven
-    record ... If it does not, say so in the record rather than silently
-    omitting it"). `emit_klt_yield.py` runs as a separate, later step (it
-    re-parses this record's own corner logs, no new simulation), so this
-    function reads whatever is on disk at render time rather than assuming
-    order -- calling it again after `emit_klt_yield.py` has run re-renders
-    this section with the real numbers.
-    """
-    L: list[str] = []
-    add = L.append
-    input_path, output_path = _klt_yield_paths(record_id)
-    add("## klt yield envelope (klayout-tools, issue #180)")
-    add("")
-    has_input = input_path.is_file()
-    has_output = output_path.is_file()
-    if not (has_input and has_output):
-        add(
-            f"Beside this source record, `{input_path.name}` is {'present' if has_input else 'missing'} "
-            f"and `{output_path.name}` is {'present' if has_output else 'missing'}. "
-            "Both files are needed to display the `klt yield` cross-check here. "
-            "The yield figures in the table above are ngspice empirical in-window fractions."
-        )
-        add("")
-        return L
-    source = klt_yield_source(output_path)
-    if source != record_id:
-        attribution = f"names `{source}` as its source" if source else "has no source record attribution"
-        add(f"The re-mint note for `{output_path.name}` {attribution}.")
-        add("")
-        return L
-    payload = json.loads(output_path.read_text())
-    add(
-        "Machine-checkable envelope emitted by "
-        "`sim/monte-carlo-untrimmed/emit_klt_yield.py` from this record's own converged "
-        "`all`-config `vout` samples (the spec-relevant row; see the yield table above) "
-        "-- combined with, not instead of, the process-corner evidence "
-        "(`sim/output-voltage-tc`, issue #11), per klayout-tools#344. `klt yield` reports "
-        "its own confidence interval, Cp/Cpk, sigma-to-spec, and a required-sample-size "
-        "verdict alongside the point estimate."
-    )
-    add("")
-    add("| measurement | n | klt empirical yield | 95% CI | Cpk | sample-size verdict |")
-    add("|---|---|---|---|---|---|")
-    for m in payload.get("measurements", []):
-        emp = m.get("yield", {}).get("empirical", {}) or {}
-        ci = emp.get("confidence_interval", {}) or {}
-        cap = m.get("capability", {}) or {}
-        size = m.get("sample_size", {}) or {}
-        add(
-            f"| `{m.get('name')}` | {m.get('n')} | "
-            f"{emp.get('estimate', float('nan')):.4f} | "
-            f"[{ci.get('low', float('nan')):.4f}, {ci.get('high', float('nan')):.4f}] | "
-            f"{cap.get('cpk', float('nan')):.4f} | {size.get('verdict', '?')} |"
-        )
-    warnings = [w for m in payload.get("measurements", []) for w in m.get("warnings", [])]
-    if warnings:
-        add("")
-        add(
-            "`klt yield` warnings (carried through verbatim, not summarized away): "
-            + " ".join(warnings)
-        )
-    add("")
-    return L
-
+    """`## klt yield envelope` section for this record's `records/`, bound to
+    the runner's own `HERE` (see `klt_yield_common.render_klt_yield_section`)."""
+    return klt_yield_common.render_klt_yield_section(HERE / "records", record_id)
 
 def render_record(r: dict) -> str:
     L: list[str] = []
@@ -1161,7 +1073,7 @@ def main(argv: list[str]) -> int:
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
     body = cr.netlist_body(netlist)
 
-    if mc_common.handle_mc_dry_run(
+    if mc_batch.handle_mc_dry_run(
         args,
         slug=SLUG,
         pin=pin,

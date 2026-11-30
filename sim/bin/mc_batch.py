@@ -14,8 +14,10 @@ into the sample list their local `.control` loops would have parsed":
   2. `add_mc_batch_args()` / `parse_mc_args()`
      -- the flag block both runners share, and the backend-dependent
         `--timeout` default (issue #528).
-  3. `print_mc_batch_dry_run()`
-     -- what `--backend batch --dry-run` prints.
+  3. `handle_mc_dry_run()` / `print_mc_batch_dry_run()`
+     -- the `--dry-run` short-circuit both runners share (moved here from
+        `mc_common.py` by issue #811) and what `--backend batch --dry-run`
+        prints.
   4. `samples_from_report()` / `shard_loss()`
      -- one klt report -> `(parsed samples, dropped)`.
   5. `collect_mc_batch()`, with `record_tools()` and `samples_path()`
@@ -30,7 +32,10 @@ module depends on it one way (`batch_sim.collect()` is called through the
 module, so a test can still stub the submission) and on `sim_common` for
 `add_common_args()` / `add_batch_args()`. It is separate from `mc_common.py`
 on purpose: that module's local-only consumers (`sim/pnp-mismatch`,
-`emit_klt_yield.py`) do not pull in the fleet request/collection code.
+`emit_klt_yield.py`, `qualify_dr005.py`) do not pull in the fleet
+request/collection code, which is also why `handle_mc_dry_run()` lives here
+and not there: only the two batch-capable runners call it, so `mc_common.py`
+imports no `sim/bin` sibling but `sim_common`.
 
 Nothing here ever falls back to running a point locally: a failed
 submission, an interrupted job, a short report or a skewed runner is a
@@ -255,6 +260,49 @@ def print_mc_batch_dry_run(groups: list[batch_sim.Group], slug: str) -> None:
     print(f"\n-- request for {groups[0].label} --")
     print(groups[0].request_path.read_text())
     print(f"(dry run: nothing submitted, nothing written under sim/{slug}/)")
+
+
+def handle_mc_dry_run(
+    args,
+    *,
+    slug: str,
+    pin,
+    pdk,
+    body,
+    points,
+    build_dir: Path,
+    build_batch_groups,
+    build_deck,
+    control_block,
+    deck_head_lines: int,
+) -> bool:
+    """Handle `--dry-run` for a batch-capable Monte Carlo runner.
+
+    Returns `True` when `args.dry_run` is set (caller should `return 0`) and
+    `False` otherwise. Batch dry runs build the `klt sim` requests and print
+    through `print_mc_batch_dry_run()`; local dry runs print the first
+    `deck_head_lines` lines of `points[0]`'s deck plus its control block.
+
+    Lives here, not in `mc_common.py`, because only the two batch-capable
+    runners call it: `sim/pnp-mismatch/run_pnp_mismatch.py` is local-only and
+    never does, and this was `mc_common.py`'s one reason to import the fleet
+    request/collection code (issue #811).
+    """
+    if not args.dry_run:
+        return False
+    if args.backend == "batch":
+        groups = build_batch_groups(
+            pin, body, points, sim_common.SPICEINIT_FILE.read_text(), build_dir / "batch", args
+        )
+        print_mc_batch_dry_run(groups, slug)
+        return True
+    print("\n-- deck head + control block for the first point --")
+    deck = build_deck(pdk, points[0], body)
+    print("\n".join(deck.splitlines()[:deck_head_lines]))
+    print("...")
+    print(control_block(points[0]))
+    print(f"(dry run: nothing written under sim/{slug}/)")
+    return True
 
 
 # --------------------------------------------------------------------------
