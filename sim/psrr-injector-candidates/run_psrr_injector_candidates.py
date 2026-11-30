@@ -95,6 +95,7 @@ BUILD_DIR = SIM_DIR / "build" / "psrr-injector-candidates"
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
 from sim_common import (  # noqa: E402
+    append_only_notice,
     batch_netlist as _batch_netlist,
     build_batch_groups as _build_batch_groups,
     check_pdk_and_ngspice,
@@ -873,10 +874,7 @@ def render_record(r: dict) -> str:
         )
     add("")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/{SCRIPT}`. Append-only: never edit this file -- a correction "
-        "is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/{SCRIPT}"))
     add("")
     return "\n".join(L)
 
