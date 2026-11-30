@@ -10,7 +10,7 @@ Three jobs, matching the three ways the consolidated gate could fail:
    MOS count still agrees. The committed thin-oxide extraction in
    `layout/tests/fixtures/` is the real-data negative control.
 2. **Both consumers delegate.** `routed_gates` re-exports the four
-   names (pinned by identity); `post_layout_common`'s two public entry
+   names (pinned by identity); `post_layout_spice`'s two public entry
    points route through the shared functions (pinned by patching) while
    keeping their record-scoped `PostLayoutError`.
 3. **A copy cannot quietly regrow.** The guard tests fail on any other
@@ -216,27 +216,27 @@ class SimConsumerDelegatesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-        cls.plc = import_module("post_layout_common")
+        cls.pls = import_module("post_layout_spice")
 
     def test_the_private_copies_are_gone(self) -> None:
         for name in ("_HVI_MOS_WRAPPER_MODELS", "_X_CARD_MODEL_FIELD"):
-            self.assertFalse(hasattr(self.plc, name), name)
+            self.assertFalse(hasattr(self.pls, name), name)
 
     def test_the_census_routes_through_the_shared_census(self) -> None:
         sentinel = {NFET_HVI: 1}
         with mock.patch.object(
-            self.plc, "raw_mos_card_counts", return_value=sentinel
+            self.pls, "raw_mos_card_counts", return_value=sentinel
         ) as shared:
-            self.assertIs(self.plc.bound_mos_wrapper_census("X text"), sentinel)
+            self.assertIs(self.pls.bound_mos_wrapper_census("X text"), sentinel)
         shared.assert_called_once_with("X text")
 
     def test_the_gate_routes_through_the_shared_scorer(self) -> None:
         verdict = {"clean": True}
         with mock.patch.object(
-            self.plc, "check_mos_flavour", return_value=verdict
+            self.pls, "check_mos_flavour", return_value=verdict
         ) as shared:
             self.assertIs(
-                self.plc.check_parasitics_mos_flavour(
+                self.pls.check_parasitics_mos_flavour(
                     "X text", self.EXPECTED, self.RECORD_ID
                 ),
                 verdict,
@@ -251,9 +251,9 @@ class SimConsumerDelegatesTest(unittest.TestCase):
             "unexpected_mos_models": {NFET_THIN: 1},
             "mismatches": {"nfet": {"expected": 19, "observed": 18}},
         }
-        with mock.patch.object(self.plc, "check_mos_flavour", return_value=verdict):
-            with self.assertRaises(self.plc.PostLayoutError) as caught:
-                self.plc.check_parasitics_mos_flavour(
+        with mock.patch.object(self.pls, "check_mos_flavour", return_value=verdict):
+            with self.assertRaises(self.pls.PostLayoutError) as caught:
+                self.pls.check_parasitics_mos_flavour(
                     "X text", self.EXPECTED, self.RECORD_ID
                 )
         message = str(caught.exception)
@@ -264,10 +264,10 @@ class SimConsumerDelegatesTest(unittest.TestCase):
     def test_the_public_verdict_is_the_shared_verdict(self) -> None:
         text = _raw_netlist(19, 54)
         self.assertEqual(
-            self.plc.bound_mos_wrapper_census(text), raw_mos_card_counts(text)
+            self.pls.bound_mos_wrapper_census(text), raw_mos_card_counts(text)
         )
         self.assertEqual(
-            self.plc.check_parasitics_mos_flavour(text, self.EXPECTED, self.RECORD_ID),
+            self.pls.check_parasitics_mos_flavour(text, self.EXPECTED, self.RECORD_ID),
             check_mos_flavour(text, self.EXPECTED),
         )
 

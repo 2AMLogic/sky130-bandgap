@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`post_layout_common.translate_extracted_netlist()` -- resistor card
+"""`post_layout_spice.translate_extracted_netlist()` -- resistor card
 dialect coverage across klt versions (issue #540).
 
 `klt extract --parasitics` has now written the SAME `res_high_po` device
@@ -49,6 +49,7 @@ from unittest.mock import patch
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import post_layout_common as plc  # noqa: E402
+import post_layout_spice as pls  # noqa: E402
 
 # One real card per dialect, copied verbatim out of the two committed
 # snapshots for layout record 20260923-070209-dbd57a9 (same device, same
@@ -73,7 +74,7 @@ MOS_CARD_BOUND = (
 )
 # The bound MOS card is the one class still rewritten: the layout draws no
 # `hvi` marker, so klt binds the thin-oxide `_01v8` pair while the design
-# instantiates `g5v0d10v5` -- see post_layout_common's `_X_BOUND_RES_RE`
+# instantiates `g5v0d10v5` -- see post_layout_spice's `_X_BOUND_RES_RE`
 # block comment for the full story.
 MOS_CARD_BOUND_TRANSLATED = (
     "X$1 VSS__t190 D1__t5 D1__t10 VSS__t169 sky130_fd_pr__nfet_g5v0d10v5 "
@@ -106,31 +107,31 @@ SNAPSHOT_PDK = (
 
 class ResistorDialects(unittest.TestCase):
     def test_klt_050_card_translates(self):
-        text, counts = plc.translate_extracted_netlist(R_CARD_050 + "\n")
+        text, counts = pls.translate_extracted_netlist(R_CARD_050 + "\n")
         self.assertEqual(counts["res"], 1)
         self.assertIn(R_TRANSLATED, text)
 
     def test_klt_080_card_translates(self):
-        text, counts = plc.translate_extracted_netlist(R_CARD_080 + "\n")
+        text, counts = pls.translate_extracted_netlist(R_CARD_080 + "\n")
         self.assertEqual(counts["res"], 1)
         self.assertIn(R_TRANSLATED, text)
 
     def test_both_dialects_translate_to_the_same_card(self):
         """The 0.8.0 re-extraction must not change the DEVICE resistors --
         issue #540's whole premise is that only the PARASITIC network moved."""
-        a, _ = plc.translate_extracted_netlist(R_CARD_050 + "\n")
-        b, _ = plc.translate_extracted_netlist(R_CARD_080 + "\n")
+        a, _ = pls.translate_extracted_netlist(R_CARD_050 + "\n")
+        b, _ = pls.translate_extracted_netlist(R_CARD_080 + "\n")
         self.assertEqual(a, b)
 
     def test_dialects_are_mutually_exclusive(self):
         """Neither pattern may claim the other's card, or a snapshot carrying
         both shapes would double-count and trip the coverage guard."""
-        self.assertIsNone(plc._R_RE.match(R_CARD_080))
-        self.assertIsNone(plc._R_SUBCKT_RE.match(R_CARD_050))
+        self.assertIsNone(pls._R_RE.match(R_CARD_080))
+        self.assertIsNone(pls._R_SUBCKT_RE.match(R_CARD_050))
 
     def test_080_pattern_accepts_exponent_form_value(self):
         card = r"X$7 A__t0 B__t0 VSS__t1 res_high_po r=1.5e+03 L=5U W=1U"
-        text, counts = plc.translate_extracted_netlist(card + "\n")
+        text, counts = pls.translate_extracted_netlist(card + "\n")
         self.assertEqual(counts["res"], 1)
         self.assertIn(r"R$7 A__t0 B__t0 1.5e+03", text)
 
@@ -138,7 +139,7 @@ class ResistorDialects(unittest.TestCase):
         """Only `res_high_po` cards are claimed -- a genuine subcircuit call
         must pass through untouched."""
         card = "X$5 A B C some_real_subckt r=1.0"
-        text, counts = plc.translate_extracted_netlist(card + "\n")
+        text, counts = pls.translate_extracted_netlist(card + "\n")
         self.assertEqual(counts["res"], 0)
         self.assertIn(card, text)
 
@@ -156,7 +157,7 @@ class ResistorDialects(unittest.TestCase):
                 )
                 self.assertEqual(summary["provenance"]["klt_version"], klt_version)
                 declared = summary["device_counts"]
-                _text, counts = plc.translate_extracted_netlist(snap.read_text())
+                _text, counts = pls.translate_extracted_netlist(snap.read_text())
                 self.assertEqual(
                     (counts["mos"], counts["pnp"], counts["res"]),
                     (
@@ -169,8 +170,8 @@ class ResistorDialects(unittest.TestCase):
     def test_committed_snapshots_agree_on_device_resistors(self):
         """The two klt versions' translated DEVICE resistor cards must be
         identical: issue #540's single variable is the parasitic network."""
-        a, _ = plc.translate_extracted_netlist(SNAPSHOT_050.read_text())
-        b, _ = plc.translate_extracted_netlist(SNAPSHOT_080.read_text())
+        a, _ = pls.translate_extracted_netlist(SNAPSHOT_050.read_text())
+        b, _ = pls.translate_extracted_netlist(SNAPSHOT_080.read_text())
         self.assertEqual(
             sorted(l for l in a.splitlines() if l.startswith("R$")),
             sorted(l for l in b.splitlines() if l.startswith("R$")),
@@ -184,19 +185,19 @@ class PdkBoundDialects(unittest.TestCase):
     flavour the design actually draws."""
 
     def test_bound_resistor_passes_through_unchanged(self):
-        text, counts = plc.translate_extracted_netlist(RES_CARD_BOUND + "\n")
+        text, counts = pls.translate_extracted_netlist(RES_CARD_BOUND + "\n")
         self.assertEqual(counts, {"mos": 0, "pnp": 0, "res": 1})
         self.assertIn(RES_CARD_BOUND, text)
         self.assertNotIn("R$98 ", text)  # no fixed-value card standing in
 
     def test_bound_pnp_passes_through_unchanged(self):
         for card in (PNP_CARD_BOUND_SMALL, PNP_CARD_BOUND_LARGE):
-            text, counts = plc.translate_extracted_netlist(card + "\n")
+            text, counts = pls.translate_extracted_netlist(card + "\n")
             self.assertEqual(counts["pnp"], 1)
             self.assertIn(card, text)
 
     def test_bound_mos_is_rewritten_to_the_designs_flavour(self):
-        text, counts = plc.translate_extracted_netlist(MOS_CARD_BOUND + "\n")
+        text, counts = pls.translate_extracted_netlist(MOS_CARD_BOUND + "\n")
         self.assertEqual(counts["mos"], 1)
         self.assertIn(MOS_CARD_BOUND_TRANSLATED, text)
         self.assertNotIn("_01v8", text)
@@ -206,7 +207,7 @@ class PdkBoundDialects(unittest.TestCase):
             "X$40 VA__t1 VB__t2 GDRV__t1 VDD__t3 sky130_fd_pr__pfet_01v8 "
             "L=10 W=20 AS=8.4"
         )
-        text, counts = plc.translate_extracted_netlist(card + "\n")
+        text, counts = pls.translate_extracted_netlist(card + "\n")
         self.assertEqual(counts["mos"], 1)
         self.assertIn("sky130_fd_pr__pfet_g5v0d10v5", text)
         self.assertIn("nrd=0.014500 nrs=0.014500", text)  # 0.29 / W=20
@@ -215,13 +216,13 @@ class PdkBoundDialects(unittest.TestCase):
         card = (
             "X$1 a b c d sky130_fd_pr__nfet_01v8 L=20U W=8U AS=3.36P"
         )
-        text, counts = plc.translate_extracted_netlist(card + "\n")
+        text, counts = pls.translate_extracted_netlist(card + "\n")
         self.assertEqual(counts["mos"], 1)
         self.assertIn("L=20 W=8 AS=3.36", text)
 
     def test_correctly_bound_mos_flavours_count_at_full_coverage(self):
         marked = SNAPSHOT_PDK.read_text().replace("fet_01v8 ", "fet_g5v0d10v5 ")
-        translated, counts = plc.translate_extracted_netlist(marked)
+        translated, counts = pls.translate_extracted_netlist(marked)
         self.assertEqual(counts, {"mos": 73, "pnp": 24, "res": 145})
         self.assertEqual(translated.count("sky130_fd_pr__nfet_g5v0d10v5 "), 19)
         self.assertEqual(translated.count("sky130_fd_pr__pfet_g5v0d10v5 "), 54)
@@ -233,34 +234,34 @@ class PdkBoundDialects(unittest.TestCase):
                     f"X$1 d g s b sky130_fd_pr__pfet_{flavour} L=20 W=8 "
                     "NRD=0.5 nf=2\n+ Sb=1U mult=3"
                 )
-                translated, counts = plc.translate_extracted_netlist(card)
+                translated, counts = pls.translate_extracted_netlist(card)
                 expected = (
                     "X$1 d g s b sky130_fd_pr__pfet_g5v0d10v5 L=20 W=8 "
                     "NRD=0.5 nf=2 Sb=1U mult=3 nrs=0.036250 sa=0 sd=0"
                 )
                 self.assertEqual((translated, counts["mos"]), (expected, 1))
-                self.assertEqual(plc.translate_extracted_netlist(expected), (expected, counts))
+                self.assertEqual(pls.translate_extracted_netlist(expected), (expected, counts))
 
     def test_bound_dialect_is_mutually_exclusive_with_legacy(self):
         """Neither the legacy resistor patterns nor the bound patterns may
         claim the other dialect's card, or a snapshot would double-count and
         trip the coverage guard."""
-        self.assertIsNone(plc._R_RE.match(RES_CARD_BOUND))
-        self.assertIsNone(plc._R_SUBCKT_RE.match(RES_CARD_BOUND))
-        self.assertIsNone(plc._X_BOUND_RES_RE.match(R_CARD_080))
-        self.assertIsNone(plc._X_BOUND_RES_RE.match(R_CARD_050))
+        self.assertIsNone(pls._R_RE.match(RES_CARD_BOUND))
+        self.assertIsNone(pls._R_SUBCKT_RE.match(RES_CARD_BOUND))
+        self.assertIsNone(pls._X_BOUND_RES_RE.match(R_CARD_080))
+        self.assertIsNone(pls._X_BOUND_RES_RE.match(R_CARD_050))
         # A subckt call whose model merely CONTAINS the class name (the legacy
         # `res_high_po r=` shape vs the bound `sky130_fd_pr__res_high_po l=`)
         # must not cross-match either way.
-        self.assertIsNone(plc._M_RE.match(MOS_CARD_BOUND))
-        self.assertIsNone(plc._X_BOUND_M_RE.match("M$1 a b c d nfet L=20U W=8U"))
+        self.assertIsNone(pls._M_RE.match(MOS_CARD_BOUND))
+        self.assertIsNone(pls._X_BOUND_M_RE.match("M$1 a b c d nfet L=20U W=8U"))
 
     def test_unknown_bound_pnp_macro_is_left_alone(self):
         """The bound PNP pattern whitelists the two macros this design draws;
         any other macro must fall through (and trip the coverage guard at run
         time) rather than pass an unknown subckt silently."""
         card = "X$9 a b c sky130_fd_pr__pnp_05v5_W5p00L5p00"
-        text, counts = plc.translate_extracted_netlist(card + "\n")
+        text, counts = pls.translate_extracted_netlist(card + "\n")
         self.assertEqual(counts["pnp"], 0)
         self.assertIn(card, text)
 
@@ -276,7 +277,7 @@ class PdkBoundDialects(unittest.TestCase):
         self.assertEqual(summary["provenance"]["klt_version"], "0.8.0")
         self.assertEqual(summary["provenance"]["pdk"]["name"], "sky130A")
         declared = summary["device_counts"]
-        text, counts = plc.translate_extracted_netlist(SNAPSHOT_PDK.read_text())
+        text, counts = pls.translate_extracted_netlist(SNAPSHOT_PDK.read_text())
         self.assertEqual(
             (counts["mos"], counts["pnp"], counts["res"]),
             (
@@ -290,7 +291,7 @@ class PdkBoundDialects(unittest.TestCase):
         """Issue #614's acceptance: the simulated extracted netlist contains
         no fixed-value `R` card standing in for a `res_high_po` device, and
         keeps all 145 bound cards."""
-        text, counts = plc.translate_extracted_netlist(SNAPSHOT_PDK.read_text())
+        text, counts = pls.translate_extracted_netlist(SNAPSHOT_PDK.read_text())
         self.assertEqual(counts["res"], 145)
         self.assertEqual(
             [l for l in text.splitlines() if l.startswith("R$")],
