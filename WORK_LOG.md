@@ -9,6 +9,9 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-11-30
 
+- **Issue #819** (closed): Installed .loom/docs/work-docs-archive.md diverges from upstream: 16-line section duplicated
+- **Issue #786** (closed): ci.yml re-runs all CI on any label write (labeled trigger), stalling Judge verdicts
+- **PR #789**: fix(ci): move pdk-smoke to its own workflow, drop labeled trigger
 - **PR #795**: fix(layout): score MiM-overlay question 2 as all(...) over both plates so a one-net probe reads INFEASIBLE
 - **Issue #777** (closed): measure_mim_overlay_feasibility.py: summary row and ## Consequence follow the any(...) flag, so a one-net probe still reads "plates can be wired"
 - **PR #764**: refactor(sim): share one single-corner probe helper between attribute_delta and geometry_probe
