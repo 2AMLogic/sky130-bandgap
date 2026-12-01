@@ -68,7 +68,7 @@ import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import layout_common  # noqa: E402
 import met1_bus  # noqa: E402
 import routed_gates  # noqa: E402  -- issue #799: split out of gen_bandgap_routed.py
-import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
+import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
 
 
 # ---------------------------------------------------------------------------
@@ -397,28 +397,28 @@ class TestBulkTapTerminals(unittest.TestCase):
     def test_every_tap_of_the_ring_is_offered(self) -> None:
         """Not one tap, and not a tap chosen here: the whole set, so which one
         is taken stays a routing decision."""
-        terminal = bus_routing.bulk_terminal("core_mirror")
+        terminal = inter_block_routing.bulk_terminal("core_mirror")
         self.assertEqual(terminal["block"], "core_mirror")
-        self.assertEqual(terminal["ports"], list(bus_routing.BULK_TAP_PORTS))
+        self.assertEqual(terminal["ports"], list(inter_block_routing.BULK_TAP_PORTS))
         self.assertNotIn("port", terminal, "a single pinned tap is the bug")
 
     def test_the_offered_set_is_the_generators_own_tap_names(self) -> None:
         """`klt gen diff_pair` reports its ring taps as `TAP_N`/`TAP_S`/
         `TAP_E`; a typo here would silently drop a candidate."""
         self.assertEqual(
-            set(bus_routing.BULK_TAP_PORTS), {"TAP_N", "TAP_S", "TAP_E"}
+            set(inter_block_routing.BULK_TAP_PORTS), {"TAP_N", "TAP_S", "TAP_E"}
         )
 
     def test_no_escape_stub(self) -> None:
         """A ring tap already sits on the block's outer edge facing open
         floorplan, so the router leaves from the pad itself."""
-        self.assertFalse(bus_routing.bulk_terminal("amp_pmirr")["escape"])
+        self.assertFalse(inter_block_routing.bulk_terminal("amp_pmirr")["escape"])
 
     def test_every_bulk_terminal_names_a_real_block(self) -> None:
         """The declared inter-block table is hand-written; a bulk terminal on
         a block that is not placed would raise deep inside the router."""
         block_ids = {b["id"] for b in gen_bandgap_routed.BLOCKS}
-        for spec in bus_routing.INTER_BLOCK_MET1:
+        for spec in inter_block_routing.INTER_BLOCK_MET1:
             for terminal in spec["terminals"]:
                 if "ports" in terminal:
                     with self.subTest(net=spec["net"], block=terminal["block"]):
@@ -441,20 +441,20 @@ class TestBulkTapTerminals(unittest.TestCase):
                 "net": "VDD",
                 "schematic": "two ring taps",
                 "terminals": [
-                    bus_routing.bulk_terminal("blk"),
-                    bus_routing.bulk_terminal("other"),
+                    inter_block_routing.bulk_terminal("blk"),
+                    inter_block_routing.bulk_terminal("other"),
                 ],
             }
         }
         used: set[tuple[str, str]] = set()
-        route = bus_routing._route_one_net(
+        route = inter_block_routing._route_one_net(
             met1_bus.Met1Bus(), "VDD", specs, reports, origins, {}, {}, used, {}
         )
         self.assertTrue(route["routed"], route)
         self.assertEqual(sorted(route["blocks"]), ["blk", "other"])
         for name in route["terminals"]:
             block, _, port = name.partition(".")
-            self.assertIn(port, bus_routing.BULK_TAP_PORTS)
+            self.assertIn(port, inter_block_routing.BULK_TAP_PORTS)
             self.assertIn((block, port), used)
         # One pad per block, not one per offered candidate.
         self.assertEqual(len(used), 2)
@@ -473,13 +473,13 @@ class TestBulkTapTerminals(unittest.TestCase):
                 "net": "VDD",
                 "schematic": "two ring taps",
                 "terminals": [
-                    bus_routing.bulk_terminal("blk"),
-                    bus_routing.bulk_terminal("other"),
+                    inter_block_routing.bulk_terminal("blk"),
+                    inter_block_routing.bulk_terminal("other"),
                 ],
             }
         }
         used = {("blk", "TAP_S")}
-        route = bus_routing._route_one_net(
+        route = inter_block_routing._route_one_net(
             met1_bus.Met1Bus(), "VDD", specs, reports, origins, {}, {}, used, {}
         )
         self.assertIn("blk.TAP_N", route["terminals"])
@@ -497,11 +497,11 @@ class TestBulkTapTerminals(unittest.TestCase):
             "VDD": {
                 "net": "VDD",
                 "schematic": "one ring tap",
-                "terminals": [bus_routing.bulk_terminal("blk")],
+                "terminals": [inter_block_routing.bulk_terminal("blk")],
             }
         }
         with self.assertRaises(KeyError):
-            bus_routing._route_one_net(
+            inter_block_routing._route_one_net(
                 met1_bus.Met1Bus(), "VDD", specs, reports, origins, {}, {},
                 {("blk", "TAP_S")}, {},
             )

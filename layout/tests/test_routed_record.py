@@ -42,7 +42,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
-import bus_routing  # noqa: E402
 import gen_bandgap_routed  # noqa: E402
 import layout_common  # noqa: E402
 import mos_flavour  # noqa: E402
@@ -52,7 +51,7 @@ import routed_record  # noqa: E402
 def _minimal_reports() -> dict[str, dict[str, Any]]:
     """Minimal block-report payload satisfying `trim_tap_ladder()`."""
     ports = [
-        {"name": bus_routing.trim_tap_port(leg, -k)}
+        {"name": layout_common.trim_tap_port(leg, -k)}
         for k in range(layout_common.N_R2_TRIM_UNITS + 1)
         for leg in (0, 1)
     ]

@@ -12,6 +12,15 @@ so a geometry-level regression that a scripted mock cannot see still fails
 here. Also the comb lane pitch, whose illegal spacing once read downstream as
 *better* connectivity.
 
+Since issue #818 the router under test is two modules, and the tests below
+reach each symbol where it lives: `bus_routing` keeps the intra-block bussing
+and the met1/met2 hop, channel and chain primitives, while
+`inter_block_routing` holds the inter-block netlist tables, the per-net
+router (`_candidate_assignments`, `_route_one_net`), the repair pass
+(`_repair_unrouted_hops`) and the order-search overlay's `_score_routes`.
+`MOS_HALVES` is read from `layout_common`, where `routed_record.py` now
+reads it too.
+
 SEE ALSO `layout/tests/test_route_repair.py` -- the repair pass's control
 flow, against a scripted mock -- and `layout/tests/test_routed_flow_gates.py`
 (the gates themselves). The same-named `TestRouteOneNetSkipFirst` /
@@ -43,6 +52,8 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import met1_bus  # noqa: E402
 import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
+import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
+import layout_common  # noqa: E402  -- issue #818: MOS_HALVES lives here
 
 
 @contextlib.contextmanager
@@ -251,7 +262,7 @@ class TestMosCombPlan(unittest.TestCase):
 
     def test_every_terminal_names_a_device_the_half_table_binds(self) -> None:
         for bid, spec in self._combs().items():
-            devices = bus_routing.MOS_HALVES[bid]["devices"]
+            devices = layout_common.MOS_HALVES[bid]["devices"]
             for entry in spec["nets"]:
                 for device, terminal in entry["terminals"]:
                     self.assertIn(device, devices, f"{bid}.{device}")
@@ -267,7 +278,7 @@ class TestMosCombPlan(unittest.TestCase):
             self.assertEqual(len(seen), len(set(seen)), f"{bid}: repeated terminal")
             expected = {
                 (device, terminal)
-                for device in bus_routing.MOS_HALVES[bid]["devices"]
+                for device in layout_common.MOS_HALVES[bid]["devices"]
                 for terminal in ("drain", "source", "gate")
             }
             self.assertEqual(set(seen), expected, bid)
@@ -281,9 +292,9 @@ class TestMosCombPlan(unittest.TestCase):
         block, which `BLOCK_INTERNAL_COMB_NETS` has to say explicitly; an
         undeclared one still fails here.
         """
-        declared = {spec["net"] for spec in bus_routing.INTER_BLOCK_MET1}
+        declared = {spec["net"] for spec in inter_block_routing.INTER_BLOCK_MET1}
         for bid, spec in self._combs().items():
-            internal = bus_routing.BLOCK_INTERNAL_COMB_NETS.get(bid, set())
+            internal = inter_block_routing.BLOCK_INTERNAL_COMB_NETS.get(bid, set())
             for entry in spec["nets"]:
                 self.assertIn(
                     entry["net"], declared | internal, f"{bid}:{entry['net']}"
@@ -294,9 +305,9 @@ class TestMosCombPlan(unittest.TestCase):
         node: a net declared block-internal may not also appear in
         INTER_BLOCK_MET1, and must actually be a comb net of the block that
         declares it."""
-        declared = {spec["net"] for spec in bus_routing.INTER_BLOCK_MET1}
+        declared = {spec["net"] for spec in inter_block_routing.INTER_BLOCK_MET1}
         combs = self._combs()
-        for bid, nets in bus_routing.BLOCK_INTERNAL_COMB_NETS.items():
+        for bid, nets in inter_block_routing.BLOCK_INTERNAL_COMB_NETS.items():
             self.assertIn(bid, combs, bid)
             comb_nets = {e["net"] for e in combs[bid]["nets"]}
             for net in nets:
@@ -307,7 +318,7 @@ class TestMosCombPlan(unittest.TestCase):
         """The reverse direction: a route asking for a comb point the block
         never built would raise deep inside the router, mid-run."""
         combs = self._combs()
-        for spec in bus_routing.INTER_BLOCK_MET1:
+        for spec in inter_block_routing.INTER_BLOCK_MET1:
             for terminal in spec["terminals"]:
                 if "comb" not in terminal:
                     continue
@@ -818,7 +829,7 @@ class TestCandidateAssignments(unittest.TestCase):
 
     def test_fixed_points_pass_through_unchanged(self) -> None:
         fixed = {"block": "b", "name": "b.PORT", "x": 1.0, "y": 2.0, "via": True}
-        assignments = bus_routing._candidate_assignments([fixed], 0.0, 0.0)
+        assignments = inter_block_routing._candidate_assignments([fixed], 0.0, 0.0)
         self.assertEqual(len(assignments), 1)
         resolved, claims = assignments[0]
         self.assertEqual(resolved, [fixed])
@@ -830,7 +841,7 @@ class TestCandidateAssignments(unittest.TestCase):
             "via": True,
             "candidates": [("far", 100.0, 0.0), ("near", 1.0, 0.0)],
         }
-        assignments = bus_routing._candidate_assignments([point], 0.0, 0.0)
+        assignments = inter_block_routing._candidate_assignments([point], 0.0, 0.0)
         resolved, claims = assignments[0]
         self.assertEqual(resolved[0]["name"], "b.near")
         self.assertEqual(claims, [("b", "near")])
@@ -846,11 +857,11 @@ class TestCandidateAssignments(unittest.TestCase):
             "via": True,
             "candidates": [(f"b{i}", float(i), 10.0) for i in range(5)],
         }
-        assignments = bus_routing._candidate_assignments(
+        assignments = inter_block_routing._candidate_assignments(
             [point_a, point_b], 2.0, 5.0
         )
         self.assertLessEqual(
-            len(assignments), bus_routing.CANDIDATE_ASSIGNMENTS
+            len(assignments), inter_block_routing.CANDIDATE_ASSIGNMENTS
         )
         # Every offered option is drawn from each terminal's own nearest
         # CANDIDATES_PER_TERMINAL -- the two farthest of the five never
@@ -873,10 +884,140 @@ class TestCandidateAssignments(unittest.TestCase):
             "claims_pad": False,
             "candidates": [("escape", 3.0, 4.0)],
         }
-        assignments = bus_routing._candidate_assignments([point], 0.0, 0.0)
+        assignments = inter_block_routing._candidate_assignments([point], 0.0, 0.0)
         resolved, claims = assignments[0]
         self.assertEqual(resolved[0]["name"], "escape")
         self.assertEqual(claims, [])
+
+
+class TestScoreRoutes(unittest.TestCase):
+    """`_score_routes()` is the one place a whole-cell routing attempt is
+    scored and described for the record. `build_bus_overlay`'s order-search
+    loop and its rip-up repair pass each carried a verbatim copy of that
+    block until issue #818; every field of it is load-bearing -- the score
+    tuple's order decides which net order wins, and the attempt record's key
+    order is the key order of `bus-summary.json`'s
+    `_route_order_attempts[]` -- so the consolidated helper is pinned here
+    field by field.
+    """
+
+    #: `TAIL` and `PN` each join every block the schematic says they reach
+    #: (layout_common.SCHEMATIC_INTER_BLOCK_NETS), so each scores "drawn";
+    #: `VB` is one hop short of its three blocks, so it is `failed` and
+    #: contributes one routed hop but no drawn row.
+    ORDER = ["TAIL", "PN", "VB"]
+
+    def _routes(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "net": "TAIL",
+                "routed": True,
+                "hops": [
+                    {
+                        "from": "core_mirror:TAIL:far0",
+                        "to": "amp_input_pair:TAIL:far0",
+                        "routed": True,
+                    }
+                ],
+            },
+            {
+                "net": "PN",
+                "routed": True,
+                "hops": [
+                    {
+                        "from": "amp_pmirr:PN:far0",
+                        "to": "amp_nmirr:PN:far0",
+                        "routed": True,
+                    }
+                ],
+            },
+            {
+                "net": "VB",
+                "routed": False,
+                "hops": [
+                    {"from": "res_trim.R1_B", "to": "res_r1.R0_A", "routed": True},
+                    {
+                        "from": "res_r1.R0_A",
+                        "to": "amp_input_pair:VB:far0",
+                        "routed": False,
+                    },
+                ],
+            },
+        ]
+
+    def test_score_counts_shorts_coverage_hops_and_failures_in_that_order(
+        self,
+    ) -> None:
+        """`(conflicts, -drawn, -hops_routed, failed)`: two schematic nodes
+        drawn, three hops placed, one net failed, no drawn short."""
+        score, attempt, conflicts = inter_block_routing._score_routes(
+            met1_bus.Met1Bus(), self.ORDER, self._routes()
+        )
+        self.assertEqual(score, (0, -2, -3, 1))
+        self.assertEqual(conflicts, [])
+        self.assertEqual(attempt["conflicts"], 0)
+
+    def test_attempt_record_names_the_order_and_its_counts(self) -> None:
+        """The record `bus-summary.json` carries per pass, with its keys in
+        the order the committed records show."""
+        _, attempt, _ = inter_block_routing._score_routes(
+            met1_bus.Met1Bus(), self.ORDER, self._routes()
+        )
+        self.assertEqual(
+            list(attempt),
+            ["order", "failed", "conflicts", "schematic_nets_drawn", "hops_routed"],
+        )
+        self.assertEqual(
+            attempt,
+            {
+                "order": ["TAIL", "PN", "VB"],
+                "failed": ["VB"],
+                "conflicts": 0,
+                "schematic_nets_drawn": 2,
+                "hops_routed": 3,
+            },
+        )
+
+    def test_the_order_is_copied_not_aliased(self) -> None:
+        """`build_bus_overlay` reorders the very list it passes here (the
+        losers-first retry it appends to `pending`); a record that aliased
+        it would describe a later pass's order."""
+        order = list(self.ORDER)
+        _, attempt, _ = inter_block_routing._score_routes(
+            met1_bus.Met1Bus(), order, self._routes()
+        )
+        order.reverse()
+        self.assertEqual(attempt["order"], self.ORDER)
+
+    def test_a_drawn_short_outranks_any_amount_of_coverage(self) -> None:
+        """The first tuple element dominates: an attempt with a drawn short
+        loses to a clean attempt with less coverage and more failures, which
+        is the order-search's own "no drawn shorts first" rule."""
+        shorted = met1_bus.Met1Bus()
+        shorted.net("N1")
+        shorted.hseg(0.0, 2.0, 0.0)
+        shorted.net("N2")
+        shorted.hseg(2.0, 4.0, 0.0)  # end to end with N1's wire: a drawn short
+        score, attempt, conflicts = inter_block_routing._score_routes(
+            shorted, self.ORDER, self._routes()
+        )
+        self.assertGreater(len(conflicts), 0)
+        self.assertEqual(conflicts, shorted.conflicts())
+        self.assertEqual(attempt["conflicts"], len(conflicts))
+        self.assertEqual(score, (len(conflicts), -2, -3, 1))
+
+        partial = [
+            route for route in self._routes() if route["net"] != "VB"
+        ] + [
+            {"net": "VB", "routed": False, "hops": []},
+        ]
+        partial[1]["routed"] = False
+        partial[1]["hops"][0]["routed"] = False
+        clean_score, _, _ = inter_block_routing._score_routes(
+            met1_bus.Met1Bus(), self.ORDER, partial
+        )
+        self.assertEqual(clean_score, (0, -1, -1, 2))
+        self.assertLess(clean_score, score)
 
 
 # ---------------------------------------------------------------------------
@@ -950,7 +1091,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         bus = met1_bus.Met1Bus()
         trunks = {("L", "A"): (0.0, 0.0)}
         combs = {("R", "A"): [("near", 10.0, 0.0), ("far", 50.0, 0.0)]}
-        result = bus_routing._route_one_net(
+        result = inter_block_routing._route_one_net(
             bus, "A", self._specs(), {}, {}, trunks, combs, set(), {},
             skip_first=0,
         )
@@ -964,7 +1105,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         bus = met1_bus.Met1Bus()
         trunks = {("L", "A"): (0.0, 0.0)}
         combs = {("R", "A"): [("near", 10.0, 0.0), ("far", 50.0, 0.0)]}
-        result = bus_routing._route_one_net(
+        result = inter_block_routing._route_one_net(
             bus, "A", self._specs(), {}, {}, trunks, combs, set(), {},
             skip_first=2,
         )
@@ -982,7 +1123,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         combs = {("R", "A"): [("near", 10.0, 0.0), ("far", 50.0, 0.0)]}
         specs = self._specs()
         specs["A"]["terminals"].reverse()  # label the chosen comb escape
-        result = bus_routing._route_one_net(
+        result = inter_block_routing._route_one_net(
             bus, "A", specs, {}, {}, trunks, combs, set(), {}, skip_first=99,
         )
         self.assertTrue(result["routed"])
@@ -1008,7 +1149,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
                     if x != y:
                         bus.hseg(x - 0.15, x + 0.15, y)
             with zero_detour(), met1_only():
-                result = bus_routing._route_one_net(
+                result = inter_block_routing._route_one_net(
                     bus, "N", specs, {}, {}, trunks, {}, set(), {},
                     skip_first=skip_first,
                 )
@@ -1107,7 +1248,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
                 marks.append(bus.mark())
                 port_snapshots.append(set(used_ports))
                 results.append(
-                    bus_routing._route_one_net(
+                    inter_block_routing._route_one_net(
                         bus, net_name, specs, {}, {}, trunks, {}, used_ports,
                         channels,
                     )
@@ -1131,7 +1272,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
         original_terminals = list(results[0]["terminals"])
 
         with met1_only():
-            bus_routing._repair_unrouted_hops(
+            inter_block_routing._repair_unrouted_hops(
                 bus, sequence, specs, {}, {}, trunks, {}, used_ports, channels,
                 marks, port_snapshots, results,
             )
@@ -1171,7 +1312,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
         port_snapshots = [set(used_ports)]
         with met1_only():
             results = [
-                bus_routing._route_one_net(
+                inter_block_routing._route_one_net(
                     bus, "B", specs, {}, {}, trunks, {}, used_ports, channels,
                 )
             ]
@@ -1180,7 +1321,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
 
         mark_before_repair = bus.mark()
         with met1_only():
-            bus_routing._repair_unrouted_hops(
+            inter_block_routing._repair_unrouted_hops(
                 bus, sequence, specs, {}, {}, trunks, {}, used_ports, channels,
                 marks, port_snapshots, results,
             )
@@ -1207,7 +1348,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
         mark_before_repair = bus.mark()
 
         with met1_only():
-            bus_routing._repair_unrouted_hops(
+            inter_block_routing._repair_unrouted_hops(
                 bus, sequence, specs, {}, {}, trunks, {}, used_ports, channels,
                 marks, port_snapshots, results,
             )
@@ -1271,8 +1412,8 @@ class TestCombLanePitch(unittest.TestCase):
             "source_suffix": "_S",
             "devices": {"MPC1": "M1", "MPC2": "M2"},
         }
-        saved = bus_routing.MOS_HALVES.get("_probe")
-        bus_routing.MOS_HALVES["_probe"] = halves
+        saved = layout_common.MOS_HALVES.get("_probe")
+        layout_common.MOS_HALVES["_probe"] = halves
         try:
             records = bus_routing.bus_mos_comb(
                 bus, "_probe", self._report(w_um), {"x": 0.0, "y": 0.0},
@@ -1280,9 +1421,9 @@ class TestCombLanePitch(unittest.TestCase):
             )
         finally:
             if saved is None:
-                del bus_routing.MOS_HALVES["_probe"]
+                del layout_common.MOS_HALVES["_probe"]
             else:  # pragma: no cover -- only if a real block is ever named _probe
-                bus_routing.MOS_HALVES["_probe"] = saved
+                layout_common.MOS_HALVES["_probe"] = saved
         return bus, records
 
     #: The real MPC1/MPC2 comb: NC1 spans both rows, NG is MPC2's alone,

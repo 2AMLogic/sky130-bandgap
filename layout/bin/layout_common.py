@@ -48,6 +48,16 @@ module: #153, #154, #160, #162, #163):
                      else raises SystemExit "<prog>: <what> not found: <path>"
                      (issue #758, deduped out of the same two harnesses'
                      `_require()`)
+    MOS_HALVES        which `diff_pair` port family is which schematic
+                      transistor, per MOS block -- the one half-binding
+                      declaration the combs, the routes and the record all
+                      read (issue #818, moved here from `bus_routing.py`
+                      together with `trim_tap_port()`: neither has any
+                      routing in it, and `routed_record.py` had been
+                      loading the whole router for these two names)
+    trim_tap_port()   the `res_trim` port that selects a DR-002 trim code on
+                      one divider leg (issue #91; moved here from
+                      `bus_routing.py` by issue #818 for the same reason)
 
 `place_blocks()` is intentionally NOT here -- it lives in
 `gen_bandgap_routed.py` itself, which needs an `align` parameter
@@ -273,12 +283,15 @@ def require_file(path: Path, what: str, *, prog: str) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py and
-# routed_record.py (issue #384). They live here so the three modules form an
-# acyclic import graph: each imports from this one, never from each other
-# in a loop -- layout_common <- bus_routing <- routed_record <-
-# gen_bandgap_routed, strictly layered since issue #781 removed the last
-# back-edge (layout/tests/test_import_graph.py keeps it so).
+# Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py,
+# inter_block_routing.py and routed_record.py (issue #384). They live here
+# so those modules form an acyclic import graph: each imports from this
+# one, never from each other in a loop -- layout_common <- {routed_gates,
+# routed_record, bus_routing <- inter_block_routing} <- gen_bandgap_routed,
+# strictly layered since issue #781 removed the last back-edge and issue
+# #818 moved MOS_HALVES/trim_tap_port here so routed_record.py no longer
+# imports the router (layout/tests/test_import_graph.py keeps it so).
+# ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------
 MET1_BUS_NOTE = (
     "Every intra-block bus and every inter-block net in this cell is drawn "
@@ -402,6 +415,108 @@ R2_LEG_SPEC_UM = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
 #: `amp_cc` BLOCKS entry (gen_bandgap_routed.py) draws it and the record's
 #: terminal-census line (routed_record.py) counts it, hence here (issue #781).
 AMP_M_CC = 16
+
+
+# ---------------------------------------------------------------------------
+# Schematic-to-port declarations: which layout port a schematic terminal
+# is. `bus_routing.py` (the combs that draw MOS_HALVES' fingers),
+# `inter_block_routing.py` (INTER_BLOCK_MET1's trim taps) and
+# `routed_record.py` (the trim ladder and the MOS census) all read them, so
+# they sit at the bottom layer with the sizing constants above. Issue #818
+# moved them here from `bus_routing.py`, which `routed_record.py` had been
+# importing in full to reach them.
+# ---------------------------------------------------------------------------
+#: Which `diff_pair` port family is which schematic transistor, and how that
+#: generator's S/D naming maps onto the schematic's. Both halves of a pair are
+#: geometrically interchangeable, so this binding is a *declaration* -- but it
+#: has to be made once and obeyed everywhere, or two nodes end up on one
+#: transistor (layout/generator-notes.md#mos-half-note).
+#:
+#: `drain_suffix` records the second half of the mapping. `klt gen`'s
+#: `diff_pair` reports `_S` on the west edge and `_D` on the east edge of each
+#: finger; a MOSFET's source and drain are physically the same construction,
+#: so which one the schematic calls the drain is again this flow's choice.
+#: The pfet blocks sit above their loads and the nfet blocks below theirs, so
+#: taking the pfet drain on the east pad and the nfet drain on the west pad is
+#: what makes each inter-block hop a short one. Every net below states the
+#: schematic terminal it wants; these two tables turn that into a port name.
+MOS_HALVES: dict[str, dict[str, Any]] = {
+    "core_mirror": {
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
+        "devices": {"MPOUT": "M1", "MPAMP": "M2"},
+    },
+    "amp_input_pair": {
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
+        "devices": {"MP1": "Q2", "MP2": "Q1"},
+    },
+    "amp_nload": {
+        "drain_suffix": "_S",
+        "source_suffix": "_D",
+        "devices": {"MN1": "M1", "MN2": "M2"},
+    },
+    "amp_pmirr": {
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
+        "devices": {"MP3": "M1", "MP4": "M2"},
+    },
+    "amp_nmirr": {
+        "drain_suffix": "_S",
+        "source_suffix": "_D",
+        "devices": {"MN4": "M1", "MN3": "M2"},
+    },
+    "amp_cc": {
+        # Both "devices" here are wired to the exact same nets (VDD on
+        # both drain and source, GDRV on gate) -- MCC is one schematic
+        # device, not two, and `combine_devices` is what folds the two
+        # mult=AMP_M_CC//2 groups back into the schematic's single m=16
+        # device (layout/generator-notes.md#mcc-mim-infeasible-note). The
+        # drain/source suffix choice is arbitrary here (both terminals land
+        # on VDD either way) -- kept consistent with the other "W"-spine PMOS blocks.
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
+        "devices": {"MCC_A": "M1", "MCC_B": "M2"},
+    },
+    "su_ref": {
+        # design/startup_injector.sch's MPC1/MPC2 (issue #285). Unlike every
+        # other entry here the two halves are NOT interchangeable even
+        # electrically: MPC1's source is GDRV and MPC2's is NC1, so binding
+        # them the wrong way round draws the two-high diode stack upside
+        # down -- a topology error DRC and the drawn-short check are both
+        # blind to, which is exactly what
+        # layout/generator-notes.md#mos-half-note exists for.
+        "drain_suffix": "_D",
+        "source_suffix": "_S",
+        "devices": {"MPC1": "M1", "MPC2": "M2"},
+    },
+}
+
+
+def trim_tap_port(leg: int, code: int) -> str:
+    """The `res_trim` port that selects DR-002 trim `code` (<= 0) on `leg`.
+
+    The fine ladder is the last :data:`N_R2_TRIM_UNITS` um of the divider
+    leg, not an addition to it (issue #91), so code 0 is the tap that puts
+    *all* the fine units in circuit -- the far end of that leg's chain -- and
+    code -k is the tap k units short of it. :func:`bus_res_series`
+    interdigitates the two legs by segment index (even = leg 0, odd = leg 1,
+    per layout/matching-plan.md Section 3), so chain position `j` of leg `l`
+    is segment `2*j + l` and its `_B` terminal has `j + 1` fine units behind
+    it. `code = -N_R2_TRIM_UNITS` is the chain's head, i.e. the
+    `TRIM_A`/`TRIM_B` junction with `res_r2`, which bypasses the fine units
+    entirely.
+
+    Returns a port *name*; callers that need it to exist validate it against
+    the block's own reported ports (:func:`trim_tap_ladder`).
+    """
+    if code > 0 or code < -N_R2_TRIM_UNITS:
+        raise ValueError(
+            f"trim code {code:+d} is outside the drawn ladder's "
+            f"0..-{N_R2_TRIM_UNITS} range"
+        )
+    j = N_R2_TRIM_UNITS + code - 1
+    return f"R{leg}_A" if j < 0 else f"R{2 * j + leg}_B"
 
 
 def r2_leg_length() -> dict[str, Any]:

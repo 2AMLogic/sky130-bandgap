@@ -22,13 +22,18 @@ had to defer its own `from routed_record import render_record` into the
 function body. Those symbols now live with their owners: the record-only
 notes and helpers here, the sizing constants this module and `BLOCKS` share
 in `layout_common.py`, and `BLOCKS` itself arrives as `render_record()`'s
-`blocks` argument. The routed flow's import graph is therefore strictly
-acyclic,
+`blocks` argument. Issue #818 closed the last edge: `MOS_HALVES` and
+`trim_tap_port`, the two schematic-to-port declarations this module reads,
+moved from `bus_routing.py` into `layout_common.py`, so this module no
+longer loads the router it used to import in full for those two names. The
+routed flow's import graph is therefore strictly acyclic,
 
-    layout_common  <-  bus_routing  <-  routed_record  <-  gen_bandgap_routed
+                          +-> routed_gates -----------------------------+
+    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> inter_block_routing -------+
 
-and this module never imports `gen_bandgap_routed`
-(`layout/tests/test_import_graph.py` keeps it so).
+and this module never imports `gen_bandgap_routed` or either routing
+module (`layout/tests/test_import_graph.py` keeps it so).
 """
 
 from __future__ import annotations
@@ -45,9 +50,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
-from bus_routing import MOS_HALVES, trim_tap_port  # noqa: E402
 from layout_common import (  # noqa: E402
     AMP_M_CC,
+    MOS_HALVES,
     N_R2_COARSE,
     N_R2_TRIM_CODES,
     N_R2_TRIM_UNITS,
@@ -57,6 +62,7 @@ from layout_common import (  # noqa: E402
     klt_version,
     r2_leg_length,
     schematic_net_coverage,
+    trim_tap_port,
 )
 from mos_flavour import HVI_MOS_MODELS  # noqa: E402  -- shared with sim/ (issue #727)
 

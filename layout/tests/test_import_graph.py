@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Import-graph guard for `layout/bin`'s routed-flow modules (issues #781, #799).
+"""Import-graph guard for `layout/bin`'s routed-flow modules (issues #781,
+#799, #818).
 
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
 
-                          +-> routed_gates ---------------------------+-> gen_bandgap_routed
-    layout_common <-------+
-                          +-> bus_routing <- routed_record -----------+
+                          +-> routed_gates -----------------------------+
+    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> inter_block_routing -------+
 
 Each module imports only from the modules below it. Issue #384 stated
 that invariant in `layout_common.py` after breaking the
@@ -21,12 +22,25 @@ verification gates out the same way, into `routed_gates.py`, which sits
 beside the `bus_routing <- routed_record` chain: the generator imports
 both, and neither imports the other or the generator.
 
+Issue #818 closed the two remaining cross-cutting edges. `routed_record.py`
+read `MOS_HALVES` and `trim_tap_port` -- pure schematic-to-port declarations
+with no routing in them -- out of the router, and so loaded all of
+`bus_routing.py` for two names; they now live in `layout_common.py` and
+`routed_record.py` imports no router at all. And the inter-block netlist,
+per-net router, rip-up repair and order-search overlay moved out of
+`bus_routing.py` into `inter_block_routing.py`, one layer above the
+hop/channel/chain primitives in `bus_routing.py` that it calls -- so
+`bus_routing.py` stays importable (and unit-testable, `test_met2_escape.py`)
+without the netlist layer, and `bus_routing` -> `inter_block_routing` is the
+only edge between the two.
+
 The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
 a function, the shape the cycle hid behind, is found and flagged as
-not-top-level. A second, runtime check imports `routed_record` and
-`routed_gates` each in a fresh interpreter and asserts the generator (and,
-for the gates, the two routing modules) was never loaded as a side effect.
+not-top-level. A second, runtime check imports `routed_record`,
+`routed_gates` and `bus_routing` each in a fresh interpreter and asserts the
+generator and every routing module above each were never loaded as a side
+effect.
 
 Standard library only (`unittest`), matching every other test under
 `layout/tests/`. Run directly, or via:
@@ -46,20 +60,31 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "layout" / "bin"
 
-#: The five layered modules in dependency order: module `i` may import only
-#: from modules `0..i-1` here. `routed_gates` and the `bus_routing` ->
-#: `routed_record` chain are siblings -- neither imports the other -- so their
-#: relative order here is only the order the table lists them in. The leaf
-#: helpers these import (`met1_bus`, `erc_supply_record`, `mos_flavour`,
-#: `content_hash`) sit outside the table: none of them imports anything in it
-#: except `met1_bus`'s `layout_common`.
+#: The six layered modules in dependency order: module `i` may import only
+#: from modules `0..i-1` here. `routed_gates`, `routed_record` and the
+#: `bus_routing` -> `inter_block_routing` chain are siblings -- none imports
+#: another -- so their relative order here is only the order the table lists
+#: them in. The leaf helpers these import (`met1_bus`, `erc_supply_record`,
+#: `mos_flavour`, `content_hash`) sit outside the table: none of them imports
+#: anything in it except `met1_bus`'s `layout_common`.
 LAYERS = (
     "layout_common",
     "routed_gates",
-    "bus_routing",
     "routed_record",
+    "bus_routing",
+    "inter_block_routing",
     "gen_bandgap_routed",
 )
+
+#: The two modules that route: the guarded hop/channel/chain primitives and
+#: the inter-block netlist / repair / order-search layer above them.
+ROUTER_MODULES = ("bus_routing", "inter_block_routing")
+
+#: The pure schematic-to-port declarations `routed_record.py` and both router
+#: modules read. They carry no routing logic, so they belong to the bottom
+#: layer; where they live is what lets `routed_record.py` stop importing the
+#: router (issue #818).
+SHARED_PORT_DECLARATIONS = ("MOS_HALVES", "trim_tap_port")
 
 
 def imports_of(module: str) -> list[tuple[str, int, bool]]:
@@ -81,6 +106,33 @@ def imports_of(module: str) -> list[tuple[str, int, bool]]:
             name = node.module.split(".")[0]
             found.append((name, node.lineno, id(node) in top_level_ids))
     return found
+
+
+def top_level_definitions(module: str) -> set[str]:
+    """Names bound directly in `layout/bin/<module>.py`'s module body by an
+    assignment, an annotated assignment, a def or a class -- imports aside."""
+    tree = ast.parse((BIN_DIR / f"{module}.py").read_text(encoding="utf-8"))
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names.add(node.name)
+    return names
+
+
+def names_imported_from(module: str, source: str) -> set[str]:
+    """The names in `layout/bin/<module>.py`'s top-level
+    `from <source> import ...` statements."""
+    tree = ast.parse((BIN_DIR / f"{module}.py").read_text(encoding="utf-8"))
+    return {
+        alias.name
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.module == source
+        for alias in node.names
+    }
 
 
 class LayeredImportGraphTest(unittest.TestCase):
@@ -114,6 +166,49 @@ class LayeredImportGraphTest(unittest.TestCase):
         ]
         self.assertEqual(edges, [], "routed_record.py imports gen_bandgap_routed")
 
+    def test_routed_record_imports_neither_router_module(self) -> None:
+        """The edge #818 removed, named on its own for the same reason:
+        `routed_record.py` used to read two port declarations out of
+        `bus_routing.py`, which put the whole router below the record
+        renderer."""
+        edges = sorted(
+            {name for name, _, _ in imports_of("routed_record")}
+            & set(ROUTER_MODULES)
+        )
+        self.assertEqual(edges, [], "routed_record.py imports a router module")
+
+    def test_shared_port_declarations_live_in_layout_common_only(self) -> None:
+        """`MOS_HALVES` and `trim_tap_port` are defined in `layout_common.py`
+        -- the bottom layer, importable from everywhere -- and in neither
+        router module: a copy left behind in a router would let the
+        `routed_record` back-edge return unremarked, and two copies of the
+        half binding are exactly the two-nodes-on-one-transistor error
+        layout/generator-notes.md#mos-half-note exists for."""
+        self.assertEqual(
+            top_level_definitions("layout_common") & set(SHARED_PORT_DECLARATIONS),
+            set(SHARED_PORT_DECLARATIONS),
+        )
+        for module in ROUTER_MODULES:
+            with self.subTest(module=module):
+                self.assertEqual(
+                    top_level_definitions(module) & set(SHARED_PORT_DECLARATIONS),
+                    set(),
+                    f"{module}.py still defines a shared port declaration",
+                )
+
+    def test_routed_record_reads_the_shared_port_declarations_from_layout_common(
+        self,
+    ) -> None:
+        """... and `routed_record.py` takes them from there, in a top-level
+        import, so the record renderer's own dependency on them is stated
+        where it is satisfied."""
+        self.assertTrue(
+            set(SHARED_PORT_DECLARATIONS)
+            <= names_imported_from("routed_record", "layout_common"),
+            "routed_record.py does not import MOS_HALVES and trim_tap_port "
+            "from layout_common at module level",
+        )
+
     def test_routed_gates_does_not_import_gen_bandgap_routed(self) -> None:
         """The gates split (issue #799) must not bring the back-edge back:
         `routed_gates` reads the block table as an argument, never from the
@@ -125,13 +220,13 @@ class LayeredImportGraphTest(unittest.TestCase):
         ]
         self.assertEqual(edges, [], "routed_gates.py imports gen_bandgap_routed")
 
-    def test_routed_gates_imports_neither_routing_module(self) -> None:
+    def test_routed_gates_imports_no_routing_module(self) -> None:
         """The gates sit directly above `layout_common`, beside the routing
         modules rather than on top of them: a gate that imported the router
         it judges could not be unit-tested without it."""
         edges = sorted(
             {name for name, _, _ in imports_of("routed_gates")}
-            & {"bus_routing", "routed_record"}
+            & set(ROUTER_MODULES + ("routed_record",))
         )
         self.assertEqual(edges, [], "routed_gates.py imports a routing module")
 
@@ -200,38 +295,47 @@ class LayeredImportGraphTest(unittest.TestCase):
             "no top-level `from routed_gates import ...` of flow_gate",
         )
 
-    def test_routed_record_imports_alone_without_the_generator(self) -> None:
-        """Runtime half of the invariant: a fresh interpreter importing
-        `routed_record` must not load `gen_bandgap_routed` as a side
-        effect. The source scan above sees what the file says; this sees
-        what the import machinery actually did."""
-        code = (
-            "import sys; "
-            f"sys.path.insert(0, {str(BIN_DIR)!r}); "
-            "import routed_record; "
-            "sys.exit(1 if 'gen_bandgap_routed' in sys.modules else 0)"
+    def test_generator_imports_build_bus_overlay_from_inter_block_routing_at_module_level(
+        self,
+    ) -> None:
+        """The generator reaches the routing layer only through its top: the
+        order-search overlay, in `inter_block_routing` since issue #818,
+        imported at module level like `render_record` and the gates. The
+        generator has no business reaching past it into the hop primitives
+        (`bus_routing`), which is what the old direct import did."""
+        overlay_imports = [
+            (line, top)
+            for name, line, top in imports_of("gen_bandgap_routed")
+            if name == "inter_block_routing"
+        ]
+        self.assertTrue(
+            overlay_imports,
+            "gen_bandgap_routed.py no longer imports inter_block_routing",
         )
-        proc = subprocess.run(
-            [sys.executable, "-B", "-c", code], capture_output=True, text=True
+        self.assertTrue(
+            all(top for _, top in overlay_imports),
+            f"inter_block_routing is still imported inside a function: "
+            f"{overlay_imports}",
         )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            "importing routed_record pulled in gen_bandgap_routed:\n"
-            + proc.stdout
-            + proc.stderr,
+        self.assertIn(
+            "build_bus_overlay",
+            names_imported_from("gen_bandgap_routed", "inter_block_routing"),
+            "no top-level `from inter_block_routing import ...` of "
+            "build_bus_overlay",
         )
 
-    def test_routed_gates_imports_alone_without_the_generator_or_router(self) -> None:
-        """Runtime half of the gates split (issue #799): a fresh interpreter
-        importing `routed_gates` must load neither the generator nor the two
-        routing modules as a side effect."""
+    def _assert_imports_alone_without(
+        self, module: str, forbidden: tuple[str, ...]
+    ) -> None:
+        """Runtime half of the invariant: a fresh interpreter importing
+        `module` must load none of `forbidden` as a side effect. The source
+        scans above see what the files say; this sees what the import
+        machinery actually did."""
         code = (
             "import sys; "
             f"sys.path.insert(0, {str(BIN_DIR)!r}); "
-            "import routed_gates; "
-            "loaded = [m for m in ('gen_bandgap_routed', 'bus_routing', "
-            "'routed_record') if m in sys.modules]; "
+            f"import {module}; "
+            f"loaded = [m for m in {forbidden!r} if m in sys.modules]; "
             "sys.exit(1 if loaded else 0)"
         )
         proc = subprocess.run(
@@ -240,9 +344,35 @@ class LayeredImportGraphTest(unittest.TestCase):
         self.assertEqual(
             proc.returncode,
             0,
-            "importing routed_gates pulled in a module above its layer:\n"
+            f"importing {module} pulled in a module above its layer:\n"
             + proc.stdout
             + proc.stderr,
+        )
+
+    def test_routed_record_imports_alone_without_the_generator_or_router(self) -> None:
+        """A fresh interpreter importing `routed_record` must load neither
+        the generator nor either router module as a side effect (#781's
+        generator edge, #818's router edge)."""
+        self._assert_imports_alone_without(
+            "routed_record", ("gen_bandgap_routed",) + ROUTER_MODULES
+        )
+
+    def test_routed_gates_imports_alone_without_the_generator_or_router(self) -> None:
+        """Runtime half of the gates split (issue #799): a fresh interpreter
+        importing `routed_gates` must load neither the generator nor any of
+        the routing modules as a side effect."""
+        self._assert_imports_alone_without(
+            "routed_gates", ("gen_bandgap_routed",) + ROUTER_MODULES + ("routed_record",)
+        )
+
+    def test_bus_routing_imports_alone_without_the_overlay_module(self) -> None:
+        """Runtime half of the #818 split: the hop/channel/chain primitives
+        must stay importable on their own, without the netlist layer that
+        sits above them -- that is what lets the met1/met2 escape tests
+        (`test_met2_escape.py`) load the router without the inter-block
+        tables."""
+        self._assert_imports_alone_without(
+            "bus_routing", ("inter_block_routing", "gen_bandgap_routed")
         )
 
 
