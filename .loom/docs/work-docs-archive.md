@@ -62,7 +62,25 @@ archives it touched.
 
 `check` verifies that every `- **PR #N**` and `- **Issue #N**` bullet appears
 exactly once across the active file and all archives, and that every index
-link resolves to a regular file.
+link resolves to a regular file. A status written inside the bold
+(`- **Issue #N (closed)**`) is the same entry as `- **Issue #N**`: either
+spelling is counted, and both share one key (#15821).
+
+Both `check` modes run their built-in checks directly. To run a repository
+validator before Guide publishes work docs, commit an executable
+`.loom/docs-post-stage.sh`. For example, if CI already runs
+`scripts/check_work_docs.py`, use the same script in the hook.
+
+```sh
+#!/bin/sh
+exec python3 scripts/check_work_docs.py >&2
+```
+
+Guide invokes the hook from the candidate docs worktree after staging.
+The wrapper preserves the validator’s exit status and sends its output to
+stderr. Empty stdout tells Guide to stage no extra files. A nonzero exit
+stops the tick before it commits, pushes or opens a PR. See the “Post-stage
+hook” section of the [Guide role](https://github.com/2AMLogic/loom/blob/main/defaults/.claude/commands/loom/guide.md#post-stage-hook-optional-repo-provided--13892).
 
 Both `check` modes run their built-in checks directly. To run a repository
 validator before Guide publishes work docs, commit an executable
