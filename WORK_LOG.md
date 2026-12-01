@@ -9,6 +9,7 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-01
 
+- **PR #815**: chore(loom): resync installed Loom to v0.20.59
 - **Issue #750** (closed): CI's `pull_request: labeled` trigger restarts the full run on every Loom label change, starving the Judge CI gate
 - **PR #822**: fix(signoff): hash-pin pdk-smoke.yml in the item-10 repo-hygiene inventory
 - **Issue #791** (closed): pdk-smoke.yml is not hash-pinned by any attestation (coverage lost when the PDK job left ci.yml)
