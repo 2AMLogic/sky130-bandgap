@@ -7,8 +7,17 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-12-01
+
+- **PR #822**: fix(signoff): hash-pin pdk-smoke.yml in the item-10 repo-hygiene inventory
+- **Issue #791** (closed): pdk-smoke.yml is not hash-pinned by any attestation (coverage lost when the PDK job left ci.yml)
+- **PR #820**: refactor(layout): extract inter_block_routing.py from bus_routing.py
+- **Issue #818** (closed): Extract inter_block_routing.py from layout/bin/bus_routing.py and decouple routed_record.py from the router
+
 ### 2026-11-30
 
+- **PR #817**: refactor(sim): split the pure SPICE-text layer out of post_layout_common.py into post_layout_spice.py
+- **Issue #816** (closed): Split pure SPICE netlist translation (~410 lines) out of sim/bin/post_layout_common.py into post_layout_spice.py and drop plc.sim_common indirections
 - **Issue #819** (closed): Installed .loom/docs/work-docs-archive.md diverges from upstream: 16-line section duplicated
 - **Issue #786** (closed): ci.yml re-runs all CI on any label write (labeled trigger), stalling Judge verdicts
 - **PR #789**: fix(ci): move pdk-smoke to its own workflow, drop labeled trigger
