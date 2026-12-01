@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "t1_item": 10,
-  "description": "Repo hygiene: README, LICENSE, and the CI workflow that runs on every push/PR, with the commands it runs.",
+  "description": "Repo hygiene: README, LICENSE, and the two CI workflows -- .github/workflows/ci.yml, which runs on every push/PR, and .github/workflows/pdk-smoke.yml, the opt-in PDK-gated job that builds the xschem the item-9 tool versions record and runs the item-1 netlist regeneration check -- with the commands ci.yml runs.",
   "files": [
     {
       "path": "README.md",
@@ -17,6 +17,11 @@
       "path": ".github/workflows/ci.yml",
       "role": "ci-workflow",
       "content_hash": "sha256:0f6afd52460043a6dc01e9f5ca828bf6f217cc671b3abcf744b3e682bcba33b4"
+    },
+    {
+      "path": ".github/workflows/pdk-smoke.yml",
+      "role": "pdk-smoke-workflow",
+      "content_hash": "sha256:5fb3cad9ee1b6d2d3578846e469a071a87ce73e89cc70f5a218933038da21a97"
     },
     {
       "path": "package.json",
