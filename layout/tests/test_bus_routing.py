@@ -12,9 +12,10 @@ so a geometry-level regression that a scripted mock cannot see still fails
 here. Also the comb lane pitch, whose illegal spacing once read downstream as
 *better* connectivity.
 
-Since issue #818 the router under test is two modules, and the tests below
-reach each symbol where it lives: `bus_routing` keeps the intra-block bussing
-and the met1/met2 hop, channel and chain primitives, while
+Since issues #818 and #847 the router under test is three modules, and the
+tests below reach each symbol where it lives: `bus_routing` keeps the
+met1/met2 hop, channel and chain primitives, `intra_block_bussing` the
+per-device bussing (`bus_mos_comb` and its constants, `_band_index`), and
 `inter_block_routing` holds the inter-block netlist tables, the per-net
 router (`_candidate_assignments`, `_route_one_net`), the repair pass
 (`_repair_unrouted_hops`) and the order-search overlay's `_score_routes`.
@@ -52,6 +53,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 from bandgap_blocks import BLOCKS  # noqa: E402  -- resolved from layout/bin, above
 import met1_bus  # noqa: E402
 import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
+import intra_block_bussing  # noqa: E402  -- issue #847: split out of bus_routing.py
 import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
 import layout_common  # noqa: E402  -- issue #818: MOS_HALVES lives here
 
@@ -342,10 +344,10 @@ class TestMosCombPlan(unittest.TestCase):
         Getting that wrong would bus a gate onto the *other* device row's
         track -- legal geometry, wrong transistor."""
         bands = [(0.0, 8.0), (8.82, 16.82)]
-        self.assertEqual(bus_routing._band_index(bands, 4.0), 0)
-        self.assertEqual(bus_routing._band_index(bands, 8.21), 0)
-        self.assertEqual(bus_routing._band_index(bands, 12.82), 1)
-        self.assertEqual(bus_routing._band_index(bands, 17.03), 1)
+        self.assertEqual(intra_block_bussing._band_index(bands, 4.0), 0)
+        self.assertEqual(intra_block_bussing._band_index(bands, 8.21), 0)
+        self.assertEqual(intra_block_bussing._band_index(bands, 12.82), 1)
+        self.assertEqual(intra_block_bussing._band_index(bands, 17.03), 1)
 
 
 class TestChannelTracks(unittest.TestCase):
@@ -376,7 +378,7 @@ class TestChannelTracks(unittest.TestCase):
         own escape fan, or every path through it is rejected on arrival."""
         self.assertGreater(
             bus_routing.CHANNEL_TRACK_OFFSET_UM,
-            max(bus_routing.MOS_ESCAPE_UM),
+            max(intra_block_bussing.MOS_ESCAPE_UM),
         )
 
     def test_a_block_with_no_neighbour_still_gets_outside_tracks(self) -> None:
@@ -1415,7 +1417,7 @@ class TestCombLanePitch(unittest.TestCase):
         saved = layout_common.MOS_HALVES.get("_probe")
         layout_common.MOS_HALVES["_probe"] = halves
         try:
-            records = bus_routing.bus_mos_comb(
+            records = intra_block_bussing.bus_mos_comb(
                 bus, "_probe", self._report(w_um), {"x": 0.0, "y": 0.0},
                 "W", groups,
             )
@@ -1459,7 +1461,7 @@ class TestCombLanePitch(unittest.TestCase):
             self.assertEqual(len(lanes), 2)
             for lower, upper in zip(lanes, lanes[1:]):
                 self.assertGreaterEqual(
-                    round(upper - lower, 6), bus_routing.MOS_LANE_PITCH_UM
+                    round(upper - lower, 6), intra_block_bussing.MOS_LANE_PITCH_UM
                 )
 
     def test_a_row_too_short_for_its_own_lanes_raises(self) -> None:
@@ -1494,7 +1496,9 @@ class TestCombLanePitch(unittest.TestCase):
         self.assertAlmostEqual(
             bottom[1] - bottom[0], w_um / 3.0, delta=0.002
         )
-        self.assertGreater(bottom[1] - bottom[0], bus_routing.MOS_LANE_PITCH_UM)
+        self.assertGreater(
+            bottom[1] - bottom[0], intra_block_bussing.MOS_LANE_PITCH_UM
+        )
 
 
 if __name__ == "__main__":

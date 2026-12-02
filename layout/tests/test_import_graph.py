@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Import-graph guard for `layout/bin`'s routed-flow modules (issues #781,
-#799, #818) and for the `layout/bin` <-> `sim/bin` boundary (#848).
+#799, #818, #847) and for the `layout/bin` <-> `sim/bin` boundary (#848).
 
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
 
-                          +-> bandgap_blocks ---------------------------+
-                          +-> routed_gates -----------------------------+
-    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
-                          +-> bus_routing -> inter_block_routing -------+
+                          +-> bandgap_blocks --------------------------------------------+
+                          +-> routed_gates ----------------------------------------------+
+    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
 
 Each module imports only from the modules below it. Issue #384 stated
 that invariant in `layout_common.py` after breaking the
@@ -20,8 +20,8 @@ still violated: `routed_record.py` imported 18 symbols back from
 file a second time. Issue #781 moved those symbols to their owners and
 promoted the deferred import to module level. Issue #799 split the
 verification gates out the same way, into `routed_gates.py`, which sits
-beside the `bus_routing <- routed_record` chain: the generator imports
-both, and neither imports the other or the generator.
+beside the routing chain: the generator imports both, and neither imports
+the other or the generator.
 
 Issue #818 closed the two remaining cross-cutting edges. `routed_record.py`
 read `MOS_HALVES` and `trim_tap_port` -- pure schematic-to-port declarations
@@ -32,8 +32,16 @@ per-net router, rip-up repair and order-search overlay moved out of
 `bus_routing.py` into `inter_block_routing.py`, one layer above the
 hop/channel/chain primitives in `bus_routing.py` that it calls -- so
 `bus_routing.py` stays importable (and unit-testable, `test_met2_escape.py`)
-without the netlist layer, and `bus_routing` -> `inter_block_routing` is the
-only edge between the two.
+without the netlist layer.
+
+Issue #847 finished the routing chain. `bus_routing.py` still held two
+layers, with the device bussing split around the router: the res/bjt/mos
+generators at its top and the `_draw_intra_block_busses` dispatch at its
+bottom. Both are now `intra_block_bussing.py`, between the two -- it
+imports `_connect`, `_connect_path` and `_draw_guarded` from `bus_routing`
+and nothing from the layer above it -- so `bus_routing` ->
+`intra_block_bussing` -> `inter_block_routing` are the only edges between
+the three, and each stays importable without the layers above it.
 
 Issue #848 closed the last cross-tree edge. `publish_layout_evidence.py`
 (issue #426) imported `sim_common` out of `sim/bin` to reach the
@@ -49,9 +57,9 @@ The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
 a function, the shape the cycle hid behind, is found and flagged as
 not-top-level. A second, runtime check imports `bandgap_blocks`,
-`routed_record`, `routed_gates` and `bus_routing` each in a fresh interpreter and asserts the
-generator and every routing module above each were never loaded as a side
-effect.
+`routed_record`, `routed_gates`, `bus_routing` and `intra_block_bussing`
+each in a fresh interpreter and asserts the generator and every routing
+module above each were never loaded as a side effect.
 
 Standard library only (`unittest`), matching every other test under
 `layout/tests/`. Run directly, or via:
@@ -72,25 +80,28 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "layout" / "bin"
 
 #: Each module may import only from earlier layers. The block specification,
-#: gates, renderer, and the bus_routing -> inter_block_routing chain are
-#: siblings. The leaf helpers these import (`met1_bus`, `erc_supply_record`,
-#: `mos_flavour`, `content_hash`) sit outside the table: none of them imports
-#: anything in it except `met1_bus`'s `layout_common`.
+#: gates, renderer, and the bus_routing -> intra_block_bussing ->
+#: inter_block_routing chain are siblings. The leaf helpers these import
+#: (`met1_bus`, `erc_supply_record`, `mos_flavour`, `content_hash`) sit
+#: outside the table: none of them imports anything in it except
+#: `met1_bus`'s `layout_common`.
 LAYERS = (
     "layout_common",
     "bandgap_blocks",
     "routed_gates",
     "routed_record",
     "bus_routing",
+    "intra_block_bussing",
     "inter_block_routing",
     "gen_bandgap_routed",
 )
 
-#: The two modules that route: the guarded hop/channel/chain primitives and
-#: the inter-block netlist / repair / order-search layer above them.
-ROUTER_MODULES = ("bus_routing", "inter_block_routing")
+#: The three modules that route: the guarded hop/channel/chain primitives,
+#: the per-device intra-block bussing above them (issue #847), and the
+#: inter-block netlist / repair / order-search layer on top.
+ROUTER_MODULES = ("bus_routing", "intra_block_bussing", "inter_block_routing")
 
-#: The pure schematic-to-port declarations `routed_record.py` and both router
+#: The pure schematic-to-port declarations `routed_record.py` and the router
 #: modules read. They carry no routing logic, so they belong to the bottom
 #: layer; where they live is what lets `routed_record.py` stop importing the
 #: router (issue #818).
@@ -392,7 +403,7 @@ class LayeredImportGraphTest(unittest.TestCase):
 
     def test_routed_record_imports_alone_without_the_generator_or_router(self) -> None:
         """A fresh interpreter importing `routed_record` must load neither
-        the generator nor either router module as a side effect (#781's
+        the generator nor any router module as a side effect (#781's
         generator edge, #818's router edge)."""
         self._assert_imports_alone_without(
             "routed_record", ("gen_bandgap_routed",) + ROUTER_MODULES
@@ -406,14 +417,54 @@ class LayeredImportGraphTest(unittest.TestCase):
             "routed_gates", ("gen_bandgap_routed",) + ROUTER_MODULES + ("routed_record",)
         )
 
-    def test_bus_routing_imports_alone_without_the_overlay_module(self) -> None:
-        """Runtime half of the #818 split: the hop/channel/chain primitives
-        must stay importable on their own, without the netlist layer that
-        sits above them -- that is what lets the met1/met2 escape tests
-        (`test_met2_escape.py`) load the router without the inter-block
-        tables."""
+    def test_bus_routing_imports_alone_without_the_layers_above_it(self) -> None:
+        """Runtime half of the #818 and #847 splits: the hop/channel/chain
+        primitives must stay importable on their own, without the device
+        bussing or the netlist layer that sit above them -- that is what
+        lets the met1/met2 escape tests (`test_met2_escape.py`) load the
+        router without the inter-block tables."""
         self._assert_imports_alone_without(
-            "bus_routing", ("inter_block_routing", "gen_bandgap_routed")
+            "bus_routing",
+            ("intra_block_bussing", "inter_block_routing", "gen_bandgap_routed"),
+        )
+
+    def test_intra_block_bussing_imports_alone_without_the_layers_above_it(
+        self,
+    ) -> None:
+        """Runtime half of the #847 split: a fresh interpreter importing
+        `intra_block_bussing` must load neither the netlist layer nor the
+        generator as a side effect -- the device bussing is drawn before
+        any inter-block net is routed, and must not depend on it."""
+        self._assert_imports_alone_without(
+            "intra_block_bussing", ("inter_block_routing", "gen_bandgap_routed")
+        )
+
+    def test_intra_block_bussing_imports_the_hop_primitives_from_bus_routing_at_module_level(
+        self,
+    ) -> None:
+        """The #847 edge, named on its own: the device bussing reaches the
+        router only through `_connect`, `_connect_path` and `_draw_guarded`,
+        taken from `bus_routing` at the top of the module -- never through
+        the netlist layer, which reaches the bussing from above."""
+        hop_imports = [
+            (line, top)
+            for name, line, top in imports_of("intra_block_bussing")
+            if name == "bus_routing"
+        ]
+        self.assertTrue(
+            hop_imports,
+            "intra_block_bussing.py no longer imports bus_routing",
+        )
+        self.assertTrue(
+            all(top for _, top in hop_imports),
+            f"bus_routing is still imported inside a function: {hop_imports}",
+        )
+        names = names_imported_from("intra_block_bussing", "bus_routing")
+        self.assertEqual(
+            names,
+            {"_connect", "_connect_path", "_draw_guarded"},
+            "the bussing layer's seam on the hop primitives widened: it now "
+            "takes other names from (or no longer takes these from) bus_routing",
         )
 
 
