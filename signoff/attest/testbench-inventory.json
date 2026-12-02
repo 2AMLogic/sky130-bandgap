@@ -542,7 +542,7 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:034469e1886f3ee0d93c62f1e30497c6237c9ade8103782f1cd7e5c8c27bc410"
+          "content_hash": "sha256:fc9065edd61006e4dad93af8a9aef41222d8706d72793fdab6e6a2980174152d"
         }
       ]
     },
