@@ -8,8 +8,8 @@ scores against (issue #727). The generator `gen_bandgap_routed.py` imports
 the renderer (`from routed_record import render_record`), so the renderer
 must never import the generator back: that reverse edge would be circular,
 and `layout/tests/test_import_graph.py` pins it. These tests therefore patch
-`mos_flavour.HVI_MOS_MODELS` directly instead of reaching the table through
-`gen_bandgap_routed`, which is imported here only for its `BLOCKS` fixture.
+`mos_flavour.HVI_MOS_MODELS` directly and load the floorplan from
+`bandgap_blocks`.
 
 These tests exercise `render_record()` directly with stubbed environment
 lookups (`git_repo_state`, `klt_version`) and no PDK or `klt` install:
@@ -42,10 +42,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
-import gen_bandgap_routed  # noqa: E402
 import layout_common  # noqa: E402
 import mos_flavour  # noqa: E402
 import routed_record  # noqa: E402
+from bandgap_blocks import BLOCKS  # noqa: E402
 
 
 def _minimal_reports() -> dict[str, dict[str, Any]]:
@@ -104,7 +104,7 @@ class TestRoutedRecordFlavourTable(unittest.TestCase):
                     reports=_minimal_reports(),
                     bus_summary={},
                     flavour=flavour,
-                    blocks=gen_bandgap_routed.BLOCKS,
+                    blocks=BLOCKS,
                 )
             self.assertEqual((out_dir / "record.md").read_text(), result.text)
 
@@ -247,7 +247,7 @@ def _render_full_record(variant: str) -> routed_record.RecordResult:
                      "amp": {"kind": "mos_comb", "nets": [{"net": "D", "pads": 4, "gate_contacts": 2, "spine_side": "left"}, {"net": "S", "pads": 2, "gate_contacts": 0, "spine_side": "right"}]},
                      "pnp": {"kind": "bjt", "nets": [{"net": "E", "pads": 8, "columns": 2}]}} if full else {},
         gds_digest="abc" if full else "",
-        blocks=gen_bandgap_routed.BLOCKS,
+        blocks=BLOCKS,
     )
     if full:
         kw.update(

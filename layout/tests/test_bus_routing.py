@@ -49,7 +49,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
-import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
+from bandgap_blocks import BLOCKS  # noqa: E402  -- resolved from layout/bin, above
 import met1_bus  # noqa: E402
 import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
 import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
@@ -256,7 +256,7 @@ class TestMosCombPlan(unittest.TestCase):
     def _combs(self):
         return {
             block["id"]: block["bus"]
-            for block in gen_bandgap_routed.BLOCKS
+            for block in BLOCKS
             if block.get("bus", {}).get("kind") == "mos_comb"
         }
 

@@ -43,9 +43,9 @@ from unittest import mock
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
-import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
 import layout_common  # noqa: E402
 import routed_record  # noqa: E402
+from bandgap_blocks import BLOCKS  # noqa: E402  -- resolved from layout/bin, above
 
 #: DR-007's ratified Area limit, `< 0.08 mm^2`, in the two units the record
 #: prints it in.
@@ -140,7 +140,7 @@ class RoutedRecordAreaBudgetTest(unittest.TestCase):
                 # The flow's real block table, as `main()` passes it (issue
                 # #781): `render_record()` takes `blocks` as an argument
                 # rather than importing the generator for it.
-                blocks=gen_bandgap_routed.BLOCKS,
+                blocks=BLOCKS,
                 reports=self._res_trim_report(),
                 bus_summary={},
             )

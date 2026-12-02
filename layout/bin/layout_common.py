@@ -286,7 +286,7 @@ def require_file(path: Path, what: str, *, prog: str) -> Path:
 # Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py,
 # inter_block_routing.py and routed_record.py (issue #384). They live here
 # so those modules form an acyclic import graph: each imports from this
-# one, never from each other in a loop -- layout_common <- {routed_gates,
+# one, never from each other in a loop -- layout_common <- {bandgap_blocks, routed_gates,
 # routed_record, bus_routing <- inter_block_routing} <- gen_bandgap_routed,
 # strictly layered since issue #781 removed the last back-edge and issue
 # #818 moved MOS_HALVES/trim_tap_port here so routed_record.py no longer
@@ -371,7 +371,7 @@ N_R2_TRIM_UNITS = 20
 # count -- all transcribed from design/bandgap_core.sch's and
 # design/error_amp.sch's own parameter blocks. Moved here from
 # gen_bandgap_routed.py by issue #781 for the same reason as
-# N_R1/N_R2_COARSE/N_R2_TRIM_UNITS above: `BLOCKS` (there) draws them and
+# N_R1/N_R2_COARSE/N_R2_TRIM_UNITS above: `bandgap_blocks.BLOCKS` draws them and
 # routed_record.py states them, so neither module may import the other.
 R_LSEG_UM = 5.0
 #: Fine trim-unit body length (um), design/bandgap_core.sch's
@@ -412,9 +412,16 @@ R2_LEG_SPEC_UM = SCH_R_LSEG_UM * SCH_N_R2 + SCH_R_LSEG_TRIM_UM * SCH_N_R2_TRIM
 #: corner (design/error_amp.sch's own MCC comment block). See
 #: layout/generator-notes.md#mcc-mim-infeasible-note for why this is drawn
 #: as the MOS cap the schematic states rather than a `cap_mim` overlay. The
-#: `amp_cc` BLOCKS entry (gen_bandgap_routed.py) draws it and the record's
+#: `amp_cc` BLOCKS entry (bandgap_blocks.py) draws it and the record's
 #: terminal-census line (routed_record.py) counts it, hence here (issue #781).
 AMP_M_CC = 16
+
+#: The `klt gen` `mos_array`/`diff_pair` thick-oxide marker name on sky130.
+#: Draws the 75/20 `hvi` voltage-class marker (plus the implant/npc shapes
+#: the flavour needs) over each unit device; `drc_hints.voltage_flavor`
+#: echoes it back and `voltage_flavor_mark_present` confirms the marker
+#: landed. Both pinned-klt PCells support it (verified against klt 0.8.0).
+MOS_VOLTAGE_FLAVOUR = "hvi"
 
 
 # ---------------------------------------------------------------------------
