@@ -33,6 +33,7 @@ same contract `render_record(blocks=BLOCKS)` already uses. The routed
 flow's import graph therefore stays strictly acyclic
 (`layout/tests/test_import_graph.py` keeps it so):
 
+                          +-> bandgap_blocks ---------------------------+
                           +-> routed_gates -----------------------------+
     layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
                           +-> bus_routing -> inter_block_routing -------+
@@ -72,7 +73,12 @@ from erc_supply_record import (  # noqa: E402  -- local leaf module
     gate_supply_report,
     gate_tie_report,
 )
-from layout_common import klt_draw_overlay, klt_gen, run_klt_json  # noqa: E402
+from layout_common import (  # noqa: E402
+    MOS_VOLTAGE_FLAVOUR,
+    klt_draw_overlay,
+    klt_gen,
+    run_klt_json,
+)
 from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ (issue #727)
     HVI_MOS_MODELS,  # noqa: F401  -- re-exported, see the module docstring
     X_CARD_MODEL_FIELD,
@@ -86,20 +92,13 @@ from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ 
 # thick-oxide) device -- through the thirty-sixth increment this layout drew
 # every one of them as thin-oxide 1.8 V geometry, and nothing checked the
 # difference: the curated deck's extraction binds both flavours to the same
-# generic `nfet`/`pfet` class, so LVS passed either way. The constants below
-# drive the first two halves of the correction: the generator flavour marker
-# (every MOS block's `voltage_flavor` param) and the legality overlay
-# (:func:`build_hv_fixup_overlay` -- see HV_FIXUP_NOTE). The third half, the
-# PDK-bound flavour gate, is `check_mos_flavour` with its wrapper table
+# generic `nfet`/`pfet` class, so LVS passed either way. The floorplan and the legality
+# overlay (:func:`build_hv_fixup_overlay` -- see HV_FIXUP_NOTE) share the
+# `voltage_flavor` marker through layout_common. The PDK-bound flavour
+# gate uses `check_mos_flavour` with its wrapper table
 # (`HVI_MOS_MODELS`) and `X`-card model field (`X_CARD_MODEL_FIELD`), shared
 # with the post-layout gate through `scripts/ci/mos_flavour.py` (issue #727).
 # ---------------------------------------------------------------------------
-#: The `klt gen` `mos_array`/`diff_pair` thick-oxide marker name on sky130.
-#: Draws the 75/20 `hvi` voltage-class marker (plus the implant/npc shapes
-#: the flavour needs) over each unit device; `drc_hints.voltage_flavor`
-#: echoes it back and `voltage_flavor_mark_present` confirms the marker
-#: landed. Both pinned-klt PCells support it (verified against klt 0.8.0).
-MOS_VOLTAGE_FLAVOUR = "hvi"
 #: Margins of the legality overlay (:func:`build_hv_fixup_overlay`), all
 #: derived from the pinned PDK's own source-deck thresholds -- see
 #: HV_FIXUP_NOTE for why each is what it is.

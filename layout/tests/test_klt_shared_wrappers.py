@@ -718,6 +718,54 @@ class TestRunExplicitCompose(unittest.TestCase):
             }],
         )
 
+    def test_guard_ring_is_sized_and_centered_from_both_reported_boxes(self) -> None:
+        inner = {
+            "cell_name": self.INNER,
+            "gds_path": "/abs/inner.gds",
+            "pdk": PDK_INFO,
+            "bbox_um": {"x0": -13.0, "y0": 5.0, "x1": 37.0, "y1": 25.0},
+        }
+        ring = {"bbox_um": {"x0": -1.0, "y0": -3.0, "x1": 69.0, "y1": 37.0}}
+        stub = _KltStub({"gen-compose": self.RESPONSE})
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            with (
+                mock.patch.object(gen_bandgap_routed, "klt_gen", return_value=ring) as gen,
+                mock.patch.object(gen_bandgap_routed, "run_klt_json", stub),
+            ):
+                result = gen_bandgap_routed._compose_outer_with_guard_ring(
+                    "klt-bin", out_dir, "sky130A", "bandgap_core_routed", self.INNER, inner
+                )
+            self.assertEqual(_read(out_dir / f"{self.INNER}.gen.json")["bbox_um"], inner["bbox_um"])
+            gen.assert_called_once_with(
+                "klt-bin",
+                "sky130A",
+                out_dir,
+                {
+                    "id": self.RING,
+                    "generator": "guard_ring",
+                    "params": {
+                        "inner_width_um": 66.0,
+                        "inner_height_um": 36.0,
+                        "ring_width_um": 2.0,
+                        "contacts_per_side": 8,
+                        "add_well": False,
+                    },
+                },
+            )
+            self.assertEqual(
+                _read(out_dir / "compose.request.json")["placement"],
+                {
+                    "strategy": "explicit",
+                    "order": [self.INNER, self.RING],
+                    "origins_um": {
+                        self.INNER: {"x": 0.0, "y": 0.0},
+                        self.RING: {"x": -22.0, "y": -2.0},
+                    },
+                },
+            )
+            self.assertEqual(result, self.RESPONSE)
+
     def test_tag_names_the_two_record_files(self) -> None:
         """`tag=".inner"` is the inner pass: `compose.inner.request.json` and
         `compose.inner.json`, leaving the untagged pair for the ring pass."""
@@ -791,6 +839,86 @@ class TestRunExplicitCompose(unittest.TestCase):
                 returned = self._compose(Path(tmp), stub)
         self.assertEqual(returned, self.RESPONSE)
         self.assertEqual(len(stub.calls), 1)
+
+
+class TestLvsPair(unittest.TestCase):
+    CELL = "bandgap_core_routed"
+
+    def _run_pair(self, out_dir, *responses):
+        reference = out_dir / "schematic.spice"
+        reference.write_text("* reference netlist\n")
+        requests = []
+        answers = iter(responses)
+
+        def run(klt, command, path, *, allow_exit):
+            self.assertEqual((klt, command, allow_exit), ("klt-bin", "lvs", (0, 3)))
+            requests.append(_read(Path(path)))
+            answer = next(answers)
+            if isinstance(answer, RuntimeError):
+                raise answer
+            return answer.copy()
+
+        with mock.patch.object(gen_bandgap_routed, "run_klt_json", run):
+            combined, plain = gen_bandgap_routed._run_lvs_pair(
+                "klt-bin", out_dir, self.CELL, reference
+            )
+        self.assertEqual((out_dir / "reference.spice").read_bytes(), reference.read_bytes())
+        self.assertEqual(_read(out_dir / "lvs.combined.request.json"), requests[-2])
+        self.assertEqual(_read(out_dir / "lvs.combined.json"), combined)
+        self.assertEqual(_read(out_dir / "lvs.request.json"), requests[-1])
+        self.assertEqual(_read(out_dir / "lvs.json"), plain)
+        for request in requests:
+            self.assertEqual(
+                request["reference"], {"netlist": "reference.spice", "top": "bandgap_core"}
+            )
+            self.assertEqual(request["hints"], {"same_nets": []})
+        comparisons = [(req["layout"], req["options"]["combine_devices"]) for req in requests]
+        return combined, plain, comparisons
+
+    def test_completed_combined_comparison_goes_straight_to_plain(self) -> None:
+        for status in ("match", "mismatch"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                combined, plain, comparisons = self._run_pair(
+                    Path(tmp), {"status": status}, {"status": "mismatch"}
+                )
+                self.assertEqual(
+                    comparisons,
+                    [
+                        ({"netlist": f"{self.CELL}.extract.spice", "top": self.CELL}, True),
+                        ({"file": f"{self.CELL}.gds", "deck": "sky130", "top": self.CELL}, False),
+                    ],
+                )
+                self.assertEqual(combined, {"status": status, "combine_devices": True})
+                self.assertEqual(plain, {"status": "mismatch", "combine_devices": False})
+
+    def test_combined_error_retries_inline_then_runs_plain(self) -> None:
+        for error in ({"status": "error"}, RuntimeError("klt aborted")):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as tmp:
+                combined, plain, comparisons = self._run_pair(
+                    Path(tmp),
+                    error,
+                    RuntimeError("klt exited 1:\ninline failed"),
+                    {"status": "match"},
+                )
+                inline = {"file": f"{self.CELL}.gds", "deck": "sky130", "top": self.CELL}
+                self.assertEqual(
+                    comparisons,
+                    [
+                        ({"netlist": f"{self.CELL}.extract.spice", "top": self.CELL}, True),
+                        (inline, True),
+                        (inline, False),
+                    ],
+                )
+                self.assertEqual(
+                    combined,
+                    {
+                        "status": "error",
+                        "mismatch_count": None,
+                        "error": "inline failed",
+                        "combine_devices": True,
+                    },
+                )
+                self.assertEqual(plain, {"status": "match", "combine_devices": False})
 
 
 if __name__ == "__main__":

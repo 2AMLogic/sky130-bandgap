@@ -29,6 +29,7 @@ moved from `bus_routing.py` into `layout_common.py`, so this module no
 longer loads the router it used to import in full for those two names. The
 routed flow's import graph is therefore strictly acyclic,
 
+                          +-> bandgap_blocks ---------------------------+
                           +-> routed_gates -----------------------------+
     layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
                           +-> bus_routing -> inter_block_routing -------+
@@ -167,7 +168,7 @@ def lvs_findings(
 #: (`sky130_fd_pr__res_high_po`), as the extraction deck's
 #: `ResistorDevice.name` reports it -- the class the record's device-class
 #: table and criterion 3 read. Its `klt gen res_array` `flavor` spelling
-#: (`RES_FLAVOR`) stays in gen_bandgap_routed.py, which draws it.
+#: (`RES_FLAVOR`) lives with the floorplan in bandgap_blocks.py.
 RES_CLASS = "res_high_po"
 
 
@@ -1469,9 +1470,8 @@ def render_record(
     the time it reaches Step 10; this function adds no new computation over
     devices/nets/etc. beyond what the record text itself states.
 
-    `blocks` is the flow's `BLOCKS` table, which `gen_bandgap_routed.py`
-    owns; it arrives as an argument rather than by import so this module
-    never depends on the generator (issue #781). The record reads three
+    The driver passes the floorplan from `bandgap_blocks.py` as `blocks`
+    so this module can render any supplied table. The record reads three
     things from it: the ladder unit counts, the block count in the Flow
     section and the Blocks table.
     """

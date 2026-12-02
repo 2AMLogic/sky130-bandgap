@@ -5,6 +5,7 @@
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
 
+                          +-> bandgap_blocks ---------------------------+
                           +-> routed_gates -----------------------------+
     layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
                           +-> bus_routing -> inter_block_routing -------+
@@ -37,8 +38,8 @@ only edge between the two.
 The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
 a function, the shape the cycle hid behind, is found and flagged as
-not-top-level. A second, runtime check imports `routed_record`,
-`routed_gates` and `bus_routing` each in a fresh interpreter and asserts the
+not-top-level. A second, runtime check imports `bandgap_blocks`,
+`routed_record`, `routed_gates` and `bus_routing` each in a fresh interpreter and asserts the
 generator and every routing module above each were never loaded as a side
 effect.
 
@@ -60,15 +61,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "layout" / "bin"
 
-#: The six layered modules in dependency order: module `i` may import only
-#: from modules `0..i-1` here. `routed_gates`, `routed_record` and the
-#: `bus_routing` -> `inter_block_routing` chain are siblings -- none imports
-#: another -- so their relative order here is only the order the table lists
-#: them in. The leaf helpers these import (`met1_bus`, `erc_supply_record`,
+#: Each module may import only from earlier layers. The block specification,
+#: gates, renderer, and the bus_routing -> inter_block_routing chain are
+#: siblings. The leaf helpers these import (`met1_bus`, `erc_supply_record`,
 #: `mos_flavour`, `content_hash`) sit outside the table: none of them imports
 #: anything in it except `met1_bus`'s `layout_common`.
 LAYERS = (
     "layout_common",
+    "bandgap_blocks",
     "routed_gates",
     "routed_record",
     "bus_routing",
@@ -348,6 +348,24 @@ class LayeredImportGraphTest(unittest.TestCase):
             + proc.stdout
             + proc.stderr,
         )
+
+    def test_bandgap_blocks_imports_alone(self) -> None:
+        dependencies = {name for name, _, _ in imports_of("bandgap_blocks")}
+        self.assertEqual(dependencies - sys.stdlib_module_names, {"layout_common"})
+        self._assert_imports_alone_without(
+            "bandgap_blocks",
+            ("gen_bandgap_routed", "routed_gates", "routed_record") + ROUTER_MODULES,
+        )
+
+    def test_generator_reexports_the_block_specification(self) -> None:
+        definitions = {name for name in top_level_definitions("bandgap_blocks") if name.isupper()}
+        self.assertIn("BLOCKS", definitions)
+        generator_imports = names_imported_from("gen_bandgap_routed", "bandgap_blocks")
+        self.assertLessEqual(definitions, generator_imports)
+        self.assertIn("MOS_VOLTAGE_FLAVOUR", top_level_definitions("layout_common"))
+        for module in ("bandgap_blocks", "routed_gates"):
+            with self.subTest(module=module):
+                self.assertIn("MOS_VOLTAGE_FLAVOUR", names_imported_from(module, "layout_common"))
 
     def test_routed_record_imports_alone_without_the_generator_or_router(self) -> None:
         """A fresh interpreter importing `routed_record` must load neither

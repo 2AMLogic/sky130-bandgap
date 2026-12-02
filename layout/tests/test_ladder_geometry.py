@@ -30,7 +30,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
-import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
+from bandgap_blocks import BLOCKS  # noqa: E402  -- resolved from layout/bin, above
 import layout_common  # noqa: E402  -- issue #781: r2_leg_length() and its constants
 import met1_bus  # noqa: E402
 import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
@@ -88,7 +88,7 @@ class TestR2LegLength(unittest.TestCase):
     def test_the_blocks_draw_the_counts_the_length_claims(self) -> None:
         """`r2_leg_length()` reads the constants; the gate is only honest if
         `BLOCKS` draws those same constants (two legs of each)."""
-        params = {b["id"]: b["params"] for b in gen_bandgap_routed.BLOCKS}
+        params = {b["id"]: b["params"] for b in BLOCKS}
         self.assertEqual(
             params["res_r2"]["num"], 2 * layout_common.N_R2_COARSE
         )
