@@ -14,15 +14,16 @@ submit fails the run, nothing is retried locally). Then
 | `check_inputs.py` / `pexlib.py` | refuses pin mismatch, injector-less reference, incomplete matrix |
 | `records/` | append-only runs: klt report (`pex-stdout.json`), `inputs.json` hashes, per-job fleet receipts |
 
-Notes: klt 0.8.0 *without* `--pdk` writes resistors as `X$n … res_high_po r=V` cards,
-which `post_layout_common.translate_extracted_netlist` does not match;
-`pexlib.normalize_klt_resistors` rewrites them (value-preserving) rather than
-editing the shared translator — the pre-#614 records below were graded through
-that path and it stays for them. Since issue #614 `run.sh` extracts with the
-pinned `--pdk sky130A`, so device cards come out PDK-bound (resistors as
-`sky130_fd_pr__res_high_po l=.. w=..` with bulk and geometry, PNPs as the fixed
-macros, MOS as flavour-keyed wrappers — see the 2026-11-20 section below) and
-the resistor rewrite no longer applies to new records.
+The hook passes the extracted netlist directly to `post_layout_spice.translate_extracted_netlist`.
+For unbound klt 0.8.0 resistors (`X$n … res_high_po r=V`), the translator emits
+a two-terminal `R$n` card at the extracted resistance. When the hook finds any
+of these generic X cards, their count must equal the translator's total resistor
+count. The translator also accepts the legacy `R$n … res_high_po` syntax.
+
+Since issue #614, `run.sh` extracts with the pinned `--pdk sky130A`. Bound
+resistors keep their bulk terminal, `sky130_fd_pr__res_high_po` model and drawn
+geometry. The PNP macros and MOS wrappers are described in the 2026-11-20 section below.
+
 `pex-netlist.spice` in a record is klt's `-o` file: with klt 0.8.0 it holds the extracted SPICE netlist, not a JSON report (written before the final stdout report);
 `pex-stdout.json` is the complete report.
 
@@ -63,9 +64,8 @@ bench (900 `R` cards, klt 0.5.0) had +32 % / +29.5 % / +29.7 % and K −1.9 %.
 
 ### Resistor value and temperature behaviour (normaliser check)
 
-`rtc`: resistance of the PDK model `sky130_fd_pr__res_high_po` (the schematic's
-device) versus the fixed `R` card that `normalize_klt_resistors` +
-`translate_extracted_netlist` emit, tt corner:
+At the tt corner, `rtc` compares the schematic's `sky130_fd_pr__res_high_po`
+model with the fixed `R` card that the shared translator emits for an unbound device.
 
 | resistor (Ω) | −40 °C | 27 °C | 125 °C |
 |---|---|---|---|
@@ -302,9 +302,8 @@ of generic: 145 × `sky130_fd_pr__res_high_po l=.. w=..` (bulk terminal and
 drawn geometry kept, model temperature behaviour live), 24 × the two fixed PNP
 macros (16 small + 8 large — the same split the hand `AE` threshold made), and
 73 × MOS wrappers. The parasitic network is bit-identical to the pilot's
-(total R 179145.6648 Ω); `measure_command.py`'s resistor rewrite no longer
-fires (nothing matches it), and the record's `pex-stdout.json` carries
-`provenance.pdk` for the first time.
+(total R 179145.6648 Ω). The hook passed the bound resistors through, and the
+record's `pex-stdout.json` carries `provenance.pdk` for the first time.
 
 **The MOS class is the one hand translation kept** (issue step 4): the routed
 GDS draws no `hvi` (75/20) geometry, so klt's flavour-keyed binding writes the

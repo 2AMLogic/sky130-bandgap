@@ -209,36 +209,6 @@ def check_matrix(measurement_doc: dict, expected: list[str] | None = None) -> No
 
 
 # --------------------------------------------------------------------------
-# pinned-klt (0.8.0) extraction dialect
-# --------------------------------------------------------------------------
-
-# klt 0.8.0 writes each resistor as a SUBCKT-call card
-#   X$98 <a> <b> <bulk> res_high_po r=2003.841367 L=5U W=1U
-# whereas the 3-terminal R-card form `R$n a b bulk <value> res_high_po` is what
-# `sim/bin/post_layout_common.translate_extracted_netlist` recognises. Left
-# alone, every resistor reaches ngspice as an unknown subckt. Normalise the
-# card here (value-preserving) instead of editing the shared translator.
-_X_RES_RE = re.compile(
-    r"^X(\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+res_high_po\s+r=([0-9.eE+-]+)\b.*$"
-)
-
-
-def normalize_klt_resistors(text: str) -> tuple[str, int]:
-    """Rewrite klt-0.8.0 `X$n a b bulk res_high_po r=V ...` cards to the
-    `R$n a b bulk V res_high_po` form. Returns (text, n_rewritten)."""
-    out, n = [], 0
-    for ln in text.splitlines():
-        m = _X_RES_RE.match(ln.strip())
-        if m:
-            name, a, b, bulk, val = m.groups()
-            out.append(f"R{name} {a} {b} {bulk} {val} res_high_po")
-            n += 1
-        else:
-            out.append(ln)
-    return "\n".join(out) + "\n", n
-
-
-# --------------------------------------------------------------------------
 # DUT body
 # --------------------------------------------------------------------------
 

@@ -73,22 +73,30 @@ class PexNative(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertTrue(rc.returncode == 1 and "REFUSED" in rc.stderr)
 
-    def test_normalize_klt_resistors_keeps_value_and_is_translatable(self):
-        import post_layout_spice
+    def test_side_block_translates_generic_resistor(self):
+        import measure_command
 
-        raw = "X$98 A__t0 B__t0 VSS__t24 res_high_po r=2003.841367 L=5U W=1U\n"
-        text, n = pexlib.normalize_klt_resistors(raw)
-        self.assertEqual(n, 1)
-        translated, counts = post_layout_spice.translate_extracted_netlist(text)
-        self.assertTrue(counts["res"] == 1 and "R$98 A__t0 B__t0 2003.841367" in translated)
+        netlist = (
+            f".SUBCKT {pexlib.TOP} A B VSS\n"
+            "X$98 A B VSS res_high_po r=1.5e+03 L=5U W=1U\n"
+            f".ENDS {pexlib.TOP}"
+        )
+        self.assertEqual(
+            measure_command.side_block("extracted", netlist).splitlines(),
+            [f".SUBCKT {pexlib.TOP} A B VSS", "R$98 A B 1.5e+03", f".ENDS {pexlib.TOP}"],
+        )
 
-    def test_normalize_klt_resistors_is_noop_on_bound_netlist(self):
-        """A `--pdk`-bound extraction (issue #614) carries no `res_high_po
-        r=` cards for the normaliser to claim -- it must rewrite nothing."""
-        raw = "X$98 A__t0 B__t0 VSS__t24 sky130_fd_pr__res_high_po l=5 w=1\n"
-        text, n = pexlib.normalize_klt_resistors(raw)
-        self.assertEqual(n, 0)
-        self.assertEqual(text.strip(), raw.strip())
+    def test_side_block_rejects_mixed_resistor_dialects(self):
+        import measure_command
+
+        netlist = (
+            f".SUBCKT {pexlib.TOP} A B C VSS\n"
+            "X$98 A B VSS res_high_po r=50 L=5U W=1U\n"
+            "R$99 B C VSS 100 res_high_po L=5U W=1U\n"
+            f".ENDS {pexlib.TOP}"
+        )
+        with self.assertRaisesRegex(pexlib.PexNativeError, "coverage mismatch: generic X cards 1, translated 2"):
+            measure_command.side_block("extracted", netlist)
 
     def test_side_block_passes_bound_cards_through(self):
         """Issue #614: the extracted side klt pex hands over under `--pdk`
