@@ -7,6 +7,10 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-12-02
+
+- **PR #831**: Bump Repo Skills 0.26.1 -> 0.27.3
+
 ### 2026-12-01
 
 - **PR #815**: chore(loom): resync installed Loom to v0.20.59
