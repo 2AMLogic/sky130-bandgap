@@ -26,19 +26,14 @@ by issue #833), the sizing constants this module and `BLOCKS` share in
 `blocks` argument. Issue #818 closed the last edge: `MOS_HALVES` and
 `trim_tap_port`, the two schematic-to-port declarations this module reads,
 moved from `bus_routing.py` into `layout_common.py`, so this module no
-longer loads the router it used to import in full for those two names. The
-routed flow's import graph is therefore strictly acyclic,
-
-                          +-> bandgap_blocks --------------------------------------------+
-                          +-> routed_gates ----------------------------------------------+
-    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
-                          +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
-
-and this module never imports `gen_bandgap_routed` or any routing
-module (`layout/tests/test_import_graph.py` keeps it so).
-`routed_record_notes` is a zero-import leaf module, so it sits outside the
-import-graph table above alongside the other leaf helpers (`met1_bus`,
-`erc_supply_record`, `mos_flavour`, `content_hash`).
+longer loads the router it used to import in full for those two names. This
+module therefore sits directly above `layout_common` and never imports
+`gen_bandgap_routed` or any routing module; see
+`layout/tests/test_import_graph.py` for the routed flow's full layer
+diagram and executable import-graph checks. `routed_record_notes` is a
+zero-import leaf module, so it sits outside that layer table alongside the
+other leaf helpers (`met1_bus`, `erc_supply_record`, `mos_flavour`,
+`content_hash`).
 """
 
 from __future__ import annotations
