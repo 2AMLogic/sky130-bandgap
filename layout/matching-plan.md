@@ -408,7 +408,7 @@ request ([klayout-tools#454](https://github.com/2AMLogic/klayout-tools/issues/45
 is still open. This flow therefore draws every intra-block bus itself with
 `klt draw`, on met1 over mcon -- the sky130 extraction deck's own second
 conductor and via, which `klt extract` already wires up generically. See
-`layout/bin/met1_bus.py` and `gen_bandgap_routed.py`'s `MET1_BUS_NOTE`. This
+`layout/bin/met1_bus.py` and `layout/bin/layout_common.py`'s `MET1_BUS_NOTE`. This
 is what turns the coarse ladder (108 units when this was written, 100 since
 issue #91 re-decomposed the leg) and its fine trim ladder into two real
 series resistors, and each 8-unit PNP array into one real `m=8` device,
@@ -501,7 +501,7 @@ took whichever pad sat nearest its own centroid. So `PN` and the `AOUT`
 label both landed on amp_pmirr's `M2` -- MP3's drain and MP4's drain on one
 physical transistor -- and amp_nload's `D1` route and `D1_GATE` label
 disagreed about which half is MN1. `MOS_HALVES` in
-`layout/bin/gen_bandgap_routed.py` binds every half to a named schematic
+`layout/bin/layout_common.py` binds every half to a named schematic
 device, and both routes and gate pin labels resolve through it. Neither
 error was visible to DRC or to the drawn-short check: every terminal
 involved is legal, well-separated metal.
