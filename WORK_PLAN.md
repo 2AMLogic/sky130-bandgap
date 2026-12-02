@@ -1,12 +1,12 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T04:40:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T09:53:53Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#828**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -40,7 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#836**: routed_record.py module docstring still says the *_NOTE constants live "here" after #833 moved them out
 
 ## PRs Awaiting Review
 
@@ -48,12 +48,13 @@ PRs waiting on Judge (`loom:review-requested`).
 
 - **#509**: sim: record level-flag injector fails startup-stability standing current; latched revision loses eviction (DR-022)
 - **#718**: refactor: dedupe dry_run/explore/load_base_body into injector_common *(held)*
+- **#830**: chore(loom): resync installed Loom to v0.20.70
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#828**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
+- **#838**: docs: update routed_record.py docstring for routed_record_notes leaf — closes #836
 
 ## Proposed
 
@@ -68,12 +69,14 @@ Issues carrying `loom:curated`.
 - **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437) *(curated)* *(held)*
 - **#615**: T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first") *(curated)* *(held)*
 - **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(curated)* *(held)*
+- **#836**: routed_record.py module docstring still says the *_NOTE constants live "here" after #833 moved them out *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#645**: Remove repeated direct-elbow attempts from the met1 detour search *(hermit)* *(held)*
 - **#693**: Remove the redundant resistor rewrite from the native PEX measurement hook *(hermit)* *(held)*
 - **#700**: Retire the unusable --n-r2 override in the chained trim runner *(hermit)* *(held)*
+- **#837**: Split gen_bandgap_routed.py: extract BLOCKS spec table and decompose the 381-line main() *(hermit)*
 
 ## Epics
 
@@ -83,15 +86,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 3 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 9 |
-| Architect / Hermit proposals | 3 |
+| Curated | 10 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

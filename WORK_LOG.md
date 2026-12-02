@@ -5,10 +5,15 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
 
 ### 2026-12-02
 
+- **PR #835**: refactor: extract routed_record notes and split render_record into section helpers
+- **Issue #833** (closed): Split routed_record.py: extract static record notes and decompose the 1,037-line render_record()
 - **PR #831**: Bump Repo Skills 0.26.1 -> 0.27.3
 
 ### 2026-12-01
@@ -496,17 +501,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 ### 2026-10-03
 
 - **PR #322**: sim(psrr-injector-candidates): m_ref/m_pnp knobs closed for the hot corner; DR-013 (#315 partial)
-
-### 2026-10-02
-
-- **PR #321**: sim(psrr-injector-candidates): screen non-resize injector PSRR fixes; the three-high stack dies on startup margin
-- **Issue #318** (closed): Dedup load_base_body(): run_psrr_injector_attribution.py reimplements sim_common's canonical helper
-- **PR #319**: refactor(psrr-injector-attribution): delegate base-body load to sim_common's canonical helper
-- **PR #317**: docs(report): transcribe #306's measured MPC1/MPC2 attribution into characterization rows 4b/4d/4e
-- **PR #316**: sim(psrr-injector-attribution): identify MPC1/MPC2 as dominant PSRR contributor (#306)
-
-### 2026-10-01
-
-- **Issue #313** (closed): Dedup csv_list/csv_floats: post_layout_common.py reimplements corner-run.py's CSV parsers
-- **PR #314**: Dedup csv_list/csv_floats: route post_layout_common.py through sim_common.py
 
