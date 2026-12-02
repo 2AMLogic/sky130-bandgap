@@ -44,11 +44,14 @@ def side_block(side: str, text: str) -> str:
     """Flat `.subckt bandgap_core_routed` block (plus, for the schematic side,
     the `.param` lines it needs) from the netlist klt pex hands us."""
     if side == "extracted":
-        text, n_res = pexlib.normalize_klt_resistors(text)
+        n_generic = sum(
+            1 for line in text.splitlines() if post_layout_spice.GENERIC_X_RES_RE.match(line.strip())
+        )
         translated, counts = post_layout_spice.translate_extracted_netlist(text)
-        if counts["res"] != n_res and n_res:
+        if n_generic and n_generic != counts["res"]:
             raise pexlib.PexNativeError(
-                f"resistor translation coverage mismatch: normalised {n_res}, translated {counts['res']}")
+                f"resistor translation coverage mismatch: generic X cards {n_generic}, translated {counts['res']}"
+            )
         return post_layout_spice.extract_subckt_block(translated, pexlib.TOP)
     if side == "schematic":
         params = [ln for ln in text.splitlines() if ln.lstrip().lower().startswith(".param")]

@@ -90,16 +90,8 @@ _R_RE = re.compile(
 # across klt releases, filed generically as the tool gap
 # 2AMLogic/klayout-tools#5741.
 #
-# `sim/pex-native/pexlib.normalize_klt_resistors` (issue #335) already
-# absorbs this same 0.8.0 dialect by pre-normalising the card back to the
-# `R$` form, deliberately "instead of editing the shared translator" --
-# correct while that pilot was the only consumer of a 0.8.0 extraction.
-# Issue #540 brings a 0.8.0 extraction onto the SHARED post-layout path, so
-# the shared translator now has to recognise the dialect natively; the
-# pilot's local normaliser is left exactly as it is (it feeds its own flow,
-# and `sim/pex-native/` is #335's and #541's area, not this issue's). The
-# value character class is copied from that normaliser's `_X_RES_RE` rather
-# than from `_R_RE`, so an exponent-form value parses on this path too.
+# The native PEX hook counts generic X cards with this matcher. Its
+# attribution probes use the captured instance suffix, terminals and value.
 #
 # Matched ADDITIVELY, as a second pattern rather than a rewrite of `_R_RE`:
 # `sim/startup-time-post-layout/` still reads its committed klt 0.5.0
@@ -112,7 +104,7 @@ _R_RE = re.compile(
 # `R$98` cannot collide with the `X$`-prefixed MOS/PNP cards this function
 # emits. The dropped bulk terminal and the discarded L/W are the same
 # deliberate simplifications `_R_RE` documents, for the same reason.
-_R_SUBCKT_RE = re.compile(
+GENERIC_X_RES_RE = re.compile(
     r"^X(\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+res_high_po\s+r=([0-9.eE+-]+)\b.*$"
 )
 
@@ -251,7 +243,7 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
             counts["res"] += 1
             continue
 
-        m = _R_SUBCKT_RE.match(s)
+        m = GENERIC_X_RES_RE.match(s)
         if m:
             name, a, b, _bulk, val = m.groups()
             out.append(f"R{name} {a} {b} {val}")

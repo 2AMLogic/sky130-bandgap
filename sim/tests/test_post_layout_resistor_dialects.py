@@ -127,7 +127,7 @@ class ResistorDialects(unittest.TestCase):
         """Neither pattern may claim the other's card, or a snapshot carrying
         both shapes would double-count and trip the coverage guard."""
         self.assertIsNone(pls._R_RE.match(R_CARD_080))
-        self.assertIsNone(pls._R_SUBCKT_RE.match(R_CARD_050))
+        self.assertIsNone(pls.GENERIC_X_RES_RE.match(R_CARD_050))
 
     def test_080_pattern_accepts_exponent_form_value(self):
         card = r"X$7 A__t0 B__t0 VSS__t1 res_high_po r=1.5e+03 L=5U W=1U"
@@ -247,7 +247,7 @@ class PdkBoundDialects(unittest.TestCase):
         claim the other dialect's card, or a snapshot would double-count and
         trip the coverage guard."""
         self.assertIsNone(pls._R_RE.match(RES_CARD_BOUND))
-        self.assertIsNone(pls._R_SUBCKT_RE.match(RES_CARD_BOUND))
+        self.assertIsNone(pls.GENERIC_X_RES_RE.match(RES_CARD_BOUND))
         self.assertIsNone(pls._X_BOUND_RES_RE.match(R_CARD_080))
         self.assertIsNone(pls._X_BOUND_RES_RE.match(R_CARD_050))
         # A subckt call whose model merely CONTAINS the class name (the legacy

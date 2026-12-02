@@ -30,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bin"))
 import pexlib  # noqa: E402
+import post_layout_spice  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261106-pilot"
 REFERENCE_SPICE = HERE / "reference" / "bandgap_core_composed.spice"
@@ -57,7 +58,7 @@ def parse_resistors(text: str) -> tuple[list[tuple], list[tuple]]:
     devices, parasitics = [], []
     for ln in pexlib._join_continuations(text):
         s = ln.strip()
-        m = pexlib._X_RES_RE.match(s)
+        m = post_layout_spice.GENERIC_X_RES_RE.match(s)
         if m:
             name, a, b, _bulk, val = m.groups()
             devices.append((name, a, b, float(val)))
@@ -228,7 +229,7 @@ def _ref_params() -> list[str]:
 
 def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
     """Resistance-vs-T deck. Each model card is paired with the fixed `R` card
-    `normalize_klt_resistors` + `translate_extracted_netlist` would emit for it."""
+    the shared translator emits for the corresponding generic resistor."""
     lines = ["* normaliser value/TC check (issue #486)", f'.lib "{pdk_lib}" tt'] + _ref_params()
     probes = []
     for i, (label, ohms) in enumerate(units.items()):
@@ -292,7 +293,7 @@ def _short_parasitics(text: str, only_array: bool | None) -> str:
     resistor-array-terminal stars (shorting the rest); False: short only those."""
     array_nodes = set()
     for ln in text.splitlines():
-        m = pexlib._X_RES_RE.match(ln.strip())
+        m = post_layout_spice.GENERIC_X_RES_RE.match(ln.strip())
         if m:
             array_nodes.update(m.group(2, 3))
     out = []
