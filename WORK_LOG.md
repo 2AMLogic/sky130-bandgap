@@ -12,6 +12,12 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-02
 
+- **Issue #848** (closed): Extract shared artifact-store publisher from sim/bin/sim_common.py into scripts/ci/ and drop layout -> sim/bin coupling
+- **PR #852**: refactor: extract the artifact-store publisher into scripts/ci/artifact_store.py
+- **Issue #847** (closed): Split layout/bin/bus_routing.py: extract intra-block device bussing into intra_block_bussing.py
+- **PR #851**: refactor(layout): extract intra_block_bussing.py from bus_routing.py
+- **Issue #844** (closed): Two more matching-plan.md pointers name gen_bandgap_routed.py for symbols that live in layout_common.py
+- **PR #845**: docs: point matching plan to bus note and MOS half definitions
 - **PR #842**: docs(layout): refresh matching-plan.md pointers to moved modules
 - **Issue #841** (closed): Refresh layout/matching-plan.md pointers that still send readers to gen_bandgap_routed.py for the BLOCKS table
 - **PR #840**: refactor(layout): extract the bandgap floorplan and split routed flow stages

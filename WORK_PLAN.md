@@ -1,7 +1,7 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T12:52:52Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T20:23:03Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,7 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#847**: Split layout/bin/bus_routing.py: extract intra-block device bussing into intra_block_bussing.py
+_None._
 
 ## PRs Awaiting Review
 
@@ -74,7 +74,6 @@ Issues carrying `loom:curated`.
 - **#645**: Remove repeated direct-elbow attempts from the met1 detour search *(hermit)* *(held)*
 - **#693**: Remove the redundant resistor rewrite from the native PEX measurement hook *(hermit)* *(held)*
 - **#700**: Retire the unusable --n-r2 override in the chained trim runner *(hermit)* *(held)*
-- **#848**: Extract shared artifact-store publisher from sim/bin/sim_common.py into scripts/ci/ and drop layout -> sim/bin coupling *(hermit)*
 
 ## Epics
 
@@ -88,11 +87,11 @@ _None._
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 9 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
