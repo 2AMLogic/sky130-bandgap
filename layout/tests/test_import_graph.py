@@ -7,21 +7,26 @@ importable (and unit-testable without `klt` or a PDK) on its own:
 
                           +-> bandgap_blocks --------------------------------------------+
                           +-> routed_gates ----------------------------------------------+
-    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
+    layout_common --------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
                           +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
 
-Each module imports only from the modules below it. Issue #384 stated
-that invariant in `layout_common.py` after breaking the
-`gen_bandgap_routed <-> bus_routing` cycle, but the other half of it was
-still violated: `routed_record.py` imported 18 symbols back from
-`gen_bandgap_routed.py`, so `gen_bandgap_routed.main()` had to defer its own
-`from routed_record import render_record` into the function body and alias
-`__main__` under the module's name to stop the back-import executing the
-file a second time. Issue #781 moved those symbols to their owners and
-promoted the deferred import to module level. Issue #799 split the
-verification gates out the same way, into `routed_gates.py`, which sits
-beside the routing chain: the generator imports both, and neither imports
-the other or the generator.
+Arrows run left-to-right in layer order (lower to higher), not just
+nearest-neighbor edges: each module imports only from lower layers along
+its branch (and `layout_common`), never from a layer to its right or from
+a sibling branch. In particular, `inter_block_routing` imports both
+`intra_block_bussing` and primitives directly from `bus_routing`.
+
+Issue #384 stated that acyclic invariant in `layout_common.py` after
+breaking the `gen_bandgap_routed <-> bus_routing` cycle, but the other
+half of it was still violated: `routed_record.py` imported 18 symbols back
+from `gen_bandgap_routed.py`, so `gen_bandgap_routed.main()` had to defer
+its own `from routed_record import render_record` into the function body
+and alias `__main__` under the module's name to stop the back-import
+executing the file a second time. Issue #781 moved those symbols to their
+owners and promoted the deferred import to module level. Issue #799 split
+the verification gates out the same way, into `routed_gates.py`, which
+sits beside the routing chain: the generator imports both, and neither
+imports the other or the generator.
 
 Issue #818 closed the two remaining cross-cutting edges. `routed_record.py`
 read `MOS_HALVES` and `trim_tap_port` -- pure schematic-to-port declarations
@@ -37,11 +42,15 @@ without the netlist layer.
 Issue #847 finished the routing chain. `bus_routing.py` still held two
 layers, with the device bussing split around the router: the res/bjt/mos
 generators at its top and the `_draw_intra_block_busses` dispatch at its
-bottom. Both are now `intra_block_bussing.py`, between the two -- it
-imports `_connect`, `_connect_path` and `_draw_guarded` from `bus_routing`
-and nothing from the layer above it -- so `bus_routing` ->
-`intra_block_bussing` -> `inter_block_routing` are the only edges between
-the three, and each stays importable without the layers above it.
+bottom. Both are now `intra_block_bussing.py`, between the two: it imports
+`_connect`, `_connect_path` and `_draw_guarded` from `bus_routing` and
+nothing from the layer above it, while `inter_block_routing.py` imports
+device bussing (`RES_LANE_OFFSET_UM`, `_draw_intra_block_busses`,
+`_ports_by_name`) from `intra_block_bussing` and primitives directly from
+`bus_routing` (`_chain_orders`, `_draw_chain`, `free_channels`). All edges
+among the three run upward in the `bus_routing` -> `intra_block_bussing` ->
+`inter_block_routing` layer order, so each stays importable without the
+layers above it.
 
 Issue #848 closed the last cross-tree edge. `publish_layout_evidence.py`
 (issue #426) imported `sim_common` out of `sim/bin` to reach the

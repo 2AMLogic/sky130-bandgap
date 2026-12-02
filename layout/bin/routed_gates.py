@@ -29,18 +29,13 @@ and nothing here calls back into it. The one thing this module needs from
 the generator is its block table, which reaches it as an argument --
 `mos_hvi_blocks(blocks)`, `build_hv_fixup_overlay(..., blocks=...)`,
 `run_hv_drc(..., blocks=...)` and `run_supply_erc(..., blocks=...)` -- the
-same contract `render_record(blocks=BLOCKS)` already uses. The routed
-flow's import graph therefore stays strictly acyclic
-(`layout/tests/test_import_graph.py` keeps it so):
+same contract `render_record(blocks=BLOCKS)` already uses. See
+`layout/tests/test_import_graph.py` for the routed flow's full layer
+diagram and executable import-graph checks.
 
-                          +-> bandgap_blocks --------------------------------------------+
-                          +-> routed_gates ----------------------------------------------+
-    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
-                          +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
-
-`routed_gates`, `routed_record` and the `bus_routing -> intra_block_bussing
--> inter_block_routing` chain are siblings: none imports another, and this
-module never imports `gen_bandgap_routed` or any routing module. Its own
+`routed_gates`, `routed_record`, `bandgap_blocks` and the routing chain are
+siblings above `layout_common`: this module never imports
+`gen_bandgap_routed`, `routed_record` or any routing module. Its own
 dependencies are `layout_common` (`klt_gen`,
 `klt_draw_overlay`, `run_klt_json`), the leaf helpers `met1_bus` and
 `erc_supply_record` under `layout/bin/`, and the repo-owned
