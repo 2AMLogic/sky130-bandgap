@@ -50,7 +50,7 @@ def copy_inputs(dest: Path) -> None:
         ignore=shutil.ignore_patterns("records", "netlist-snapshots", "corners", "parasitics-snapshot", "build", "__pycache__"),
     )
     (dest / "scripts" / "ci").mkdir(parents=True)
-    for name in ("check_signoff_freshness.py", "design_netlists.py", "mos_flavour.py"):
+    for name in ("check_signoff_freshness.py", "design_netlists.py", "mos_flavour.py", "artifact_store.py"):
         shutil.copy(CI_DIR / name, dest / "scripts" / "ci" / name)
     (dest / ".github" / "workflows").mkdir(parents=True)
     for name in ("ci.yml", "pdk-smoke.yml"):
@@ -164,7 +164,8 @@ class UntrackedStateTest(AttestTestCase):
 
 
 class HarnessScopeTest(AttestTestCase):
-    """The item-9 harness list is every sim/bin/*.py module, derived (issue #602)."""
+    """The item-9 harness list is every sim/bin/*.py module, derived (issue
+    #602), plus the shared helpers under scripts/ci/ that sim/bin imports."""
 
     def test_every_bin_module_is_inventoried_as_harness(self) -> None:
         roles = {e["path"]: e["role"] for e in attest.testbench_inventory()["harness"]}
@@ -177,6 +178,7 @@ class HarnessScopeTest(AttestTestCase):
                 "sim/pdk.json": "pdk-pin",
                 "sim/spiceinit": "harness",
                 "scripts/ci/mos_flavour.py": "harness",
+                "scripts/ci/artifact_store.py": "harness",
             },
         )
 
@@ -185,6 +187,18 @@ class HarnessScopeTest(AttestTestCase):
         # (issue #816; post_layout_common.py before it) is untouched, yet the
         # item-9 inventory must report stale evidence.
         helper = self.root / "scripts" / "ci" / "mos_flavour.py"
+        original = helper.read_text()
+        helper.write_text(original + "\n# edited\n")
+        code, err = self.run_attest()
+        helper.write_text(original)
+        self.assertEqual(code, 1)
+        self.assertIn("testbench-inventory.json: stale", err)
+
+    def test_editing_the_shared_artifact_store_publisher_fails(self) -> None:
+        # Only the publisher changes: every sim/bin module that publishes
+        # through it (issue #848) is untouched, yet the item-9 inventory must
+        # report stale evidence.
+        helper = self.root / "scripts" / "ci" / "artifact_store.py"
         original = helper.read_text()
         helper.write_text(original + "\n# edited\n")
         code, err = self.run_attest()

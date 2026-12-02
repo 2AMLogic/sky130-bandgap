@@ -11,7 +11,9 @@ commit. Raw per-corner outputs (`sim/*/corners/`) are git-ignored.
 
 ## Recipe
 
-The harness does this itself: `sim_common.publish_corner_evidence()` runs from
+The harness does this itself: `publish_corner_evidence()` -- the one
+publisher in `scripts/ci/artifact_store.py`, re-exported by `sim_common` and
+wrapped by `layout/bin/publish_layout_evidence.py` (issue #848) -- runs from
 `run_matrix_and_write_record()` and from each bespoke harness `main()`, before
 the record is written.
 
