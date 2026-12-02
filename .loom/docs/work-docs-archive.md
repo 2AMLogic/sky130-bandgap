@@ -82,31 +82,22 @@ stderr. Empty stdout tells Guide to stage no extra files. A nonzero exit
 stops the tick before it commits, pushes or opens a PR. See the “Post-stage
 hook” section of the [Guide role](https://github.com/2AMLogic/loom/blob/main/defaults/.claude/commands/loom/guide.md#post-stage-hook-optional-repo-provided--13892).
 
-Both `check` modes run their built-in checks directly. To run a repository
-validator before Guide publishes work docs, commit an executable
-`.loom/docs-post-stage.sh`. For example, if CI already runs
-`scripts/check_work_docs.py`, use the same script in the hook.
-
-```sh
-#!/bin/sh
-exec python3 scripts/check_work_docs.py >&2
-```
-
-Guide invokes the hook from the candidate docs worktree after staging.
-The wrapper preserves the validator’s exit status and sends its output to
-stderr. Empty stdout tells Guide to stage no extra files. A nonzero exit
-stops the tick before it commits, pushes or opens a PR. See the “Post-stage
-hook” section of the [Guide role](https://github.com/2AMLogic/loom/blob/main/defaults/.claude/commands/loom/guide.md#post-stage-hook-optional-repo-provided--13892).
-
 ## Eligibility floor
 
 `--older-than-days` defaults to **60** and is rejected below **45**. Guide's
 `update_work_log()` re-scans the last 30 days of merged PRs and closed issues
 (`since=$(date -u -d '30 days ago' ...)`) and appends whatever its presence
-checks (`work_log_has_pr` / `work_log_has_issue`) do not find in the active
-file. A section rotated out of the active file while still inside that window
-would be re-appended as a duplicate. A cutoff older than the lookback keeps
-every candidate's entry in the active file. Slice 2 relies on this invariant.
+checks (`work_log_has_pr` / `work_log_has_issue`) do not find anywhere in the
+work-docs set: the active file first, then every `work_log/WORK_LOG_YYYY-MM.md`
+archive. A cutoff older than the lookback keeps every first-time candidate's
+entry in the active file, so that first read is the one that normally answers.
+The archive read covers the one case the floor cannot — a re-closed issue
+(#16197): GitHub's `closed:` qualifier follows the *latest* close, so an issue
+first closed months ago and closed again today is back inside the window while
+the row written for its first close has already rotated out. Reading the
+active file alone re-appended such an issue, and the duplicate then failed
+this verb's conservation dry run on every later tick until it was removed by
+hand. Slice 2 relies on the floor and on the archive-aware checks together.
 
 ## What is never moved
 
