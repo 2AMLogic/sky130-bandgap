@@ -75,7 +75,7 @@
     {
       "path": "sim/bin/post_layout_spice.py",
       "role": "harness",
-      "content_hash": "sha256:f1b7e4b563331d80c011fb77124eb9086cd9eb3674ab51741141391d033587be"
+      "content_hash": "sha256:3e83b0d779b7823bf16acc0f58f052bc2ccb5ec14c571d1caa07aad77f8ffdee"
     },
     {
       "path": "sim/bin/res_array_common.py",
