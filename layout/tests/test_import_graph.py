@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Import-graph guard for `layout/bin`'s routed-flow modules (issues #781,
-#799, #818, #847) and for the `layout/bin` <-> `sim/bin` boundary (#848).
+#799, #818, #847, #860) and for the `layout/bin` <-> `sim/bin` boundary (#848).
 
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
 
                           +-> bandgap_blocks --------------------------------------------+
+                          +-> hv_legality -----------------------------------------------+
                           +-> routed_gates ----------------------------------------------+
     layout_common --------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
                           +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
@@ -62,13 +63,22 @@ publisher now lives in `scripts/ci/artifact_store.py`, and
 for an import of any `sim/bin/*.py` module, plus a fresh-interpreter check
 that importing `publish_layout_evidence` loads none of them.
 
+Issue #860 separated the physical 5 V thick-oxide GDS legality overlay,
+HV source-deck DRC runner and merged-n-well supply/tie ERC runner out of
+`routed_gates.py` into `hv_legality.py`, and moved the shared layout-venv
+subprocess wrapper `run_venv_script()` into `layout_common.py`. `hv_legality`
+and `routed_gates` are independent siblings directly above `layout_common`:
+neither imports the other, and importing `routed_gates` no longer pulls in
+`met1_bus` or `erc_supply_record`.
+
 The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
 a function, the shape the cycle hid behind, is found and flagged as
 not-top-level. A second, runtime check imports `bandgap_blocks`,
-`routed_record`, `routed_gates`, `bus_routing` and `intra_block_bussing`
-each in a fresh interpreter and asserts the generator and every routing
-module above each were never loaded as a side effect.
+`hv_legality`, `routed_record`, `routed_gates`, `bus_routing` and
+`intra_block_bussing` each in a fresh interpreter and asserts the generator
+and every sibling or routing module above each were never loaded as a side
+effect.
 
 Standard library only (`unittest`), matching every other test under
 `layout/tests/`. Run directly, or via:
@@ -89,14 +99,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "layout" / "bin"
 
 #: Each module may import only from earlier layers. The block specification,
-#: gates, renderer, and the bus_routing -> intra_block_bussing ->
-#: inter_block_routing chain are siblings. The leaf helpers these import
-#: (`met1_bus`, `erc_supply_record`, `mos_flavour`, `content_hash`) sit
-#: outside the table: none of them imports anything in it except
-#: `met1_bus`'s `layout_common`.
+#: HV legality layer, gates, renderer, and the bus_routing ->
+#: intra_block_bussing -> inter_block_routing chain are siblings. The leaf
+#: helpers these import (`met1_bus`, `erc_supply_record`, `mos_flavour`,
+#: `content_hash`) sit outside the table: none of them imports anything in
+#: it except `met1_bus`'s `layout_common`.
 LAYERS = (
     "layout_common",
     "bandgap_blocks",
+    "hv_legality",
     "routed_gates",
     "routed_record",
     "bus_routing",
@@ -274,8 +285,8 @@ class LayeredImportGraphTest(unittest.TestCase):
 
     def test_routed_gates_does_not_import_gen_bandgap_routed(self) -> None:
         """The gates split (issue #799) must not bring the back-edge back:
-        `routed_gates` reads the block table as an argument, never from the
-        generator's namespace."""
+        `routed_gates` judges already-measured outputs and netlists, never
+        importing from the generator's namespace."""
         edges = [
             line
             for name, line, _ in imports_of("routed_gates")
@@ -284,14 +295,35 @@ class LayeredImportGraphTest(unittest.TestCase):
         self.assertEqual(edges, [], "routed_gates.py imports gen_bandgap_routed")
 
     def test_routed_gates_imports_no_routing_module(self) -> None:
-        """The gates sit directly above `layout_common`, beside the routing
-        modules rather than on top of them: a gate that imported the router
-        it judges could not be unit-tested without it."""
+        """The gates sit directly above `layout_common`, beside `hv_legality`,
+        `routed_record`, `bandgap_blocks` and the routing modules rather than
+        on top of them: a gate that imported a sibling could not be
+        unit-tested without it."""
         edges = sorted(
             {name for name, _, _ in imports_of("routed_gates")}
-            & set(ROUTER_MODULES + ("routed_record",))
+            & set(ROUTER_MODULES + ("routed_record", "hv_legality", "bandgap_blocks"))
         )
-        self.assertEqual(edges, [], "routed_gates.py imports a routing module")
+        self.assertEqual(edges, [], "routed_gates.py imports a sibling or routing module")
+
+    def test_hv_legality_does_not_import_gen_bandgap_routed(self) -> None:
+        """The HV legality split (issue #860) reads the block table as an
+        argument, never from the generator's namespace."""
+        edges = [
+            line
+            for name, line, _ in imports_of("hv_legality")
+            if name == "gen_bandgap_routed"
+        ]
+        self.assertEqual(edges, [], "hv_legality.py imports gen_bandgap_routed")
+
+    def test_hv_legality_imports_no_sibling_or_routing_module(self) -> None:
+        """`hv_legality` sits directly above `layout_common` as an
+        independent sibling of `routed_gates`, `bandgap_blocks`,
+        `routed_record` and the routing chain (issue #860)."""
+        edges = sorted(
+            {name for name, _, _ in imports_of("hv_legality")}
+            & set(ROUTER_MODULES + ("routed_record", "routed_gates", "bandgap_blocks"))
+        )
+        self.assertEqual(edges, [], "hv_legality.py imports a sibling or routing module")
 
     def test_generator_imports_render_record_at_module_level(self) -> None:
         """`gen_bandgap_routed.py` imports `render_record` at the top of the
@@ -358,6 +390,29 @@ class LayeredImportGraphTest(unittest.TestCase):
             "no top-level `from routed_gates import ...` of flow_gate",
         )
 
+    def test_generator_imports_hv_legality_at_module_level(self) -> None:
+        """`gen_bandgap_routed.py` imports the thick-oxide overlay, HV DRC
+        and supply ERC runners from `hv_legality` at the top of the module
+        (issue #860) -- never through a deferred import."""
+        hv_imports = [
+            (line, top)
+            for name, line, top in imports_of("gen_bandgap_routed")
+            if name == "hv_legality"
+        ]
+        self.assertTrue(
+            hv_imports,
+            "gen_bandgap_routed.py no longer imports hv_legality",
+        )
+        self.assertTrue(
+            all(top for _, top in hv_imports),
+            f"hv_legality is still imported inside a function: {hv_imports}",
+        )
+        names = names_imported_from("gen_bandgap_routed", "hv_legality")
+        self.assertTrue(
+            {"build_hv_fixup_overlay", "run_hv_drc", "run_supply_erc"} <= names,
+            f"missing top-level `from hv_legality import ...` names: {sorted(names)}",
+        )
+
     def test_generator_imports_build_bus_overlay_from_inter_block_routing_at_module_level(
         self,
     ) -> None:
@@ -397,7 +452,8 @@ class LayeredImportGraphTest(unittest.TestCase):
         self.assertEqual(dependencies - sys.stdlib_module_names, {"layout_common"})
         self._assert_imports_alone_without(
             "bandgap_blocks",
-            ("gen_bandgap_routed", "routed_gates", "routed_record") + ROUTER_MODULES,
+            ("gen_bandgap_routed", "hv_legality", "routed_gates", "routed_record")
+            + ROUTER_MODULES,
         )
 
     def test_generator_reexports_the_block_specification(self) -> None:
@@ -406,24 +462,47 @@ class LayeredImportGraphTest(unittest.TestCase):
         generator_imports = names_imported_from("gen_bandgap_routed", "bandgap_blocks")
         self.assertLessEqual(definitions, generator_imports)
         self.assertIn("MOS_VOLTAGE_FLAVOUR", top_level_definitions("layout_common"))
-        for module in ("bandgap_blocks", "routed_gates"):
+        for module in ("bandgap_blocks", "hv_legality"):
             with self.subTest(module=module):
                 self.assertIn("MOS_VOLTAGE_FLAVOUR", names_imported_from(module, "layout_common"))
+        self.assertNotIn(
+            "MOS_VOLTAGE_FLAVOUR",
+            names_imported_from("routed_gates", "layout_common"),
+        )
 
     def test_routed_record_imports_alone_without_the_generator_or_router(self) -> None:
         """A fresh interpreter importing `routed_record` must load neither
         the generator nor any router module as a side effect (#781's
         generator edge, #818's router edge)."""
         self._assert_imports_alone_without(
-            "routed_record", ("gen_bandgap_routed",) + ROUTER_MODULES
+            "routed_record", ("gen_bandgap_routed", "hv_legality") + ROUTER_MODULES
         )
 
     def test_routed_gates_imports_alone_without_the_generator_or_router(self) -> None:
-        """Runtime half of the gates split (issue #799): a fresh interpreter
-        importing `routed_gates` must load neither the generator nor any of
-        the routing modules as a side effect."""
+        """Runtime half of the gates and HV-legality splits (issues #799,
+        #860): a fresh interpreter importing `routed_gates` must load none
+        of the generator, the routing modules, `routed_record`,
+        `hv_legality`, `met1_bus`, or `erc_supply_record` as a side
+        effect."""
         self._assert_imports_alone_without(
-            "routed_gates", ("gen_bandgap_routed",) + ROUTER_MODULES + ("routed_record",)
+            "routed_gates",
+            ("gen_bandgap_routed",)
+            + ROUTER_MODULES
+            + ("routed_record", "hv_legality", "met1_bus", "erc_supply_record"),
+        )
+
+    def test_hv_legality_imports_alone_without_the_generator_gates_or_router(
+        self,
+    ) -> None:
+        """Runtime half of the HV-legality split (issue #860): a fresh
+        interpreter importing `hv_legality` must load none of the
+        generator, `routed_gates`, `bandgap_blocks`, `routed_record`, or
+        any routing module as a side effect."""
+        self._assert_imports_alone_without(
+            "hv_legality",
+            ("gen_bandgap_routed",)
+            + ROUTER_MODULES
+            + ("routed_record", "routed_gates", "bandgap_blocks"),
         )
 
     def test_bus_routing_imports_alone_without_the_layers_above_it(self) -> None:

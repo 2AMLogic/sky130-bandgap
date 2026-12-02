@@ -17,11 +17,18 @@ module: #153, #154, #160, #162, #163):
                      `klt gen` generator produced -- a drawn overlay, or the
                      routed inner cell the outer guard-ring pass places
                      (issue #804, deduped out of `met1_bus.py`,
-                     `routed_gates.py` and `gen_bandgap_routed.py`)
+                     `hv_legality.py` and `gen_bandgap_routed.py`)
     klt_draw_overlay()
                      writes one overlay's `klt draw` params, runs `klt draw`
                      and declares the zero-area report above for it (issue
-                     #804, deduped out of `met1_bus.py` and `routed_gates.py`)
+                     #804, deduped out of `met1_bus.py` and `hv_legality.py`)
+    run_venv_script()
+                     runs one `layout/bin/<script>` under the layout venv's
+                     `klayout.db` interpreter and parses its `-o` JSON report
+                     (issue #804; moved here from `routed_gates.py` by issue
+                     #860 so `routed_gates.run_met2_drc()` and
+                     `hv_legality.run_supply_erc()` share it with no edge
+                     between them)
     git()            runs one `git -C <repo_root> <args>` and returns its
                      stripped stdout (issue #253, deduped out of
                      `gen_bandgap_routed.py` and `render-record.py`)
@@ -71,6 +78,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -226,6 +234,47 @@ def klt_draw_overlay(
     )
 
 
+def run_venv_script(
+    klt: str,
+    script_name: str,
+    *args: str,
+    out_path: Path,
+    allow_exit: tuple[int, ...] = (0,),
+) -> dict[str, Any]:
+    """Run one `layout/bin/<script_name>` under the layout venv's `klayout.db`.
+
+    Shelled out rather than imported because the flow modules are deliberately
+    stdlib-only (they drive `klt` as a subprocess and never import
+    `klayout.db`), while `met2_drc.py` and `gds_layer_boxes.py` need it.
+    The interpreter is taken from the same venv the `--klt` executable
+    lives in, which is where `layout/bin/setup-venv.sh` puts both; a
+    non-venv `klt` on `PATH` falls back to the interpreter running this
+    flow. The script writes its JSON report to `out_path` (`-o`) and that
+    file is what gets parsed; `allow_exit` lists the exit codes that still
+    wrote one (`met2_drc.py`'s 3 is "ran, found violations").
+    """
+    python = Path(klt).with_name("python")
+    if not python.exists():  # pragma: no cover -- non-venv klt on PATH
+        python = Path(sys.executable)
+    result = subprocess.run(
+        [
+            str(python),
+            str(Path(__file__).resolve().parent / script_name),
+            *args,
+            "-o",
+            str(out_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode not in allow_exit:
+        raise RuntimeError(
+            f"{script_name} failed ({result.returncode}):\n{result.stderr}"
+        )
+    return json.loads(out_path.read_text())
+
+
 def git(repo_root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(repo_root), *args],
@@ -287,7 +336,7 @@ def require_file(path: Path, what: str, *, prog: str) -> Path:
 # intra_block_bussing.py, inter_block_routing.py and routed_record.py
 # (issue #384). They live here so those modules form an acyclic import
 # graph: each imports from this one, never from each other in a loop --
-# layout_common <- {bandgap_blocks, routed_gates, routed_record,
+# layout_common <- {bandgap_blocks, hv_legality, routed_gates, routed_record,
 # bus_routing <- intra_block_bussing <- inter_block_routing} <- gen_bandgap_routed,
 # strictly layered since issue #781 removed the last back-edge and issue
 # #818 moved MOS_HALVES/trim_tap_port here so routed_record.py no longer

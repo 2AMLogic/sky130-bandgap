@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """layout/bin/routed_gates.py -- issue #799: the routed flow's verification
-gates, thick-oxide (5 V) legality overlay and DRC/ERC runners, split out of
-`gen_bandgap_routed.py` -- the same shape of move #221 made for that file's
-bus/routing logic (`bus_routing.py`) and #227 for its Step 10 record
-renderer (`routed_record.py`). Pure move, verbatim (including comments); no
-gate condition, overlay geometry, `klt` invocation or written record
-changes.
+gates, split out of `gen_bandgap_routed.py` -- the same shape of move #221
+made for that file's bus/routing logic (`bus_routing.py`) and #227 for its
+Step 10 record renderer (`routed_record.py`). Issue #860 moved the physical
+5 V thick-oxide GDS legality overlay, HV source-deck DRC runner and
+merged-n-well supply/tie ERC runner out into the sibling `hv_legality.py`
+and shared `run_venv_script()` in `layout_common.py`.
 
 What lives here is everything that *judges* the composed layout rather than
 *draws* it:
@@ -15,64 +15,46 @@ What lives here is everything that *judges* the composed layout rather than
   `split_routed_nets()` (a node the router calls routed whose met1 is in
   two pieces) and `run_met2_drc()` (the escape plane against sky130's
   source rules);
-* the thick-oxide legality overlay of issue #620 -- the HV constants,
-  `mos_hvi_blocks()` and `build_hv_fixup_overlay()` -- and the gates that
-  prove it: `run_pdk_bound_extract()`, `expected_mos_fingers()`,
-  `check_amp_terminal_census()` (issue #669), `run_hv_drc()` with its
-  failing enclosure control, and `run_supply_erc()` with
-  `classify_well_boxes()`;
+* the PDK-bound SPICE netlist checks -- `run_pdk_bound_extract()`,
+  `expected_mos_fingers()`, `check_amp_terminal_census()` (issue #669), and
+  the four-name `mos_flavour` re-export;
 * `flow_gate()`, the named-condition composition that is the flow's exit
-  status, and `sha256_of()`, the one hashing delegate those runners share.
+  status, and `sha256_of()`, the bare-hex hashing delegate.
 
-`gen_bandgap_routed.main()` calls the runners and `flow_gate()` from here,
-and nothing here calls back into it. The one thing this module needs from
-the generator is its block table, which reaches it as an argument --
-`mos_hvi_blocks(blocks)`, `build_hv_fixup_overlay(..., blocks=...)`,
-`run_hv_drc(..., blocks=...)` and `run_supply_erc(..., blocks=...)` -- the
-same contract `render_record(blocks=BLOCKS)` already uses. See
-`layout/tests/test_import_graph.py` for the routed flow's full layer
-diagram and executable import-graph checks.
+`gen_bandgap_routed.main()` calls the gates and `flow_gate()` from here,
+and nothing here calls back into it. See `layout/tests/test_import_graph.py`
+for the routed flow's full layer diagram and executable import-graph checks.
 
-`routed_gates`, `routed_record`, `bandgap_blocks` and the routing chain are
-siblings above `layout_common`: this module never imports
-`gen_bandgap_routed`, `routed_record` or any routing module. Its own
-dependencies are `layout_common` (`klt_gen`,
-`klt_draw_overlay`, `run_klt_json`), the leaf helpers `met1_bus` and
-`erc_supply_record` under `layout/bin/`, and the repo-owned
-`scripts/ci/mos_flavour.py` and `scripts/ci/content_hash.py`. It re-exports
-`mos_flavour`'s four shared names (`HVI_MOS_MODELS`, `X_CARD_MODEL_FIELD`,
-`check_mos_flavour`, `raw_mos_card_counts`) for the generator's `main()` and
-the tests -- the re-export `gen_bandgap_routed.py` carried since issue #727.
+`routed_gates`, `hv_legality`, `routed_record`, `bandgap_blocks` and the
+routing chain are siblings above `layout_common`: this module never imports
+`hv_legality`, `gen_bandgap_routed`, `routed_record`, `bandgap_blocks` or
+any routing module. Its own dependencies are `layout_common`
+(`run_klt_json`, `run_venv_script`) and the repo-owned
+`scripts/ci/mos_flavour.py` and `scripts/ci/content_hash.py` (never
+`met1_bus` or `erc_supply_record`). It re-exports `mos_flavour`'s four
+shared names (`HVI_MOS_MODELS`, `X_CARD_MODEL_FIELD`, `check_mos_flavour`,
+`raw_mos_card_counts`) for the generator's `main()` and the tests -- the
+re-export `gen_bandgap_routed.py` carried since issue #727.
 
-Standard library only, like every other script under `layout/bin/`: the
-two `klayout.db` needs (`met2_drc.py`, `gds_layer_boxes.py`) are shelled
-out to the layout venv's interpreter rather than imported -- both through
-`run_venv_script()`, the one shell-out the two runners share (issue #804).
+Standard library only, like every other script under `layout/bin/`:
+`met2_drc.py`'s `klayout.db` need is shelled out to the layout venv's
+interpreter through `layout_common.run_venv_script()` (issues #804, #860).
 """
 
 from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
-import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 from content_hash import sha256_file  # noqa: E402  -- repo-owned helper
-from erc_supply_record import (  # noqa: E402  -- local leaf module
-    gate_negative_control,
-    gate_supply_report,
-    gate_tie_report,
-)
 from layout_common import (  # noqa: E402
-    MOS_VOLTAGE_FLAVOUR,
-    klt_draw_overlay,
-    klt_gen,
     run_klt_json,
+    run_venv_script,
 )
 from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ (issue #727)
     HVI_MOS_MODELS,  # noqa: F401  -- re-exported, see the module docstring
@@ -80,56 +62,6 @@ from mos_flavour import (  # noqa: E402  -- repo-owned helper, shared with sim/ 
     check_mos_flavour,  # noqa: F401  -- re-exported, see the module docstring
     raw_mos_card_counts,  # noqa: F401  -- re-exported, see the module docstring
 )
-
-# ---------------------------------------------------------------------------
-# Thick-oxide (5 V) device flavour (issue #620). DR-005 runs the block from
-# 3.3 V +/-10% and every schematic MOS card is a `*_g5v0d10v5` (5 V
-# thick-oxide) device -- through the thirty-sixth increment this layout drew
-# every one of them as thin-oxide 1.8 V geometry, and nothing checked the
-# difference: the curated deck's extraction binds both flavours to the same
-# generic `nfet`/`pfet` class, so LVS passed either way. The floorplan and the legality
-# overlay (:func:`build_hv_fixup_overlay` -- see HV_FIXUP_NOTE) share the
-# `voltage_flavor` marker through layout_common. The PDK-bound flavour
-# gate uses `check_mos_flavour` with its wrapper table
-# (`HVI_MOS_MODELS`) and `X`-card model field (`X_CARD_MODEL_FIELD`), shared
-# with the post-layout gate through `scripts/ci/mos_flavour.py` (issue #727).
-# ---------------------------------------------------------------------------
-#: Margins of the legality overlay (:func:`build_hv_fixup_overlay`), all
-#: derived from the pinned PDK's own source-deck thresholds -- see
-#: HV_FIXUP_NOTE for why each is what it is.
-#: hvi/nwell rect margin around each MOS block's own reported bbox (um):
-#: puts the drawn hvi 0.35+ beyond every diff/tap edge (hvdifftap.22 needs
-#: 0.18, hvdifftap.19 needs 0.33 from the tap ring once hvi covers the
-#: nwell), and keeps the enlarged pfet nwell 0.4 beyond its tap ring.
-HVI_FIXUP_MARGIN_UM = 0.2
-#: npc square half-side margin around each `mos_array` gate-contact licon
-#: (um): the generator draws a 0.36 um npc over the 0.17 um licon (0.095
-#: enclosure); the deck's `licon.15` wants 0.1. A 0.11 margin (0.39 square)
-#: clears it and still lands inside the 0.42 um poly landing pad.
-NPC_GATE_ENCLOSURE_UM = 0.11
-
-#: Rule-category prefixes of the sky130A source deck's HV group -- the
-#: categories the flow's HV DRC step (:func:`run_hv_drc`) gates on. Every
-#: rule that names hvi (75/20) or its well/tap/poly interactions lands in
-#: one of these (`hvi.*`, `hvdifftap.*`, `hvnwell.*`/`hvnwel.*`,
-#: `hvpoly.*`, `hvntm.*`); the rest of the FEOL group the run *reports*
-#: but does not gate on, exactly like the curated deck's own findings.
-HV_RULE_PREFIXES: tuple[str, ...] = (
-    "hvi.",
-    "hvdifftap.",
-    "hvnwell.",
-    "hvnwel.",
-    "hvpoly.",
-    "hvntm.",
-)
-#: The isolated enclosure control :func:`run_hv_drc` regenerates from
-#: the `blocks` table it is handed and feeds `klt drc --negative-control`:
-#: the raw generator output for the injector NMOS, whose un-corrected hvi
-#: marker sits 0.15 um off its diffusion -- 0.03 um short of
-#: `hvdifftap.22`. A run whose control comes back clean has not executed
-#: the HV group and must not be trusted.
-HV_DRC_CONTROL_BLOCK = "su_inj"
-HV_DRC_CONTROL_CATEGORIES = ("hvdifftap.22",)
 
 
 def assert_no_merged_pin_names(netlist_path: Path) -> list[str]:
@@ -223,47 +155,6 @@ def split_routed_nets(
     }
 
 
-def run_venv_script(
-    klt: str,
-    script_name: str,
-    *args: str,
-    out_path: Path,
-    allow_exit: tuple[int, ...] = (0,),
-) -> dict[str, Any]:
-    """Run one `layout/bin/<script_name>` under the layout venv's `klayout.db`.
-
-    Shelled out rather than imported because this module is deliberately
-    stdlib-only (it drives `klt` as a subprocess and never imports
-    `klayout.db`), while `met2_drc.py` and `gds_layer_boxes.py` need it.
-    The interpreter is taken from the same venv the `--klt` executable
-    lives in, which is where `layout/bin/setup-venv.sh` puts both; a
-    non-venv `klt` on `PATH` falls back to the interpreter running this
-    flow. The script writes its JSON report to `out_path` (`-o`) and that
-    file is what gets parsed; `allow_exit` lists the exit codes that still
-    wrote one (`met2_drc.py`'s 3 is "ran, found violations").
-    """
-    python = Path(klt).with_name("python")
-    if not python.exists():  # pragma: no cover -- non-venv klt on PATH
-        python = Path(sys.executable)
-    result = subprocess.run(
-        [
-            str(python),
-            str(Path(__file__).resolve().parent / script_name),
-            *args,
-            "-o",
-            str(out_path),
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode not in allow_exit:
-        raise RuntimeError(
-            f"{script_name} failed ({result.returncode}):\n{result.stderr}"
-        )
-    return json.loads(out_path.read_text())
-
-
 def run_met2_drc(
     klt: str, gds_path: Path, top: str, out_dir: Path
 ) -> dict[str, Any]:
@@ -281,116 +172,6 @@ def run_met2_drc(
         out_path=out_dir / "met2-drc.json",
         allow_exit=(0, 3),
     )
-
-
-# ---------------------------------------------------------------------------
-# Thick-oxide legality overlay (issue #620) -- see HV_FIXUP_NOTE.
-# ---------------------------------------------------------------------------
-#: sky130 layers the overlay draws (same `[layer, datatype]` list shape
-#: `klt draw` params and met1_bus use).
-HVI_LAYER = [75, 20]
-NWELL_LAYER = [64, 20]
-NPC_LAYER = [95, 20]
-
-
-def mos_hvi_blocks(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every MOS block drawn at the thick-oxide flavour (issue #620)."""
-    return [
-        b
-        for b in blocks
-        if b["generator"] in ("mos_array", "diff_pair")
-        and b["params"].get("voltage_flavor") == MOS_VOLTAGE_FLAVOUR
-    ]
-
-
-def build_hv_fixup_overlay(
-    klt: str,
-    out_dir: Path,
-    pdk_info: dict[str, Any],
-    reports: dict[str, dict[str, Any]],
-    origins: dict[str, dict[str, float]],
-    blocks: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Draw the thick-oxide legality overlay for every `hvi` MOS block.
-
-    One `klt draw` cell (`bandgap_core_hv_fixup`), composed into the inner
-    cell alongside the bus overlay at origin (0,0) with shapes in absolute
-    floorplan coordinates. Three shape families only, all derived from the
-    blocks' own reported bboxes/ports (never a hand-placed coordinate), all
-    snapped to the 5 nm grid -- see HV_FIXUP_NOTE for the threshold each
-    one closes:
-
-    * `hvi` (75/20) at each block's placed bbox + HVI_FIXUP_MARGIN_UM;
-    * the same rect on `nwell` (64/20) for the pfet blocks, whose tap
-      rings the hvi covers;
-    * `npc` (95/20) at 2*NPC_GATE_ENCLOSURE_UM + met1_bus.LICON_UM around each
-      `mos_array` gate-contact licon (the `U<i>_G` ports).
-
-    Returns a `klt gen`-shaped report with a degenerate bbox, for the same
-    reason :meth:`met1_bus.Met1Bus.emit` declares one: a real bbox would
-    make `gen-compose`'s router treat the whole floorplan as an obstacle.
-    Both overlays draw and declare through `layout_common.klt_draw_overlay`
-    (issue #804); this one keeps no `klt draw` report of its own.
-    """
-    cell_name = "bandgap_core_hv_fixup"
-    shapes: list[dict[str, Any]] = []
-    summary: list[dict[str, Any]] = []
-    for block in mos_hvi_blocks(blocks):
-        bid = block["id"]
-        bbox = reports[bid]["bbox_um"]
-        ox, oy = origins[bid]["x"], origins[bid]["y"]
-        x0, y0 = met1_bus.snap_to_grid(
-            bbox["x0"] + ox - HVI_FIXUP_MARGIN_UM
-        ), met1_bus.snap_to_grid(bbox["y0"] + oy - HVI_FIXUP_MARGIN_UM)
-        x1, y1 = met1_bus.snap_to_grid(
-            bbox["x1"] + ox + HVI_FIXUP_MARGIN_UM
-        ), met1_bus.snap_to_grid(bbox["y1"] + oy + HVI_FIXUP_MARGIN_UM)
-        entry: dict[str, Any] = {
-            "block": bid,
-            "hvi_rect_um": [x0, y0, x1, y1],
-            "nwell_rect_um": None,
-            "npc_squares_um": [],
-        }
-        shapes.append({"layer": HVI_LAYER, "rect_um": [x0, y0, x1, y1]})
-        if block["params"]["flavor"] == "pfet":
-            # The pfet tap ring must end up inside hvi AND inside an nwell
-            # that encloses it by 0.33 (hvdifftap.19/.20) -- the generator's
-            # own nwell is 0.2 short, so the overlay extends it by the same
-            # rect. The generator's nwell merges with this on 64/20.
-            shapes.append({"layer": NWELL_LAYER, "rect_um": [x0, y0, x1, y1]})
-            entry["nwell_rect_um"] = [x0, y0, x1, y1]
-        if block["generator"] == "mos_array":
-            half = met1_bus.LICON_UM / 2.0 + NPC_GATE_ENCLOSURE_UM
-            for port in reports[bid]["ports"]:
-                if not port["name"].endswith("_G"):
-                    continue
-                px = met1_bus.snap_to_grid(port["x_um"] + ox)
-                py = met1_bus.snap_to_grid(port["y_um"] + oy)
-                entry["npc_squares_um"].append(
-                    [px - half, py - half, px + half, py + half]
-                )
-                shapes.append(
-                    {
-                        "layer": NPC_LAYER,
-                        "rect_um": [px - half, py - half, px + half, py + half],
-                    }
-                )
-        summary.append(entry)
-
-    report = klt_draw_overlay(
-        klt,
-        out_dir,
-        cell_name=cell_name,
-        pdk=pdk_info,
-        shapes=shapes,
-        labels=[],
-        note="thick-oxide legality overlay (issue #620)",
-        extra={"shape_count": len(shapes), "blocks": summary},
-    )
-    (out_dir / f"{cell_name}.summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n"
-    )
-    return report
 
 
 def flow_gate(
@@ -480,11 +261,11 @@ def flow_gate(
         "mos_flavour_bound": mos_flavour_clean,
         # The HV rule group of the pinned PDK's own source deck (FEOL on),
         # run with a failing enclosure control: zero applicable HV
-        # violations on the composed GDS (see run_hv_drc).
+        # violations on the composed GDS (see hv_legality.run_hv_drc).
         "hv_drc_clean": hv_drc_clean,
         # Supply/n-well-tie ERC on this exact GDS, gated exactly like
         # run-erc-supply-flow.sh gates it, negative control included (see
-        # run_supply_erc).
+        # hv_legality.run_supply_erc).
         "erc_supply_clean": erc_supply_clean,
         # Issue #669: every amp_pmirr / amp_cc PFET card's terminals sit on
         # the labelled net the schematic states, none on an unnamed island
@@ -650,349 +431,3 @@ def sha256_of(path: str | Path) -> str:
     """
     return sha256_file(str(path))
 
-
-# ---------------------------------------------------------------------------
-# HV DRC (issue #620): the pinned PDK's own source deck with FEOL enabled,
-# the HV rule group gated, the raw generator output as the failing control.
-# ---------------------------------------------------------------------------
-def pdk_klayout_dir(klt: str, pdk: str) -> Path:
-    """`libs.tech/klayout` of the PDK install `klt pdk find` resolves."""
-    info = run_klt_json(klt, "pdk", "find", "--pdk", pdk)
-    klayout = Path(info["assets"]["klayout"])
-    if not klayout.is_dir():
-        raise RuntimeError(
-            f"pdk find resolved no klayout assets for {pdk} "
-            f"(got {klayout})"
-        )
-    return klayout
-
-
-def score_hv_rule_counts(rule_counts: dict[str, int]) -> dict[str, Any]:
-    """Split one DRC run's per-category counts into HV vs rest (issue #620).
-
-    Pure function of the report's own `rule_counts` so the gate is
-    unit-testable without a PDK: `hv_violations` is the HV-prefixed subset
-    (only categories with markers), `non_hv_violation_count` sums the rest,
-    and `clean` means zero HV markers -- the non-HV FEOL/BEOL findings are
-    reported exactly like the curated deck's, never gated here.
-    """
-    hv = {
-        cat: n
-        for cat, n in sorted(rule_counts.items())
-        if cat.startswith(HV_RULE_PREFIXES)
-    }
-    non_hv = sum(
-        n
-        for cat, n in rule_counts.items()
-        if not cat.startswith(HV_RULE_PREFIXES)
-    )
-    return {
-        "hv_violations": hv,
-        "hv_violation_count": sum(hv.values()),
-        "non_hv_violation_count": non_hv,
-        "clean": not hv,
-    }
-
-
-def run_hv_drc(
-    klt: str,
-    gds_path: str,
-    out_dir: Path,
-    pdk: str,
-    blocks: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Run the HV rule group on the composed GDS, with a failing control.
-
-    The curated deck `klt drc --deck sky130` runs carries no hvi/npc/nwell
-    rule at all (its coverage block lists 75/20 among the stream layers it
-    has no rules for), so thick-oxide legality is invisible to step 6. This
-    step runs the *pinned PDK's own source deck* with its FEOL group
-    enabled -- the HVI/HVDIFFTAP/HVPOLY/HVNTM checks the stock deck gates
-    behind `FEOL = false` -- and gates on the HV subset. Two things make a
-    zero-marker verdict evidence rather than an absence:
-
-    * `--negative-control`: the raw generator output for the injector NMOS
-      (regenerated from `blocks` every run, before any overlay is composed)
-      must produce `hvdifftap.22` markers -- the enclosure failure the
-      legality overlay exists to fix. A deck run that cannot fail has not
-      run.
-    * the report's own `coverage.rule_categories` must declare the HV
-      categories, so a deck revision that silently dropped the group fails
-      the gate instead of passing it.
-
-    ``--top`` is deliberately not passed: `--negative-control` reruns the
-    deck on the control with identical options, and the control's top cell
-    is not the composed cell's name. Both streams have exactly one top
-    cell (the flow composes one; `klt gen` emits one), so omitting it
-    checks the same thing.
-    """
-    deck_src = pdk_klayout_dir(klt, pdk) / "drc" / f"{pdk}.lydrc"
-    if not deck_src.is_file():
-        raise RuntimeError(f"no PDK DRC deck at {deck_src}")
-    deck_text = deck_src.read_text()
-    # FEOL    = false -> true: only the value of the deck's own switch
-    # changes, so the copy stays the pinned deck in every other respect.
-    feol_deck_text, n = re.subn(
-        r"(?m)^(FEOL\s*=\s*)false", r"\g<1>true", deck_text, count=1
-    )
-    if n != 1:
-        raise RuntimeError(
-            f"{deck_src} carries no 'FEOL = false' assignment to enable"
-        )
-    deck_copy = out_dir / "sky130A.feol.lydrc"
-    deck_copy.write_text(feol_deck_text)
-
-    control_block = next(b for b in blocks if b["id"] == HV_DRC_CONTROL_BLOCK)
-    control_id = f"{HV_DRC_CONTROL_BLOCK}_hvi_control"
-    klt_gen(
-        klt,
-        pdk,
-        out_dir,
-        {
-            "id": control_id,
-            "generator": control_block["generator"],
-            "params": dict(control_block["params"]),
-        },
-    )
-    control_gds = str((out_dir / f"{control_id}.gds").resolve())
-
-    report = run_klt_json(
-        klt,
-        "drc",
-        gds_path,
-        "--engine",
-        "klayout",
-        "--deck-file",
-        str(deck_copy),
-        "--pdk",
-        pdk,
-        "--min-klayout-version",
-        "0.30.12",
-        "--negative-control",
-        control_gds,
-        "--negative-control-categories",
-        ",".join(HV_DRC_CONTROL_CATEGORIES),
-        allow_exit=(0, 3),
-    )
-    declared = set(report.get("coverage", {}).get("rule_categories", []))
-    hv_declared = sorted(c for c in declared if c.startswith(HV_RULE_PREFIXES))
-    control = report.get("negative_control", {})
-    control_ok = control.get("status") == "passed" and all(
-        cat in (control.get("rules_found") or [])
-        for cat in HV_DRC_CONTROL_CATEGORIES
-    )
-    scores = score_hv_rule_counts(report.get("rule_counts", {}))
-    verdict = {
-        "deck": {
-            "source": str(deck_src),
-            "source_sha256": sha256_of(deck_src),
-            "feol_enabled_copy": str(deck_copy),
-            "feol_copy_sha256": sha256_of(deck_copy),
-        },
-        "control": {
-            "block": HV_DRC_CONTROL_BLOCK,
-            "gds": control_gds,
-            "required_categories": list(HV_DRC_CONTROL_CATEGORIES),
-            "report": control,
-            "passed": control_ok,
-        },
-        "hv_categories_declared": hv_declared,
-        "hv_categories_declared_count": len(hv_declared),
-        "rule_counts": report.get("rule_counts", {}),
-        "provenance": report.get("provenance", {}),
-        **scores,
-        "status": "clean" if scores["clean"] else "violations",
-        "clean": scores["clean"] and control_ok and bool(hv_declared),
-    }
-    (out_dir / "hv-drc.json").write_text(json.dumps(verdict, indent=2) + "\n")
-    return verdict
-
-
-# ---------------------------------------------------------------------------
-# Supply/tie ERC on the exact composed GDS (issue #620) -- the two specs
-# run-erc-supply-flow.sh invokes, with the well boxes this GDS actually has.
-# ---------------------------------------------------------------------------
-def classify_well_boxes(
-    boxes: list[dict[str, Any]],
-    vdd_points: list[tuple[float, float]],
-    vss_points: list[tuple[float, float]],
-) -> dict[str, list[list[float]]]:
-    """Assign each merged n-well box to the tie net owning its block.
-
-    A box is a VDD well iff it contains the centre of one of the pfet MOS
-    blocks (their drawn wells, which the legality overlay extends), and a
-    VSS well iff it contains the centre of one of the PNP arrays' bboxes
-    (their base tubs) -- the same five + three split the committed supply
-    spec encodes for the pre-HVI GDS. A well matched by neither or by both
-    is an error, not a guess: the tie declaration must account for every
-    well the GDS draws.
-    """
-    assigned: dict[str, list[list[float]]] = {"VDD": [], "VSS": []}
-    for box in boxes:
-        x0, y0, x1, y1 = box["bbox_um"]
-        vdd = any(
-            x0 <= px <= x1 and y0 <= py <= y1 for px, py in vdd_points
-        )
-        vss = any(
-            x0 <= px <= x1 and y0 <= py <= y1 for px, py in vss_points
-        )
-        if vdd and not vss:
-            assigned["VDD"].append(box["bbox_um"])
-        elif vss and not vdd:
-            assigned["VSS"].append(box["bbox_um"])
-        else:
-            raise RuntimeError(
-                f"n-well box [{x0}, {y0}, {x1}, {y1}] matched "
-                f"{'both' if vdd and vss else 'neither'} tie nets"
-            )
-    return assigned
-
-
-def run_supply_erc(
-    klt: str,
-    gds_path: str,
-    out_dir: Path,
-    repo_root: Path,
-    reports: dict[str, dict[str, Any]],
-    origins: dict[str, dict[str, float]],
-    blocks: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Run the two supply specs on the exact composed GDS and gate them.
-
-    `layout/bin/run-erc-supply-flow.sh` runs `klt erc` with
-    `erc-supply-spec.json` and the swapped-net
-    `erc-nwell-tie-spec.negative-control.json` -- but their `ties[]` carry
-    the *previous* GDS's absolute well boxes, and this flow's HVI overlay
-    enlarges the five PMOS wells, so those boxes would mis-describe this
-    GDS. Both specs are therefore re-derived into the record: same
-    stackup/nets/ties, with `well_requires_boxes` read back from this
-    GDS's merged 64/20 region (via `gds_layer_boxes.py`, the same
-    venv-klayout shell-out pattern `met2_drc.py` uses) and classified per
-    tie net. Gating is erc_supply_record's own -- the same gate the
-    committed item-11 evidence passes, negative control included.
-    """
-    boxes_path = out_dir / "nwell-boxes.json"
-    boxes = run_venv_script(
-        klt,
-        "gds_layer_boxes.py",
-        gds_path,
-        "--layer",
-        "64",
-        "--datatype",
-        "20",
-        out_path=boxes_path,
-    )["shapes"]
-
-    def block_centre(bid: str) -> tuple[float, float]:
-        bbox = reports[bid]["bbox_um"]
-        return (
-            (bbox["x0"] + bbox["x1"]) / 2.0 + origins[bid]["x"],
-            (bbox["y0"] + bbox["y1"]) / 2.0 + origins[bid]["y"],
-        )
-
-    vdd_points = [
-        block_centre(b["id"])
-        for b in mos_hvi_blocks(blocks)
-        if b["params"]["flavor"] == "pfet"
-    ]
-    vss_points = [
-        block_centre(b["id"]) for b in blocks if b["generator"] == "bjt_array"
-    ]
-    assigned = classify_well_boxes(boxes, vdd_points, vss_points)
-
-    cell_dir = repo_root / "layout" / "bandgap-core"
-    specs: dict[str, dict[str, Any]] = {}
-    for kind, src_name, out_name in (
-        ("supply", "erc-supply-spec.json", "erc-supply-spec.this-gds.json"),
-        (
-            "negative_control",
-            "erc-nwell-tie-spec.negative-control.json",
-            "erc-nwell-tie-spec.negative-control.this-gds.json",
-        ),
-    ):
-        spec = json.loads((cell_dir / src_name).read_text())
-        for tie in spec.get("ties", []):
-            # Key the boxes by the net the tie's NAME declares, never its
-            # `net` field: the negative-control spec is the supply spec
-            # with the `net` fields swapped on the SAME boxes (its ties
-            # are named `swapped_<net>_boxes_to_<other>`), so keying by
-            # `net` there would hand each tie the other net's real boxes
-            # and the control would pass instead of flag every well. The
-            # first VDD/VSS token of the name is the box class in both
-            # specs' naming convention.
-            name_net = next(
-                (
-                    token.upper()
-                    for token in tie["name"].split("_")
-                    if token.upper() in assigned
-                ),
-                None,
-            )
-            if name_net is None:
-                raise RuntimeError(
-                    f"tie '{tie['name']}' names no VDD/VSS box class"
-                )
-            tie["well_requires_boxes"] = assigned[name_net]
-        spec_path = out_dir / out_name
-        spec_path.write_text(json.dumps(spec, indent=2) + "\n")
-        specs[kind] = {"spec": spec, "path": spec_path, "source": src_name}
-
-    verdict: dict[str, Any] = {
-        "gds": str(gds_path),
-        "gds_sha256": sha256_of(gds_path),
-        "well_boxes": assigned,
-        "well_box_count": {net: len(v) for net, v in assigned.items()},
-    }
-    overall_ok = True
-    for kind in ("supply", "negative_control"):
-        payload_path = out_dir / (
-            "erc.json" if kind == "supply" else "erc.negative-control.json"
-        )
-        proc = subprocess.run(
-            [
-                klt,
-                "erc",
-                gds_path,
-                str(specs[kind]["path"]),
-                "--deck",
-                "sky130",
-                "--pdk",
-                "sky130",
-                "--format",
-                "json",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode not in (0, 3, 4):
-            raise RuntimeError(
-                f"klt erc ({kind}) exited {proc.returncode}:\n"
-                f"{proc.stderr[-2000:]}"
-            )
-        payload_path.write_text(proc.stdout)
-        report = json.loads(proc.stdout)
-        if kind == "supply":
-            ok, reasons = gate_supply_report(report, Path(gds_path))
-            tie_ok, tie_reasons = gate_tie_report(report)
-            ok = ok and tie_ok
-            reasons = reasons + tie_reasons
-        else:
-            well_shapes = sum(len(v) for v in assigned.values())
-            ok, reasons = gate_negative_control(report, well_shapes)
-        verdict[kind] = {
-            "spec_source": specs[kind]["source"],
-            "spec_derived": str(specs[kind]["path"]),
-            "report": payload_path.name,
-            "exit": proc.returncode,
-            "passed": ok,
-            "reasons": reasons,
-            "erc_status": report.get("erc_status"),
-            "finding_count": report.get("erc_finding_count"),
-        }
-        overall_ok = overall_ok and ok
-    verdict["clean"] = overall_ok
-    (out_dir / "erc-verdict.json").write_text(
-        json.dumps(verdict, indent=2) + "\n"
-    )
-    return verdict
