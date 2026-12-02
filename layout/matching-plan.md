@@ -330,8 +330,8 @@ The last column is issue #99/#108's resize propagation (Section 7y):
 split shape at the shorter 250 um leg (`N_R2_COARSE` 50 -> 46, `N_R2_TRIM_UNITS`
 unchanged at 20). `res_r2`'s own `rows` fold is kept at 10 -- unchanged from
 before, and re-verified (not re-derived) against the new 92-unit count; see
-that block's own `rows` comment in `gen_bandgap_routed.py` for why every true
-divisor of 92 was tried and rejected (each pushed the composed cell over
+that block's own `rows` comment in `layout/bin/bandgap_blocks.py` for why every
+true divisor of 92 was tried and rejected (each pushed the composed cell over
 budget) before re-verifying 10 clean. The measured `res_r2` footprint and the
 composed cell bbox come out identical to the post-#91 figures to the um^2 --
 8 fewer coarse units did not move the fold's own bounding box at this row
@@ -943,10 +943,11 @@ sizing control that reproduces Section 7v's collapse, and the trim recheck:
 `spec/decision-records/DR-003-res-array-head-resistance-sizing.md`'s
 "Closure" section.
 
-**Consequence for this layout.** `gen_bandgap_routed.py` still transcribes
-the old sizing (`N_R1=7`, `SCH_N_R2=54`, `N_R2_COARSE=50`) and therefore still
-draws the `n_r2=54` array -- so as of this increment the schematic carries the
-resized sizing (`n_r2=50`) and the drawn layout carries the old one. That is
+**Consequence for this layout.** At issue #99, the layout sizing constants
+(now defined in `layout/bin/layout_common.py`) still transcribed the old
+sizing (`N_R1=7`, `SCH_N_R2=54`, `N_R2_COARSE=50`), so as of this increment
+the schematic carries the resized sizing (`n_r2=50`) while the drawn layout
+still draws the old `n_r2=54` array. That is
 an intentional, documented transient, the same class of schematic-vs-layout
 gap Section 7v opened DR-003 to close, now pointing the other way and scoped
 to one follow-up: re-transcribe `N_R2_COARSE` 50 -> 46 (the 20-unit fine trim
