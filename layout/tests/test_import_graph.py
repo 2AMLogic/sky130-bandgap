@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Import-graph guard for `layout/bin`'s routed-flow modules (issues #781,
-#799, #818, #847).
+#799, #818, #847) and for the `layout/bin` <-> `sim/bin` boundary (#848).
 
 The routed flow is layered, and the layering is what keeps each module
 importable (and unit-testable without `klt` or a PDK) on its own:
@@ -42,6 +42,16 @@ imports `_connect`, `_connect_path` and `_draw_guarded` from `bus_routing`
 and nothing from the layer above it -- so `bus_routing` ->
 `intra_block_bussing` -> `inter_block_routing` are the only edges between
 the three, and each stays importable without the layers above it.
+
+Issue #848 closed the last cross-tree edge. `publish_layout_evidence.py`
+(issue #426) imported `sim_common` out of `sim/bin` to reach the
+artifact-store publisher, so the layout flow loaded the whole sim harness for
+three names -- the one `layout/bin` -> `sim/bin` import left after #538, #555
+and #727 made `scripts/ci/` the home for helpers both trees use. The
+publisher now lives in `scripts/ci/artifact_store.py`, and
+`CrossTreeBoundaryTest` holds the line: an AST scan of every `layout/bin/*.py`
+for an import of any `sim/bin/*.py` module, plus a fresh-interpreter check
+that importing `publish_layout_evidence` loads none of them.
 
 The check is AST-based over the source files, so it needs no `klt` install,
 and it walks every import statement at any depth -- a deferred import inside
@@ -98,6 +108,13 @@ ROUTER_MODULES = ("bus_routing", "intra_block_bussing", "inter_block_routing")
 SHARED_PORT_DECLARATIONS = ("MOS_HALVES", "trim_tap_port")
 
 
+def sim_bin_module_names() -> tuple[str, ...]:
+    """Every module name a `layout/bin/*.py` file could import out of
+    `sim/bin`: the sim harness's own module stems, derived from the tree so a
+    new harness module is covered without editing this test."""
+    return tuple(sorted(p.stem for p in (REPO_ROOT / "sim" / "bin").glob("*.py")))
+
+
 def imports_of(module: str) -> list[tuple[str, int, bool]]:
     """Every import in `layout/bin/<module>.py` as `(module, line, top_level)`.
 
@@ -144,6 +161,32 @@ def names_imported_from(module: str, source: str) -> set[str]:
         if isinstance(node, ast.ImportFrom) and node.module == source
         for alias in node.names
     }
+
+
+def assert_imports_alone_without(
+    case: unittest.TestCase, module: str, forbidden: tuple[str, ...]
+) -> None:
+    """Runtime half of an invariant: a fresh interpreter importing `module`
+    from `layout/bin` must load none of `forbidden` as a side effect. The
+    source scans see what the files say; this sees what the import machinery
+    actually did."""
+    code = (
+        "import sys; "
+        f"sys.path.insert(0, {str(BIN_DIR)!r}); "
+        f"import {module}; "
+        f"loaded = [m for m in {forbidden!r} if m in sys.modules]; "
+        "sys.exit(1 if loaded else 0)"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-B", "-c", code], capture_output=True, text=True
+    )
+    case.assertEqual(
+        proc.returncode,
+        0,
+        f"importing {module} pulled in a module it must not load:\n"
+        + proc.stdout
+        + proc.stderr,
+    )
 
 
 class LayeredImportGraphTest(unittest.TestCase):
@@ -338,27 +381,7 @@ class LayeredImportGraphTest(unittest.TestCase):
     def _assert_imports_alone_without(
         self, module: str, forbidden: tuple[str, ...]
     ) -> None:
-        """Runtime half of the invariant: a fresh interpreter importing
-        `module` must load none of `forbidden` as a side effect. The source
-        scans above see what the files say; this sees what the import
-        machinery actually did."""
-        code = (
-            "import sys; "
-            f"sys.path.insert(0, {str(BIN_DIR)!r}); "
-            f"import {module}; "
-            f"loaded = [m for m in {forbidden!r} if m in sys.modules]; "
-            "sys.exit(1 if loaded else 0)"
-        )
-        proc = subprocess.run(
-            [sys.executable, "-B", "-c", code], capture_output=True, text=True
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"importing {module} pulled in a module above its layer:\n"
-            + proc.stdout
-            + proc.stderr,
-        )
+        assert_imports_alone_without(self, module, forbidden)
 
     def test_bandgap_blocks_imports_alone(self) -> None:
         dependencies = {name for name, _, _ in imports_of("bandgap_blocks")}
@@ -442,6 +465,40 @@ class LayeredImportGraphTest(unittest.TestCase):
             {"_connect", "_connect_path", "_draw_guarded"},
             "the bussing layer's seam on the hop primitives widened: it now "
             "takes other names from (or no longer takes these from) bus_routing",
+        )
+
+
+class CrossTreeBoundaryTest(unittest.TestCase):
+    """No `layout/bin/*.py` module imports from `sim/bin`: the boundary #538,
+    #555 and #727 drew around `scripts/ci/`, whose last edge -- the publisher
+    `publish_layout_evidence.py` reached through `sim_common` for -- #848
+    removed."""
+
+    def test_no_layout_bin_module_imports_from_sim_bin(self) -> None:
+        """The source half: every import statement in every `layout/bin/*.py`
+        file, at any depth, checked against the sim harness's module names --
+        so a deferred `import sim_common` inside a function is caught like a
+        top-level one, and a new harness module is covered by name."""
+        sim_bin = set(sim_bin_module_names())
+        bad = [
+            f"{module.stem}.py:{line}: imports {name}"
+            for module in sorted(BIN_DIR.glob("*.py"))
+            for name, line, _ in imports_of(module.stem)
+            if name in sim_bin
+        ]
+        self.assertEqual(
+            bad,
+            [],
+            "layout/bin imports from sim/bin; a helper both trees need lives in "
+            "scripts/ci/ (issue #848):\n  " + "\n  ".join(bad),
+        )
+
+    def test_publish_layout_evidence_imports_alone_without_sim_bin(self) -> None:
+        """The runtime half: the one layout CLI that used to reach into
+        `sim/bin` for the publisher (issue #426) now loads no sim harness
+        module as a side effect."""
+        assert_imports_alone_without(
+            self, "publish_layout_evidence", sim_bin_module_names()
         )
 
 

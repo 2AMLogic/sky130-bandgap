@@ -185,10 +185,12 @@ def testbench_dirs() -> tuple[list[dict], list[str]]:
     return rows, record_only
 
 
-# Helpers outside sim/bin that sim/bin modules import: the post-layout harness
-# census and scorer live in scripts/ci/mos_flavour.py, so editing which
-# extracted devices pass must move the item-9 hash like editing the harness.
-HARNESS_SHARED_HELPERS = ("scripts/ci/mos_flavour.py",)
+# Helpers outside sim/bin that sim/bin modules import, so editing one must
+# move the item-9 hash like editing the harness: the post-layout harness
+# census and scorer (scripts/ci/mos_flavour.py), and the artifact-store
+# publisher every harness publishes through (scripts/ci/artifact_store.py,
+# issue #848).
+HARNESS_SHARED_HELPERS = ("scripts/ci/mos_flavour.py", "scripts/ci/artifact_store.py")
 
 
 def harness_roles() -> list[tuple[str, str]]:

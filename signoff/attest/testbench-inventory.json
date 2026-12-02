@@ -33,6 +33,11 @@
       "content_hash": "sha256:073f1baff7239ee4dad2f46181978c065a23df6d48c47642b504e560f694efd9"
     },
     {
+      "path": "scripts/ci/artifact_store.py",
+      "role": "harness",
+      "content_hash": "sha256:073af94fb5f783b25a5265218848f7adffbd80f9da6773721a5593fe03c13baf"
+    },
+    {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
       "content_hash": "sha256:4d96e31c24b00a3405db4a51d04d3b29670153e71755e9e9b6910a13af4eae65"
@@ -80,7 +85,7 @@
     {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:91671bf505736d6865b224cb94f763bd601e3ab7c753d8055b1dfb93f39c8ca2"
+      "content_hash": "sha256:7c80c7dbc87ce6fb2d9cc1f4a4276d8421e60bcef1e4dda3c745fb46fbc5b575"
     }
   ],
   "testbenches": [

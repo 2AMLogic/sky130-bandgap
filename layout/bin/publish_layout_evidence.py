@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Store a layout flow's raw outputs in the fleet artifact store (issue #426).
 
-Thin CLI over `sim/bin/sim_common.publish_corner_evidence()` so the layout
-flows share the sim harness's publisher rather than duplicating it.
+Thin CLI over `scripts/ci/artifact_store.publish_corner_evidence()`, the one
+publisher the sim harness also publishes through (issue #848), so the layout
+flows share it rather than duplicating it -- and import nothing from
+`sim/bin` to reach it.
 
   publish_layout_evidence.py check
       Exit non-zero unless `klt artifact put` can run here. The flow calls
@@ -22,8 +24,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
-import sim_common  # noqa: E402
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+import artifact_store  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,9 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     try:
-        sim_common.require_artifact_store()
+        artifact_store.require_artifact_store()
         if args.cmd == "publish":
-            manifest = sim_common.publish_corner_evidence(
+            manifest = artifact_store.publish_corner_evidence(
                 args.staging_dir, REPO_ROOT,
                 bench=args.bench, run_id=args.run_id, exclude=args.exclude,
             )
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("publish_layout_evidence: staging dir is empty", file=sys.stderr)
                 return 1
             print(manifest)
-    except sim_common.EvidenceStoreError as err:
+    except artifact_store.EvidenceStoreError as err:
         print(f"publish_layout_evidence: {err}", file=sys.stderr)
         return 1
     return 0

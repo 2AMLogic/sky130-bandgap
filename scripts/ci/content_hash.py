@@ -26,13 +26,15 @@ class this repo cannot correct after the fact. So the convention lives in the
   `PREFIX`-qualified form `signoff/` manifests and pins, and every
   `provenance.input.content_hash`, record.
 
-Why this directory. It is the direction the repo's one pre-existing cross-tree
-hashing import already runs: `sim/bin/sim_common.py::_tracked_hashes()` loads
-`check_artifact_manifests.tracked_hashes()` out of `scripts/ci` explicitly "so
-there is one copy of the rule-4 hashing", while nothing under `scripts/ci/`
-imports from `sim/bin`. Consumers in other trees add this directory to
-`sys.path` and `from content_hash import ...`; the four `scripts/ci/` checks do
-the same, because their own tests load them by file path rather than by package
+Why this directory. It is where the repo's cross-tree helpers live, and the
+direction every such import runs: `sim/bin/sim_common.py` and
+`layout/bin/publish_layout_evidence.py` both load the artifact-store
+publisher, with rule 4's `tracked_hashes()`, out of
+`scripts/ci/artifact_store.py` (issue #848) so there is one copy of each,
+while nothing under `scripts/ci/` imports from `sim/bin` or `layout/bin`.
+Consumers in other trees add this directory to `sys.path` and
+`from content_hash import ...`; the four `scripts/ci/` checks do the same,
+because their own tests load them by file path rather than by package
 import.
 
 `scripts/ci/tests/test_content_hash.py` pins the `tagged == PREFIX + bare`
