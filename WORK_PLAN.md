@@ -1,12 +1,12 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T11:07:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T12:52:52Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#830**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -40,7 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#841**: Refresh layout/matching-plan.md pointers that still send readers to gen_bandgap_routed.py for the BLOCKS table
+- **#847**: Split layout/bin/bus_routing.py: extract intra-block device bussing into intra_block_bussing.py
 
 ## PRs Awaiting Review
 
@@ -48,14 +48,12 @@ PRs waiting on Judge (`loom:review-requested`).
 
 - **#509**: sim: record level-flag injector fails startup-stability standing current; latched revision loses eviction (DR-022)
 - **#718**: refactor: dedupe dry_run/explore/load_base_body into injector_common *(held)*
-- **#830**: chore(loom): resync installed Loom to v0.20.70
-- **#842**: docs(layout): refresh matching-plan.md pointers to moved modules
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#830**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -70,13 +68,13 @@ Issues carrying `loom:curated`.
 - **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437) *(curated)* *(held)*
 - **#615**: T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first") *(curated)* *(held)*
 - **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(curated)* *(held)*
-- **#841**: Refresh layout/matching-plan.md pointers that still send readers to gen_bandgap_routed.py for the BLOCKS table *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#645**: Remove repeated direct-elbow attempts from the met1 detour search *(hermit)* *(held)*
 - **#693**: Remove the redundant resistor rewrite from the native PEX measurement hook *(hermit)* *(held)*
 - **#700**: Retire the unusable --n-r2 override in the chained trim runner *(hermit)* *(held)*
+- **#848**: Extract shared artifact-store publisher from sim/bin/sim_common.py into scripts/ci/ and drop layout -> sim/bin coupling *(hermit)*
 
 ## Epics
 
@@ -86,15 +84,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 4 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 10 |
-| Architect / Hermit proposals | 3 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 9 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
