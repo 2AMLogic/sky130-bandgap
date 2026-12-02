@@ -40,8 +40,10 @@ The router's own internals and drawn geometry moved to sibling files so
 this one stays about the gates (issue #556): `test_bus_routing.py` holds
 the finger-bus/gate-contact geometry and the open-channel router
 (including the repair pass driven through the real router),
-`test_met2_escape.py` the met2 escape plane, and
-`test_ladder_geometry.py` the resistor-ladder scoreboard helpers.
+`test_met2_escape.py` the met2 escape plane, `test_ladder_geometry.py`
+the resistor-ladder scoreboard helpers, and `test_hv_legality.py` the
+thick-oxide block selection, HV DRC rule scoring, and merged-n-well
+classification helpers (issue #860).
 
 Standard library only (`unittest`), matching every other script under
 `layout/`. Run directly, or via:
@@ -1342,114 +1344,6 @@ class TestMosFlavourGate(unittest.TestCase):
                 "sky130_fd_pr__pfet_01v8": 54,
             },
         )
-
-    def test_every_hvi_block_declares_the_flavour(self) -> None:
-        """Every MOS block (core, amplifier including the PMOS compensation
-        capacitor, startup injector, both polarities) draws the thick-oxide
-        flavour; a block added without it is a 1.8 V device in a 5 V
-        schematic."""
-        hvi = routed_gates.mos_hvi_blocks(gen_bandgap_routed.BLOCKS)
-        self.assertEqual(
-            {b["id"] for b in hvi},
-            {
-                "core_mirror", "amp_input_pair", "amp_nload", "amp_pmirr",
-                "amp_nmirr", "amp_cc", "su_clamp", "su_sense", "su_ref",
-                "su_inj",
-            },
-        )
-        for block in hvi:
-            with self.subTest(block=block["id"]):
-                self.assertIn(block["params"]["flavor"], ("nfet", "pfet"))
-
-
-# ---------------------------------------------------------------------------
-# Gate 6 (issue #620): the HV rule group of the pinned PDK's own source
-# deck, zero applicable violations on the composed GDS.
-# ---------------------------------------------------------------------------
-class TestHvRuleScoring(unittest.TestCase):
-    """`score_hv_rule_counts()` splits one DRC run's per-category counts
-    into the HV group (gated) and the rest (reported), so a thick-oxide
-    enclosure violation fails the flow while the same run's pre-existing
-    non-HV FEOL findings stay evidence, not gate rows.
-    """
-
-    def test_su_inj_shaped_counts_are_not_clean(self) -> None:
-        """The isolated injector control's own marker shape: three
-        `hvdifftap.22` (hvi enclosure of diffusion) plus non-HV findings.
-        This is the failing-enclosure shape the flow's negative control
-        must produce from the raw generator output."""
-        scored = routed_gates.score_hv_rule_counts(
-            {"hvdifftap.22": 3, "licon.15": 4}
-        )
-        self.assertFalse(scored["clean"])
-        self.assertEqual(scored["hv_violation_count"], 3)
-        self.assertEqual(scored["hv_violations"], {"hvdifftap.22": 3})
-        self.assertEqual(scored["non_hv_violation_count"], 4)
-
-    def test_non_hv_findings_alone_are_clean(self) -> None:
-        """The composed cell's pre-existing FEOL/BEOL findings (licon,
-        rpm, OFFGRID, ...) are the same findings the curated deck reports
-        or the generator geometry triggers regardless of oxide flavour --
-        they do not gate this check."""
-        scored = routed_gates.score_hv_rule_counts(
-            {"licon.1": 2676, "rpm.2": 120, "ct_OFFGRID": 240}
-        )
-        self.assertTrue(scored["clean"])
-        self.assertEqual(scored["non_hv_violation_count"], 3036)
-
-    def test_every_hv_prefix_is_gated(self) -> None:
-        """hvi.*, hvdifftap.*, hvnwell.*/hvnwel.*, hvpoly.*, hvntm.* --
-        one marker in any of them is a violation."""
-        for cat in (
-            "hvi.1", "hvi.2", "hvdifftap.19", "hvnwell.8", "hvnwel.9",
-            "hvpoly.13", "hvntm.3",
-        ):
-            with self.subTest(category=cat):
-                self.assertFalse(
-                    routed_gates.score_hv_rule_counts({cat: 1})["clean"]
-                )
-
-    def test_empty_counts_are_clean(self) -> None:
-        scored = routed_gates.score_hv_rule_counts({})
-        self.assertTrue(scored["clean"])
-        self.assertEqual(scored["hv_violations"], {})
-
-
-class TestWellBoxClassification(unittest.TestCase):
-    """`classify_well_boxes()` assigns the composed GDS's merged n-wells to
-    the tie nets that own them, for the ERC specs re-derived per run. A
-    well matched by neither net (or both) is an error -- a tie declaration
-    that guessed would silently under-report exactly the way the ERC
-    negative control exists to catch."""
-
-    BOXES = [
-        {"bbox_um": [0.0, 0.0, 10.0, 10.0]},
-        {"bbox_um": [20.0, 0.0, 30.0, 10.0]},
-        {"bbox_um": [40.0, 0.0, 50.0, 10.0]},
-    ]
-
-    def test_vdd_and_vss_points_split_the_wells(self) -> None:
-        assigned = routed_gates.classify_well_boxes(
-            self.BOXES,
-            vdd_points=[(5.0, 5.0), (25.0, 5.0)],
-            vss_points=[(45.0, 5.0)],
-        )
-        self.assertEqual(len(assigned["VDD"]), 2)
-        self.assertEqual(len(assigned["VSS"]), 1)
-
-    def test_a_well_matching_neither_net_raises(self) -> None:
-        with self.assertRaises(RuntimeError):
-            routed_gates.classify_well_boxes(
-                self.BOXES, vdd_points=[(5.0, 5.0)], vss_points=[(25.0, 5.0)]
-            )
-
-    def test_a_well_matching_both_nets_raises(self) -> None:
-        with self.assertRaises(RuntimeError):
-            routed_gates.classify_well_boxes(
-                self.BOXES,
-                vdd_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
-                vss_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
-            )
 
 
 # ---------------------------------------------------------------------------

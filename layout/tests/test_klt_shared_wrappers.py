@@ -4,14 +4,15 @@
 Until #804 the routed flow hand-rolled the same three blocks in up to three
 places each: the synthetic `schema_version: 1` `generator_report` envelope
 plus its `klt draw` call (`met1_bus.Met1Bus.emit`,
-`routed_gates.build_hv_fixup_overlay`, `gen_bandgap_routed.main()` step 4),
+`hv_legality.build_hv_fixup_overlay`, `gen_bandgap_routed.main()` step 4),
 the layout-venv `klayout.db` shell-out (`routed_gates.run_met2_drc` and
-`run_supply_erc`) and the explicit `klt gen-compose` request
+`hv_legality.run_supply_erc`) and the explicit `klt gen-compose` request
 (`gen_bandgap_routed.compose_inner` and step 5's outer guard-ring pass).
 Each copy agreed with the others by inspection only. They are now four
-helpers -- `layout_common.write_synthetic_gen_report()` and
-`klt_draw_overlay()`, `routed_gates.run_venv_script()` and
-`gen_bandgap_routed.run_explicit_compose()` -- and this file pins each one's
+helpers -- `layout_common.write_synthetic_gen_report()`,
+`klt_draw_overlay()` and `run_venv_script()` (moved to `layout_common` by
+issue #860), and `gen_bandgap_routed.run_explicit_compose()` -- and this
+file pins each one's
 contract directly, with the external processes stubbed: no `klt` install, no
 PDK, no `klayout.db`.
 
@@ -55,6 +56,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
 import erc_supply_record  # noqa: E402  -- local leaf module, for the gate's TIES
 import gen_bandgap_routed  # noqa: E402  -- resolved from layout/bin, above
+import hv_legality  # noqa: E402
 import layout_common  # noqa: E402
 import met1_bus  # noqa: E402
 import routed_gates  # noqa: E402
@@ -374,7 +376,7 @@ class TestKltDrawOverlay(unittest.TestCase):
         self.assertEqual(stub.calls[0]["args"][:2], ["draw", "--params"])
 
     def test_hv_fixup_delegate_writes_no_draw_report(self) -> None:
-        """`routed_gates.build_hv_fixup_overlay()` delegates with
+        """`hv_legality.build_hv_fixup_overlay()` delegates with
         `save_draw_report` off: the three files it stages are the params,
         the report (`shape_count` + the per-block `blocks` summary as
         `extra`) and `<cell>.summary.json`; the `klt draw` call resolves
@@ -402,7 +404,7 @@ class TestKltDrawOverlay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp)
             with mock.patch.object(layout_common, "run_klt_json", stub):
-                report = routed_gates.build_hv_fixup_overlay(
+                report = hv_legality.build_hv_fixup_overlay(
                     "klt-bin", out_dir, PDK_INFO, reports, origins, blocks
                 )
             cell = "bandgap_core_hv_fixup"
@@ -428,11 +430,11 @@ class TestKltDrawOverlay(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# routed_gates.run_venv_script()
+# layout_common.run_venv_script()
 # ---------------------------------------------------------------------------
 class TestRunVenvScript(unittest.TestCase):
-    """The layout-venv `klayout.db` shell-out behind `run_met2_drc()` and
-    `run_supply_erc()`.
+    """The layout-venv `klayout.db` shell-out behind
+    `routed_gates.run_met2_drc()` and `hv_legality.run_supply_erc()`.
     """
 
     PAYLOAD = {"schema": "stub/1", "shapes": [{"bbox_um": [0, 0, 1, 1]}]}
@@ -441,7 +443,7 @@ class TestRunVenvScript(unittest.TestCase):
         params = {"out_path": out_dir / "probe.json"}
         params.update(overrides)
         with mock.patch.object(subprocess, "run", stub):
-            return routed_gates.run_venv_script(klt, "gds_layer_boxes.py", "in.gds", "--layer", "64", **params)
+            return layout_common.run_venv_script(klt, "gds_layer_boxes.py", "in.gds", "--layer", "64", **params)
 
     def test_runs_the_script_from_the_klt_venv_interpreter(self) -> None:
         """The interpreter is the `python` next to the `--klt` executable
@@ -592,7 +594,7 @@ class TestRunVenvScript(unittest.TestCase):
                 erc_negative_payload=negative_payload,
             )
             with mock.patch.object(subprocess, "run", stub):
-                verdict = routed_gates.run_supply_erc(
+                verdict = hv_legality.run_supply_erc(
                     "klt", str(gds), out_dir, REPO_ROOT, reports, origins, blocks
                 )
                 self.assertTrue((out_dir / "nwell-boxes.json").is_file())
@@ -630,7 +632,7 @@ class TestRunVenvScript(unittest.TestCase):
             gds.write_bytes(b"GDS")
             with mock.patch.object(subprocess, "run", stub):
                 with self.assertRaises(RuntimeError) as caught:
-                    routed_gates.run_supply_erc("klt", str(gds), out_dir, REPO_ROOT, {}, {}, [])
+                    hv_legality.run_supply_erc("klt", str(gds), out_dir, REPO_ROOT, {}, {}, [])
             self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [gds.name])
         self.assertEqual(len(stub.argvs), 1)
         self.assertEqual(str(caught.exception), "gds_layer_boxes.py failed (2):\nklayout.db: cannot read")

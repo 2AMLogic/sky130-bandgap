@@ -39,14 +39,16 @@ metal planes, resistor/PNP LVS-model transcription fixes, trim-ladder
 resizes, and the current disclosed-mismatch state) is recorded there, in
 more depth and kept current, rather than duplicated here.
 
-The verification gates, the thick-oxide legality overlay and the DRC/ERC
-runners `main()` calls once the cell is composed live in `routed_gates.py`
-since issue #799: the label-collision, split-node, met2, MOS-flavour,
-HV-DRC, supply-ERC and amp-terminal-census gates, and `flow_gate()`, the
-named-condition composition that is this flow's exit status. They moved out
-as a pure relocation -- no gate condition, overlay geometry or written
-record changed -- and read the block table as an argument (`blocks=BLOCKS`)
-the same way `routed_record.py` does.
+The verification gates `main()` calls once the cell is composed live in
+`routed_gates.py` since issue #799: the label-collision, split-node, met2,
+MOS-flavour and amp-terminal-census gates, and `flow_gate()`, the
+named-condition composition that is this flow's exit status. The physical
+5 V thick-oxide GDS legality overlay, HV source-deck DRC runner and
+merged-n-well supply/tie ERC runner (`build_hv_fixup_overlay`, `run_hv_drc`,
+`run_supply_erc`) live in sibling `hv_legality.py` since issue #860 and read
+the block table as an argument (`blocks=BLOCKS`) the same way
+`routed_record.py` does. They moved out as a pure relocation -- no gate
+condition, overlay geometry or written record changed.
 
 The driver reads the floorplan from `bandgap_blocks`, which depends only on
 `layout_common`. It passes the block table to routing, verification and
@@ -87,6 +89,11 @@ from bandgap_blocks import (  # noqa: F401
     SU_W_REF_UM,
     SU_W_SENSE_UM,
 )
+from hv_legality import (  # noqa: E402
+    build_hv_fixup_overlay,
+    run_hv_drc,
+    run_supply_erc,
+)
 from inter_block_routing import build_bus_overlay  # noqa: E402
 from layout_common import (  # noqa: E402, F401
     AMP_M_CC,
@@ -106,15 +113,12 @@ from layout_common import (  # noqa: E402, F401
 )
 from routed_gates import (  # noqa: E402
     assert_no_merged_pin_names,
-    build_hv_fixup_overlay,
     check_amp_terminal_census,
     check_mos_flavour,
     expected_mos_fingers,
     flow_gate,
-    run_hv_drc,
     run_met2_drc,
     run_pdk_bound_extract,
-    run_supply_erc,
     sha256_of,
     split_routed_nets,
 )
