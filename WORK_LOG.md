@@ -12,6 +12,10 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-02
 
+- **PR #840**: refactor(layout): extract the bandgap floorplan and split routed flow stages
+- **PR #838**: docs: update routed_record.py docstring for routed_record_notes leaf
+- **Issue #837** (closed): Split gen_bandgap_routed.py: extract BLOCKS spec table and decompose the 381-line main()
+- **Issue #836** (closed): routed_record.py module docstring still says the *_NOTE constants live "here" after #833 moved them out
 - **PR #835**: refactor: extract routed_record notes and split render_record into section helpers
 - **Issue #833** (closed): Split routed_record.py: extract static record notes and decompose the 1,037-line render_record()
 - **PR #831**: Bump Repo Skills 0.26.1 -> 0.27.3
