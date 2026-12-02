@@ -12,6 +12,8 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-02
 
+- **PR #842**: docs(layout): refresh matching-plan.md pointers to moved modules
+- **Issue #841** (closed): Refresh layout/matching-plan.md pointers that still send readers to gen_bandgap_routed.py for the BLOCKS table
 - **PR #840**: refactor(layout): extract the bandgap floorplan and split routed flow stages
 - **PR #838**: docs: update routed_record.py docstring for routed_record_notes leaf
 - **Issue #837** (closed): Split gen_bandgap_routed.py: extract BLOCKS spec table and decompose the 381-line main()
