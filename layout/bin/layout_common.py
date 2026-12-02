@@ -284,10 +284,11 @@ def require_file(path: Path, what: str, *, prog: str) -> Path:
 
 # ---------------------------------------------------------------------------
 # Constants and scoring shared by gen_bandgap_routed.py, bus_routing.py,
-# inter_block_routing.py and routed_record.py (issue #384). They live here
-# so those modules form an acyclic import graph: each imports from this
-# one, never from each other in a loop -- layout_common <- {bandgap_blocks, routed_gates,
-# routed_record, bus_routing <- inter_block_routing} <- gen_bandgap_routed,
+# intra_block_bussing.py, inter_block_routing.py and routed_record.py
+# (issue #384). They live here so those modules form an acyclic import
+# graph: each imports from this one, never from each other in a loop --
+# layout_common <- {bandgap_blocks, routed_gates, routed_record,
+# bus_routing <- intra_block_bussing <- inter_block_routing} <- gen_bandgap_routed,
 # strictly layered since issue #781 removed the last back-edge and issue
 # #818 moved MOS_HALVES/trim_tap_port here so routed_record.py no longer
 # imports the router (layout/tests/test_import_graph.py keeps it so).

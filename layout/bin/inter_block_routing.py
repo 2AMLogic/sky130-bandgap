@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """layout/bin/inter_block_routing.py -- issue #818: the inter-block routing
 layer, split out of `bus_routing.py` (issue #221 had moved both routing
-layers into that file together out of `gen_bandgap_routed.py`; it keeps the
-intra-block bussing and the guarded met1/met2 hop, channel and chain
-primitives this module calls). Pure move, verbatim (including comments)
-apart from the two inline duplications the same issue removed -- a
-route-scoring block `build_bus_overlay` carried twice, now `_score_routes`
--- with no behavior change: the drawn geometry and `bus-summary.json` are
-byte-identical.
+layers into that file together out of `gen_bandgap_routed.py`; since issue
+#847 the intra-block bussing is `intra_block_bussing.py` and
+`bus_routing.py` keeps only the guarded met1/met2 hop, channel and chain
+primitives). Pure move, verbatim (including comments) apart from the two
+inline duplications the same issue removed -- a route-scoring block
+`build_bus_overlay` carried twice, now `_score_routes` -- with no behavior
+change: the drawn geometry and `bus-summary.json` are byte-identical.
 
 What lives here, bottom to top:
 
@@ -33,9 +33,10 @@ named entry points, is called only from within `build_bus_overlay`).
 
 Imports only the standard library, `met1_bus`, `layout_common`
 (`INTER_BLOCK_MET1`'s sizing constants and `trim_tap_port`, the schematic
-coverage scoring, `MET1_BUS_NOTE`) and the primitives in `bus_routing` --
-never the generator, the record or the gates
-(`layout/tests/test_import_graph.py` keeps it so).
+coverage scoring, `MET1_BUS_NOTE`) and the two routing layers below it --
+`bus_routing` (the chain primitives) and `intra_block_bussing` (the
+per-block bussing `build_bus_overlay` draws first) -- never the generator,
+the record or the gates (`layout/tests/test_import_graph.py` keeps it so).
 """
 
 from __future__ import annotations
@@ -49,12 +50,14 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
 from bus_routing import (  # noqa: E402
-    RES_LANE_OFFSET_UM,
     _chain_orders,
     _draw_chain,
+    free_channels,
+)
+from intra_block_bussing import (  # noqa: E402
+    RES_LANE_OFFSET_UM,
     _draw_intra_block_busses,
     _ports_by_name,
-    free_channels,
 )
 from layout_common import (  # noqa: E402
     MET1_BUS_NOTE,
