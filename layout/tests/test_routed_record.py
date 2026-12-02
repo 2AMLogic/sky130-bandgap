@@ -211,5 +211,82 @@ class TestRoutedRecordFlavourTable(unittest.TestCase):
         )
 
 
+GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
+
+
+def _render_full_record(variant: str) -> routed_record.RecordResult:
+    """Render `record.md` for the 'full' (every optional section) or 'min' fixture."""
+    full = variant == "full"
+    hop = {"met2": True, "from": "A.p", "to": "B.q", "via1_drops": [[1.5, 2.5], [3, 4]], "points": [1, 2, 3]}
+    routes = [
+        {"net": "N1", "routed": True, "terminals": ["a.x", "b.y"], "schematic": "N1", "hops": [hop, {"from": "c", "to": "d"}]},
+        {"net": "N2", "routed": not full, "terminals": ["a.z"], "schematic": "N2"},
+    ] if full else []
+    kw: dict[str, Any] = dict(  # noqa: C408
+        cell="bandgap_core_routed", klt="k",
+        compose={"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.5 if full else 100.0}},
+        drc={"status": "clean" if not full else "dirty", "violation_count": 2 if full else 0,
+             "violations": [f"v{i}" for i in range(3)],
+             "coverage": {"layers_in_stream_without_rules": ["68/44"] if full else []},
+             "provenance": {"klayout_version": "0.29"}},
+        met2_drc={"status": "clean", "violation_count": 0, "counts": {"via1_cuts": 3, "met2_polygons": 4}},
+        extract={"device_count": 5, "device_counts": {"pnp": 1, "nfet": 2, "pfet": 1, "res_high_po": 3} if full else {}, "pin_count": 4 if full else 0, "dummy_devices_dropped": 7},
+        lvs={"status": "match" if not full else "mismatch", "mismatch_count": 1,
+             "counts": {"nets": {"layout": 1, "reference": 2, "matched": 1}, "devices": {"layout": 3, "reference": 3, "matched": 2}, "pins": {}},
+             "mismatches": [{"category": "c", "severity": "error"}, {"category": "c", "severity": "error"}, {"category": "d", "severity": "warning"}]},
+        lvs_combined={"status": "error" if full else "match", "combine_devices": True, "mismatch_count": 0, "error": "boom"},
+        lvs_plain={"status": "match", "combine_devices": False, "mismatch_count": 0},
+        inner_compose={"pins": [{"net": "VDD", "block": "b", "port": "p", "labelled": True}, {"net": "X", "block": "b", "port": "q"}] if full else []},
+        met1_routes=routes,
+        met1_conflicts=[1] if full else [],
+        met1_components={"N1": 2, "N2": 1} if full else {},
+        met1_split_routed={"N1": 2} if full else {},
+        merged_pin_names=["A|B"] if full else [],
+        reports=_minimal_reports(),
+        bus_summary={"_components": {}, "res_r2": {"kind": "res_series", "legs": 2, "links": [1, 2]},
+                     "amp": {"kind": "mos_comb", "nets": [{"net": "D", "pads": 4, "gate_contacts": 2, "spine_side": "left"}, {"net": "S", "pads": 2, "gate_contacts": 0, "spine_side": "right"}]},
+                     "pnp": {"kind": "bjt", "nets": [{"net": "E", "pads": 8, "columns": 2}]}} if full else {},
+        gds_digest="abc" if full else "",
+        blocks=gen_bandgap_routed.BLOCKS,
+    )
+    if full:
+        kw.update(
+            flavour={"clean": True, "expected": {"nfet": 19, "pfet": 53}, "observed": {"nfet": 19, "pfet": 52}, "unexpected_mos_models": {"x": 1}},
+            hv_drc={"clean": True, "status": "clean", "hv_violation_count": 0, "hv_categories_declared_count": 5, "non_hv_violation_count": 9,
+                    "deck": {"source": "/p/a.drc", "source_sha256": "a"*64, "feol_copy_sha256": "b"*64},
+                    "control": {"passed": True, "block": "nfet", "required_categories": ["hvi", "npc"]}, "hv_violations": {}},
+            erc={"clean": False, "gds_sha256": "c"*64, "well_box_count": {"VDD": 3, "VSS": 2},
+                 "supply": {"passed": True, "erc_status": "ok", "finding_count": 0, "exit": 0},
+                 "negative_control": {"passed": False, "erc_status": "x", "finding_count": 1, "exit": 1, "reasons": ["r1", "r2"]}},
+            amp_census={"clean": False},
+        )
+    with tempfile.TemporaryDirectory() as t, \
+         mock.patch.object(routed_record, "git_repo_state", return_value=("0"*40, "main", full)), \
+         mock.patch.object(routed_record, "klt_version", return_value="0.8.0"):
+        r = routed_record.render_record(args=argparse.Namespace(record_id="rid", repo_root=REPO_ROOT), out_dir=Path(t), **kw)
+        assert (Path(t)/"record.md").read_text() == r.text
+    return r
+
+
+class TestRenderRecordGolden(unittest.TestCase):
+    """`record.md` is byte-identical to the committed goldens (issue #833).
+
+    The goldens were captured from `render_record()` before it was split into
+    per-section helpers. 'full' exercises every optional section (flavour,
+    HV DRC, ERC, amp census, met2 hops, every bus kind, failure branches);
+    'min' is the all-defaults path.
+    """
+
+    def _check(self, variant: str) -> None:
+        golden = (GOLDEN_DIR / f"routed_record_{variant}.md").read_text()
+        self.assertEqual(_render_full_record(variant).text, golden)
+
+    def test_full_fixture_matches_golden(self) -> None:
+        self._check("full")
+
+    def test_minimal_fixture_matches_golden(self) -> None:
+        self._check("min")
+
+
 if __name__ == "__main__":
     unittest.main()
