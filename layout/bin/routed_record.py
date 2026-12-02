@@ -29,12 +29,12 @@ moved from `bus_routing.py` into `layout_common.py`, so this module no
 longer loads the router it used to import in full for those two names. The
 routed flow's import graph is therefore strictly acyclic,
 
-                          +-> bandgap_blocks ---------------------------+
-                          +-> routed_gates -----------------------------+
-    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
-                          +-> bus_routing -> inter_block_routing -------+
+                          +-> bandgap_blocks --------------------------------------------+
+                          +-> routed_gates ----------------------------------------------+
+    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
 
-and this module never imports `gen_bandgap_routed` or either routing
+and this module never imports `gen_bandgap_routed` or any routing
 module (`layout/tests/test_import_graph.py` keeps it so).
 `routed_record_notes` is a zero-import leaf module, so it sits outside the
 import-graph table above alongside the other leaf helpers (`met1_bus`,

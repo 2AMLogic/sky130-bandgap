@@ -33,15 +33,15 @@ same contract `render_record(blocks=BLOCKS)` already uses. The routed
 flow's import graph therefore stays strictly acyclic
 (`layout/tests/test_import_graph.py` keeps it so):
 
-                          +-> bandgap_blocks ---------------------------+
-                          +-> routed_gates -----------------------------+
-    layout_common <-------+-> routed_record ----------------------------+-> gen_bandgap_routed
-                          +-> bus_routing -> inter_block_routing -------+
+                          +-> bandgap_blocks --------------------------------------------+
+                          +-> routed_gates ----------------------------------------------+
+    layout_common <-------+-> routed_record ---------------------------------------------+-> gen_bandgap_routed
+                          +-> bus_routing -> intra_block_bussing -> inter_block_routing -+
 
-`routed_gates`, `routed_record` and the `bus_routing -> inter_block_routing`
-chain are siblings: none imports another, and this module never imports
-`gen_bandgap_routed` or any routing module. Its own dependencies are
-`layout_common` (`klt_gen`,
+`routed_gates`, `routed_record` and the `bus_routing -> intra_block_bussing
+-> inter_block_routing` chain are siblings: none imports another, and this
+module never imports `gen_bandgap_routed` or any routing module. Its own
+dependencies are `layout_common` (`klt_gen`,
 `klt_draw_overlay`, `run_klt_json`), the leaf helpers `met1_bus` and
 `erc_supply_record` under `layout/bin/`, and the repo-owned
 `scripts/ci/mos_flavour.py` and `scripts/ci/content_hash.py`. It re-exports
