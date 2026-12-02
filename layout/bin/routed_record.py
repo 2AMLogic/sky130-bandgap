@@ -20,8 +20,9 @@ symbols back from `gen_bandgap_routed.py` -- `BLOCKS`, the sizing constants
 and every `*_NOTE` the record interpolates -- so `gen_bandgap_routed.main()`
 had to defer its own `from routed_record import render_record` into the
 function body. Those symbols now live with their owners: the record-only
-notes and helpers here, the sizing constants this module and `BLOCKS` share
-in `layout_common.py`, and `BLOCKS` itself arrives as `render_record()`'s
+helpers here, the `*_NOTE` constants in `routed_record_notes.py` (split out
+by issue #833), the sizing constants this module and `BLOCKS` share in
+`layout_common.py`, and `BLOCKS` itself arrives as `render_record()`'s
 `blocks` argument. Issue #818 closed the last edge: `MOS_HALVES` and
 `trim_tap_port`, the two schematic-to-port declarations this module reads,
 moved from `bus_routing.py` into `layout_common.py`, so this module no
@@ -34,6 +35,9 @@ routed flow's import graph is therefore strictly acyclic,
 
 and this module never imports `gen_bandgap_routed` or either routing
 module (`layout/tests/test_import_graph.py` keeps it so).
+`routed_record_notes` is a zero-import leaf module, so it sits outside the
+import-graph table above alongside the other leaf helpers (`met1_bus`,
+`erc_supply_record`, `mos_flavour`, `content_hash`).
 """
 
 from __future__ import annotations
