@@ -1,7 +1,7 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T20:23:03Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T01:10:08Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -72,8 +72,6 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#645**: Remove repeated direct-elbow attempts from the met1 detour search *(hermit)* *(held)*
-- **#693**: Remove the redundant resistor rewrite from the native PEX measurement hook *(hermit)* *(held)*
-- **#700**: Retire the unusable --n-r2 override in the chained trim runner *(hermit)* *(held)*
 
 ## Epics
 
@@ -92,6 +90,6 @@ _None._
 | PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 9 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

@@ -12,6 +12,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-02
 
+- **Issue #860** (closed): Split layout/bin/routed_gates.py: extract thick-oxide GDS legality overlay, HV DRC, and supply ERC into hv_legality.py
+- **PR #861**: refactor(layout): extract hv_legality.py from routed_gates.py
+- **Issue #693** (closed): Remove the redundant resistor rewrite from the native PEX measurement hook
+- **PR #859**: refactor(sim): translate native PEX resistor cards directly
+- **Issue #700** (closed): Retire the unusable --n-r2 override in the chained trim runner
+- **PR #858**: fix(sim): use schematic R2 sizing throughout the chained trim runner
+- **Issue #856** (closed): Keep one routed-layout import diagram alongside the layer checks
+- **PR #857**: docs(layout): consolidate routed-flow layer diagram in import test
 - **Issue #848** (closed): Extract shared artifact-store publisher from sim/bin/sim_common.py into scripts/ci/ and drop layout -> sim/bin coupling
 - **PR #852**: refactor: extract the artifact-store publisher into scripts/ci/artifact_store.py
 - **Issue #847** (closed): Split layout/bin/bus_routing.py: extract intra-block device bussing into intra_block_bussing.py
@@ -509,8 +517,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **PR #329**: docs: compact README status scoreboard (8 spec rows)
 - **Issue #328** (closed): README status narrative is a hand-maintained changelog that contradicts itself (seven vs eight spec rows)
 - **PR #326**: sim: route startup-stability matrix through klt sim batch backend (#320; live run blocked by fleet klt pin)
-
-### 2026-10-03
-
-- **PR #322**: sim(psrr-injector-candidates): m_ref/m_pnp knobs closed for the hot corner; DR-013 (#315 partial)
 
