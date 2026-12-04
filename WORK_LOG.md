@@ -12,6 +12,7 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-04
 
+- **PR #875**: chore(loom): resync installed Loom to v0.20.87
 - **PR #872**: Bump Repo Skills 0.27.3 -> 0.27.4
 - **PR #873**: chore(loom): resync installed Loom to v0.20.86
 - **Issue #869** (closed): Resolve the startup layout once so extraction uses the record that passed the injector check
