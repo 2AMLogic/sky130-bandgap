@@ -252,6 +252,7 @@ def run_post_layout_experiment(
     subset_reason: str = "",
     claim_split: str | None = None,
     legacy_layout_record_id: str | None = None,
+    layout_selection=None,
 ) -> int:
     """Run one bench's whole post-layout re-verification and write its record.
 
@@ -304,6 +305,14 @@ def run_post_layout_experiment(
     `legacy_layout_record_id` allows the startup-time bench to reuse its
     committed klt-0.5.0 snapshot for that layout. Other layouts use the
     PDK-bound snapshot key `<layout-record-id>-pdk`.
+
+    `layout_selection` is the `post_layout_common.LayoutSelection` a bench
+    resolved BEFORE calling this runner -- what `require_layout_draws_injector()`
+    returns. The extraction and the provenance then use that record, GDS and
+    reference instead of resolving `reports/LATEST` again, so a pointer
+    advanced after the bench's own check cannot hand the extraction a record
+    the check never saw (issue #869). Omitted, the layout is resolved here:
+    the benches with no record precondition do that.
 
     `claim_tail=None` selects the OTHER manifest shape this runner supports
     (issue #299): a bench that owns its own post-layout manifest instead of
@@ -432,6 +441,7 @@ def run_post_layout_experiment(
     body, layout_provenance = build_extracted_body(
         cr, pdk, run_dir, here / "parasitics-snapshot", wrapped_schematic,
         legacy_layout_record_id=legacy_layout_record_id,
+        layout_selection=layout_selection,
     )
 
     # Claim-vs-verdict guard (issue #621): see
