@@ -174,6 +174,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 from content_hash import sha256_file  # noqa: E402
@@ -434,11 +435,67 @@ def resolve_record_reference(
     return tracked_path, {"kind": "tracked", "path": tracked, "sha256": sha_hex}
 
 
+class LayoutSelection(NamedTuple):
+    """One resolved read of `layout/bandgap-core/reports/LATEST`: everything a
+    post-layout run learns about the selected record, resolved together so the
+    record a guard checks is the record the extraction and the provenance use
+    (issue #869).
+
+    `LATEST` is a mutable pointer the layout flow advances. A run that read it
+    twice -- once for a precondition, once for the extraction -- could accept
+    record A and then extract and cite record B, so a run selects once and
+    carries the selection through.
+    """
+
+    record_id: str
+    record_dir: Path
+    gds: Path
+    gds_source: dict
+    reference: Path
+    reference_source: dict
+
+
+def select_latest_layout(
+    bandgap_core_dir: Path, cache_root: Path | None = None
+) -> LayoutSelection:
+    """Resolve `reports/LATEST` once into the record, its routed GDS and its
+    reference netlist -- the selection every later step of a run uses.
+
+    Both halves resolve in one call, in either form the record ships (in-tree
+    or store-backed), so a caller that checks the reference and then extracts
+    from the GDS is talking about one record however far the pointer moves in
+    between (issue #869).
+    """
+    record_id, record_dir, gds, gds_source = resolve_latest_layout(
+        bandgap_core_dir, cache_root=cache_root
+    )
+    reference, reference_source = resolve_record_reference(
+        bandgap_core_dir, record_id, record_dir
+    )
+    return LayoutSelection(
+        record_id, record_dir, gds, gds_source, reference, reference_source
+    )
+
+
 #: Device cards `layout/bandgap-core/reference.spice` states for the startup
 #: injector (issue #285). The layout flow copies its reference netlist into
 #: every record directory, so the record itself says whether the cell it
 #: describes draws the injector -- no GDS parsing needed.
 _INJECTOR_REFERENCE_CARDS = ("MMPC1", "MMPC2", "MMNS", "MMNI", "MMNC", "QQS")
+
+
+def reference_states_injector(reference: Path) -> bool:
+    """True if a resolved reference netlist states all six device cards the
+    startup injector is drawn with (issue #285).
+
+    All six or none: a reference carrying only some of them is a transcription
+    in progress, and answering "yes, drawn" on it would let the guard pass a
+    cell whose injector is not actually complete. Each card must start its own
+    line and be followed by whitespace, so `MMNC` does not match inside
+    `MMNCX` and a mention inside a comment does not count.
+    """
+    text = reference.read_text()
+    return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
 
 
 def layout_record_draws_injector(
@@ -456,14 +513,20 @@ def layout_record_draws_injector(
     reference, _source = resolve_record_reference(
         bandgap_core_dir, record_dir.name, record_dir
     )
-    text = reference.read_text()
-    return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
+    return reference_states_injector(reference)
 
 
-def require_layout_draws_injector(slug: str) -> None:
+def require_layout_draws_injector(slug: str) -> LayoutSelection:
     """Abort a startup bench whose whole claim is about the COMPOSED cell --
     core + injector as drawn -- if the layout record under test does not draw
-    the injector (issue #299).
+    the injector (issue #299). Returns the selection it checked.
+
+    Pass that selection to `run_post_layout_experiment(layout_selection=...)`
+    so the extraction and the provenance use this same record, GDS and
+    reference. Resolving `LATEST` a second time for the extraction is what
+    let a pointer advanced after this check hand an unchecked record to
+    `klt extract` (issue #869): this guard and the extraction are one
+    selection, not two.
 
     This is the structural precondition that replaced the bare-core CONTROL
     instances `sim/startup-stability-post-layout/` and
@@ -490,11 +553,11 @@ def require_layout_draws_injector(slug: str) -> None:
     corner matrix full of unexplained FAILs, and it fires before any ngspice
     time is spent.
     """
-    record_id, record_dir, _gds, _gds_source = resolve_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
-    if layout_record_draws_injector(record_dir, LAYOUT_BANDGAP_CORE_DIR):
-        return
+    selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
+    if reference_states_injector(selection.reference):
+        return selection
     raise PostLayoutError(
-        f"{slug}: refusing to run against layout record {record_id}, whose own "
+        f"{slug}: refusing to run against layout record {selection.record_id}, whose own "
         "reference netlist does NOT state the startup injector's six device "
         "cards (MPC1, MPC2, MNS, MNI, MNC, QS). This bench's DUT is the "
         "COMPOSED cell: its testbench instantiates design/bandgap_core.sym "
@@ -799,17 +862,26 @@ def build_extracted_body(
     local_snapshot_root: Path,
     wrapped_schematic: str,
     legacy_layout_record_id: str | None = None,
+    layout_selection: LayoutSelection | None = None,
 ) -> tuple[list[str], dict]:
     """Netlist the (unmodified) schematic testbench, then swap its
     `bandgap_core`/`error_amp` subckt definitions for the translated,
     extracted, parasitics-included routed layout. Returns (body, provenance).
+
+    `layout_selection` is an already-resolved layout record. A bench that
+    inspects the record before extracting -- the injector guard the two
+    startup benches run -- passes what it checked, and the extraction and the
+    provenance then use exactly that record, GDS and reference (issue #869).
+    Without one `LATEST` is resolved here, as the benches with no record
+    precondition have always done.
     """
-    layout_record_id, layout_record_dir, gds, gds_source = resolve_latest_layout(
-        LAYOUT_BANDGAP_CORE_DIR
-    )
-    _reference, reference_source = resolve_record_reference(
-        LAYOUT_BANDGAP_CORE_DIR, layout_record_id, layout_record_dir
-    )
+    if layout_selection is None:
+        layout_selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
+    layout_record_id = layout_selection.record_id
+    layout_record_dir = layout_selection.record_dir
+    gds = layout_selection.gds
+    gds_source = layout_selection.gds_source
+    reference_source = layout_selection.reference_source
     pex_dir, pex_summary, pex_source = resolve_parasitics_snapshot(
         local_snapshot_root,
         gds,

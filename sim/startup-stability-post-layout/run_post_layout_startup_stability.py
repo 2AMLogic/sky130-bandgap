@@ -127,7 +127,7 @@ def run(argv: list[str]) -> int:
     # Parse first so `--help` / a bad flag never needs the store-backed layout
     # record (the guard below resolves it); the runner re-parses the same argv.
     plr.parse_post_layout_args(argv)
-    plc.require_layout_draws_injector(SLUG)
+    selection = plc.require_layout_draws_injector(SLUG)
     return plr.run_post_layout_experiment(
         cr,
         here=HERE,
@@ -136,6 +136,7 @@ def run(argv: list[str]) -> int:
         wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
+        layout_selection=selection,
         process_override=PROCESS_SUBSET,
         temp_override=TEMP_SUBSET,
         supply_override=SUPPLY_SUBSET,
