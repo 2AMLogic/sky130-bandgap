@@ -10,6 +10,10 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #868**: chore(loom): resync installed Loom to v0.20.84
+
 ### 2026-12-02
 
 - **Issue #860** (closed): Split layout/bin/routed_gates.py: extract thick-oxide GDS legality overlay, HV DRC, and supply ERC into hv_legality.py
