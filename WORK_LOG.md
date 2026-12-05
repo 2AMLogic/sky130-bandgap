@@ -10,6 +10,11 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #878**: chore(loom): resync installed Loom to v0.20.92
+- **PR #877**: Bump Repo Skills 0.27.4 -> 0.27.8
+
 ### 2026-12-04
 
 - **PR #875**: chore(loom): resync installed Loom to v0.20.87
