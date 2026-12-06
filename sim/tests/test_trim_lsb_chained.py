@@ -445,6 +445,7 @@ class RenderRecordSupersessionTests(unittest.TestCase):
         md = rt.render_record(synthetic_record(results=res))
         self.assertIn("INCOMPLETE -- code(s) missing/nonconvergent", md)
 
+
 class CrosscheckWorstDifferenceTests(unittest.TestCase):
     """Issue #703: the worst lumped-vs-chained line is a maximum over compared
     corners, never a synthetic zero when nothing was compared."""
