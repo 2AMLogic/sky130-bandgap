@@ -99,6 +99,7 @@ from sim_common import (  # noqa: E402
     render_pdk_tools_repo_state,
     matrix as _matrix,
     render_record_id_experiment,
+    run_cli,
     setup_record_paths,
 )
 from injector_common import (  # noqa: E402
@@ -670,9 +671,7 @@ def render_record(r: dict) -> str:
     add("")
     add(
         f"Binding corner: `{bcid}`. `v(NG)` is the injector's own disengagement state: `MNI`'s "
-        "gate voltage once the core is running. It is what turns the reference stack's failure "
-        "to switch off into a supply-dependent drain current out of GDRV, and it is the one "
-        "number that moves between `base` and `ref_open`."
+        "gate voltage once the core is running."
     )
     add("")
 
@@ -776,8 +775,4 @@ def main(argv) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"{SCRIPT}: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog=SCRIPT)

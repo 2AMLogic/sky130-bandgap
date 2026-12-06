@@ -87,7 +87,6 @@ corner-run.py.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -102,20 +101,24 @@ SCHEMATIC = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 BUILD_DIR = SIM_DIR / "build" / "trim-range-monotonicity"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+from res_array_common import dc_temp_sweep_control  # noqa: E402
 from sim_common import (  # noqa: E402
     add_common_args,
+    append_only_notice,
     check_pdk_and_ngspice,
-    dc_temp_sweep_control,
     deck_sections,
     load_corner_run,
+    new_record_id,
     parse_measurements,
     pdk_record_fields_compact,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
     publish_run_evidence,
     setup_record_paths,
     write_corner_log,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -149,7 +152,6 @@ POSITIVE_REJECTED_FF_CODES = (1, 2, 3, 4, 5, 15)
 POSITIVE_REJECTED_FS_CODES = (15,)
 POSITIVE_SUPPLY_V = 2.97
 
-VOUT_NOMINAL_V = 1.20
 SPEC_WINDOW_HALF_V = 0.012  # +/-1% of 1.20 V
 # Loose sanity band around the nominal 1.20 V window -- wide enough to
 # contain the full negative trim range (~-27 mV) plus normal process/temp
@@ -699,10 +701,7 @@ def render_record(record: dict) -> str:
     add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
     add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/run_trim_sweep.py`. Append-only: never edit this file — a "
-        "correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/run_trim_sweep.py"))
     add("")
     return "\n".join(L)
 
@@ -727,13 +726,10 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch)
 
     points = build_points()
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id
-    )
+    record_paths = setup_record_paths(HERE, record_id)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
 
     print(f"experiment      : {SLUG}")
     print(f"record id       : {record_id}")
@@ -799,22 +795,11 @@ def main(argv: list[str]) -> int:
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"logs    : {corners_dir.relative_to(REPO_ROOT)}/")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str,
+    )
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_trim_sweep: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_trim_sweep")

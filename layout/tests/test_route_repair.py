@@ -2,7 +2,7 @@
 """Unit coverage for the inter-block router's rip-up-and-reroute repair pass
 (issue #62).
 
-`layout/bin/gen_bandgap_routed.py`'s `build_bus_overlay` already retries a
+`layout/bin/inter_block_routing.py`'s `build_bus_overlay` already retries a
 *whole* redraw with a different net order when something fails
 (`ROUTE_ORDER_PASSES`) -- a coarse, whole-cell form of rip-up. Issue #62's
 last increment (PR #71) measured that this is not enough: the same three
@@ -54,6 +54,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
 import met1_bus  # noqa: E402  -- resolved from layout/bin, above
 import bus_routing  # noqa: E402  -- issue #221: split out of gen_bandgap_routed.py
+import inter_block_routing  # noqa: E402  -- issue #818: split out of bus_routing.py
 
 
 # ---------------------------------------------------------------------------
@@ -71,18 +72,9 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         "B": {
             "bbox_um": {"x0": 8.0, "y0": -2.0, "x1": 12.0, "y1": 12.0},
             "ports": [
-                {
-                    "name": "Q1_X", "x_um": 10.0, "y_um": 0.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
-                {
-                    "name": "Q2_X", "x_um": 10.0, "y_um": 4.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
-                {
-                    "name": "Q3_X", "x_um": 10.0, "y_um": 10.0,
-                    "layer": {"layer": 67, "datatype": 20}, "direction_deg": 180,
-                },
+                {"name": "Q1_X", "x_um": 10.0, "y_um": 0.0},
+                {"name": "Q2_X", "x_um": 10.0, "y_um": 4.0},
+                {"name": "Q3_X", "x_um": 10.0, "y_um": 10.0},
             ],
         },
     }
@@ -90,7 +82,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
     SPECS = {
         "NET1": {
             "net": "NET1",
-            "terminals": [{"block": "B", "suffix": "_X", "facing": 180}],
+            "terminals": [{"block": "B", "ports": ["Q1_X", "Q2_X", "Q3_X"]}],
             "schematic": "test net",
         }
     }
@@ -98,7 +90,7 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
     def _route(self, skip_first: int) -> dict[str, Any]:
         channels = bus_routing.free_channels(self.REPORTS, self.ORIGINS)
         bus = met1_bus.Met1Bus()
-        return bus_routing._route_one_net(
+        return inter_block_routing._route_one_net(
             bus, "NET1", self.SPECS, self.REPORTS, self.ORIGINS, {}, {},
             set(), channels, skip_first=skip_first,
         )
@@ -137,12 +129,61 @@ class TestRouteOneNetSkipFirst(unittest.TestCase):
         for skip_first, want in ((0, "B.Q2_X"), (1, "B.Q1_X"), (2, "B.Q3_X")):
             bus = met1_bus.Met1Bus()
             channels = bus_routing.free_channels(self.REPORTS, self.ORIGINS)
-            result = bus_routing._route_one_net(
+            result = inter_block_routing._route_one_net(
                 bus, "NET1", self.SPECS, self.REPORTS, self.ORIGINS, {}, {},
                 set(), channels, skip_first=skip_first,
             )
             self.assertEqual(result["terminals"], [want])
             self.assertEqual(bus.via_count, 1)
+
+
+# ---------------------------------------------------------------------------
+# `_route_one_net`'s terminal-shape dispatch
+# ---------------------------------------------------------------------------
+class TestRouteOneNetTerminalSpec(unittest.TestCase):
+    """A terminal in none of the live shapes (`trunk`/`comb`/`ports`/`port`)
+    must fail by naming the offending spec. The retired `suffix`/`facing`
+    shape is the case worth pinning: it used to route, and once its lookup
+    was removed a bare fall-through would have surfaced as
+    `KeyError: 'suffix'` rather than a diagnosis.
+    """
+
+    REPORTS = {
+        "B": {
+            "bbox_um": {"x0": 8.0, "y0": -2.0, "x1": 12.0, "y1": 12.0},
+            "ports": [{"name": "Q1_X", "x_um": 10.0, "y_um": 0.0}],
+        }
+    }
+
+    def _route(self, terminal: dict[str, Any]) -> None:
+        specs = {
+            "NET1": {
+                "net": "NET1",
+                "terminals": [terminal],
+                "schematic": "test net",
+            }
+        }
+        inter_block_routing._route_one_net(
+            met1_bus.Met1Bus(), "NET1", specs, self.REPORTS,
+            {"B": {"x": 0.0, "y": 0.0}}, {}, {}, set(), {},
+        )
+
+    def test_retired_suffix_facing_shape_is_rejected_by_name(self) -> None:
+        with self.assertRaises(ValueError) as ctx:
+            self._route({"block": "B", "suffix": "_X", "facing": 180})
+        self.assertEqual(
+            str(ctx.exception),
+            "net NET1: unrecognised terminal spec "
+            "{'block': 'B', 'suffix': '_X', 'facing': 180}",
+        )
+
+    def test_block_only_terminal_is_rejected_by_name(self) -> None:
+        with self.assertRaises(ValueError) as ctx:
+            self._route({"block": "B"})
+        self.assertEqual(
+            str(ctx.exception),
+            "net NET1: unrecognised terminal spec {'block': 'B'}",
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -209,16 +250,16 @@ class TestRepairUnroutedHops(unittest.TestCase):
         calls: list[tuple[str, int]] = []
         last_skip: dict[str, int] = {}
         fake = self._fake(script, calls, last_skip)
-        with unittest.mock.patch.object(bus_routing, "_route_one_net", side_effect=fake):
+        with unittest.mock.patch.object(inter_block_routing, "_route_one_net", side_effect=fake):
             for net_name in sequence:
                 marks.append(bus.mark())
                 port_snapshots.append(set(used_ports))
                 results.append(
-                    bus_routing._route_one_net(
+                    inter_block_routing._route_one_net(
                         bus, net_name, {}, {}, {}, {}, {}, used_ports, channels,
                     )
                 )
-            bus_routing._repair_unrouted_hops(
+            inter_block_routing._repair_unrouted_hops(
                 bus, sequence, {}, {}, {}, {}, {}, used_ports, channels,
                 marks, port_snapshots, results,
             )
@@ -254,7 +295,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
         self.assertFalse(results[1]["routed"])
         j_skips = [skip for net, skip in calls if net == "J"]
         # Bounded: J is never asked to skip more than the declared budget.
-        self.assertLessEqual(max(j_skips), bus_routing.REPAIR_MAX_SKIPS_PER_NET)
+        self.assertLessEqual(max(j_skips), inter_block_routing.REPAIR_MAX_SKIPS_PER_NET)
         # Reverted: J's *last* redraw (the one whose geometry is what remains
         # on the bus) is back to its original, unskipped choice.
         self.assertEqual(j_skips[-1], 0)

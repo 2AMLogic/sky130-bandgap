@@ -11,7 +11,9 @@ Rules, each failing the check:
   4. no entry's sha256 equals the sha256 of a tracked file (its bytes were
      also committed).
 
-Stdlib-only; rule 4 uses `git ls-files`. Usage:
+Stdlib-only plus the sibling helpers under scripts/ci/; rule 4's hashing is
+`artifact_store.tracked_hashes()` (`git ls-files`), the one copy the publisher
+reads too. Usage:
   check_artifact_manifests.py [--root DIR]
 """
 
@@ -20,33 +22,20 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
+# `artifact_store` is a sibling; scripts/ci/tests/* load this file by path, so
 # sys.path[0] is not this directory and the insert above is load-bearing.
-from content_hash import sha256_file  # noqa: E402
+from artifact_store import tracked_hashes  # noqa: E402
 
 MANIFEST_GLOB = "manifests/artifacts/*.manifest.json"
 REQUIRED = {"sha256", "size", "kind", "producer", "uri"}
 OPTIONAL = {"name", "media_type"}
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 STORAGE_RE = re.compile(r"s3://|arn:aws:")
-
-
-def tracked_hashes(root: Path) -> dict[str, str]:
-    out = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True
-    ).stdout.decode()
-    hashes: dict[str, str] = {}
-    for rel in filter(None, out.split("\0")):
-        p = root / rel
-        if p.is_file() and not p.is_symlink():
-            hashes.setdefault(sha256_file(p), rel)
-    return hashes
 
 
 def check_manifest(path: Path, tracked: dict[str, str]) -> list[str]:

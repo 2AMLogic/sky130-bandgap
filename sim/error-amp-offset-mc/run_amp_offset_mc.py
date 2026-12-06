@@ -40,7 +40,6 @@ import json
 import math
 import shutil
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,24 +51,26 @@ LOOP_RECORDS = SIM_DIR / "error-amp-loop" / "records"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
-from sim_common import (  # noqa: E402
+import mc_batch  # noqa: E402
+import mc_common  # noqa: E402
+from mc_common import (  # noqa: E402
     MismatchPoint,
     build_mismatch_points,
+    mc_control_block,
+    mv,
+    per_vector_stats,
+    render_mc_controls,
+    seed_stability_checks,
+)
+from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     corner_id,
     deck_sections,
     load_corner_run,
-    mc_control_block,
-    mv,
-    parse_samples,
-    partition_by_window,
+    new_record_id,
     pdk_record_fields,
-    per_vector_stats,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
-    run_ngspice,
-    seed_stability_checks,
-    publish_run_evidence,
     setup_record_paths,
     write_corner_log,
 )
@@ -94,7 +95,7 @@ SEED_B = 20260804
 
 #: `--timeout` default for `--backend local`, where one timeout bounds a whole
 #: point: the `.control` loop runs all N samples in one ngspice process. The
-#: batch default is `batch_sim.MC_BATCH_TIMEOUT_S`, which bounds one sample.
+#: batch default is `mc_batch.MC_BATCH_TIMEOUT_S`, which bounds one sample.
 LOCAL_TIMEOUT_S = 7200
 
 # Core parameters, read off design/bandgap_core.sch's own CHAINED-ARRAY MODEL
@@ -272,11 +273,11 @@ def batch_netlist(body: list[str]) -> str:
 def build_batch_groups(pin, body, points, spiceinit_text, out_dir, args) -> list:
     """One `klt sim` request per `MismatchPoint`; the shared contract (request
     layout, seed handling, the #528 timeout refusal) is
-    `batch_sim.build_mc_batch_groups`. This bench's netlist does not vary per
+    `mc_batch.build_mc_batch_groups`. This bench's netlist does not vary per
     point, so it is built once here and returned for every point."""
     netlist = batch_netlist(body)
     try:
-        return batch_sim.build_mc_batch_groups(
+        return mc_batch.build_mc_batch_groups(
             pin, SUPPLY_V, points, spiceinit_text, out_dir, args,
             netlist_for=lambda _p: netlist,
             measurements=[{"name": n, "expr": e} for n, e in VECTOR_EXPRS],
@@ -289,7 +290,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
     """Submit one request per point and fold the reports into
     `{corner_id: parsed samples}` plus the record's `execution` block.
 
-    The collection itself is `batch_sim.collect_mc_batch()`, shared with
+    The collection itself is `mc_batch.collect_mc_batch()`, shared with
     `sim/monte-carlo-untrimmed` so one defect in reading a klt Monte Carlo
     report -- or in deciding a batch is untrustworthy -- cannot behave
     differently between the two benches (issues #514, #522). Any submit/collect
@@ -299,7 +300,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
         pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
     )
     try:
-        return batch_sim.collect_mc_batch(
+        return mc_batch.collect_mc_batch(
             groups, points, batch_sim.sha256_file(pdk.lib_file), VECTORS, corners_dir
         )
     except batch_sim.BatchError as exc:
@@ -507,8 +508,6 @@ def render_record(r: dict) -> str:
     L: list[str] = []
     add = L.append
     mm_points = [p for p in r["points"] if p["role"] == "mismatch"]
-    ctrl = next((p for p in r["points"] if p["role"] == "control"), None)
-    seedb = next((p for p in r["points"] if p["role"] == "seed-check"), None)
     n = r["statistics"]["n_samples"]
 
     add(f"# Record {r['record_id']}")
@@ -558,13 +557,18 @@ def render_record(r: dict) -> str:
         f"  - {len(r['points'])} ngspice points executed: {len(mm_points)} Monte Carlo "
         f"points (N = {n} each), one MC-off control point, one second-seed point."
     )
+    comparable_clause = (
+        " N matches `sim/pnp-mismatch`, so the σ figures are directly comparable."
+        if n == N_SAMPLES
+        else ""
+    )
     add(
         f"- **Statistical convention**: **N = {n}** Monte Carlo samples per temperature, "
         f"local mismatch only (section `{MM_SECTION}`). Spread is the sample standard "
         f"deviation (N−1) reported as **1 σ**, with 3 σ alongside; σ's own relative "
         f"standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. Reproducible: "
-        f"{batch_sim.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}. N matches "
-        f"`sim/pnp-mismatch`, so the σ figures are directly comparable."
+        f"{mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
+        f"{comparable_clause}"
     )
     add(f"- **Result**: {'PASS' if r['overall_pass'] else 'FAIL'} — see the tables below.")
     add("")
@@ -638,31 +642,15 @@ def render_record(r: dict) -> str:
     )
     add("")
 
-    add("## Controls (the reason this record can be believed)")
-    add("")
-    if ctrl:
-        sig = ", ".join(
-            f"σ({name}) = {ctrl['stats'][name]['sigma']:.3g}"
-            for name in ("vos", "vout", "dvbe8", "rratio")
+    L.extend(
+        render_mc_controls(
+            r,
+            ctrl_vectors=("vos", "vout", "dvbe8", "rratio"),
+            ctrl_unit="",
+            seed_vectors=("vos", "vout", "dvbe8"),
+            seed_label=mc_batch.seed_label(r.get("execution"), SEED_B),
         )
-        add(
-            f"- **MC-off control** (`{ctrl['corner_id']}`, section `{OFF_SECTION}`, "
-            f"N = {ctrl['parsed_samples']}): identical deck with `MC_MM_SWITCH=0`. {sig} — "
-            f"exactly zero, so the spread above is the mismatch switch and not solver "
-            f"noise, `.nodeset` drift or a re-randomised bias point. This is the check "
-            f"that would have caught a silently no-op mismatch setup."
-        )
-    if seedb:
-        add(
-            f"- **Second-seed point** (`{seedb['corner_id']}`, "
-            f"{batch_sim.seed_label(r.get('execution'), SEED_B)}, "
-            f"N = {seedb['parsed_samples']}): "
-            + "; ".join(
-                f"σ({name}) = {mv(seedb['stats'][name]['sigma'])} mV"
-                for name in ("vos", "vout", "dvbe8")
-            )
-            + " — the individual samples change, σ does not (see the seed-stability checks)."
-        )
+    )
     add(
         "- **Published anchor**: the un-arrayed 1 µA PNP pair (`dvbe1`) in this same deck "
         "has to reproduce `design/device-characterization-summary.md` section 4's "
@@ -692,16 +680,7 @@ def render_record(r: dict) -> str:
     )
     add("")
 
-    add("## Checks")
-    add("")
-    for p in r["points"]:
-        add(f"- `{p['corner_id']}` ({p['role']}): **{'PASS' if p['pass'] else 'FAIL'}**")
-        for c in p["checks"]:
-            add(f"  - {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    for c in r["cross_point_checks"]:
-        add(f"- {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    add(f"- **Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**")
-    add("")
+    L.extend(mc_common.render_mc_checks(r))
 
     add("## Scope limits, stated so this record is not over-read")
     add("")
@@ -762,18 +741,9 @@ def render_record(r: dict) -> str:
     )
     add("")
 
-    add("- **Links**:")
-    for key, value in r["links"].items():
-        add(f"  - {key}: `{value}`")
-    add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
-    add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
-    add("")
-    add(
-        "Written by `sim/error-amp-offset-mc/run_amp_offset_mc.py`. Append-only: never "
-        "edit this file — a correction is a new record with a `Supersedes` field (see "
-        "`sim/README.md`)."
+    L.extend(
+        mc_common.render_mc_footer(r, runner_path="sim/error-amp-offset-mc/run_amp_offset_mc.py")
     )
-    add("")
     return "\n".join(L)
 
 
@@ -784,8 +754,8 @@ def render_record(r: dict) -> str:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    batch_sim.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
-    return batch_sim.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
+    mc_batch.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
+    return mc_batch.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
 
 
 def main(argv: list[str]) -> int:
@@ -802,9 +772,7 @@ def main(argv: list[str]) -> int:
 
     offset_gain, offset_gain_record = load_offset_gain()
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id
@@ -825,56 +793,48 @@ def main(argv: list[str]) -> int:
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
     body = cr.netlist_body(netlist)
 
-    if args.dry_run and batch:
-        groups = build_batch_groups(
-            pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
-        )
-        batch_sim.print_mc_batch_dry_run(groups, SLUG)
+    if mc_batch.handle_mc_dry_run(
+        args,
+        slug=SLUG,
+        pin=pin,
+        pdk=pdk,
+        body=body,
+        points=points,
+        build_dir=BUILD_DIR,
+        build_batch_groups=build_batch_groups,
+        build_deck=build_deck,
+        control_block=control_block,
+        deck_head_lines=8,
+    ):
         return 0
 
-    if args.dry_run:
-        print("\n-- deck head + control block for the first point --")
-        deck = build_deck(pdk, points[0], body)
-        print("\n".join(deck.splitlines()[:8]))
-        print("...")
-        print(control_block(points[0]))
-        print(f"(dry run: nothing written under sim/{SLUG}/)")
-        return 0
+    def _enrich_rratio(parsed: list[dict[str, float]]) -> None:
+        for s in parsed:
+            s["rratio"] = s["rra"] / s["rrb"] if s["rrb"] else float("nan")
 
     results: dict[str, dict] = {}
     ordered: list[dict] = []
-    execution: dict | None = None
-    batch_parsed: dict[str, list] = {}
-    if batch:
-        batch_parsed, execution = collect_batch(pin, pdk, body, points, args, corners_dir)
-    for i, point in enumerate(points, start=1):
-        if batch:
-            parsed = batch_parsed[point.corner_id]
-        else:
-            run_dir = BUILD_DIR / record_id / point.corner_id
-            deck = build_deck(pdk, point, body)
-            raw, rc, timed_out = run_ngspice(run_dir, point.corner_id, deck, args.timeout)
-            write_log(corners_dir, point, pdk, record_id, now, deck, raw, rc, timed_out)
-            if rc != 0 or timed_out:
-                raise cr.HarnessError(
-                    f"ngspice exit {rc}{' (timeout)' if timed_out else ''} for "
-                    f"{point.corner_id}; see "
-                    f"{(corners_dir / (point.corner_id + '.log')).relative_to(REPO_ROOT)}"
-                )
-            parsed = parse_samples(raw, VECTORS)
-        for s in parsed:
-            s["rratio"] = s["rra"] / s["rrb"] if s["rrb"] else float("nan")
-        if not parsed:
-            raise cr.HarnessError(
-                f"no Monte Carlo samples parsed for {point.corner_id} — see the log"
-            )
-        samples, excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
-        if len(samples) < 2:
-            raise cr.HarnessError(
-                f"only {len(samples)} of {len(parsed)} draws for {point.corner_id} "
-                f"converged to the operating solution — nothing to compute a sigma from; "
-                f"see the log"
-            )
+    execution, point_samples = mc_common.collect_operating_samples(
+        points,
+        batch=batch,
+        collect_batch=lambda: collect_batch(pin, pdk, body, points, args, corners_dir),
+        run_local_point=lambda pt: mc_common.run_local_mc_point(
+            pt,
+            pdk=pdk,
+            body=body,
+            build_dir=BUILD_DIR,
+            corners_dir=corners_dir,
+            record_id=record_id,
+            stamp=now,
+            timeout=args.timeout,
+            build_deck=build_deck,
+            write_log=write_log,
+        ),
+        vectors=VECTORS,
+        operating_window=OPERATING_VOUT_V,
+        enrich=_enrich_rratio,
+    )
+    for i, point, samples, excluded in point_samples:
         res = evaluate(point, samples, excluded, offset_gain)
         results[point.corner_id] = res
         ordered.append(res)
@@ -906,7 +866,7 @@ def main(argv: list[str]) -> int:
             "statistical_convention": (
                 f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
                 f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
-                f"standard deviation (N-1), {batch_sim.seed_convention(execution, SEED_A)}"
+                f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
             ),
         },
         "budget_inputs": {
@@ -928,7 +888,7 @@ def main(argv: list[str]) -> int:
         },
         "statistics": {"n_samples": args.samples, "seed_a": SEED_A, "seed_b": SEED_B},
         "pdk": pdk_record_fields(pdk, pin),
-        "tools": batch_sim.record_tools(cr.tool_versions(), execution),
+        "tools": mc_batch.record_tools(cr.tool_versions(), execution),
         "git": git_info,
         "execution": execution or {"backend": "local"},
         "points": ordered,
@@ -944,18 +904,16 @@ def main(argv: list[str]) -> int:
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2) + "\n")
-    record_md.write_text(render_record(record))
-    print(f"\nrecord: {record_md.relative_to(REPO_ROOT)}")
-    print(f"        {record_json.relative_to(REPO_ROOT)}")
-    return 0 if overall else 2
+    return mc_common.write_mc_record(
+        record,
+        render_record=render_record,
+        corners_dir=corners_dir,
+        records_dir=records_dir,
+        record_json=record_json,
+        record_md=record_md,
+        overall=overall,
+    )
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
+    mc_common.run_cli(main)

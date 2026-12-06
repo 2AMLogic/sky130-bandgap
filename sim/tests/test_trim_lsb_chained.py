@@ -8,11 +8,13 @@ on synthetic fixtures.
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
@@ -61,6 +63,13 @@ def by_name(checks):
 
 
 class SizingTests(unittest.TestCase):
+    def test_parser_rejects_explicit_n_r2_even_at_schematic_value(self) -> None:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
+            rt.parse_args(["--dry-run", "--n-r2", "51"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("unrecognized arguments: --n-r2 51", stderr.getvalue())
+
     def test_default_sizing_is_current_schematic(self) -> None:
         s = rt.read_design_sizing()
         self.assertEqual(s["n_r1"], 7)
@@ -97,7 +106,7 @@ class RequestCoverageTests(unittest.TestCase):
         job = next(j for j in rt.build_jobs() if j.config == "lumped")
         body = [".save i(v1)", ".param n_r2_trim=0", "XTB vref vdd 0 tb_core"]
         with tempfile.TemporaryDirectory() as d:
-            groups, by_dir = rt.write_groups([job], body, {}, 51, PIN, Path(d), 1800)
+            groups, by_dir = rt.write_groups([job], body, {}, PIN, Path(d), 1800)
             self.assertEqual(len(groups), 1)
             g = groups[0]
             self.assertIs(by_dir[g.dir], job)

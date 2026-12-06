@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """The bench-independent half of the two Monte Carlo batch test files (#536).
 
-`batch_sim` has held the ONE collector both MC runners drive since PR #532
-(#522); until #536 its tests lived as two per-bench copies that drifted --
+`mc_batch` has held the ONE collector both MC runners drive since issue #808
+moved it out of `batch_sim` (which had held it since PR #532, #522); until
+#536 its tests lived as two per-bench copies that drifted --
 amp-offset's `_report` grew `unlaunched`/`lost` and the `dropped_without_values`
 sidecar check, and the untrimmed copies of neither landed. Each guarantee of
 the shared collector gets one assertion site here; the subclasses in
 `test_amp_offset_mc_batch.py` / `test_mc_untrimmed_batch.py` keep only what
 reads their own bench's constants, driving their own `R.collect_batch(...)`
 call path (the same shape `test_psrr_injector_shared.py` uses one layer up).
+
+Issue #759 moved the rest of what the two files still copied: the deck
+fixtures (`PIN`, `SPICEINIT`, `DEFAULT_ARGS`, the newest snapshot's body), the
+role / `let` request tests, the seed-wording record tests and the
+no-private-copy guards. The copies had drifted -- the untrimmed file never
+checked the mismatch seed or the statistical convention -- so each now has one
+assertion site here. Only the untrimmed bench's convergence-table wording stays
+bench-local.
 
 The filename deliberately does not match `test_*.py`, and the classes below
 are plain-object mixins, NOT `unittest.TestCase`: discovery must not collect
@@ -38,15 +47,29 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
+import mc_common  # noqa: E402
 import sim_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 
 cr = sim_common.load_corner_run()
 
+PIN = json.loads((SIM_DIR / "pdk.json").read_text())
+SPICEINIT = (SIM_DIR / "spiceinit").read_text()
+DEFAULT_ARGS = SimpleNamespace(timeout=mc_batch.MC_BATCH_TIMEOUT_S, batch_capacity_wait_s=60.0,
+                               batch_runner_version_check="enforce")
+
 
 def _load_runner(path, name):
     """Import one bench's runner under its own module name."""
     return load_script_module(path, name)
+
+
+def latest_snapshot_body(bench_dir):
+    """The circuit body of a bench's newest committed netlist snapshot, the
+    deck both of its backends run."""
+    snapshot = sorted((bench_dir / "netlist-snapshots").glob("*.spice"))[-1]
+    return cr.netlist_body(snapshot)
 
 
 def _shard_ids(point, shards):
@@ -88,7 +111,12 @@ def _report(point, measurements, step_size, *, n=None, lib_sha="abc", drop=(),
 class BatchRequestsShared:
     """`build_batch_groups()` request-shape tests that read no bench constant.
 
-    The subclass supplies `R`, `PIN`, `BODY`, `SPICEINIT` and `ARGS`."""
+    The subclass supplies `R`, `PIN`, `BODY`, `SPICEINIT` and `ARGS`, plus two
+    facts about its own deck: `MISMATCH_COUNT` (how many mismatch points its
+    `build_points()` yields) and `LET_NAME_WIDTH` (the name column its local
+    `.control` loop pads each `let` to; 0 for no padding)."""
+
+    LET_NAME_WIDTH = 0
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -114,7 +142,7 @@ class BatchRequestsShared:
         self.assertEqual(self.points[0].samples, 300)
         self.assertEqual(
             self.groups[0].request["remote"]["hosts"],
-            batch_sim.shard_hosts(300, batch_sim.MC_BATCH_TIMEOUT_S),
+            batch_sim.shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S),
         )
         self.assertEqual(self.groups[0].request["remote"]["hosts"], 22)
 
@@ -131,7 +159,7 @@ class BatchRequestsShared:
     def test_default_timeout_is_the_batch_default_under_backend_batch(self):
         for g in self.groups:
             self.assertEqual(
-                g.request["options"]["timeout_s"], batch_sim.MC_BATCH_TIMEOUT_S
+                g.request["options"]["timeout_s"], mc_batch.MC_BATCH_TIMEOUT_S
             )
 
     def test_batch_flags_are_absent_from_a_default_request(self):
@@ -143,6 +171,26 @@ class BatchRequestsShared:
             with self.subTest(label=g.label):
                 self.assertNotIn("max_concurrent_jobs", g.request["batch"])
                 self.assertIs(g.resume, False)
+
+    def test_roles_map_to_sections(self):
+        by_role = {}
+        for g, p in zip(self.groups, self.points):
+            by_role.setdefault(p.role, []).append(g.request)
+        self.assertEqual([r["corners"]["process"] for r in by_role["control"]], [["tt"]])
+        self.assertEqual(by_role["control"][0]["monte_carlo"]["n"], self.R.N_CONTROL)
+        self.assertEqual(len(by_role["mismatch"]), self.MISMATCH_COUNT)
+        self.assertEqual({r["corners"]["process"][0] for r in by_role["mismatch"]}, {"tt_mm"})
+        (seed_b,) = by_role["seed-check"]
+        self.assertEqual(seed_b["monte_carlo"]["seed"], self.R.SEED_B)
+        self.assertEqual(by_role["mismatch"][0]["monte_carlo"]["seed"], self.R.SEED_A)
+
+    def test_measurements_are_the_local_loops_lets(self):
+        req = self.groups[0].request
+        self.assertEqual([m["name"] for m in req["measurements"]], list(self.R.VECTORS))
+        control = self.R.control_block(self.points[0])
+        for name, expr in self.R.VECTOR_EXPRS:
+            self.assertIn(f"let {name:<{self.LET_NAME_WIDTH}} = {expr}", control)
+            self.assertIn({"name": name, "expr": expr}, req["measurements"])
 
 
 class OverCeilingBudgetShared:
@@ -176,7 +224,7 @@ class OverCeilingBudgetShared:
         self.assertIn(f"{self.LOCAL_TIMEOUT_S + batch_sim.FLEET_JOB_OVERHEAD_S}s", msg)
         self.assertIn(f"{batch_sim.FLEET_JOB_CEILING_S}s", msg)  # the ceiling
         self.assertIn("3480s", msg)  # the largest budget that fits
-        self.assertIn(f"{batch_sim.MC_BATCH_TIMEOUT_S}s", msg)  # the MC default
+        self.assertIn(f"{mc_batch.MC_BATCH_TIMEOUT_S}s", msg)  # the MC default
         self.assertNotIn("post-layout", msg)
 
     def test_nothing_is_written_before_the_refusal(self):
@@ -202,7 +250,7 @@ class OverCeilingBudgetShared:
         points = self.R.build_points(20)
         groups = self.R.build_batch_groups(
             self.PIN, self.BODY, points, self.SPICEINIT, self.out / "small",
-            self._args(batch_sim.MC_BATCH_TIMEOUT_S),
+            self._args(mc_batch.MC_BATCH_TIMEOUT_S),
         )
         self.assertEqual(groups[0].request["remote"]["hosts"], 2)
 
@@ -216,7 +264,7 @@ class TimeoutDefaultShared:
 
     def test_batch_default_is_the_mc_batch_budget(self):
         self.assertEqual(
-            self.R.parse_args(["--backend", "batch"]).timeout, batch_sim.MC_BATCH_TIMEOUT_S
+            self.R.parse_args(["--backend", "batch"]).timeout, mc_batch.MC_BATCH_TIMEOUT_S
         )
 
     def test_local_default_is_unchanged(self):
@@ -231,10 +279,11 @@ class TimeoutDefaultShared:
 
 
 class CliBlockShared:
-    """`parse_args()` and the batch `--dry-run` branch are `batch_sim`'s
-    (issue #653): the flag block and the backend-dependent `--timeout` default
-    through `batch_sim.add_mc_batch_args()` / `batch_sim.parse_mc_args()`, the
-    printed requests through `batch_sim.print_mc_batch_dry_run()`. Before #653
+    """`parse_args()` and the batch `--dry-run` branch are `mc_batch`'s (issue
+    #653; `batch_sim`'s until #808 moved them): the flag block and the
+    backend-dependent `--timeout` default
+    through `mc_batch.add_mc_batch_args()` / `mc_batch.parse_mc_args()`, the
+    printed requests through `mc_batch.print_mc_batch_dry_run()`. Before #653
     each runner carried its own byte-for-byte copy of both, so #528 and #544
     each had to be landed twice.
 
@@ -253,19 +302,19 @@ class CliBlockShared:
     )
 
     def _runner_parser(self):
-        """The parser `R.parse_args()` hands to `batch_sim.parse_mc_args()`,
+        """The parser `R.parse_args()` hands to `mc_batch.parse_mc_args()`,
         and the local `--timeout` default it resolves against."""
         seen = {}
-        real = batch_sim.parse_mc_args
+        real = mc_batch.parse_mc_args
 
         def spy(parser, argv, *, local_timeout_s):
             seen["parser"] = parser
             seen["local_timeout_s"] = local_timeout_s
             return real(parser, argv, local_timeout_s=local_timeout_s)
 
-        with mock.patch.object(batch_sim, "parse_mc_args", spy):
+        with mock.patch.object(mc_batch, "parse_mc_args", spy):
             self.R.parse_args(["--backend", "batch"])
-        self.assertTrue(seen, "R.parse_args() does not parse through batch_sim.parse_mc_args()")
+        self.assertTrue(seen, "R.parse_args() does not parse through mc_batch.parse_mc_args()")
         return seen["parser"], seen["local_timeout_s"]
 
     @staticmethod
@@ -287,7 +336,7 @@ class CliBlockShared:
         parser, local_timeout_s = self._runner_parser()
         self.assertEqual(local_timeout_s, self.LOCAL_TIMEOUT_S)
         reference = argparse.ArgumentParser(prog=parser.prog, add_help=True)
-        batch_sim.add_mc_batch_args(
+        mc_batch.add_mc_batch_args(
             reference, samples_default=self.R.N_SAMPLES, local_timeout_s=self.LOCAL_TIMEOUT_S
         )
         want, got = self._shapes(reference), self._shapes(parser)
@@ -305,8 +354,10 @@ class CliBlockShared:
 
     def test_main_prints_the_dry_run_through_the_shared_printer(self):
         # Everything in main() before the dry-run branch needs the PDK, so
-        # what can be pinned here is that the branch calls the printer.
-        self.assertIn("print_mc_batch_dry_run", self.R.main.__code__.co_names)
+        # what can be pinned here is that main() delegates dry-run handling to
+        # mc_batch.handle_mc_dry_run(), which calls mc_batch's shared printer.
+        self.assertIn("handle_mc_dry_run", self.R.main.__code__.co_names)
+        self.assertIn("print_mc_batch_dry_run", mc_batch.handle_mc_dry_run.__code__.co_names)
 
     def test_no_private_copy_of_the_shared_prose_survives_in_the_runner(self):
         source = inspect.getsource(self.R)
@@ -381,8 +432,8 @@ class BatchCollectionShared:
                          [f"job-{p.corner_id}" for p in self.points])
         tools = cr.tool_versions()
         self.assertIn("ngspice-45 (remote, batch fleet",
-                      batch_sim.record_tools(tools, execution)["ngspice"])
-        self.assertNotIn("remote", batch_sim.record_tools(tools, None)["ngspice"])
+                      mc_batch.record_tools(tools, execution)["ngspice"])
+        self.assertNotIn("remote", mc_batch.record_tools(tools, None)["ngspice"])
 
     def test_sharded_request_records_every_fleet_job_id(self):
         """klt splits a 300-sample point across shards; the ids live under
@@ -396,21 +447,21 @@ class BatchCollectionShared:
     def test_samples_sidecar_carries_the_shard_ids(self):
         self._run(lambda p: self._report(p, lib_sha=self.sha, shards=3))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertIsNone(written["job_id"])
         self.assertEqual(written["job_ids"], _shard_ids(point, 3))
 
     def test_samples_sidecar_is_unchanged_for_an_unsharded_request(self):
         self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["job_id"], f"job-{point.corner_id}")
         self.assertEqual(written["job_ids"], [f"job-{point.corner_id}"])
 
     def test_samples_file_and_request_copy_land_next_to_the_record(self):
         by_point, _ = self._run(lambda p: self._report(p, lib_sha=self.sha))
         point = self.points[0]
-        written = json.loads(batch_sim.samples_path(self.corners_dir, point.corner_id).read_text())
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
         self.assertEqual(written["point"], point.corner_id)
         self.assertEqual(written["section"], point.section)
         self.assertEqual(written["seed"], point.seed)
@@ -427,7 +478,7 @@ class BatchCollectionShared:
         self.assertEqual(len(by_point[self.points[0].corner_id]), self.points[0].samples - 2)
         self.assertEqual(execution["jobs"][0]["samples_dropped"], 2)
         written = json.loads(
-            batch_sim.samples_path(self.corners_dir, self.points[0].corner_id).read_text())
+            mc_batch.samples_path(self.corners_dir, self.points[0].corner_id).read_text())
         self.assertEqual(written["dropped_without_values"], 2)
 
     def test_short_report_is_refused_naming_the_point_and_the_shard_loss(self):
@@ -474,3 +525,101 @@ class CommittedRecordsShared:
                 self.R.render_record(r)
         self.assertEqual({p: p.stat().st_mtime_ns for p in self.BENCH_DIR.glob("records/*")},
                          before)
+
+
+class SeedWordingShared:
+    """On the batch path klt derives every sample's own `.options seed=` from
+    the request's `monte_carlo.seed`; there is no `setseed` / `reset` loop, so
+    a record that says `setseed` names a mechanism that did not run (#523).
+    The local wording must stay byte for byte what it was.
+
+    The subclass supplies `R` and `BENCH_DIR`. The committed records it reads
+    are read-only fixtures: `sim/` is append-only evidence, never rewritten."""
+
+    LOCAL = {"backend": "local"}
+    BATCH = {"backend": "batch"}
+
+    def test_local_seed_prose_is_unchanged_byte_for_byte(self):
+        for execution in (None, {}, self.LOCAL):
+            with self.subTest(execution=execution):
+                self.assertEqual(
+                    mc_batch.seed_mechanism(execution, self.R.SEED_A, self.R.SEED_B),
+                    f"`setseed {self.R.SEED_A}` (second-seed point uses {self.R.SEED_B})")
+                self.assertEqual(
+                    mc_batch.seed_label(execution, self.R.SEED_B), f"`setseed {self.R.SEED_B}`")
+                self.assertEqual(
+                    mc_batch.seed_convention(execution, self.R.SEED_A),
+                    f"fixed setseed {self.R.SEED_A}")
+
+    def test_batch_seed_prose_names_the_monte_carlo_seed_and_never_setseed(self):
+        for text in (mc_batch.seed_mechanism(self.BATCH, self.R.SEED_A, self.R.SEED_B),
+                     mc_batch.seed_label(self.BATCH, self.R.SEED_B),
+                     mc_batch.seed_convention(self.BATCH, self.R.SEED_A)):
+            with self.subTest(text=text):
+                self.assertNotIn("setseed", text)
+                self.assertIn("monte_carlo", text)
+        self.assertIn(str(self.R.SEED_A),
+                      mc_batch.seed_mechanism(self.BATCH, self.R.SEED_A, self.R.SEED_B))
+        self.assertIn(str(self.R.SEED_B), mc_batch.seed_label(self.BATCH, self.R.SEED_B))
+        self.assertIn(str(self.R.SEED_A), mc_batch.seed_convention(self.BATCH, self.R.SEED_A))
+
+    def test_statistical_convention_follows_the_backend(self):
+        self.assertIn("fixed setseed", mc_batch.seed_convention(None, self.R.SEED_A))
+        self.assertNotIn("setseed", mc_batch.seed_convention(self.BATCH, self.R.SEED_A))
+
+    def _record(self, backend):
+        for path in sorted(self.BENCH_DIR.glob("records/*.json")):
+            r = json.loads(path.read_text())
+            if "points" in r and (r.get("execution") or {}).get("backend") == backend:
+                return r
+        self.skipTest(f"no committed {backend} record for this bench")
+
+    def test_a_batch_record_renders_with_no_setseed_anywhere(self):
+        md = self.R.render_record(self._record("batch"))
+        self.assertNotIn("setseed", md)
+        self.assertIn(f"Reproducible: klt `monte_carlo` seed {self.R.SEED_A}", md)
+        self.assertIn(f"`monte_carlo` seed {self.R.SEED_B}", md)
+
+    def test_a_local_record_still_renders_the_setseed_wording(self):
+        md = self.R.render_record(self._record(None))
+        self.assertIn(
+            f"Reproducible: `setseed {self.R.SEED_A}` (second-seed point uses {self.R.SEED_B}). "
+            f"N matches", md)
+        self.assertIn(f"`setseed {self.R.SEED_B}`", md)
+
+
+class SharedHelpersMixin:
+    """The report helpers, the collector that drives them AND the seed-contract
+    predicates are `mc_batch`'s, shared by the sibling MC runner (issues #514,
+    #522, #533), so a defect -- or a fix -- shows up in one place for both
+    benches.
+
+    The subclass supplies `R`. `SHARED_HELPERS` names what `mc_batch` owns for
+    both runners: the report helpers (#514), the collector (#522) and the
+    seed-contract predicates (#533); no runner may carry a private copy of any
+    of them."""
+
+    SHARED_HELPERS = ("samples_from_report", "shard_loss", "record_tools", "samples_path",
+                      "collect_mc_batch", "is_batch", "seed_label", "seed_convention",
+                      "seed_mechanism")
+
+    def test_runner_has_no_private_copy_of_the_report_helpers(self):
+        for name in self.SHARED_HELPERS:
+            self.assertFalse(hasattr(self.R, name), f"{name} should come from mc_batch")
+        # the pre-#533 private name must not come back either
+        self.assertFalse(hasattr(self.R, "_is_batch"), "_is_batch should come from mc_batch")
+
+    def test_mc_batch_exposes_the_shared_helpers(self):
+        for name in self.SHARED_HELPERS:
+            self.assertTrue(callable(getattr(mc_batch, name, None)),
+                            f"mc_batch.{name} should be a callable")
+
+    def test_shard_loss_names_unlaunched_and_lost_counts(self):
+        report = {
+            "environment": {"remote": {"unlaunched_shards": 11}},
+            "corners": [{"diagnostics": [{"code": "lost_shard"}]}, {"diagnostics": []}],
+        }
+        msg = mc_batch.shard_loss(report)
+        self.assertIn("11 unlaunched_shards", msg)
+        self.assertIn("1 lost_shard", msg)
+        self.assertEqual(mc_batch.shard_loss({"corners": []}), "")

@@ -225,7 +225,11 @@ emit_klt_yield.py --envelope-id <new-id>` is that mode: it reads the source
 record's committed corner logs, writes `<new-id>-klt-yield{-input}.json` plus a
 `<new-id>-klt-yield.md` note carrying the **Supersedes** line and the reason,
 leaves the source record's own `.json`/`.md` untouched, and refuses outright if
-any of the three target files already exists. Worked example:
+any of the three target files already exists. The bare `emit_klt_yield.py
+<record_id>` refuses the same way when `<record_id>-klt-yield{,-input}.json`
+already exists (issue #713) — re-mint a committed record under a new id, and
+delete the uncommitted envelope first to regrade one that is not yet
+committed. Worked example:
 `records/20260923-062524-1e38c62-klt-yield.md` (issue #288 — the superseded
 envelope had leaked an absolute, machine-local `samples` path).
 
@@ -387,12 +391,32 @@ For any future post-layout bench whose DUT is fully covered by the existing
 all-extracted (or, per the two rows above, mixed-provenance) path, the whole
 run — extraction, device translation, body substitution, record minting,
 corner loop, record schema — is
-`sim/bin/post_layout_common.run_post_layout_experiment()`; a new bench is a
+`sim/bin/post_layout_runner.run_post_layout_experiment()` (the per-bench runner,
+split out of `sim/bin/post_layout_common.py` by issue #803); a new bench is a
 ~40-line file declaring its slug, the schematic-level experiment it wraps,
 that experiment's testbench, and its claim sentence (see
 `sim/quiescent-current-post-layout/run_post_layout_iq.py`, the shortest
 example). Only pass `temp_override`/`supply_override`/`subset_reason` if the
 bench's own deck sweeps that axis internally.
+
+That runner sits on two `sim/bin` modules, each importing only the layer
+below it: `post_layout_common.py` (layout-record resolution, `klt extract
+--parasitics`, the cross-bench parasitics-snapshot lookup,
+`build_extracted_body()`) and, under it since issue #816, the leaf
+`post_layout_spice.py` -- the pure SPICE-text layer
+(`translate_extracted_netlist()`, the MOS-flavour wrapper gate, the
+`.subckt` slicing/wrapping helpers), which imports nothing but the stdlib
+and `scripts/ci/mos_flavour.py`:
+
+```
+post_layout_spice  <-  post_layout_common  <-  post_layout_runner
+```
+
+`sim/pex-native/measure_command.py` imports `sim_common` and
+`post_layout_spice` directly for the same reason (a `klt pex
+--measure-command` hook needs the translator, not the layout-record and
+snapshot machinery), and `sim/tests/test_post_layout_batch.py`'s
+`ModuleBoundaryTest` pins the boundary with a fresh-interpreter import.
 
 Such a script still has to behave like the harness:
 
@@ -439,14 +463,14 @@ failed, `1` harness/setup error (no record written).
 ### Post-layout benches on the batch backend (issue #396)
 
 The `sim/*-post-layout/run_post_layout_*.py` runners share
-`sim/bin/post_layout_common.py`, which now accepts `--backend local|batch`
-(default `local`), `--batch-capacity-wait-s` and `--batch-runner-version-check`
-with the same meaning as `corner-run.py`'s, and `--timeout` defaults to 600 s
-with `--backend batch` (`batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S`). The
-extracted-netlist body is written into each request's netlist file, so nothing
-but the klt client runs on the dispatch host; `--dry-run` prints the per-supply
-requests and submits nothing; a failed submission is an error, never a local
-run.
+`sim/bin/post_layout_runner.py`'s `run_post_layout_experiment()`, which now
+accepts `--backend local|batch` (default `local`), `--batch-capacity-wait-s`
+and `--batch-runner-version-check` with the same meaning as `corner-run.py`'s,
+and `--timeout` defaults to 600 s with `--backend batch`
+(`batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S`). The extracted-netlist body is
+written into each request's netlist file, so nothing but the klt client runs
+on the dispatch host; `--dry-run` prints the per-supply requests and submits
+nothing; a failed submission is an error, never a local run.
 
 That 600 s is this path's own budget, not `corner-run.py`'s 10 800 s
 (`batch_sim.DEFAULT_BATCH_TIMEOUT_S`, sized in issue #320 from a ~6.4 ks
@@ -479,7 +503,7 @@ no `remote.hosts` split fit and every request asked for **one Spot host per
 sample** -- the three committed `monte-carlo-untrimmed` batch attempts asked
 for 280 hosts each and lost 174 / 177 / 170 shards, for samples that finish in
 14-39 s (issue #528). With `--backend batch` and no `--timeout`, both runners
-now default to 240 s (`batch_sim.MC_BATCH_TIMEOUT_S`), ~6x the slowest sample
+now default to 240 s (`mc_batch.MC_BATCH_TIMEOUT_S`), ~6x the slowest sample
 measured across both benches' batch records (38.8 s,
 `monte-carlo-untrimmed/records/20261105-061037-ef9df345`; the error-amp bench's
 worst is 3.9 s), which packs 14 samples per job -- 300 samples shard to 22
@@ -561,7 +585,7 @@ repo's "a failed batch submission is an error, never a local run" rule.
 
 `error-amp-offset-mc --backend batch --dry-run` (issue #398) prints one request
 per `MismatchPoint` (3 temperatures, the MC-off control, the second-seed point;
-`batch_sim.build_mc_group()`): the point's `.lib` section is the request's
+`mc_batch.build_mc_group()`): the point's `.lib` section is the request's
 process (`tt_mm` mismatch on, plain `tt` the sigma = 0 control), `monte_carlo`
 carries `n` and `seed`, and the runner's `let` vectors are the request's
 `measurements[]` (one table, `VECTOR_EXPRS`, feeds both paths). klt runs one
@@ -582,7 +606,7 @@ dispatch host's. A submit/collect failure, a report whose draw count differs
 from the request, a model-library sha256 differing from the pinned one, or
 runner skew is an error with no record, no local fallback and nothing written
 under `sim/error-amp-offset-mc/`. The report-parsing half
-(`batch_sim.samples_from_report()`, `batch_sim.shard_loss()`) is shared with
+(`mc_batch.samples_from_report()`, `mc_batch.shard_loss()`) is shared with
 `monte-carlo-untrimmed`, so a collector defect shows up in one place for both
 benches. **No real fleet report for this bench is committed anywhere in this
 repo**: the collector's unit tests parse hand-built reports whose shape is taken
@@ -598,7 +622,7 @@ sigma(vos) / sigma(vout) / sigma(dvbe8) / sigma(dvbe1) are 1.03 / 0.99 / 0.92 /
 1.2107 V). The MC-off control and second-seed points were not run on the fleet.
 
 `monte-carlo-untrimmed --backend batch --dry-run` (issue #398) is built the same
-way (`batch_sim.build_mc_group()`, one table `VECTOR_EXPRS` feeding the local
+way (`mc_batch.build_mc_group()`, one table `VECTOR_EXPRS` feeding the local
 `let` lines and the request's `measurements[]`). Differences from the offset
 runner: the `config` axis (which device family's `sw_mm_*` coefficients are
 zeroed) is written into each request's netlist after the circuit body, which is

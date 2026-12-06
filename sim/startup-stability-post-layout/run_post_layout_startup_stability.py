@@ -76,6 +76,7 @@ SIM_DIR = HERE.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
 import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -125,9 +126,9 @@ def run(argv: list[str]) -> int:
     # than silently measure an unprotected core against these bounds (#299).
     # Parse first so `--help` / a bad flag never needs the store-backed layout
     # record (the guard below resolves it); the runner re-parses the same argv.
-    plc.parse_post_layout_args(argv)
-    plc.require_layout_draws_injector(SLUG)
-    return plc.run_post_layout_experiment(
+    plr.parse_post_layout_args(argv)
+    selection = plc.require_layout_draws_injector(SLUG)
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -135,6 +136,7 @@ def run(argv: list[str]) -> int:
         wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
+        layout_selection=selection,
         process_override=PROCESS_SUBSET,
         temp_override=TEMP_SUBSET,
         supply_override=SUPPLY_SUBSET,
@@ -143,4 +145,4 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

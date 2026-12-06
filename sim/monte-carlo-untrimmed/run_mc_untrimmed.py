@@ -35,12 +35,10 @@ Exit status: 0 every check passed, 2 a record was written but a check failed,
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,26 +51,36 @@ SCHEMATIC = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 BUILD_DIR = SIM_DIR / "build" / "monte-carlo-untrimmed"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
+sys.path.insert(0, str(HERE))
 import batch_sim  # noqa: E402
-from sim_common import (  # noqa: E402
+import mc_batch  # noqa: E402
+import mc_common  # noqa: E402
+import klt_yield_common  # noqa: E402
+from klt_yield_common import (  # noqa: E402
+    MM_SECTION,
+    OPERATING_VOUT_V,
+    SUPPLY_V,
+    TEMPS_C,
+)
+from mc_common import (  # noqa: E402
     MismatchPoint,
+    mc_control_block,
+    mean,
+    mv,
+    render_mc_controls,
+    seed_stability_checks,
+    stdev,
+)
+from sim_common import (  # noqa: E402
     RATIFIED_VREF_WINDOW_V,
     check_pdk_and_ngspice,
     deck_sections,
     load_corner_run,
-    mc_control_block,
-    mean,
-    mv,
-    parse_samples,
-    partition_by_window,
+    new_record_id,
     pdk_record_fields,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
-    run_ngspice,
-    seed_stability_checks,
-    publish_run_evidence,
     setup_record_paths,
-    stdev,
     write_corner_log,
 )
 
@@ -88,10 +96,11 @@ TITLE = (
     "window, with a PNP / resistor / amp-mirror contributor breakdown"
 )
 
-MM_SECTION = "tt_mm"  # nominal process + MC_MM_SWITCH=1 (local mismatch on)
+# The spec-relevant `all`-config constants (`MM_SECTION`, `TEMPS_C`,
+# `SUPPLY_V`, `OPERATING_VOUT_V`) are imported above from `klt_yield_common`,
+# which the offline readers (`emit_klt_yield.py`, `qualify_dr005.py`) share
+# (issue #811); the control section and the per-family knobs stay here.
 OFF_SECTION = "tt"  # nominal process + MC_MM_SWITCH=0 (control: sigma must be 0)
-TEMPS_C = [-40.0, 27.0, 125.0]  # full CLAUDE.md temperature axis (both extremes + nominal)
-SUPPLY_V = 3.3
 N_SAMPLES = 300  # matches sim/pnp-mismatch and sim/error-amp-offset-mc
 N_CONTROL = 30  # the control point is deterministic; N only has to be > 1
 SEED_A = 20260803
@@ -99,7 +108,7 @@ SEED_B = 20260804  # second seed, for the seed-stability check
 
 #: `--timeout` default for `--backend local`, where one timeout bounds a whole
 #: point: the `.control` loop runs all N samples in one ngspice process. The
-#: batch default is `batch_sim.MC_BATCH_TIMEOUT_S`, which bounds one sample.
+#: batch default is `mc_batch.MC_BATCH_TIMEOUT_S`, which bounds one sample.
 LOCAL_TIMEOUT_S = 3600
 
 # --------------------------------------------------------------------------
@@ -190,14 +199,9 @@ CONFIG_LABELS = {
 # see the CLAIM string below.
 VOUT_NOMINAL_V = 1.20
 
-# A Monte Carlo sample only counts if the core actually came up. bandgap_core
-# is bistable by construction (no startup circuit -- issue #10) and this
-# testbench's `.nodeset` is a solver hint, not a forced solution. A draw that
-# converged to the degenerate zero-current branch is a startup datum, not a
-# mismatch one; folding it into sigma(VOUT) would report a spurious
-# hundreds-of-millivolts spread. Same convention and thresholds as
-# sim/error-amp-offset-mc.
-OPERATING_VOUT_V = (0.9, 1.5)
+# The operating window that decides which draws count (`OPERATING_VOUT_V`,
+# its rationale included) is `klt_yield_common`'s; this is the floor on the
+# converged fraction a point must clear.
 MIN_SOLVE_YIELD = 0.5
 
 # --- check tolerances ---
@@ -350,10 +354,10 @@ def batch_netlist(point: Point, body: list[str]) -> str:
 def build_batch_groups(pin, body, points, spiceinit_text, out_dir, args) -> list:
     """One `klt sim` request per `Point`; the shared contract (request layout,
     seed handling, the #528 timeout refusal) is
-    `batch_sim.build_mc_batch_groups`. The `config` axis rides in the netlist
+    `mc_batch.build_mc_batch_groups`. The `config` axis rides in the netlist
     as `.param` overrides, so the netlist is built per point."""
     try:
-        return batch_sim.build_mc_batch_groups(
+        return mc_batch.build_mc_batch_groups(
             pin, SUPPLY_V, points, spiceinit_text, out_dir, args,
             netlist_for=lambda p: batch_netlist(p, body),
             measurements=[{"name": n, "expr": e} for n, e in VECTOR_EXPRS],
@@ -380,13 +384,13 @@ def convergence_sequence_note(execution: dict | None) -> str:
 
     Locally one `setseed` stream is drawn sequentially, so the first K of N
     draws *are* a standalone K-sample run. On the batch path klt runs one
-    ngspice per sample with its own derived seed; `batch_sim.samples_from_report()`
+    ngspice per sample with its own derived seed; `mc_batch.samples_from_report()`
     restores the draw order from `monte_carlo.sample_index`, so the rows are
     still prefixes of one fixed sequence -- but this repo has not established
     that a standalone K-sample request reproduces the first K draws of an
     N-sample one, so the batch wording claims only the part that is verified
     (issue #523)."""
-    if batch_sim.is_batch(execution):
+    if mc_batch.is_batch(execution):
         return (
             "klt runs one ngspice per sample with its own derived seed and "
             "`monte_carlo.sample_index` fixes the draw order, so each row is a prefix of "
@@ -411,7 +415,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
     """Submit one request per point and fold the reports into
     `{corner_id: parsed samples}` plus the record's `execution` block.
 
-    The collection itself is `batch_sim.collect_mc_batch()`, shared with
+    The collection itself is `mc_batch.collect_mc_batch()`, shared with
     `sim/error-amp-offset-mc` so one defect in reading a klt Monte Carlo report
     -- or in deciding a batch is untrustworthy -- cannot behave differently
     between the two benches (issues #514, #522). This bench's extra per-point
@@ -422,7 +426,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
         pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
     )
     try:
-        return batch_sim.collect_mc_batch(
+        return mc_batch.collect_mc_batch(
             groups, points, batch_sim.sha256_file(pdk.lib_file), VECTORS, corners_dir,
             extra_fields=lambda p: {"config": p.config},
         )
@@ -626,11 +630,22 @@ def convergence_sequence_clause(execution: dict | None, n: int, k: int) -> str:
     Same split as `convergence_sequence_note()`: "the first K draws are a
     standalone K-sample run" is a local `setseed`-stream property, so a batch
     record must not assert it (issue #523)."""
-    if batch_sim.is_batch(execution):
+    if mc_batch.is_batch(execution):
         return ("one klt monte_carlo draw sequence, ordered by sample_index; the "
                 f"N={k} row is a prefix of the same N={n} sequence, not a re-run")
     return (f"same seed stream, the {n}-sample run's first {k} draws are identical "
             f"to a standalone {k}-sample run")
+
+
+def convergence_change_clause(prev: dict, rel: float) -> str:
+    """Describe the running-sigma change between two checkpoints.
+
+    A zero reference sigma makes the relative change undefined (`rel` is `inf`),
+    so the comparison fails without asserting a measured percentage change."""
+    if not prev["sigma"]:
+        return ("relative change undefined (the reference checkpoint's sigma is "
+                "zero, so a percentage comparison is not possible)")
+    return f"relative change {rel:.1%}"
 
 
 def convergence_check(all_point_27c: dict | None, execution: dict | None = None) -> list[dict]:
@@ -649,8 +664,8 @@ def convergence_check(all_point_27c: dict | None, execution: dict | None = None)
                 f"running sigma(VOUT) at N={prev['n']} vs N={last['n']} "
                 f"({convergence_sequence_clause(execution, last['n'], prev['n'])}): "
                 f"{prev['sigma'] * 1e3:.4f} mV -> "
-                f"{last['sigma'] * 1e3:.4f} mV, relative change {rel:.1%} (tolerance "
-                f"{CONVERGENCE_TOL:.0%}). Full checkpoint series: "
+                f"{last['sigma'] * 1e3:.4f} mV, {convergence_change_clause(prev, rel)} "
+                f"(tolerance {CONVERGENCE_TOL:.0%}). Full checkpoint series: "
                 + ", ".join(f"N={p['n']}: {p['sigma'] * 1e3:.4f} mV" for p in series)
             ),
         }
@@ -676,95 +691,21 @@ CLAIM = (
 )
 
 
-def _klt_yield_paths(record_id: str) -> tuple[Path, Path]:
-    records_dir = HERE / "records"
-    return (
-        records_dir / f"{record_id}-klt-yield-input.json",
-        records_dir / f"{record_id}-klt-yield.json",
-    )
-
-
 def klt_yield_links(record_id: str) -> list[tuple[str, str]]:
-    """Extra `- **Links**:` rows for the klt yield envelope, if it was emitted."""
-    input_path, output_path = _klt_yield_paths(record_id)
-    if not (input_path.is_file() and output_path.is_file()):
-        return []
-    return [
-        ("klt_yield_input", str(input_path.relative_to(REPO_ROOT))),
-        ("klt_yield_envelope", str(output_path.relative_to(REPO_ROOT))),
-    ]
+    """Extra `- **Links**:` rows for this record's `klt yield` envelope, bound
+    to the runner's own `HERE` / `REPO_ROOT` (see `klt_yield_common.klt_yield_links`)."""
+    return klt_yield_common.klt_yield_links(HERE / "records", record_id, REPO_ROOT)
 
 
 def render_klt_yield_section(record_id: str) -> list[str]:
-    """`## klt yield envelope` section: the machine-checkable envelope
-    `emit_klt_yield.py` produces from this record's own converged `all`-config
-    samples, per issue #180's acceptance criteria ("if the pinned klt build
-    exposes klt yield, emit its JSON envelope alongside the ngspice-driven
-    record ... If it does not, say so in the record rather than silently
-    omitting it"). `emit_klt_yield.py` runs as a separate, later step (it
-    re-parses this record's own corner logs, no new simulation), so this
-    function reads whatever is on disk at render time rather than assuming
-    order -- calling it again after `emit_klt_yield.py` has run re-renders
-    this section with the real numbers.
-    """
-    L: list[str] = []
-    add = L.append
-    input_path, output_path = _klt_yield_paths(record_id)
-    add("## klt yield envelope (klayout-tools, issue #180)")
-    add("")
-    if not (input_path.is_file() and output_path.is_file()):
-        add(
-            "`klt yield` (klayout-tools 0.2.0, pinned by `layout/requirements.txt`) was "
-            "**not available** when this record was written -- either `klt` is not on "
-            "PATH or its native extension could not be loaded (see "
-            "`sim/monte-carlo-untrimmed/emit_klt_yield.py`'s exit status). Stated here "
-            "per issue #180's acceptance criteria rather than silently omitted: the "
-            "yield/Cpk figures below are ngspice + this record's own Clopper-Pearson "
-            "arithmetic only, with no `klt`-native cross-check."
-        )
-        add("")
-        return L
-    payload = json.loads(output_path.read_text())
-    add(
-        "Machine-checkable envelope emitted by "
-        "`sim/monte-carlo-untrimmed/emit_klt_yield.py` from this record's own converged "
-        "`all`-config `vout` samples (the spec-relevant row; see the yield table above) "
-        "-- combined with, not instead of, the process-corner evidence "
-        "(`sim/output-voltage-tc`, issue #11), per klayout-tools#344. `klt yield` reports "
-        "its own confidence interval, Cp/Cpk, sigma-to-spec, and a required-sample-size "
-        "verdict alongside the point estimate."
-    )
-    add("")
-    add("| measurement | n | klt empirical yield | 95% CI | Cpk | sample-size verdict |")
-    add("|---|---|---|---|---|---|")
-    for m in payload.get("measurements", []):
-        emp = m.get("yield", {}).get("empirical", {}) or {}
-        ci = emp.get("confidence_interval", {}) or {}
-        cap = m.get("capability", {}) or {}
-        size = m.get("sample_size", {}) or {}
-        add(
-            f"| `{m.get('name')}` | {m.get('n')} | "
-            f"{emp.get('estimate', float('nan')):.4f} | "
-            f"[{ci.get('low', float('nan')):.4f}, {ci.get('high', float('nan')):.4f}] | "
-            f"{cap.get('cpk', float('nan')):.4f} | {size.get('verdict', '?')} |"
-        )
-    warnings = [w for m in payload.get("measurements", []) for w in m.get("warnings", [])]
-    if warnings:
-        add("")
-        add(
-            "`klt yield` warnings (carried through verbatim, not summarized away): "
-            + " ".join(warnings)
-        )
-    add("")
-    return L
-
+    """`## klt yield envelope` section for this record's `records/`, bound to
+    the runner's own `HERE` (see `klt_yield_common.render_klt_yield_section`)."""
+    return klt_yield_common.render_klt_yield_section(HERE / "records", record_id)
 
 def render_record(r: dict) -> str:
     L: list[str] = []
     add = L.append
     mm_points = [p for p in r["points"] if p["role"] == "mismatch"]
-    ctrl = next((p for p in r["points"] if p["role"] == "control"), None)
-    seedb = next((p for p in r["points"] if p["role"] == "seed-check"), None)
     n = r["statistics"]["n_samples"]
 
     add(f"# Record {r['record_id']}")
@@ -817,14 +758,19 @@ def render_record(r: dict) -> str:
         f"points (N = {n} each, 3 temperatures x 4 configs), one MC-off control point, one "
         f"second-seed point."
     )
+    comparable_clause = (
+        " N matches `sim/pnp-mismatch` and `sim/error-amp-offset-mc`, so σ figures are "
+        "directly comparable across all three."
+        if n == N_SAMPLES
+        else ""
+    )
     add(
         f"- **Statistical convention**: **N = {n}** Monte Carlo samples per point, local "
         f"mismatch only (section `{MM_SECTION}`: `MC_MM_SWITCH=1`, `MC_PR_SWITCH=0`). Spread "
         f"is the sample standard deviation (N−1) reported as **1 σ**, with 3 σ alongside; "
         f"σ's own relative standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. "
-        f"Reproducible: {batch_sim.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}. N matches "
-        f"`sim/pnp-mismatch` and `sim/error-amp-offset-mc`, so σ figures are directly "
-        f"comparable across all three. See 'Sample-count justification' below for the "
+        f"Reproducible: {mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
+        f"{comparable_clause} See 'Sample-count justification' below for the "
         f"empirical convergence check."
     )
     add(f"- **Result**: {'PASS' if r['overall_pass'] else 'FAIL'} — see the tables below.")
@@ -901,7 +847,14 @@ def render_record(r: dict) -> str:
     add("## Sample-count justification (empirical convergence check)")
     add("")
     conv = next((p.get("convergence") for p in mm_points if "convergence" in p), None)
-    if conv:
+    if conv is not None and len(conv) == 0:
+        add(
+            "Fewer than two convergence checkpoints had converged draws at 27 °C / `all` "
+            "config (0 checkpoints reached), so running-σ drift could not be evaluated "
+            "(`sample_count_sufficient` was not emitted) and sample-count sufficiency is "
+            "not established by this run."
+        )
+    elif conv:
         add(
             "Running σ(VOUT) at increasing sample counts, computed from the SAME "
             f"N={n}, seed={SEED_A} draw sequence at 27 °C / `all` config "
@@ -913,37 +866,69 @@ def render_record(r: dict) -> str:
         for row in conv:
             add(f"| {row['n']} | {mv(row['sigma'])} | {row['mean']:.6f} |")
         add("")
-        last, prev = conv[-1], conv[-2] if len(conv) > 1 else conv[-1]
-        rel = abs(last["sigma"] / prev["sigma"] - 1.0) if prev["sigma"] else float("nan")
-        add(
-            f"N={prev['n']} -> N={last['n']}: σ changed by {rel:.1%} (see the "
-            "`sample_count_sufficient` check below for the pass/fail threshold). Combined "
-            f"with the analytic standard error of a sample std-dev estimate, "
-            f"≈ {100 / math.sqrt(2 * (n - 1)):.1f} % at N={n} (1/√(2(N−1))), this is why "
-            f"N={n} (matching the two sibling MC experiments in this repo) is treated as "
-            "sufficient for the σ and yield figures above, rather than asserted by "
-            "convention alone."
-        )
+        if len(conv) < 2:
+            add(
+                f"Fewer than two convergence checkpoints had converged draws "
+                f"(only `N={conv[0]['n']}` reached), so running-σ drift could not be "
+                "evaluated (`sample_count_sufficient` was not emitted) and sample-count "
+                "sufficiency is not established by this run."
+            )
+        else:
+            last, prev = conv[-1], conv[-2]
+            rel = abs(last["sigma"] / prev["sigma"] - 1.0) if prev["sigma"] else float("inf")
+            suff_check = next(
+                (
+                    c
+                    for c in r.get("cross_point_checks", [])
+                    if c["name"] == "sample_count_sufficient"
+                ),
+                None,
+            )
+            converged = rel <= CONVERGENCE_TOL and (
+                suff_check is None or suff_check["pass"]
+            )
+            sibling_note = (
+                " (matching the two sibling MC experiments in this repo)"
+                if n == N_SAMPLES
+                else ""
+            )
+            if converged:
+                add(
+                    f"N={prev['n']} -> N={last['n']}: σ changed by {rel:.1%} (see the "
+                    "`sample_count_sufficient` check below for the pass/fail threshold). "
+                    "Combined with the analytic standard error of a sample std-dev estimate, "
+                    f"≈ {100 / math.sqrt(2 * (n - 1)):.1f} % at N={n} (1/√(2(N−1))), "
+                    f"this is why N={n}{sibling_note} is treated as sufficient for the σ "
+                    "and yield figures above, rather than asserted by convention alone."
+                )
+            else:
+                if not prev["sigma"]:
+                    change = (
+                        f"σ at N={prev['n']} is zero, so the relative change is "
+                        f"undefined and cannot be compared with the {CONVERGENCE_TOL:.0%} "
+                        "`sample_count_sufficient` tolerance"
+                    )
+                else:
+                    change = (
+                        f"σ changed by {rel:.1%}, exceeding the {CONVERGENCE_TOL:.0%} "
+                        "`sample_count_sufficient` tolerance"
+                    )
+                add(
+                    f"N={prev['n']} -> N={last['n']}: {change} "
+                    f"(**FAIL**; see `## Checks` below). N={n}{sibling_note} is not "
+                    "established as sufficient by this run."
+                )
     add("")
 
-    add("## Controls (the reason this record can be believed)")
-    add("")
-    if ctrl:
-        add(
-            f"- **MC-off control** (`{ctrl['corner_id']}`, section `{OFF_SECTION}`, "
-            f"N = {ctrl['parsed_samples']}): identical deck, no coefficient overrides, "
-            f"`MC_MM_SWITCH=0`. σ(VOUT) = {ctrl['stats']['vout']['sigma']:.3g} V — exactly "
-            f"zero, so the spread above is the mismatch switch and not solver noise, "
-            f"`.nodeset` drift, or a re-randomised bias point."
+    L.extend(
+        render_mc_controls(
+            r,
+            ctrl_vectors=(("vout", "VOUT"),),
+            seed_vectors=(("vout", "VOUT"),),
+            seed_label=mc_batch.seed_label(r.get("execution"), SEED_B),
+            ctrl_deck_note="identical deck, no coefficient overrides, `MC_MM_SWITCH=0`",
         )
-    if seedb:
-        add(
-            f"- **Second-seed point** (`{seedb['corner_id']}`, "
-            f"{batch_sim.seed_label(r.get('execution'), SEED_B)}, "
-            f"N = {seedb['parsed_samples']}): σ(VOUT) = {mv(seedb['stats']['vout']['sigma'])} "
-            f"mV — see the seed-stability checks below: the individual samples change, σ "
-            "does not."
-        )
+    )
     add(
         "- **Isolation-bounded check**: every isolated-family σ (`pnp`, `resistor`, `mos`) "
         "must not exceed σ(`all`) by more than 15 % at each temperature — catches a "
@@ -969,16 +954,11 @@ def render_record(r: dict) -> str:
     )
     add("")
 
-    add("## Checks")
-    add("")
-    for p in r["points"]:
-        add(f"- `{p['corner_id']}` ({p['role']}, config=`{p['config']}`): **{'PASS' if p['pass'] else 'FAIL'}**")
-        for c in p["checks"]:
-            add(f"  - {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    for c in r["cross_point_checks"]:
-        add(f"- {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    add(f"- **Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**")
-    add("")
+    L.extend(
+        mc_common.render_mc_checks(
+            r, point_label=lambda p: f"{p['role']}, config=`{p['config']}`"
+        )
+    )
 
     add("## Scope limits, stated so this record is not over-read")
     add("")
@@ -1018,7 +998,6 @@ def render_record(r: dict) -> str:
 
     L.extend(render_klt_yield_section(r["record_id"]))
 
-    add("- **Links**:")
     # `emit_klt_yield.py` runs after this script and *folds* the klt-yield rows
     # into `record["links"]` before re-rendering the record, so on that second
     # render the dynamic rows below are already present in `r["links"]`.
@@ -1029,17 +1008,11 @@ def render_record(r: dict) -> str:
     links = dict(r["links"])
     for key, value in klt_yield_links(r["record_id"]):
         links.setdefault(key, value)
-    for key, value in links.items():
-        add(f"  - {key}: `{value}`")
-    add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
-    add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
-    add("")
-    add(
-        "Written by `sim/monte-carlo-untrimmed/run_mc_untrimmed.py`. Append-only: never "
-        "edit this file — a correction is a new record with a `Supersedes` field (see "
-        "`sim/README.md`)."
+    L.extend(
+        mc_common.render_mc_footer(
+            r, links=links, runner_path="sim/monte-carlo-untrimmed/run_mc_untrimmed.py"
+        )
     )
-    add("")
     return "\n".join(L)
 
 
@@ -1050,7 +1023,7 @@ def render_record(r: dict) -> str:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    batch_sim.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
+    mc_batch.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
     p.add_argument("--batch-max-concurrent-jobs", type=int, default=None, metavar="N",
                    help="batch only: keep at most N shard jobs in flight (request field "
                         "batch.max_concurrent_jobs) so a large split stays under the fleet's "
@@ -1060,7 +1033,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         "checkpoint under sim/build/monte-carlo-untrimmed/batch/<point>/"
                         "klt-out/ and runs only the shards an earlier attempt did not "
                         "finish; with no matching checkpoint klt does a full submit")
-    return batch_sim.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
+    return mc_batch.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
 
 
 def main(argv: list[str]) -> int:
@@ -1080,9 +1053,7 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch, require_ngspice=not batch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
         HERE, record_id
@@ -1102,54 +1073,43 @@ def main(argv: list[str]) -> int:
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
     body = cr.netlist_body(netlist)
 
-    if args.dry_run and batch:
-        groups = build_batch_groups(
-            pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
-        )
-        batch_sim.print_mc_batch_dry_run(groups, SLUG)
-        return 0
-
-    if args.dry_run:
-        print("\n-- deck head + control block for the first point --")
-        deck = build_deck(pdk, points[0], body)
-        print("\n".join(deck.splitlines()[:10]))
-        print("...")
-        print(control_block(points[0]))
-        print(f"(dry run: nothing written under sim/{SLUG}/)")
+    if mc_batch.handle_mc_dry_run(
+        args,
+        slug=SLUG,
+        pin=pin,
+        pdk=pdk,
+        body=body,
+        points=points,
+        build_dir=BUILD_DIR,
+        build_batch_groups=build_batch_groups,
+        build_deck=build_deck,
+        control_block=control_block,
+        deck_head_lines=10,
+    ):
         return 0
 
     results: dict[str, dict] = {}
     ordered: list[dict] = []
-    execution: dict | None = None
-    batch_parsed: dict[str, list] = {}
-    if batch:
-        batch_parsed, execution = collect_batch(pin, pdk, body, points, args, corners_dir)
-    for i, point in enumerate(points, start=1):
-        if batch:
-            parsed = batch_parsed[point.corner_id]
-        else:
-            run_dir = BUILD_DIR / record_id / point.corner_id
-            deck = build_deck(pdk, point, body)
-            raw, rc, timed_out = run_ngspice(run_dir, point.corner_id, deck, args.timeout)
-            write_log(corners_dir, point, pdk, record_id, now, deck, raw, rc, timed_out)
-            if rc != 0 or timed_out:
-                raise cr.HarnessError(
-                    f"ngspice exit {rc}{' (timeout)' if timed_out else ''} for "
-                    f"{point.corner_id}; see "
-                    f"{(corners_dir / (point.corner_id + '.log')).relative_to(REPO_ROOT)}"
-                )
-            parsed = parse_samples(raw, VECTORS)
-        if not parsed:
-            raise cr.HarnessError(
-                f"no Monte Carlo samples parsed for {point.corner_id} — see the log"
-            )
-        samples, excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
-        if len(samples) < 2:
-            raise cr.HarnessError(
-                f"only {len(samples)} of {len(parsed)} draws for {point.corner_id} "
-                f"converged to the operating solution — nothing to compute a sigma from; "
-                f"see the log"
-            )
+    execution, point_samples = mc_common.collect_operating_samples(
+        points,
+        batch=batch,
+        collect_batch=lambda: collect_batch(pin, pdk, body, points, args, corners_dir),
+        run_local_point=lambda pt: mc_common.run_local_mc_point(
+            pt,
+            pdk=pdk,
+            body=body,
+            build_dir=BUILD_DIR,
+            corners_dir=corners_dir,
+            record_id=record_id,
+            stamp=now,
+            timeout=args.timeout,
+            build_deck=build_deck,
+            write_log=write_log,
+        ),
+        vectors=VECTORS,
+        operating_window=OPERATING_VOUT_V,
+    )
+    for i, point, samples, excluded in point_samples:
         res = evaluate(point, samples, excluded)
         results[point.corner_id] = res
         ordered.append(res)
@@ -1182,7 +1142,7 @@ def main(argv: list[str]) -> int:
             "statistical_convention": (
                 f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
                 f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
-                f"standard deviation (N-1), {batch_sim.seed_convention(execution, SEED_A)}"
+                f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
             ),
         },
         "mismatch_model": {
@@ -1202,7 +1162,7 @@ def main(argv: list[str]) -> int:
         "spec_window_v": list(RATIFIED_VREF_WINDOW_V),
         "statistics": {"n_samples": args.samples, "seed_a": SEED_A, "seed_b": SEED_B},
         "pdk": pdk_record_fields(pdk, pin),
-        "tools": batch_sim.record_tools(cr.tool_versions(), execution),
+        "tools": mc_batch.record_tools(cr.tool_versions(), execution),
         "git": git_info,
         "execution": execution or {"backend": "local"},
         "points": ordered,
@@ -1218,18 +1178,16 @@ def main(argv: list[str]) -> int:
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2) + "\n")
-    record_md.write_text(render_record(record))
-    print(f"\nrecord: {record_md.relative_to(REPO_ROOT)}")
-    print(f"        {record_json.relative_to(REPO_ROOT)}")
-    return 0 if overall else 2
+    return mc_common.write_mc_record(
+        record,
+        render_record=render_record,
+        corners_dir=corners_dir,
+        records_dir=records_dir,
+        record_json=record_json,
+        record_md=record_md,
+        overall=overall,
+    )
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
+    mc_common.run_cli(main)

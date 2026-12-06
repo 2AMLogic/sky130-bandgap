@@ -12,8 +12,9 @@ injector-inclusive cell. Three jobs live here so `measure_command.py`,
   PN TAIL VA VB VBQ) are nets of the same name in the flat schematic.
 * `check_reference()` / `check_matrix()` -- the input checks the pilot refuses
   to run without (pin list/order, injector present, full corner matrix).
-* `build_deck()` -- the per-corner ngspice deck, built from the bench manifest
-  `sim/output-voltage-tc/experiment.json` so measurements are defined once.
+* `dut_body()` -- the DUT body (testbench, 4-pin wrapper, routed cell) handed
+  to `sim/bin/corner-run.py::build_deck()` and `sim/bin/batch_sim.py`'s
+  `build_groups()`, which own the preamble, analyses and measurement `let`s.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ def _devices_and_params(lines: list[str]) -> tuple[list[str], list[str]]:
     return devs, params
 
 
-def _remap(card: str, mapping: dict[str, str], n_nodes_by_prefix=None) -> str:
+def _remap(card: str, mapping: dict[str, str]) -> str:
     """Rename nodes of an `X...` card whose node list ends at the first token
     that is a subckt/model name (starts with `sky130_` or is not a node)."""
     toks = card.split()
@@ -208,37 +209,7 @@ def check_matrix(measurement_doc: dict, expected: list[str] | None = None) -> No
 
 
 # --------------------------------------------------------------------------
-# pinned-klt (0.8.0) extraction dialect
-# --------------------------------------------------------------------------
-
-# klt 0.8.0 writes each resistor as a SUBCKT-call card
-#   X$98 <a> <b> <bulk> res_high_po r=2003.841367 L=5U W=1U
-# whereas the 3-terminal R-card form `R$n a b bulk <value> res_high_po` is what
-# `sim/bin/post_layout_common.translate_extracted_netlist` recognises. Left
-# alone, every resistor reaches ngspice as an unknown subckt. Normalise the
-# card here (value-preserving) instead of editing the shared translator.
-_X_RES_RE = re.compile(
-    r"^X(\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+res_high_po\s+r=([0-9.eE+-]+)\b.*$"
-)
-
-
-def normalize_klt_resistors(text: str) -> tuple[str, int]:
-    """Rewrite klt-0.8.0 `X$n a b bulk res_high_po r=V ...` cards to the
-    `R$n a b bulk V res_high_po` form. Returns (text, n_rewritten)."""
-    out, n = [], 0
-    for ln in text.splitlines():
-        m = _X_RES_RE.match(ln.strip())
-        if m:
-            name, a, b, bulk, val = m.groups()
-            out.append(f"R{name} {a} {b} {bulk} {val} res_high_po")
-            n += 1
-        else:
-            out.append(ln)
-    return "\n".join(out) + "\n", n
-
-
-# --------------------------------------------------------------------------
-# deck
+# DUT body
 # --------------------------------------------------------------------------
 
 _TB_BODY = """V1 VDD 0 'vsup'
@@ -254,19 +225,10 @@ def wrapper(core_ports: tuple[str, ...]) -> str:
     return f".subckt bandgap_core {' '.join(EXPOSED)}\nXCORE {call} {TOP}\n.ends bandgap_core\n"
 
 
-def build_deck(core_block: str, process: str, supply_v: float, pdk_lib: str, manifest: dict) -> str:
-    """Per-corner ngspice deck: same preamble/analyses/measurement lets as
-    `sim/bin/corner-run.py::build_deck()` for `output-voltage-tc`, DUT body =
-    `core_block` (a flat `.subckt bandgap_core_routed`) behind the 4-pin wrapper."""
-    deck = manifest.get("deck", {})
-    head = [f"* pex-native corner deck {process} 27C {supply_v:.2f}V", f".param vsup={supply_v}"]
-    head += [f".option {o}" for o in deck.get("options") or []]
-    head += [".temp 27", f'.lib "{pdk_lib}" {process}']
-    control = [".control", "save all"] + list(deck.get("analyses") or ["op"])
-    for m in manifest["measurements"]:
-        control.append(f"let meas_{m['name']} = {m['expr']}")
-    for m in manifest["measurements"]:
-        control.append(f"print meas_{m['name']}")
-    control += ["quit", ".endc", ".end", ""]
-    core_ports = parse_ports(core_block, TOP)
-    return "\n".join(head + [_TB_BODY, wrapper(core_ports), core_block, ""] + control)
+def dut_body(core_block: str) -> list[str]:
+    """DUT body for `sim/bin/corner-run.py::build_deck()` (local probe; pass
+    it as `+ [""]`, since `.control` follows directly) and
+    `sim/bin/batch_sim.py::build_groups()` (fleet; `netlist_text()` closes the
+    file itself): the testbench and `core_block` (a flat
+    `.subckt bandgap_core_routed`) behind the 4-pin wrapper."""
+    return [_TB_BODY, wrapper(parse_ports(core_block, TOP)), core_block]

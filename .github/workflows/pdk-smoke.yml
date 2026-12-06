@@ -1,0 +1,111 @@
+name: PDK smoke
+
+# The PDK-gated half of this repo's CI, split out of ci.yml (issue #786).
+# ci.yml runs `Repo checks` and `klt signoff` -- the two contexts the
+# `required-checks` ruleset requires -- and must only ever run for a new head:
+# a push to main, a PR opened/synchronize/reopened, or a merge_group entry.
+# While this job's `labeled` listener sat in ci.yml, every label write on a PR
+# (Loom's lifecycle labels included) re-ran both required jobs at an unchanged
+# head and flipped a green PR back to pending under the Judge. This is now the
+# only workflow that listens for `labeled`, and its single job is opt-in, so an
+# unrelated label write starts a run whose only job is skipped: no `Repo
+# checks` or `klt signoff` check-run is created, and nothing is left pending.
+# The full self-check inventory this job is one entry of lives in the ci.yml
+# header.
+
+# Least privilege (CodeQL missing-workflow-permissions): the job only checks
+# out the repo and reads the PDK; it writes nothing back.
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # 06:00 UTC daily
+    - cron: "0 6 * * *"
+  workflow_dispatch: {}
+  pull_request:
+    # `labeled` so adding `run-pdk-smoke` starts the job; `synchronize` so a
+    # later push to a PR that carries the label re-runs it. The job's `if:`
+    # ignores every other label. Deliberately no `merge_group`: a queue entry
+    # must never pull the ~1 GB PDK, and this is not a required queue context
+    # (issue #609).
+    types: [labeled, synchronize]
+
+jobs:
+  pdk-smoke:
+    name: PDK-gated harness smoke test (nightly / workflow_dispatch / 'run-pdk-smoke' label)
+    runs-on: ubuntu-latest
+    # Opt-in only: the nightly schedule, a manual dispatch, or a PR that
+    # carries `run-pdk-smoke`. On a `labeled` event the job runs only when the
+    # label just written *is* `run-pdk-smoke`, so writing any other label onto
+    # such a PR (or onto any other) skips it. No merge_group term: a queue
+    # entry must never pull the ~1 GB PDK, and this is not a required queue
+    # context (issue #609).
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       contains(github.event.pull_request.labels.*.name, 'run-pdk-smoke') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-pdk-smoke'))
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # xschem is built from a pinned source release, not apt: Ubuntu 24.04
+      # ships xschem 3.4.4, which leaves the sky130 symbols' `expr(...)`
+      # instance attributes (ad/as/pd/ps/nrd/nrs) unevaluated in the netlist,
+      # so ngspice dies on every corner with "Undefined parameter [expr]".
+      # 3.4.7 is the version the committed pdk-smoke records were made with
+      # and evaluates them to numbers. ngspice stays on apt (42), which
+      # reproduces those records exactly once the netlist is right.
+      - name: Install ngspice + xschem build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice flex bison gawk tcl-dev tk-dev \
+            libx11-dev libxrender-dev libxpm-dev libcairo2-dev libjpeg-dev
+
+      - name: Build xschem from source (pinned)
+        env:
+          XSCHEM_VERSION: "3.4.7"
+          XSCHEM_SHA256: "8f6c7165c38f528b6cbae8f9fae72cde3b765652df90597011a5f7b5e7fdb273"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o xschem.tar.gz \
+            "https://github.com/StefanSchippers/xschem/archive/refs/tags/${XSCHEM_VERSION}.tar.gz"
+          echo "${XSCHEM_SHA256}  xschem.tar.gz" | sha256sum -c -
+          tar xzf xschem.tar.gz
+          cd "xschem-${XSCHEM_VERSION}"
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          sudo make install
+          xschem --version
+
+      - name: Install ciel
+        run: pip install --user ciel==2.6.1
+
+      - name: Fetch + enable pinned sky130 PDK
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          commit="$(python3 -c "import json;print(json.load(open('sim/pdk.json'))['open_pdks_commit'])")"
+          ciel enable --pdk-family sky130 -l sky130_fd_pr "$commit"
+
+      # T1 item 1's derived netlists (design/netlist/) must match a fresh
+      # `klt netlist` of design/*.sch. The PDK-free half (schematic hash vs the
+      # netlist lock) runs in the `checks` job; this is the regeneration half,
+      # which needs the xschem 3.4.7 and pinned PDK built above.
+      - name: Design netlists match their schematics (klt netlist)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          pip install "klayout-tools==$(python3 scripts/ci/check_signoff_freshness.py --print-version)"
+          eval "$(python3 sim/bin/corner-run.py --print-env)"
+          python3 scripts/ci/design_netlists.py --check-regen
+
+      - name: Run sim/pdk-smoke (quick PVT subset)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 sim/bin/corner-run.py sim/pdk-smoke --quick \
+            --subset-reason "CI liveness check (nightly/opt-in job, not a spec claim)"

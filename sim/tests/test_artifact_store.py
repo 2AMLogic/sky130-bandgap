@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Unit coverage for sim_common.publish_corner_evidence() (issue #424) with a
-stubbed `klt`: manifest emission and the fail-closed paths."""
+stubbed `klt`: manifest emission and the fail-closed paths.
+
+The publisher itself lives in `scripts/ci/artifact_store.py` since issue #848
+and is reached here through the `sim_common` re-export, which is the binding
+every harness and every `mock.patch.object(sim_common, ...)` seam uses;
+`SharedPublisherReexportTest` pins that the re-export is the shared module's
+own object, not a copy, and that publishing no longer re-executes the CI
+checker through the importlib loader to reach rule 4's hashing."""
 
 from __future__ import annotations
 
@@ -15,7 +22,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+import artifact_store  # noqa: E402
+import check_artifact_manifests  # noqa: E402
 import sim_common  # noqa: E402
 
 STUB = """#!/usr/bin/env python3
@@ -217,6 +228,41 @@ class PublishCornerEvidence(unittest.TestCase):
         self.assertEqual(names, ["record.md", "tt.log"])
         summary = manifest.with_suffix("").with_suffix(".md").read_text()
         self.assertNotIn("committed under reports/", summary)
+
+    def test_publish_does_not_reload_the_checker_through_the_loader(self):
+        """Rule 4's `tracked_hashes()` is called in-module since #848: a
+        publish must not re-execute `scripts/ci/check_artifact_manifests.py`
+        through `load_script_module` on its way to the duplicate check."""
+        self.stub()
+        with mock.patch.object(sim_common, "load_script_module") as loader, self.env():
+            manifest = self.publish()
+        loader.assert_not_called()
+        self.assertIsNotNone(manifest)
+
+
+class SharedPublisherReexportTest(unittest.TestCase):
+    """`sim_common` re-exports the shared publisher by identity (issue #848),
+    so patching the `sim_common` name is patching the harness's own call
+    site, and the rule-4 hashing is one object in the checker and the
+    publisher."""
+
+    def test_sim_common_reexports_the_shared_publisher_bindings(self):
+        self.assertIs(sim_common.EvidenceStoreError, artifact_store.EvidenceStoreError)
+        self.assertIs(sim_common.require_artifact_store, artifact_store.require_artifact_store)
+        self.assertIs(
+            sim_common.publish_corner_evidence, artifact_store.publish_corner_evidence
+        )
+
+    def test_the_sim_harness_no_longer_hosts_the_publisher(self):
+        for name in ("_tracked_hashes", "ARTIFACT_MANIFEST_DIR"):
+            self.assertFalse(hasattr(sim_common, name), name)
+        self.assertEqual(sim_common.publish_corner_evidence.__module__, "artifact_store")
+
+    def test_the_checker_binds_the_shared_rule_4_hashing(self):
+        self.assertIs(
+            check_artifact_manifests.tracked_hashes, artifact_store.tracked_hashes
+        )
+        self.assertEqual(artifact_store.tracked_hashes.__module__, "artifact_store")
 
 
 if __name__ == "__main__":

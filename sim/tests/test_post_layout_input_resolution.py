@@ -20,12 +20,17 @@ post-layout bench. These tests pin the three halves of the fix:
   `reference.spice` resolves the tracked copy named by its companion
   artifact-store summary, digest-verified BEFORE the injector check reads
   it;
-- `check_parasitics_mos_flavour` / `layout_record_lvs_status` /
-  `check_claim_matches_lvs_verdict`: the raw PDK-bound wrapper binding is
-  gated against the record's geometry-derived counts before any local MOS
-  translation (a single wrong-flavour card fails even when the total MOS
-  count agrees), the record's own LVS verdict is read for provenance, and
-  a claim asserting "LVS-clean" is refused when that verdict disagrees.
+- `check_parasitics_mos_flavour` / `layout_record_lvs_status`: the raw
+  PDK-bound wrapper binding is gated against the record's geometry-derived
+  counts before any local MOS translation (a single wrong-flavour card fails
+  even when the total MOS count agrees), and the record's own LVS verdict is
+  read for provenance. The claim-vs-verdict guard that reads that verdict,
+  `check_claim_matches_lvs_verdict`, moved to `post_layout_runner.py` with the
+  rest of the runner (issue #803) and is covered in
+  `test_post_layout_claim_shape.py`; the flavour gate itself moved down to
+  the SPICE-text leaf `post_layout_spice.py` (issue #816) and is exercised
+  there (`pls` below), `layout_record_lvs_status` staying here beside the
+  other layout-record readers.
 
 `klt` is exercised through a stub script (the same technique
 `test_artifact_store.py` uses), so no broker, PDK or ngspice is needed
@@ -50,6 +55,7 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 
 import post_layout_common as plc  # noqa: E402
+import post_layout_spice as pls  # noqa: E402
 
 RECORD_ID = "20260101-000000-abcdefg"
 GDS_NAME = f"layout/bandgap-core/staging/{RECORD_ID}/bandgap_core_routed.gds"
@@ -392,7 +398,7 @@ class TestMosFlavourGate(unittest.TestCase):
     EXPECTED = {"nfet": 19, "pfet": 54}
 
     def test_a_clean_binding_passes_and_reports_the_census(self) -> None:
-        result = plc.check_parasitics_mos_flavour(
+        result = pls.check_parasitics_mos_flavour(
             _pex_netlist(19, 54), self.EXPECTED, RECORD_ID
         )
         self.assertTrue(result["clean"])
@@ -404,18 +410,18 @@ class TestMosFlavourGate(unittest.TestCase):
         thin-oxide wrapper must still fail -- the exact hole a total-count
         check would leave open (issue #621's acceptance criterion)."""
         text = _pex_netlist(18, 54, nfet_thin=1)
-        self.assertEqual(sum(plc.bound_mos_wrapper_census(text).values()), 73)
-        with self.assertRaises(plc.PostLayoutError) as caught:
-            plc.check_parasitics_mos_flavour(text, self.EXPECTED, RECORD_ID)
+        self.assertEqual(sum(pls.bound_mos_wrapper_census(text).values()), 73)
+        with self.assertRaises(pls.PostLayoutError) as caught:
+            pls.check_parasitics_mos_flavour(text, self.EXPECTED, RECORD_ID)
         self.assertIn(RECORD_ID, str(caught.exception))
         self.assertIn("flavour.json", str(caught.exception))
 
     def test_a_polarity_shortfall_fails_even_with_no_unexpected_models(self) -> None:
-        with self.assertRaises(plc.PostLayoutError):
-            plc.check_parasitics_mos_flavour(_pex_netlist(18, 54), self.EXPECTED, RECORD_ID)
+        with self.assertRaises(pls.PostLayoutError):
+            pls.check_parasitics_mos_flavour(_pex_netlist(18, 54), self.EXPECTED, RECORD_ID)
 
     def test_the_census_ignores_bound_resistors_and_pnps(self) -> None:
-        census = plc.bound_mos_wrapper_census(_pex_netlist(2, 3))
+        census = pls.bound_mos_wrapper_census(_pex_netlist(2, 3))
         self.assertEqual(
             census,
             {
@@ -426,7 +432,7 @@ class TestMosFlavourGate(unittest.TestCase):
 
     def test_an_unbound_legacy_netlist_censuses_to_nothing(self) -> None:
         legacy = "M$1 D1 D2 GDRV VSS nfet L=2 W=8\nR$98 VA VB 2003.8 res_high_po\n"
-        self.assertEqual(plc.bound_mos_wrapper_census(legacy), {})
+        self.assertEqual(pls.bound_mos_wrapper_census(legacy), {})
 
 
 class TestLayoutRecordLvsStatus(unittest.TestCase):
@@ -456,51 +462,6 @@ class TestLayoutRecordLvsStatus(unittest.TestCase):
         with self.assertRaises(plc.PostLayoutError) as caught:
             plc.layout_record_lvs_status(self.record_dir, RECORD_ID)
         self.assertIn(RECORD_ID, str(caught.exception))
-
-
-class TestClaimMatchesLvsVerdict(unittest.TestCase):
-    def _provenance(self, mismatch_count):
-        return {
-            "layout_record_id": RECORD_ID,
-            "layout_lvs": {"status": "mismatch", "mismatch_count": mismatch_count},
-        }
-
-    def test_an_lvs_clean_claim_against_a_mismatching_record_is_refused(self) -> None:
-        with self.assertRaises(ValueError) as caught:
-            plc.check_claim_matches_lvs_verdict(
-                "a-bench",
-                "Measures the ROUTED, LVS-clean bandgap-core layout (issue #62) ...",
-                self._provenance(5),
-                ValueError,
-            )
-        self.assertIn("a-bench", str(caught.exception))
-        self.assertIn(RECORD_ID, str(caught.exception))
-        self.assertIn("mismatch_count=5", str(caught.exception))
-
-    def test_a_claim_without_the_assertion_passes_on_the_same_record(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED bandgap-core layout (LVS verdict cited under "
-            "'Netlist provenance') ...",
-            self._provenance(5),
-            ValueError,
-        )
-
-    def test_the_assertion_passes_only_on_a_clean_verdict(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
-            self._provenance(0),
-            ValueError,
-        )
-
-    def test_a_record_with_no_verdict_has_nothing_to_contradict(self) -> None:
-        plc.check_claim_matches_lvs_verdict(
-            "a-bench",
-            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
-            {"layout_record_id": RECORD_ID, "layout_lvs": None},
-            ValueError,
-        )
 
 
 if __name__ == "__main__":

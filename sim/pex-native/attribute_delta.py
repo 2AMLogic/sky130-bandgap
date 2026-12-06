@@ -30,8 +30,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bin"))
 import pexlib  # noqa: E402
+import post_layout_spice  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261106-pilot"
+REFERENCE_SPICE = HERE / "reference" / "bandgap_core_composed.spice"
 PINS = ("VOUT", "VA", "VB", "VBQ")
 #: leg name -> (start pin, end pin) of the resistor-only network
 LEGS = {"R1": ("VB", "VBQ"), "R2A": ("VOUT", "VA"), "R2B": ("VOUT", "VB")}
@@ -56,7 +58,7 @@ def parse_resistors(text: str) -> tuple[list[tuple], list[tuple]]:
     devices, parasitics = [], []
     for ln in pexlib._join_continuations(text):
         s = ln.strip()
-        m = pexlib._X_RES_RE.match(s)
+        m = post_layout_spice.GENERIC_X_RES_RE.match(s)
         if m:
             name, a, b, _bulk, val = m.groups()
             devices.append((name, a, b, float(val)))
@@ -190,10 +192,10 @@ def analyse_legs(text: str) -> dict:
 # --------------------------------------------------------------------------
 
 
-def _pdk():
-    import post_layout_common as plc
+def resolve_pdk():
+    import sim_common
 
-    cr = plc.sim_common.load_corner_run()
+    cr = sim_common.load_corner_run()
     return cr.resolve_pdk(cr.load_pin())
 
 
@@ -216,18 +218,18 @@ TEMPS = (-40, 27, 125)
 
 
 def _ref_cards(prefixes: tuple[str, ...]) -> list[str]:
-    ref = (HERE / "reference" / "bandgap_core_composed.spice").read_text()
+    ref = REFERENCE_SPICE.read_text()
     return [ln for ln in ref.splitlines() if ln.split(" ", 1)[0] in prefixes]
 
 
 def _ref_params() -> list[str]:
-    ref = (HERE / "reference" / "bandgap_core_composed.spice").read_text()
+    ref = REFERENCE_SPICE.read_text()
     return [ln for ln in ref.splitlines() if ln.startswith(".param")]
 
 
 def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
     """Resistance-vs-T deck. Each model card is paired with the fixed `R` card
-    `normalize_klt_resistors` + `translate_extracted_netlist` would emit for it."""
+    the shared translator emits for the corresponding generic resistor."""
     lines = ["* normaliser value/TC check (issue #486)", f'.lib "{pdk_lib}" tt'] + _ref_params()
     probes = []
     for i, (label, ohms) in enumerate(units.items()):
@@ -258,7 +260,7 @@ def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
 
 
 def run_rtc(workdir: Path | None = None) -> dict:
-    pdk = _pdk()
+    pdk = resolve_pdk()
     deck = rtc_deck(str(pdk.lib_file), {"unit_L5": 2003.841367, "unit_L0p5": 542.118769})
     log = _run_ngspice(deck, workdir or Path(tempfile.mkdtemp(prefix="attr-rtc-")))
     out: dict = {}
@@ -282,6 +284,8 @@ _X_RAW_RE = re.compile(
 PROBE_NODES = {
     "VREF": "vref", "VA": "xbg.va_int", "VB": "xbg.vb_int", "VBQ": "xbg.vbq_int", "VOUT": "vref",
 }
+#: the node voltages every probe prints and `probe_block` requires
+PROBE_KEYS = ("VREF", "VA", "VB", "VBQ")
 
 
 def _short_parasitics(text: str, only_array: bool | None) -> str:
@@ -289,7 +293,7 @@ def _short_parasitics(text: str, only_array: bool | None) -> str:
     resistor-array-terminal stars (shorting the rest); False: short only those."""
     array_nodes = set()
     for ln in text.splitlines():
-        m = pexlib._X_RES_RE.match(ln.strip())
+        m = post_layout_spice.GENERIC_X_RES_RE.match(ln.strip())
         if m:
             array_nodes.update(m.group(2, 3))
     out = []
@@ -318,21 +322,21 @@ def _model_resistors(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def _extracted_block(text: str) -> str:
+def side_block(side: str, text: str) -> str:
+    """`schematic` | `extracted` side block of a netlist, exactly as the klt pex
+    hook builds it. measure_command is imported lazily so `legs` stays stdlib-only."""
     import measure_command as mc
 
-    return mc.side_block("extracted", text)
+    return mc.side_block(side, text)
 
 
 def variants(extracted_text: str, reference_text: str) -> dict[str, str]:
-    import measure_command as mc
-
     return {
-        "schematic": mc.side_block("schematic", reference_text),
-        "extracted": _extracted_block(extracted_text),
-        "extracted_model_R": _extracted_block(_model_resistors(extracted_text)),
-        "array_parasitics_only": _extracted_block(_short_parasitics(extracted_text, True)),
-        "no_parasitics": _extracted_block(_short_parasitics(extracted_text, None)),
+        "schematic": side_block("schematic", reference_text),
+        "extracted": side_block("extracted", extracted_text),
+        "extracted_model_R": side_block("extracted", _model_resistors(extracted_text)),
+        "array_parasitics_only": side_block("extracted", _short_parasitics(extracted_text, True)),
+        "no_parasitics": side_block("extracted", _short_parasitics(extracted_text, None)),
     }
 
 
@@ -343,29 +347,34 @@ def probe_deck(block: str, pdk_lib: str) -> str:
     head += [f".option {o}" for o in manifest["deck"].get("options") or []]
     head += [".temp 27", f'.lib "{pdk_lib}" {process}']
     control = [".control", "save all", "op"]
-    for label in ("VREF", "VA", "VB", "VBQ"):
+    for label in PROBE_KEYS:
         control.append(f"print v({PROBE_NODES[label]})")
     control += ["quit", ".endc", ".end", ""]
     core_ports = pexlib.parse_ports(block, pexlib.TOP)
     return "\n".join(head + [pexlib._TB_BODY, pexlib.wrapper(core_ports), block, ""] + control)
 
 
+def probe_block(block: str, pdk, workdir: Path, name: str = "probe") -> dict[str, float]:
+    """ONE tt/27C op probe of `block`: a single sequential local `ngspice -b`
+    (a debug probe, never a grid). Returns {VREF, VA, VB, VBQ, dVBE}; if ngspice
+    omits any node (non-convergence, unknown subckt, ...) raise RuntimeError
+    carrying the log tail."""
+    log = _run_ngspice(probe_deck(block, str(pdk.lib_file)), workdir)
+    by_node = {m.group(1): float(m.group(2))
+               for m in re.finditer(rf"^v\((\S+)\)\s*=\s*({_FLOAT})\s*$", log, re.M)}
+    vals = {k: by_node[PROBE_NODES[k]] for k in PROBE_KEYS if PROBE_NODES[k] in by_node}
+    if set(vals) != set(PROBE_KEYS):
+        raise RuntimeError(f"probe {name}: missing nodes, got {vals}\n{log[-2000:]}")
+    vals["dVBE"] = vals["VB"] - vals["VBQ"]
+    return vals
+
+
 def run_probe(record: Path, workdir: Path | None = None) -> dict:
-    pdk = _pdk()
+    pdk = resolve_pdk()
     ext = (record / "extracted.spice").read_text()
-    ref = (HERE / "reference" / "bandgap_core_composed.spice").read_text()
+    ref = REFERENCE_SPICE.read_text()
     root = workdir or Path(tempfile.mkdtemp(prefix="attr-probe-"))
-    res: dict = {}
-    for name, block in variants(ext, ref).items():
-        log = _run_ngspice(probe_deck(block, str(pdk.lib_file)), root / name)
-        by_node = {m.group(1): float(m.group(2))
-                   for m in re.finditer(rf"^v\((\S+)\)\s*=\s*({_FLOAT})\s*$", log, re.M)}
-        vals = {k: by_node[PROBE_NODES[k]] for k in ("VREF", "VA", "VB", "VBQ") if PROBE_NODES[k] in by_node}
-        if set(vals) != {"VREF", "VA", "VB", "VBQ"}:
-            raise RuntimeError(f"probe {name}: missing nodes, got {vals}\n{log[-2000:]}")
-        vals["dVBE"] = vals["VB"] - vals["VBQ"]
-        res[name] = vals
-    return res
+    return {name: probe_block(block, pdk, root / name, name) for name, block in variants(ext, ref).items()}
 
 
 def decompose(probe: dict, legs: dict, k_schematic: float) -> dict:

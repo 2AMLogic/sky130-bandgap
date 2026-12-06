@@ -53,7 +53,7 @@ arm64 machine `20260910-004925-e8e2e46` was minted on took well over half an
 hour on the shared Linux x86_64 fleet host, where a 45-point serial re-run is
 not practical. Nothing below pins an axis, so the DEFAULT is still the full
 matrix -- but the shared runner accepts `--process/--temp/--supply/
---subset-reason` (issue #284, `sim/bin/post_layout_common.parse_post_layout_args`)
+--subset-reason` (issue #284, `sim/bin/post_layout_runner.parse_post_layout_args`)
 so a capacity-limited re-run states its reason in the record instead of being
 done by editing this file. `sim/startup-ramp-post-layout/README.md` indexes
 which records are subsets and why.
@@ -82,6 +82,7 @@ SIM_DIR = HERE.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
 import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -99,9 +100,9 @@ def run(argv: list[str]) -> int:
     # than silently measure an unprotected core against these bounds (#299).
     # Parse first so `--help` / a bad flag never needs the store-backed layout
     # record (the guard below resolves it); the runner re-parses the same argv.
-    plc.parse_post_layout_args(argv)
-    plc.require_layout_draws_injector(SLUG)
-    return plc.run_post_layout_experiment(
+    plr.parse_post_layout_args(argv)
+    selection = plc.require_layout_draws_injector(SLUG)
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -109,8 +110,9 @@ def run(argv: list[str]) -> int:
         wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
+        layout_selection=selection,
     )
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

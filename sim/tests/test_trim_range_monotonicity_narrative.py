@@ -19,24 +19,26 @@ run-1 prose appearing.
 
 No fleet, ngspice or PDK needed: `main()` is replayed with canned
 measurements substituted for simulator output and record paths redirected to
-a temporary directory, exactly the replay method issue #687 used.
+a temporary directory, exactly the replay method issue #687 used. The replay
+harness itself lives in `replay_shared.py` (issue #760); this file adds only
+the two `corner_run` netlisting seams this runner reaches as well.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(SIM_DIR.parent / "scripts" / "ci"))
+sys.path.insert(0, str(SIM_DIR / "tests"))
 
+import replay_shared  # noqa: E402
+from replay_shared import check_map, detail_map  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 
 rt = load_script_module(
@@ -46,14 +48,6 @@ rt = load_script_module(
 
 COMMITTED_RECORD = (
     SIM_DIR / "trim-range-monotonicity" / "records" / "20260803-170704-b976d0f.json"
-)
-
-FAKE_PDK = SimpleNamespace(
-    dir=Path("/nonexistent-pdk"),
-    installed_commit="pinned-commit",
-    variant="sky130A",
-    matches_pin=True,
-    lib_file=Path("/nonexistent-pdk/sky130.lib.spice"),
 )
 
 #: Prose that was unconditional before #687; no rendered record, passing or
@@ -129,52 +123,18 @@ def tc_delta_range(readings: dict[str, dict]) -> str:
 
 def replay_main(readings: dict[str, dict]) -> tuple[int, dict, str]:
     """Run the runner's `main()` with canned measurements and temp-dir
-    records; return (exit code, parsed record json, record markdown)."""
-
-    def fake_run_ngspice(run_dir, name, deck, timeout):
-        return name, 0, False
-
-    def fake_parse_measurements(raw):
-        return dict(readings[raw])
-
-    # The temp tree must sit inside the repo: the record's `links` block and
-    # `render_record()` derive repo-relative paths from REPO_ROOT.
-    tmp = Path(tempfile.mkdtemp(dir=SIM_DIR.parent, prefix="trim-range-narrative-"))
-    try:
-        def fake_setup_record_paths(here, record_id, **_):
-            records_dir = tmp / "records"
-            snapshots_dir = tmp / "netlist-snapshots"
-            return (
-                records_dir,
-                snapshots_dir,
-                tmp / "corners" / record_id,
-                records_dir / f"{record_id}.md",
-                records_dir / f"{record_id}.json",
-                snapshots_dir / f"{record_id}.spice",
-            )
-
-        with mock.patch.object(rt, "check_pdk_and_ngspice", return_value=FAKE_PDK), \
-                mock.patch.object(rt, "run_ngspice", side_effect=fake_run_ngspice), \
-                mock.patch.object(rt, "parse_measurements", side_effect=fake_parse_measurements), \
-                mock.patch.object(rt, "setup_record_paths", side_effect=fake_setup_record_paths), \
-                mock.patch.object(rt, "publish_run_evidence", return_value=None), \
-                mock.patch.object(rt.cr, "netlist_with_xschem", return_value=["netlisted"]), \
-                mock.patch.object(rt.cr, "netlist_body", return_value=[".param n_r2_trim=0"]):
-            rc = rt.main([])
-
-        record_json = next((tmp / "records").glob("*.json"))
-        record_md = next((tmp / "records").glob("*.md"))
-        return rc, json.loads(record_json.read_text()), record_md.read_text()
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-def check_map(record: dict) -> dict[str, bool]:
-    return {c["name"]: c["pass"] for c in record["checks"]}
-
-
-def detail_map(record: dict) -> dict[str, str]:
-    return {c["name"]: c["detail"] for c in record["checks"]}
+    records; return (exit code, parsed record json, record markdown). The
+    runner netlists every deck through `corner_run` before the measurement
+    seams are reached, so those two are stubbed as well."""
+    return replay_shared.replay_main(
+        rt,
+        readings,
+        prefix="trim-range-narrative-",
+        extra_patches=(
+            mock.patch.object(rt.cr, "netlist_with_xschem", return_value=["netlisted"]),
+            mock.patch.object(rt.cr, "netlist_body", return_value=[".param n_r2_trim=0"]),
+        ),
+    )
 
 
 class NarrativeReplayTests(unittest.TestCase):

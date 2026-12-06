@@ -19,24 +19,17 @@ sys.path.insert(0, str(HERE))
 import attribute_delta as ad  # noqa: E402
 
 RECORD = HERE / "records" / "20261115-distributed-rc-r2"
-_FLOAT = ad._FLOAT
 
 
 def probe(text: str, label: str, pdk) -> dict:
-    block = ad._extracted_block(text)
-    log = ad._run_ngspice(ad.probe_deck(block, str(pdk.lib_file)), Path(tempfile.mkdtemp(prefix=f"geo-{label}-")))
-    by = {m.group(1): float(m.group(2)) for m in re.finditer(rf"^v\((\S+)\)\s*=\s*({_FLOAT})\s*$", log, re.M)}
-    return {k: by[ad.PROBE_NODES[k]] for k in ("VREF", "VA", "VB", "VBQ")}
+    return ad.probe_block(ad.side_block("extracted", text), pdk, Path(tempfile.mkdtemp(prefix=f"geo-{label}-")), label)
 
 
 def main(vals: list[str]) -> int:
-    pdk = ad._pdk()
-    ref = (HERE / "reference" / "bandgap_core_composed.spice").read_text()
-    import measure_command as mc
-    schem_block = mc.side_block("schematic", ref)
-    log = ad._run_ngspice(ad.probe_deck(schem_block, str(pdk.lib_file)), Path(tempfile.mkdtemp(prefix="geo-schem-")))
-    sch = {m.group(1): float(m.group(2)) for m in re.finditer(rf"^v\((\S+)\)\s*=\s*({_FLOAT})\s*$", log, re.M)}
-    v_s = sch[ad.PROBE_NODES["VREF"]]
+    pdk = ad.resolve_pdk()
+    schem = ad.probe_block(ad.side_block("schematic", ad.REFERENCE_SPICE.read_text()), pdk,
+                           Path(tempfile.mkdtemp(prefix="geo-schem-")), "schematic")
+    v_s = schem["VREF"]
     text = (RECORD / "extracted.spice").read_text()
     print(f"schematic VREF {v_s:.6f} V")
     for v in [None] + vals:

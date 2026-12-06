@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit coverage for `sim/monte-carlo-untrimmed/emit_klt_yield.py` (issue #288).
 
-Two things this file guards, both of which were real defects rather than
+Three things this file guards, all of which were real defects rather than
 hypothetical ones:
 
 1. **The `klt yield` invocation must name the sample set relative to the repo
@@ -20,29 +20,58 @@ hypothetical ones:
    prior one via **Supersedes**, it does not edit one. `--envelope-id` is the
    mode that does that, and it must refuse rather than clobber.
 
+3. **The renderers state only what is on file or what the caller said**
+   (issue #708). `render_klt_yield_section` used to diagnose, from nothing
+   but two absent files, that `klt` was "not available" and pinned at a
+   frozen version, and to point at "Cpk figures below" that it rendered
+   *above* -- so every `#444` batch-smoke record, written on a host where
+   `klt` *is* on PATH, carried a false claim. `render_remint_note` hardcoded
+   issue #288's one-off story ("the superseded envelope's ... absolute,
+   machine-local path", "figures unchanged") into every re-mint, including
+   ones with no superseded envelope at all, and `main` only ever looked for
+   the source record's own envelope, never a newer re-mint of it.
+
+4. **A bare re-run must not either (issue #713).** The collision check used to
+   guard only the `--envelope-id` path, so `emit_klt_yield.py <record_id>` on
+   a record that already had an envelope rewrote it -- and the record pair --
+   in place, exit 0, nothing on stderr.
+
 Plus a standing check on the committed evidence itself: every `*-klt-yield.json`
 in the records tree must name a repo-relative `samples` document that actually
 exists -- except the one pre-fix envelope, which is named explicitly here so
 that a *new* leak cannot hide behind the grandfathered one.
+
+And an import boundary (issue #811): `emit_klt_yield.py` and
+`qualify_dr005.py` are offline readers, so importing either must load neither
+the fleet request/collection modules nor the runner -- `LocalOnlyImportBoundary`
+probes each in a fresh interpreter.
 """
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SIM_BIN_DIR = REPO_ROOT / "sim" / "bin"
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
 RECORDS_DIR = HARNESS_DIR / "records"
 
 sys.path.insert(0, str(HARNESS_DIR))
 import emit_klt_yield  # noqa: E402
+# The runner is the subject of `RenderKltYieldSection` below. It is imported
+# here rather than reached through `emit_klt_yield`, which since issue #811
+# loads it lazily inside `main()`'s record-completion branch only.
+import run_mc_untrimmed  # noqa: E402
 
 #: The one envelope minted before issue #288's fix. Its `samples` field
 #: records an absolute path from the machine that produced it. It is
@@ -140,6 +169,183 @@ class RemintIsAppendOnly(unittest.TestCase):
             )
 
 
+#: A stand-in `klt yield --format json` payload: just the fields the emitter
+#: reads back after the run (issue #713's regression fixture).
+FAKE_KLT_YIELD = json.dumps(
+    {
+        "samples": "sim/monte-carlo-untrimmed/records/-klt-yield-input.json",
+        "status": "ok",
+        "measurement_count": 1,
+        "source": {"sample_count": 4},
+        "measurements": [
+            {
+                "name": "vout_all_27c",
+                "n": 4,
+                "yield": {
+                    "empirical": {
+                        "estimate": 1.0,
+                        "confidence_interval": {"low": 1.0, "high": 1.0},
+                        "confidence": 0.95,
+                    }
+                },
+                "capability": {"cpk": 1.0},
+            }
+        ],
+    }
+)
+
+
+class BareEmissionIsAppendOnly(unittest.TestCase):
+    """A bare `emit_klt_yield.py <record_id>` must refuse to rewrite an envelope.
+
+    Issue #713: the collision check used to run only on the `--envelope-id`
+    path, so a second bare run on a record that already had an envelope
+    rewrote `<record_id>-klt-yield{-input}.json` *and* the record pair in
+    place -- exit 0, nothing on stderr. That is the in-place rewrite of
+    signoff-cited evidence that `sim/README.md`'s append-only rule exists to
+    prevent. The fixture is the signoff-cited record itself, copied into a
+    scratch tree, so the test can let a misbehaving emitter go all the way to
+    its writes without committed evidence ever being at risk.
+    """
+
+    RECORD = "20260817-121131-d7d85b6"
+    INPUT = f"{RECORD}-klt-yield-input.json"
+    ENVELOPE = f"{RECORD}-klt-yield.json"
+    NEW_ID = "20990101-000000-0000713"
+
+    def _scratch(self, root: Path, *envelope_files: str) -> Path:
+        """A scratch tree holding the real record pair plus the named envelope
+        files, and synthetic converged corner samples so that an emission
+        which *does* go ahead has everything it needs to reach its writes --
+        the regression must fail because bytes changed, not because some
+        unrelated input was missing."""
+        records = root / "records"
+        records.mkdir()
+        for name in (f"{self.RECORD}.json", f"{self.RECORD}.md", *envelope_files):
+            shutil.copy2(RECORDS_DIR / name, records / name)
+        corners = root / "corners" / self.RECORD
+        corners.mkdir(parents=True)
+        for t in emit_klt_yield.TEMPS_C:
+            (corners / f"{emit_klt_yield.corner_id_for(t)}.samples.json").write_text(
+                json.dumps({"samples": [{"vout": 1.2, "vgdrv": 2.0}] * 4})
+            )
+        return records
+
+    @staticmethod
+    def _tree(root: Path) -> dict[str, bytes]:
+        return {
+            str(p.relative_to(root)): p.read_bytes()
+            for p in sorted(root.rglob("*"))
+            if p.is_file()
+        }
+
+    def _run(self, root: Path, argv: list[str]) -> tuple[int, str, str, set[str]]:
+        """`main(argv)` against the scratch tree with `klt` present and `klt
+        yield` stubbed, so a run that is *not* refused goes all the way to
+        its writes. Returns `(rc, stdout, stderr, stages that ran)`."""
+        ran: set[str] = set()
+
+        def fake_which(name: str) -> str:
+            ran.add("which")
+            return "/fake/bin/klt"
+
+        def fake_klt_yield(sample_set_path: Path) -> subprocess.CompletedProcess[str]:
+            ran.add("klt_yield")
+            return subprocess.CompletedProcess([], 0, stdout=FAKE_KLT_YIELD + "\n", stderr="")
+
+        real_here, real_which, real_run = (
+            emit_klt_yield.HERE,
+            emit_klt_yield.shutil.which,
+            emit_klt_yield.run_klt_yield,
+        )
+        emit_klt_yield.HERE = root
+        emit_klt_yield.shutil.which = fake_which
+        emit_klt_yield.run_klt_yield = fake_klt_yield
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = emit_klt_yield.main(argv)
+        finally:
+            emit_klt_yield.HERE = real_here
+            emit_klt_yield.shutil.which = real_which
+            emit_klt_yield.run_klt_yield = real_run
+        return rc, out.getvalue(), err.getvalue(), ran
+
+    def test_bare_rerun_refuses_and_rewrites_nothing(self):
+        """The issue #713 regression: record plus envelope already on disk."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._scratch(root, self.INPUT, self.ENVELOPE)
+            before = self._tree(root)
+            rc, _out, err, ran = self._run(root, [self.RECORD])
+            self.assertEqual(rc, 1)
+            self.assertIn("append-only", err)
+            self.assertIn(self.INPUT, err)
+            self.assertIn("--envelope-id <new_id>", err)
+            self.assertIn("delete the uncommitted file", err)
+            # Refused before the `klt` probe and before any write -- the
+            # record pair's re-render included.
+            self.assertEqual(ran, set())
+            self.assertEqual(self._tree(root), before, "a bare re-run wrote something")
+
+    def test_envelope_alone_is_a_collision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._scratch(root, self.ENVELOPE)
+            before = self._tree(root)
+            rc, _out, err, ran = self._run(root, [self.RECORD])
+            self.assertEqual(rc, 1)
+            self.assertIn(self.ENVELOPE, err)
+            self.assertNotIn(self.INPUT, err)
+            self.assertEqual(ran, set())
+            self.assertEqual(self._tree(root), before)
+
+    def test_input_sidecar_alone_is_a_collision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._scratch(root, self.INPUT)
+            before = self._tree(root)
+            rc, _out, err, ran = self._run(root, [self.RECORD])
+            self.assertEqual(rc, 1)
+            self.assertIn(self.INPUT, err)
+            self.assertNotIn(self.ENVELOPE, err)
+            self.assertEqual(ran, set())
+            self.assertEqual(self._tree(root), before)
+
+    def test_first_emission_proceeds_as_before(self):
+        """No envelope on disk: the guard stays out of the way, and the bare
+        emission still writes the envelope and completes the record pair."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = self._scratch(root)
+            rc, out, err, ran = self._run(root, [self.RECORD])
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(ran, {"which", "klt_yield"})
+            for name in (self.INPUT, self.ENVELOPE):
+                self.assertTrue((records / name).is_file(), f"{name} was not written")
+            self.assertIn("record updated:", out)
+
+    def test_the_advised_remint_under_a_new_id_succeeds(self):
+        """The refusal points at `--envelope-id <new_id>`: following it must
+        mint the new envelope beside the old one and touch nothing else."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = self._scratch(root, self.INPUT, self.ENVELOPE)
+            before = self._tree(root)
+            rc, _out, err, ran = self._run(root, [self.RECORD, "--envelope-id", self.NEW_ID])
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(ran, {"which", "klt_yield"})
+            for name in (
+                f"{self.NEW_ID}-klt-yield-input.json",
+                f"{self.NEW_ID}-klt-yield.json",
+                f"{self.NEW_ID}-klt-yield.md",
+            ):
+                self.assertTrue((records / name).is_file(), f"{name} was not written")
+            after = self._tree(root)
+            for path, content in before.items():
+                self.assertEqual(after[path], content, f"{path} was rewritten by a re-mint")
+
+
 class CommittedEnvelopesArePortable(unittest.TestCase):
     """Every committed yield envelope but the grandfathered one is portable."""
 
@@ -183,6 +389,430 @@ class CommittedEnvelopesArePortable(unittest.TestCase):
                 f"{name} no longer leaks an absolute path -- drop it from "
                 "GRANDFATHERED_ABSOLUTE_SAMPLES rather than leaving a dead exemption",
             )
+
+
+#: A minimal `klt yield --format json` payload: just the fields the renderers
+#: read. Shape per the committed envelopes under records/.
+PAYLOAD = {
+    "samples": "sim/monte-carlo-untrimmed/records/20260923-062524-1e38c62-klt-yield-input.json",
+    "status": "reported",
+    "measurement_count": 1,
+    "source": {"kind": "sample-set", "sample_count": 4},
+    "measurements": [
+        {
+            "name": "vout_all_27c",
+            "n": 4,
+            "yield": {
+                "empirical": {"estimate": 0.75, "confidence_interval": {"low": 0.3, "high": 0.95}}
+            },
+            "capability": {"cpk": 0.4},
+            "sample_size": {"verdict": "insufficient"},
+            "warnings": ["only 4 samples"],
+        }
+    ],
+    "warnings": [],
+}
+
+SOURCE_RECORD = "20260817-121131-d7d85b6"
+FIRST_REMINT = "20260923-062524-1e38c62"
+SECOND_REMINT = "20261128-120000-abcdef1"
+OTHER_RECORD = "20261104-192509-4193f7c5"
+
+#: Prose `render_klt_yield_section` used to hardcode into its no-envelope
+#: branch. None of it follows from two absent files, so none may come back.
+SECTION_FROZEN_CLAIMS = (
+    "0.2.0",
+    "not on PATH",
+    "not available",
+    "figures below",
+    "Clopper-Pearson",
+    "Cpk",
+    "has not been run",
+    "exited non-zero",
+)
+
+#: Issue #288's one-off re-mint story, which `render_remint_note` used to
+#: hardcode into every note regardless of what was on file or why.
+NOTE_FROZEN_CLAIMS = (
+    "0.2.0",
+    "not on PATH",
+    "absolute, machine-local",
+    "figures unchanged",
+    "Why re-minted",
+    "#288",
+    "stays committed",
+)
+
+
+def _scratch_harness(testcase: unittest.TestCase) -> Path:
+    """A stand-in for ``emit_klt_yield.HERE``: a scratch dir holding an empty
+    ``records/``, removed after the test."""
+    tmp = tempfile.TemporaryDirectory()
+    testcase.addCleanup(tmp.cleanup)
+    (Path(tmp.name) / "records").mkdir()
+    return Path(tmp.name)
+
+
+def _write_envelope(records: Path, envelope_id: str) -> None:
+    (records / f"{envelope_id}-klt-yield-input.json").write_text("{}\n")
+    (records / f"{envelope_id}-klt-yield.json").write_text(json.dumps(PAYLOAD) + "\n")
+
+
+def _write_remint_note(records: Path, envelope_id: str, source: str, **kwargs) -> str:
+    """Write ``<envelope_id>-klt-yield.md`` with the real renderer, so the
+    provenance line `latest_prior_envelope` parses is the one actually minted."""
+    note = emit_klt_yield.render_remint_note(
+        envelope_id=envelope_id, record_id=source, payload=PAYLOAD, **kwargs
+    )
+    (records / f"{envelope_id}-klt-yield.md").write_text(note)
+    return note
+
+
+class RenderKltYieldSection(unittest.TestCase):
+    """`run_mc_untrimmed.render_klt_yield_section` must not diagnose from absent files."""
+
+    def _render(self, scratch: Path, record_id: str) -> str:
+        with mock.patch.object(run_mc_untrimmed, "HERE", scratch):
+            return "\n".join(run_mc_untrimmed.render_klt_yield_section(record_id))
+
+    def test_no_envelope_states_what_is_missing_and_nothing_more(self):
+        section = self._render(_scratch_harness(self), SOURCE_RECORD)
+        for claim in SECTION_FROZEN_CLAIMS:
+            with self.subTest(claim=claim):
+                self.assertNotIn(claim, section)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield-input.json` is missing", section)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield.json` is missing", section)
+        # The empirical yield table is rendered above this section; the old
+        # text pointed readers "below" for figures that were never there.
+        self.assertIn("yield figures in the table above", section)
+        self.assertIn("ngspice empirical in-window fractions", section)
+        self.assertIn("Both files are needed to display the `klt yield` cross-check", section)
+
+    def test_present_envelope_renders_the_klt_figures(self):
+        scratch = _scratch_harness(self)
+        _write_envelope(scratch / "records", SOURCE_RECORD)
+        section = self._render(scratch, SOURCE_RECORD)
+        self.assertIn("Machine-checkable envelope emitted by", section)
+        self.assertIn(
+            "| `vout_all_27c` | 4 | 0.7500 | [0.3000, 0.9500] | 0.4000 | insufficient |",
+            section,
+        )
+        self.assertIn("only 4 samples", section)
+        self.assertNotIn("is missing", section)
+
+    def test_input_only_reports_the_missing_envelope(self):
+        scratch = _scratch_harness(self)
+        (scratch / "records" / f"{SOURCE_RECORD}-klt-yield-input.json").write_text("{}\n")
+        section = self._render(scratch, SOURCE_RECORD)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield-input.json` is present", section)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield.json` is missing", section)
+
+    def test_envelope_only_reports_the_missing_input(self):
+        scratch = _scratch_harness(self)
+        (scratch / "records" / f"{SOURCE_RECORD}-klt-yield.json").write_text(json.dumps(PAYLOAD))
+        section = self._render(scratch, SOURCE_RECORD)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield-input.json` is missing", section)
+        self.assertIn(f"`{SOURCE_RECORD}-klt-yield.json` is present", section)
+
+    def test_foreign_envelope_is_neither_displayed_nor_linked(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        _write_envelope(records, OTHER_RECORD)
+        _write_remint_note(records, OTHER_RECORD, SOURCE_RECORD, superseded=None)
+        section = self._render(scratch, OTHER_RECORD)
+        self.assertIn(SOURCE_RECORD, section)
+        self.assertNotIn("vout_all_27c", section)
+        with mock.patch.object(run_mc_untrimmed, "HERE", scratch):
+            self.assertEqual(run_mc_untrimmed.klt_yield_links(OTHER_RECORD), [])
+
+
+class RenderRemintNote(unittest.TestCase):
+    """`render_remint_note` must not narrate a story it was not told."""
+
+    def _render(self, **kwargs) -> str:
+        return emit_klt_yield.render_remint_note(
+            envelope_id=SECOND_REMINT, record_id=SOURCE_RECORD, payload=PAYLOAD, **kwargs
+        )
+
+    def test_without_superseded_envelope_invents_neither_one_nor_a_reason(self):
+        note = self._render(superseded=None)
+        self.assertIn("- **Supersedes**: (none", note)
+        self.assertIn("- **Reason**: No reason given.\n", note)
+        for claim in NOTE_FROZEN_CLAIMS:
+            with self.subTest(claim=claim):
+                self.assertNotIn(claim, note)
+        # The old note described "the superseded envelope" two lines under
+        # "Supersedes: (none)" -- a contradiction, not a breadcrumb.
+        self.assertNotIn("superseded envelope", note)
+        self.assertIn("| `vout_all_27c` | 4 | 0.7500 | [0.3000, 0.9500] | 0.4000 |", note)
+        self.assertIn("`klt yield`'s output for this invocation", note)
+
+    def test_with_a_portable_superseded_envelope_names_it_and_asserts_nothing_else(self):
+        superseded = RECORDS_DIR / f"{FIRST_REMINT}-klt-yield.json"
+        note = self._render(superseded=superseded)
+        self.assertIn(f"- **Supersedes**: `{FIRST_REMINT}-klt-yield.json`", note)
+        self.assertIn("this invocation leaves it untouched", note)
+        for claim in NOTE_FROZEN_CLAIMS:
+            with self.subTest(claim=claim):
+                self.assertNotIn(claim, note)
+
+    def test_reason_is_the_callers_verbatim(self):
+        why = "klt bumped; the capability block's field set changed"
+        note = self._render(superseded=None, reason=why)
+        self.assertIn(f"- **Reason**: {why}", note)
+        self.assertNotIn("No reason given.", note)
+
+    def test_multiline_reason_stays_one_list_item(self):
+        note = self._render(superseded=None, reason="klt bumped,\n  re-graded")
+        self.assertIn("- **Reason**: klt bumped, re-graded\n", note)
+
+    def test_blank_reason_reads_as_none_given(self):
+        note = self._render(superseded=None, reason="  \n")
+        self.assertIn("- **Reason**: No reason given.\n", note)
+
+    def test_both_given(self):
+        superseded = RECORDS_DIR / f"{FIRST_REMINT}-klt-yield.json"
+        note = self._render(superseded=superseded, reason="klt bumped")
+        self.assertIn(f"- **Supersedes**: `{FIRST_REMINT}-klt-yield.json`", note)
+        self.assertIn("- **Reason**: klt bumped\n", note)
+
+
+class LatestPriorEnvelope(unittest.TestCase):
+    """A re-mint supersedes the newest envelope for its source record."""
+
+    def _latest(self, scratch: Path, record_id: str):
+        with mock.patch.object(emit_klt_yield, "HERE", scratch):
+            return emit_klt_yield.latest_prior_envelope(record_id)
+
+    def test_none_when_no_envelope_was_ever_minted(self):
+        self.assertIsNone(self._latest(_scratch_harness(self), SOURCE_RECORD))
+
+    def test_resolves_the_historical_issue_288_remint(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        for name in (
+            f"{SOURCE_RECORD}-klt-yield.json",
+            f"{FIRST_REMINT}-klt-yield.json",
+            f"{FIRST_REMINT}-klt-yield.md",
+        ):
+            shutil.copyfile(RECORDS_DIR / name, records / name)
+        self.assertEqual(
+            self._latest(scratch, SOURCE_RECORD), records / f"{FIRST_REMINT}-klt-yield.json"
+        )
+
+    def test_falls_back_to_the_source_records_own_envelope(self):
+        scratch = _scratch_harness(self)
+        _write_envelope(scratch / "records", SOURCE_RECORD)
+        own = scratch / "records" / f"{SOURCE_RECORD}-klt-yield.json"
+        self.assertEqual(self._latest(scratch, SOURCE_RECORD), own)
+
+    def test_prefers_the_newest_remint_of_the_same_source_record(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        _write_envelope(records, SOURCE_RECORD)
+        _write_envelope(records, FIRST_REMINT)
+        _write_remint_note(
+            records,
+            FIRST_REMINT,
+            SOURCE_RECORD,
+            superseded=records / f"{SOURCE_RECORD}-klt-yield.json",
+        )
+        self.assertEqual(
+            self._latest(scratch, SOURCE_RECORD), records / f"{FIRST_REMINT}-klt-yield.json"
+        )
+
+    def test_two_remints_resolve_to_the_later(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        for envelope_id in (SOURCE_RECORD, FIRST_REMINT, SECOND_REMINT):
+            _write_envelope(records, envelope_id)
+        _write_remint_note(records, FIRST_REMINT, SOURCE_RECORD, superseded=None)
+        _write_remint_note(
+            records,
+            SECOND_REMINT,
+            SOURCE_RECORD,
+            superseded=records / f"{FIRST_REMINT}-klt-yield.json",
+        )
+        self.assertEqual(
+            self._latest(scratch, SOURCE_RECORD), records / f"{SECOND_REMINT}-klt-yield.json"
+        )
+
+    def test_ignores_remints_of_other_source_records(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        _write_envelope(records, OTHER_RECORD)
+        _write_envelope(records, FIRST_REMINT)
+        _write_remint_note(
+            records,
+            FIRST_REMINT,
+            OTHER_RECORD,
+            superseded=records / f"{OTHER_RECORD}-klt-yield.json",
+        )
+        self.assertIsNone(self._latest(scratch, SOURCE_RECORD))
+
+    def test_a_note_without_its_envelope_is_not_a_candidate(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        _write_envelope(records, SOURCE_RECORD)
+        _write_remint_note(records, FIRST_REMINT, SOURCE_RECORD, superseded=None)
+        self.assertEqual(
+            self._latest(scratch, SOURCE_RECORD), records / f"{SOURCE_RECORD}-klt-yield.json"
+        )
+
+    def test_note_takes_precedence_over_a_colliding_source_id(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        _write_envelope(records, OTHER_RECORD)
+        _write_remint_note(records, OTHER_RECORD, SOURCE_RECORD, superseded=None)
+        self.assertEqual(
+            self._latest(scratch, SOURCE_RECORD), records / f"{OTHER_RECORD}-klt-yield.json"
+        )
+        self.assertIsNone(self._latest(scratch, OTHER_RECORD))
+
+
+class RemintMainWiring(unittest.TestCase):
+    """`main` feeds `--envelope-id` re-mints the newest prior envelope and the
+    caller's `--reason`, driving a fake `klt` so nothing touches committed
+    evidence or needs the real tool."""
+
+    def _remint(self, scratch: Path, argv: list[str]) -> int:
+        out, err = io.StringIO(), io.StringIO()
+        fake = subprocess.CompletedProcess([], 0, stdout=json.dumps(PAYLOAD) + "\n", stderr="")
+        patches = (
+            mock.patch.object(emit_klt_yield, "HERE", scratch),
+            mock.patch.object(emit_klt_yield.shutil, "which", return_value="/usr/bin/klt"),
+            mock.patch.object(
+                emit_klt_yield, "build_sample_set", return_value={"measurements": []}
+            ),
+            mock.patch.object(emit_klt_yield, "run_klt_yield", return_value=fake),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        )
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            return emit_klt_yield.main(argv)
+
+    def _scratch(self) -> Path:
+        scratch = _scratch_harness(self)
+        (scratch / "records" / f"{SOURCE_RECORD}.json").write_text("{}\n")
+        return scratch
+
+    def test_note_names_the_newest_prior_envelope_and_the_reason(self):
+        scratch = self._scratch()
+        records = scratch / "records"
+        _write_envelope(records, SOURCE_RECORD)
+        _write_envelope(records, FIRST_REMINT)
+        _write_remint_note(records, FIRST_REMINT, SOURCE_RECORD, superseded=None)
+        rc = self._remint(
+            scratch, [SOURCE_RECORD, "--envelope-id", SECOND_REMINT, "--reason", "klt bumped"]
+        )
+        self.assertEqual(rc, 0)
+        note = (records / f"{SECOND_REMINT}-klt-yield.md").read_text()
+        self.assertIn(f"- **Supersedes**: `{FIRST_REMINT}-klt-yield.json`", note)
+        self.assertIn("- **Reason**: klt bumped\n", note)
+        for claim in NOTE_FROZEN_CLAIMS:
+            with self.subTest(claim=claim):
+                self.assertNotIn(claim, note)
+        minted = (records / f"{SECOND_REMINT}-klt-yield.json").read_text()
+        self.assertEqual(minted, json.dumps(PAYLOAD) + "\n")
+
+    def test_note_without_reason_or_prior_envelope_says_so(self):
+        scratch = self._scratch()
+        rc = self._remint(scratch, [SOURCE_RECORD, "--envelope-id", SECOND_REMINT])
+        self.assertEqual(rc, 0)
+        note = (scratch / "records" / f"{SECOND_REMINT}-klt-yield.md").read_text()
+        self.assertIn("- **Supersedes**: (none", note)
+        self.assertIn("- **Reason**: No reason given.\n", note)
+
+    def test_invalid_remint_leaves_source_evidence_intact(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        for suffix in (".json", ".md", "-klt-yield-input.json", "-klt-yield.json"):
+            name = f"{SOURCE_RECORD}{suffix}"
+            shutil.copyfile(RECORDS_DIR / name, records / name)
+
+        original = {p.name: p.read_bytes() for p in records.iterdir()}
+        for envelope_id in (SOURCE_RECORD, "", SECOND_REMINT + "\n"):
+            with self.subTest(envelope_id=envelope_id):
+                argv = [SOURCE_RECORD, "--envelope-id", envelope_id, "--reason", "regrade"]
+                with self.assertRaises(SystemExit) as cm:
+                    self._remint(scratch, argv)
+                self.assertEqual(cm.exception.code, 2)
+                self.assertEqual({p.name: p.read_bytes() for p in records.iterdir()}, original)
+
+    def test_another_source_reserves_its_id_before_it_has_an_envelope(self):
+        for suffixes in ((".json", ".md"), (".json",), (".md",)):
+            with self.subTest(suffixes=suffixes):
+                scratch = _scratch_harness(self)
+                records = scratch / "records"
+                names = [f"{SOURCE_RECORD}.json", f"{SOURCE_RECORD}.md"]
+                names.extend(OTHER_RECORD + suffix for suffix in suffixes)
+                for name in names:
+                    shutil.copyfile(RECORDS_DIR / name, records / name)
+                before = {p.name: p.read_bytes() for p in records.iterdir()}
+                rc = self._remint(scratch, [SOURCE_RECORD, "--envelope-id", OTHER_RECORD])
+                self.assertEqual(rc, 1)
+                self.assertEqual({p.name: p.read_bytes() for p in records.iterdir()}, before)
+
+    def test_ordinary_emission_preserves_a_foreign_remint(self):
+        scratch = _scratch_harness(self)
+        records = scratch / "records"
+        for suffix in (".json", ".md"):
+            name = OTHER_RECORD + suffix
+            shutil.copyfile(RECORDS_DIR / name, records / name)
+        _write_envelope(records, OTHER_RECORD)
+        _write_remint_note(records, OTHER_RECORD, SOURCE_RECORD, superseded=None)
+        before = {p.name: p.read_bytes() for p in records.iterdir()}
+        self.assertEqual(self._remint(scratch, [OTHER_RECORD]), 1)
+        self.assertEqual({p.name: p.read_bytes() for p in records.iterdir()}, before)
+
+    def test_reason_without_envelope_id_is_a_usage_error(self):
+        """Without `--envelope-id` no note is written, so a reason would be
+        silently dropped -- refuse instead."""
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(SystemExit) as cm:
+                emit_klt_yield.main([SOURCE_RECORD, "--reason", "klt bumped"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("--reason", err.getvalue())
+
+
+class LocalOnlyImportBoundary(unittest.TestCase):
+    """`emit_klt_yield` and `qualify_dr005` are offline readers: importing
+    either must load neither the fleet request/collection modules nor the
+    runner.
+
+    `qualify_dr005.py`'s docstring promises stdlib + the sibling sample loader
+    + `content_hash` + `RATIFIED_VREF_WINDOW_V` only, and `mc_batch.py`'s that
+    its separation from `mc_common.py` keeps the local-only consumers free of
+    the fleet code. Until issue #811 two top-level edges defeated both:
+    `emit_klt_yield` imported `run_mc_untrimmed` (for `render_record`, which
+    one branch of `main()` needs) and `mc_common` imported `mc_batch` (for
+    `handle_mc_dry_run`), so either reader loaded all seven harness modules.
+    Each probe runs in a FRESH interpreter: this process has the runner
+    loaded for `RenderKltYieldSection`."""
+
+    #: The modules an offline reader must never pull in: the Spot-batch
+    #: request/collection layer and the runner that drives it.
+    FLEET = ("mc_batch", "batch_sim", "corner_run", "run_mc_untrimmed")
+
+    def _fleet_loaded_by(self, module: str) -> list[str]:
+        probe = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(SIM_BIN_DIR)!r})\n"
+            f"sys.path.insert(0, {str(HARNESS_DIR)!r})\n"
+            f"import {module}\n"
+            f"print(sorted(n for n in sys.modules if n in {self.FLEET!r}))\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+        )
+        return ast.literal_eval(out.stdout)
+
+    def test_importing_either_offline_reader_loads_no_fleet_module(self):
+        for module in ("emit_klt_yield", "qualify_dr005"):
+            with self.subTest(module=module):
+                self.assertEqual(self._fleet_loaded_by(module), [])
 
 
 if __name__ == "__main__":

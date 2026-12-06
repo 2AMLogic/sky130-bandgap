@@ -95,6 +95,7 @@ BUILD_DIR = SIM_DIR / "build" / "psrr-injector-candidates"
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
 from sim_common import (  # noqa: E402
+    append_only_notice,
     batch_netlist as _batch_netlist,
     build_batch_groups as _build_batch_groups,
     check_pdk_and_ngspice,
@@ -104,6 +105,7 @@ from sim_common import (  # noqa: E402
     render_pdk_tools_repo_state,
     matrix as _matrix,
     render_record_id_experiment,
+    run_cli,
     setup_record_paths,
 )
 from injector_common import (  # noqa: E402
@@ -351,6 +353,9 @@ LABEL_WIDTH = 13
 CANDIDATE = "ref3_ngclamp"
 #: Candidates whose insufficiency is itself part of the record's argument.
 INSUFFICIENT = ("base", "ref3", "ngclamp")
+#: The per-corner check `evaluate()` adds for the `MNG` mechanism; `render_record()` reads
+#: its verdicts back by this stem instead of re-deriving them.
+NG_CHECK = "ng_clamp_holds_mni_off"
 
 
 # --------------------------------------------------------------------------
@@ -601,12 +606,22 @@ def evaluate(results, points, variants) -> list[dict]:
             a = results.get((CANDIDATE, cid), {}).get("measurements", {}).get("v_ng")
             b = results.get(("ref3", cid), {}).get("measurements", {}).get("v_ng")
             ok = None not in (a, b) and a <= NG_OFF_V and a < b
-            add(f"ng_clamp_holds_mni_off[{cid}]", ok,
+            add(f"{NG_CHECK}[{cid}]", ok,
                 f"v(NG) ref3={None if b is None else round(b, 4)} V -> "
                 f"`{CANDIDATE}`={None if a is None else round(a, 4)} V "
                 f"(must be <= {NG_OFF_V} V and below `ref3`'s)")
 
     return checks
+
+
+def _join(parts: list[str]) -> str:
+    if len(parts) > 2:
+        return ", ".join(parts[:-1]) + " and " + parts[-1]
+    return " and ".join(parts)
+
+
+def _shipped_param_line(anchor: str) -> str:
+    return next((ln for ln in EXPECTED_PARAMS if ln.startswith(anchor)), anchor)
 
 
 # --------------------------------------------------------------------------
@@ -625,7 +640,11 @@ def render_record(r: dict) -> str:
     cids = [corner_id(*p) for p in points]
     cited = r["cited"]
     ceiling = r["ceiling"]
-    shown = [v for v in VARIANTS if v.name in r["variants"]]
+    shown = [VARIANTS_BY_NAME[n] for n in dict.fromkeys(r["variants"]) if n in VARIANTS_BY_NAME]
+    names = {v.name for v in shown}
+    ticks = [f"`{v.name}`" for v in shown]
+    adds_devices = any(e.clone or e.insert for v in shown for e in v.edits)
+    retargets = any(e.retarget for v in shown for e in v.edits)
 
     def band(v, cid):
         res = results.get((v, cid))
@@ -634,14 +653,20 @@ def render_record(r: dict) -> str:
     add(f"# Record {r['record_id']}")
     add("")
     L.extend(render_record_id_experiment(r["record_id"], SLUG, TITLE))
+    if adds_devices:
+        change = "adds devices"
+    elif retargets:
+        change = "retargets existing gates"
+    else:
+        change = "adds no device"
     add(
         "- **Claim**: issues #306/#315 -- measure, across the full 45-corner matrix, whether a "
-        "NON-RESIZE candidate change to `design/startup_injector.sch` clears DR-006's "
+        "candidate change to `design/startup_injector.sch` clears DR-006's "
         f"{PSRR_FLOOR_DB:g} dB DC-1 kHz `psrr_band_min` floor on the exact body "
         f"`{COMPANION}/records/{CITED_RECORD_ID}.md` records FAILing 24/45 (worst 24.78 dB at "
         "`ff / 125 degC / 3.63 V`). The attribution this builds on "
-        f"(`{ATTRIBUTION}/`) cuts branches and so can only say what to fix; this record adds "
-        "devices and says whether the fix works. It is a PSRR screen, NOT a spec verdict: "
+        f"(`{ATTRIBUTION}/`) cuts branches and so can only say what to fix; this record {change} "
+        "and says whether the fix works. It is a PSRR screen, NOT a spec verdict: "
         "`sim/startup-stability/` (eviction/traverse margin) and `sim/startup-ramp/` still gate "
         f"any landed change, and `{COMPANION}` remains the bench that certifies the row."
     )
@@ -684,12 +709,24 @@ def render_record(r: dict) -> str:
     for v in shown:
         add(f"| `{v.name}` | {v.what} | {v.costs} |")
     add("")
-    add(
-        "No existing device is resized in any variant: every `W`/`L`/`mult` in the body is the "
-        "shipped value. That is deliberate -- DR-011 closed the resize-only path empirically "
-        "(every `MNI` resize that cleared PSRR either broke the `sim/startup-stability` DC "
-        "sweep's convergence or eroded its `itrav_min` floor below the ratified minimum)."
-    )
+    plain = [v.name for v in shown if all(e.set_line is None for e in v.edits)]
+    knobs = [(v.name, e) for v in shown for e in v.edits if e.set_line is not None]
+    if plain:
+        scope = _join([f"`{n}`" for n in plain]) if knobs else "any variant"
+        body = "the body" if not knobs or len(plain) == 1 else "those bodies"
+        add(
+            f"No existing device is resized in {scope}: every `W`/`L`/`mult` in {body} is the "
+            "shipped value. That is deliberate -- DR-011 closed the resize-only path empirically "
+            "(every `MNI` resize that cleared PSRR either broke the `sim/startup-stability` DC "
+            "sweep's convergence or eroded its `itrav_min` floor below the ratified minimum)."
+        )
+    if knobs:
+        add(
+            "Rewritten `.param` multiplicity lines -- these bodies do not carry the shipped "
+            "multiplicities: "
+            + "; ".join(f"`{n}` rewrites `{_shipped_param_line(e.anchor)}` -> `{e.set_line}`"
+                        for n, e in knobs) + "."
+        )
     add("")
 
     add("## Result -- `psrr_band_min` (dB) per corner, per candidate")
@@ -734,35 +771,77 @@ def render_record(r: dict) -> str:
         add(f"| `{v.name}` | `{wcid}` | {worst:.2f} dB | {n_pass}/{len(vals)} |")
     add("")
 
-    add("## Mechanism -- the operating point at the two binding corners")
-    add("")
-    add("| corner | variant | v(VREF) | v(GDRV) | v(NG) | v(NE) | v(NC1) | i(VDD) |")
-    add("|---|---|---|---|---|---|---|---|")
-    base_worst = min(((band("base", cid) or 1e9, cid) for cid in cids))[1]
-    cand_name = CANDIDATE if CANDIDATE in r["variants"] else shown[-1].name
-    ref3_worst = min(((band("ref3", cid) or 1e9, cid) for cid in cids))[1] \
-        if "ref3" in r["variants"] else base_worst
-    for cid in dict.fromkeys((base_worst, ref3_worst)):
-        for v in shown:
-            m = results[(v.name, cid)]["measurements"]
+    def worst_corner(name):
+        vals = [(band(name, cid), cid) for cid in cids if band(name, cid) is not None]
+        return min(vals) if vals else None
 
-            def f(k, scale=1.0, unit=""):
-                return "—" if k not in m else f"{m[k] * scale:.4f}{unit}"
-            add(f"| `{cid}` | `{v.name}` | {f('v_vref')} | {f('v_gdrv')} | {f('v_ng')} | "
-                f"{f('v_ne')} | {f('v_nc1')} | {f('i_vdd', 1e6, ' µA')} |")
-    add("")
-    add(
-        f"`{base_worst}` is `base`'s binding corner and `{ref3_worst}` is `ref3`'s -- they are "
-        "different corners, which is the whole reason a stack-height-only fix is not enough: "
-        "extending the reference stack closes the hot-corner failure and uncovers a cold-corner "
-        "residual. `v(NG)` is why: with `MNS` over the diode-connected `QS` as the only "
-        "pull-down, `NG` cannot fall below that stack's own floor (read `v(NE)` in the same "
-        "row), so `MNI` -- gate on `NG`, drain on GDRV -- never fully turns off, and the "
-        "residual is the SERIES path `GDRV -> stack -> NG -> MNI -> VSS` rather than either "
-        f"device alone. `MNG` in `{cand_name}` removes that floor, and `v(NG)` collapsing to a "
-        "few mV is the measured signature of it."
-    )
-    add("")
+    anchors = [n for n in ("base", "ref3") if n in names] or [v.name for v in shown]
+    binding = []
+    for n in anchors:
+        w = worst_corner(n)
+        if w is not None:
+            binding.append((n, w[0], w[1]))
+    corners = list(dict.fromkeys(cid for _n, _x, cid in binding))
+    ng = [c for c in r["checks"] if c["name"].startswith(f"{NG_CHECK}[")]
+    if CANDIDATE not in names or "ref3" not in names:
+        ng_sentence = (f"`{NG_CHECK}` was not evaluated -- it needs both `ref3` and "
+                       f"`{CANDIDATE}` in the run.")
+    elif not ng:
+        ng_sentence = f"`{NG_CHECK}`: no such check in this record."
+    else:
+        failed = [c["name"][len(NG_CHECK) + 1:-1] for c in ng if not c["pass"]]
+        if not failed:
+            ng_sentence = (
+                f"`{NG_CHECK}`: PASS at {len(ng)}/{len(ng)} corners -- `v(NG)` in "
+                f"`{CANDIDATE}` is at or below {NG_OFF_V:g} V, and below `ref3`'s, at every "
+                "corner."
+            )
+        else:
+            listed = [f"`{cid}`" for cid in failed[:5]]
+            more = len(failed) - len(listed)
+            if more > 0:
+                listed.append(f"{more} more")
+            ng_sentence = (
+                f"`{NG_CHECK}`: FAIL at {len(failed)}/{len(ng)} corners "
+                f"({_join(listed)}) -- there `v(NG)` in `{CANDIDATE}` is not at or below "
+                f"{NG_OFF_V:g} V and below `ref3`'s."
+            )
+
+    if shown:
+        if corners:
+            where = {1: "the binding corner", 2: "the two binding corners"}.get(
+                len(corners), f"the {len(corners)} binding corners")
+            add(f"## Mechanism -- the operating point at {where}")
+        else:
+            add("## Mechanism -- no binding corner")
+        add("")
+        add("| corner | variant | v(VREF) | v(GDRV) | v(NG) | v(NE) | v(NC1) | i(VDD) |")
+        add("|---|---|---|---|---|---|---|---|")
+        for cid in corners:
+            for v in shown:
+                m = results.get((v.name, cid), {}).get("measurements", {})
+
+                def f(k, scale=1.0, unit=""):
+                    return "—" if k not in m else f"{m[k] * scale:.4f}{unit}"
+                add(f"| `{cid}` | `{v.name}` | {f('v_vref')} | {f('v_gdrv')} | {f('v_ng')} | "
+                    f"{f('v_ne')} | {f('v_nc1')} | {f('i_vdd', 1e6, ' µA')} |")
+        add("")
+        if not corners:
+            add("No binding corner to show: no `psrr_band_min` measurement in any variant "
+                f"shown. {ng_sentence}")
+        else:
+            bound = _join([f"`{cid}` ({x:.2f} dB) is `{n}`'s binding corner"
+                           for n, x, cid in binding])
+            if len(binding) >= 2:
+                bound += " -- the same corner" if len(corners) == 1 else " -- different corners"
+            add(
+                bound + ". In the shipped body, with `MNS` over the diode-connected `QS` as the "
+                "only pull-down, `NG` cannot fall below that stack's own floor (read `v(NE)` in "
+                "the same row), so `MNI` -- gate on `NG`, drain on GDRV -- never fully turns "
+                "off, and the residual is the SERIES path `GDRV -> stack -> NG -> MNI -> VSS` "
+                f"rather than either device alone. {ng_sentence}"
+            )
+        add("")
 
     add("## Checks")
     add("")
@@ -773,21 +852,29 @@ def render_record(r: dict) -> str:
     add("")
     add(f"**Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**")
     add("")
-    add(
-        "A PASS here means one thing only: on this body, at every one of the 45 corners, the "
-        f"`{CANDIDATE}` candidate's DC-1 kHz PSRR clears DR-006's floor and sits within "
-        f"{CEILING_TOL_DB:g} dB of the bare core's own ceiling. It says nothing about startup "
-        "margin, and it is not a report-row verdict: landing the change means drawing it in "
+    caveat = (
+        "It says nothing about startup margin, and it is not a report-row verdict: landing "
+        f"{'the change' if CANDIDATE in names else 'a candidate'} means drawing it in "
         f"`design/startup_injector.sch`, re-running `{COMPANION}` from the schematic, and "
         "re-running `sim/startup-stability/` + `sim/startup-ramp/` for the regression. See "
         "DR-012 for what that regression costs on an x86_64 Linux sweep host."
     )
+    if CANDIDATE in names:
+        add(
+            "A PASS here means one thing only: on this body, at every one of the 45 corners, the "
+            f"`{CANDIDATE}` candidate's DC-1 kHz PSRR clears DR-006's floor and sits within "
+            f"{CEILING_TOL_DB:g} dB of the bare core's own ceiling. " + caveat
+        )
+    else:
+        add(
+            f"`{CANDIDATE}` is not among this run's variants ({_join(ticks) or 'none'}), so no "
+            "`candidate_clears_floor` / `candidate_within_bare_core_ceiling` check was "
+            "evaluated and this record says nothing about whether it clears DR-006. A PASS here "
+            "means only that the checks listed above passed. " + caveat
+        )
     add("")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/{SCRIPT}`. Append-only: never edit this file -- a correction "
-        "is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/{SCRIPT}"))
     add("")
     return "\n".join(L)
 
@@ -883,8 +970,4 @@ def main(argv) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"{SCRIPT}: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog=SCRIPT)

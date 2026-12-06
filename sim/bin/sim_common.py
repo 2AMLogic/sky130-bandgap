@@ -20,8 +20,20 @@ Two import-mechanics quirks worth knowing up front:
 
 Bench-family helpers no longer accrete here: each bench family gets its own
 sibling module instead, as the post-layout family did with
-`post_layout_common.py` (issue #16) and the psrr-injector family with
-`injector_common.py` (issue #557).
+`post_layout_common.py` (issue #16), the psrr-injector family with
+`injector_common.py` (issue #557), the Monte Carlo mismatch family with
+`mc_common.py` (issues #722, #784) -- its point shape, sample parsing,
+statistics and control/seed prose live there, not here -- and the
+chained-resistor-array / trim family with `res_array_common.py` (issue #788).
+
+The artifact-store publisher does not live here either: since issue #848
+`scripts/ci/artifact_store.py` owns `publish_corner_evidence()`,
+`require_artifact_store()`, `EvidenceStoreError` and rule 4's
+`tracked_hashes()`, shared with the layout flow and the CI checker. This
+module re-exports the three public names, and `setup_record_paths()`,
+`publish_run_evidence()` and `run_matrix_and_write_record()` call them
+through this module's own bindings, so the runners' and the tests'
+`mock.patch.object(sim_common, ...)` seams are unchanged.
 
 For the history of which issue added which helper, see
 `git log -p -- sim/bin/sim_common.py`.
@@ -31,16 +43,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
-import os
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from types import ModuleType
@@ -49,34 +56,15 @@ BIN_DIR = Path(__file__).resolve().parent
 SIM_DIR = BIN_DIR.parent
 SPICEINIT_FILE = SIM_DIR / "spiceinit"
 REPO_DIR = SIM_DIR.parent
-ARTIFACT_MANIFEST_DIR = Path("manifests") / "artifacts"
 
 sys.path.insert(0, str(REPO_DIR / "scripts" / "ci"))
 
-from content_hash import sha256_file  # noqa: E402
+from artifact_store import (  # noqa: E402
+    EvidenceStoreError,
+    publish_corner_evidence,
+    require_artifact_store,
+)
 from script_module import load_script_module  # noqa: E402
-
-
-@dataclass(frozen=True)
-class MismatchPoint:
-    """One ngspice invocation: a (section, temperature, seed, N) tuple.
-
-    Shared shape across the three mismatch-Monte-Carlo experiments' local
-    `Point` classes (issue #194): `pnp-mismatch/run_pnp_mismatch.py` and
-    `error-amp-offset-mc/run_amp_offset_mc.py` use this directly.
-    `monte-carlo-untrimmed/run_mc_untrimmed.py` additionally sweeps a
-    `config` axis (`"all"|"pnp"|"resistor"|"mos"`) the other two don't have,
-    so it subclasses this and adds just that one field rather than polluting
-    the two callers that don't use it.
-    """
-
-    corner_id: str
-    section: str
-    temp_c: float
-    seed: int
-    samples: int
-    role: str  # "mismatch" | "control" | "seed-check"
-    purpose: str
 
 
 def csv_list(value: str) -> list[str]:
@@ -219,116 +207,46 @@ def add_batch_args(parser: argparse.ArgumentParser, *, backend_help: str) -> Non
     )
 
 
-def build_mismatch_points(
-    samples: int,
-    *,
-    mm_section: str,
-    off_section: str,
-    temps_c: list[float],
-    seed_a: int,
-    seed_b: int,
-    n_control: int,
-    corner_suffix: str,
-    control_extra: str = "",
-) -> list[MismatchPoint]:
-    """The 3-point mismatch-distribution sweep shared verbatim between
-    `pnp-mismatch/run_pnp_mismatch.py` and `error-amp-offset-mc/
-    run_amp_offset_mc.py`'s local `build_points()` functions (issue #219):
-    a per-temperature local-mismatch sweep on `mm_section`, one control
-    point on `off_section` with `MC_MM_SWITCH=0` (samples capped at
-    `n_control`), and a seed-B stability check re-using the 27 C mismatch
-    point's temperature with `seed_b` in place of `seed_a`.
+#: The canonical `--help` text for the `-j`/`--jobs` flag the two PVT-matrix
+#: runners (`corner-run.py` and the post-layout benches, through
+#: `post_layout_common.parse_post_layout_args()`) share. A module constant for
+#: the same reason `BATCH_CAPACITY_WAIT_HELP` is: a test asserts the rendered
+#: `--help` of every bench against this one source (issue #720).
+JOBS_HELP = (
+    "run up to N corners concurrently (default: 1, serial -- today's "
+    "behavior). Each corner is an independent ngspice process with its "
+    "own --timeout, enforced per-process either way"
+)
 
-    `corner_suffix` is the one string that actually varies between the two
-    callers' corner ids (`f"{SUPPLY_V:.2f}v"` for error-amp-offset-mc, which
-    sweeps a supply rail, vs. `"nosupply"` for pnp-mismatch, which has none)
-    -- it lands between the temperature and any point-role suffix in every
-    corner id. `control_extra` appends caller-specific detail to the control
-    point's `purpose=` text (error-amp-offset-mc's control purpose has one
-    extra clause pnp-mismatch's does not); the seed-check `purpose=` text is
-    identical between the two callers and is not parameterized.
-    """
-    control_n = min(n_control, samples)
-    points = [
-        MismatchPoint(
-            corner_id=f"{mm_section}_{t:g}c_{corner_suffix}",
-            section=mm_section,
-            temp_c=t,
-            seed=seed_a,
-            samples=samples,
-            role="mismatch",
-            purpose="local-mismatch distribution at the nominal process point",
-        )
-        for t in temps_c
-    ]
-    points.append(
-        MismatchPoint(
-            corner_id=f"{off_section}_27c_{corner_suffix}_mm-off",
-            section=off_section,
-            temp_c=27.0,
-            seed=seed_a,
-            samples=control_n,
-            role="control",
-            purpose=(
-                "control: identical deck on the plain `tt` section (MC_MM_SWITCH=0); "
-                "every sigma must come back exactly 0, which is what proves the spread "
-                "above is the mismatch switch and not solver noise" + control_extra
-            ),
-        )
-    )
-    points.append(
-        MismatchPoint(
-            corner_id=f"{mm_section}_27c_{corner_suffix}_seed-b",
-            section=mm_section,
-            temp_c=27.0,
-            seed=seed_b,
-            samples=samples,
-            role="seed-check",
-            purpose=(
-                "seed-stability: same point, different setseed -- the samples must "
-                "change while sigma must not, i.e. the reported spread is a property of "
-                "the model, not of one lucky draw"
-            ),
-        )
-    )
-    return points
+#: What `reject_batch_jobs()` refuses: the batch fleet schedules the corners
+#: itself, so a local `--jobs` would silently do nothing there.
+BATCH_JOBS_MESSAGE = (
+    "--jobs is a local-concurrency flag; --backend batch ignores it, drop it"
+)
 
 
-def mc_control_block(point: MismatchPoint, loop_body: list[str], prints: str) -> str:
-    """The Monte Carlo `.control` dowhile-loop skeleton shared byte-for-byte
-    between `error-amp-offset-mc/run_amp_offset_mc.py` and `monte-carlo-
-    untrimmed/run_mc_untrimmed.py`'s local `control_block()` functions
-    (issue #224): `setseed`/`set width`/`set height`/`let nruns`/`dowhile
-    run < nruns` around a caller-supplied `loop_body`, then `print
-    {prints}`/`let run = run + 1`/`end`/`quit`/`.endc`/`.end`.
+def add_jobs_arg(parser: argparse.ArgumentParser) -> None:
+    """Add the `-j`/`--jobs` flag `run_matrix_and_write_record()`'s local
+    concurrency reads (issue #308), which `corner-run.py` and
+    `post_layout_common.py` each hand-rolled identically (issue #720).
 
-    `loop_body` is inserted verbatim between `dowhile run < nruns` and
-    `print {prints}` -- it covers everything from the per-experiment `reset`
-    line through the per-experiment `let <name> = ...` measurement lines
-    (including an optional `save all`, with its own explanatory comment, for
-    callers whose testbench narrows the saved-vector list on `reset`).
-    Callers own their own two-space loop-body indentation, matching the
-    pre-existing scripts this consolidates.
-    """
-    return "\n".join(
-        [
-            ".control",
-            f"setseed {point.seed}",
-            "set width = 512",
-            "set height = 100000",
-            f"let nruns = {point.samples}",
-            "let run = 0",
-            "dowhile run < nruns",
-            *loop_body,
-            f"  print {prints}",
-            "  let run = run + 1",
-            "end",
-            "quit",
-            ".endc",
-            ".end",
-            "",
-        ]
-    )
+    Default `1` is the serial behaviour from before the flag existed; `> 1`
+    runs that many corners concurrently through `ThreadPoolExecutor`. Callers
+    put this call exactly where their own `--jobs` block was, so `--help`
+    lists it in the same place. The PSRR injector benches' `--jobs`
+    (`injector_common.py`) is a different flag -- no `-j`, default 2, refused
+    through `p.error()` -- and is deliberately not this one."""
+    parser.add_argument("-j", "--jobs", type=int, default=1, help=JOBS_HELP)
+
+
+def reject_batch_jobs(args, error) -> None:
+    """Refuse `--backend batch` together with `-j`/`--jobs > 1`, the guard
+    both PVT-matrix runners raised from identical private copies until issue
+    #720. `args` needs `.backend` and `.jobs` (`add_batch_args()` and
+    `add_jobs_arg()`); `error` is the exception class to raise, so each
+    runner's own `HarnessError` keeps being what its handler reports."""
+    if args.backend == "batch" and args.jobs > 1:
+        raise error(BATCH_JOBS_MESSAGE)
 
 
 def load_corner_run() -> ModuleType:
@@ -352,6 +270,44 @@ def load_corner_run() -> ModuleType:
     unregistered module.
     """
     return load_script_module(BIN_DIR / "corner-run.py", "corner_run")
+
+
+def run_cli(main_fn, argv: list[str] | None = None, *, prog: str | None = None, error=None) -> None:
+    """Run a harness script's `main(argv)` as its `__main__` block (issue #753).
+
+    Eight runners -- `corner-run.py` and the seven bespoke `sim/*/run_*.py`
+    benches whose `main()` raises `cr.HarnessError` -- hand-rolled this
+    dispatch identically until #753, and `mc_common.run_cli()` delegates here
+    for the Monte Carlo benches. It does exactly what those copies did:
+
+    * `sys.exit(main_fn(argv))`: the return value is the exit status, passed
+      through untouched (`None` exits 0), and so is any `SystemExit` `main_fn`
+      raises itself -- argparse's `--help` and its usage errors.
+    * A `HarnessError` (a problem the operator has to fix, never a bug)
+      prints `<prog>: error: <msg>` on stderr and exits 1. `prog=None` (what
+      the Monte Carlo runners print) drops the `<prog>: ` prefix.
+    * Anything else propagates, so a genuine bug still surfaces as a
+      traceback instead of being flattened into an `error:` line.
+
+    `argv=None` means `sys.argv[1:]`.
+
+    `error` is the `HarnessError` class to catch, and `except` matches by
+    class *identity* (see `load_corner_run()`, issue #267). The default is
+    the shared `corner_run` copy's class, which is what the seven bespoke
+    runners raise through their module-level `cr`. `corner-run.py` run as a
+    script is the exception: its `main()` raises its own module-level
+    `HarnessError`, a different object from the copy `_cr()` would exec, so
+    it passes `error=HarnessError` and no second copy is loaded. Same
+    convention as `reject_batch_jobs(args, error)`.
+    """
+    if error is None:
+        error = _cr().HarnessError
+    try:
+        sys.exit(main_fn(sys.argv[1:] if argv is None else argv))
+    except error as err:
+        prefix = f"{prog}: " if prog else ""
+        print(f"{prefix}error: {err}", file=sys.stderr)
+        sys.exit(1)
 
 
 def check_pdk_and_ngspice(
@@ -437,6 +393,35 @@ def pdk_record_fields_compact(pdk) -> dict:
     }
 
 
+def new_record_id() -> tuple[str, dict, datetime]:
+    """`(record_id, git_info, now)` -- the `<date>-<time>-<sha>` id every
+    record-producing runner stamps a record with, and the git state and
+    timestamp that id is derived from (both land in the record itself)
+    (issue #752).
+
+    One definition for the nine callers that minted this id: the two
+    psrr-injector benches (where it was defined, in `injector_common`, until
+    #752 -- that module re-exports it), `tc-curvature-candidates` (which
+    appends its own `<variant>-<bench>` suffix to the stamp), and the Monte
+    Carlo, mismatch, resistor-array and trim runners plus
+    `post_layout_common`, each of which hand-rolled the same three lines.
+    `corner-run.py` run as a script keeps its own local copy: its
+    `__main__` owns a separate harness module and exception class (see
+    `load_corner_run()`).
+
+    The id is `now` formatted `%Y%m%d-%H%M%S`, a hyphen, `git_info['sha']`:
+    one `datetime.now(timezone.utc)` reading and one `git_state()` reading,
+    taken here at call time from the shared `corner_run` module -- the
+    object a caller's `mock.patch.object(cr, "git_state", ...)` patches --
+    so the `git_info` and `now` returned alongside the id are exactly what
+    the id was built from. `git_info` is passed through unfiltered; clean or
+    dirty, it is what the record's `git` block carries.
+    """
+    git_info = load_corner_run().git_state()
+    now = datetime.now(timezone.utc)
+    return f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}", git_info, now
+
+
 def setup_record_paths(
     here: Path, record_id: str, *, with_snapshot: bool = True
 ) -> tuple[Path, Path | None, Path, Path, Path, Path | None]:
@@ -475,161 +460,6 @@ def setup_record_paths(
     return records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot
 
 
-class EvidenceStoreError(RuntimeError):
-    """The artifact store cannot take this run's raw outputs. Fail closed:
-    there is no fallback that commits the bytes to git."""
-
-
-def require_artifact_store() -> None:
-    """Raise `EvidenceStoreError` unless `klt artifact put` can run here.
-
-    Checked before a campaign starts (`setup_record_paths()`) so a missing
-    broker costs nothing, and again by `publish_corner_evidence()`.
-    """
-    if not os.environ.get("KLT_ARTIFACT_BROKER"):
-        raise EvidenceStoreError(
-            "$KLT_ARTIFACT_BROKER is unset: new sim evidence goes to the artifact "
-            "store and is never committed as bytes (see manifests/artifacts/README.md)"
-        )
-    if shutil.which("klt") is None:
-        raise EvidenceStoreError("klt is not on PATH; cannot store sim evidence")
-    probe = subprocess.run(
-        ["klt", "artifact", "put", "--help"], capture_output=True, text=True
-    )
-    if probe.returncode != 0:
-        raise EvidenceStoreError(
-            "this klt has no `artifact put` (need klayout-tools 7e3561f or later)"
-        )
-
-
-def _tracked_hashes(repo_root: Path) -> dict[str, str]:
-    """`{sha256: tracked path}` for `repo_root`, via the CI checker's own
-    `tracked_hashes()` (loaded from scripts/ci so there is one copy of the
-    rule-4 hashing). Fails closed if git cannot list the files."""
-    checker = REPO_DIR / "scripts" / "ci" / "check_artifact_manifests.py"
-    try:
-        mod = load_script_module(checker, "check_artifact_manifests", cached=False)
-    except RuntimeError as err:
-        raise EvidenceStoreError(str(err)) from err
-    try:
-        return mod.tracked_hashes(repo_root)
-    except (subprocess.CalledProcessError, OSError) as err:
-        raise EvidenceStoreError(f"cannot list tracked files in {repo_root}: {err}") from err
-
-
-def publish_corner_evidence(
-    corners_dir: Path,
-    repo_root: Path | None = None,
-    *,
-    bench: str | None = None,
-    run_id: str | None = None,
-    exclude: Iterable[str] = (),
-) -> Path | None:
-    """Store every file under `corners_dir` (the run's raw per-corner outputs,
-    git-ignored) in the artifact store and commit-ready metadata beside it.
-
-    Writes `manifests/artifacts/<bench>-<run-id>.manifest.json` (from
-    `klt artifact put --manifest`) and a `.md` summary (name, size, sha256 per
-    object); returns the manifest path, or `None` for an empty run. `<bench>`
-    and `<run-id>` come from `sim/<bench>/corners/<run-id>/` unless passed
-    explicitly (the layout flow stages outside that tree, issue #426).
-
-    `exclude` names staging-relative paths (issue #657: the summary files the
-    layout flow commits under `reports/<record-id>/` after publish) that are
-    neither stored nor listed in the manifest -- rule 4 of
-    scripts/ci/check_artifact_manifests.py forbids storing bytes that are also
-    committed, and at publish time the copies do not exist yet, so the caller
-    must name them. The summary lists each as "committed under reports/". If
-    every staged file is excluded this raises, like an all-duplicate run.
-
-    Files whose sha256 equals a tracked file's (the flow is deterministic, so
-    older records may already commit identical bytes) are not stored, because
-    rule 4 of scripts/ci/check_artifact_manifests.py forbids it; the summary
-    lists each as "already committed at <path>". If every file is such a
-    duplicate the run is not a new record and this raises.
-
-    Fail closed: any failure raises `EvidenceStoreError` before the manifest
-    or summary is written. The raw files stay in the ignored directory.
-    """
-    repo_root = repo_root or REPO_DIR
-    require_artifact_store()
-    excluded_names = frozenset(exclude)
-    files = sorted(p for p in corners_dir.rglob("*") if p.is_file())
-    if not files:
-        return None
-    excluded = [f for f in files if f.relative_to(corners_dir).as_posix() in excluded_names]
-    files = [f for f in files if f not in excluded]
-    if not files:
-        raise EvidenceStoreError(
-            f"all {len(excluded)} staged file(s) are excluded from the artifact "
-            f"store (e.g. {excluded[0].name}); nothing would be stored"
-        )
-    bench = bench or corners_dir.parent.parent.name
-    run_id = run_id or corners_dir.name
-    out_dir = repo_root / ARTIFACT_MANIFEST_DIR
-    manifest = out_dir / f"{bench}-{run_id}.manifest.json"
-    summary = manifest.with_name(f"{bench}-{run_id}.md")
-    if manifest.exists() or summary.exists():
-        raise EvidenceStoreError(f"{manifest} already exists: evidence is append-only")
-    tracked = _tracked_hashes(repo_root)
-    skipped: list[tuple[Path, str, str]] = []
-    kept: list[Path] = []
-    for f in files:
-        digest = sha256_file(f)
-        if digest in tracked:
-            skipped.append((f, digest, tracked[digest]))
-        else:
-            kept.append(f)
-    if not kept:
-        raise EvidenceStoreError(
-            f"all {len(files)} staged file(s) are already committed byte-for-byte "
-            f"(e.g. {skipped[0][2]}); an all-duplicate run is not a new record"
-        )
-    files = kept
-    with tempfile.TemporaryDirectory() as tmp:
-        staged = Path(tmp) / manifest.name
-        proc = subprocess.run(
-            ["klt", "artifact", "put", "--manifest", str(staged), "--format", "json",
-             *map(str, files)],
-            capture_output=True, text=True, cwd=repo_root,
-        )
-        if proc.returncode != 0 or not staged.is_file():
-            raise EvidenceStoreError(
-                f"klt artifact put failed (rc={proc.returncode}): "
-                f"{(proc.stderr or proc.stdout).strip()[:500]}"
-            )
-        text = staged.read_text()
-        entries = json.loads(text)["entries"]
-        if len(entries) != len(files) or any(
-            not str(e.get("uri", "")).startswith("artifact:") for e in entries
-        ):
-            raise EvidenceStoreError("klt artifact put returned an unexpected manifest")
-        out_dir.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(text)
-    lines = [
-        f"# Evidence manifest: {bench} / {run_id}", "",
-        f"Raw outputs live in the fleet artifact store, not in git. Manifest: "
-        f"`{manifest.relative_to(repo_root)}`; check with "
-        f"`klt artifact verify {manifest.relative_to(repo_root)}`.", "",
-        "| name | size (bytes) | sha256 |", "|---|---:|---|",
-        *(f"| {e.get('name', '')} | {e['size']} | {e['sha256']} |" for e in entries), "",
-    ]
-    if excluded:
-        lines += [
-            "Not stored (excluded from the store; committed under reports/):", "",
-            "| name |", "|---|",
-            *(f"| {f.relative_to(corners_dir).as_posix()} |" for f in excluded), "",
-        ]
-    if skipped:
-        lines += [
-            "Not stored (identical bytes are already tracked in git):", "",
-            "| name | sha256 | already committed at |", "|---|---|---|",
-            *(f"| {f.name} | {d} | `{t}` |" for f, d, t in skipped), "",
-        ]
-    summary.write_text("\n".join(lines))
-    return manifest
-
-
 def publish_run_evidence(corners_dir: Path) -> Path | None:
     """`publish_corner_evidence()` for the bespoke harness `main()`s: call it
     just before writing the record, so a store failure leaves no record."""
@@ -637,6 +467,64 @@ def publish_run_evidence(corners_dir: Path) -> Path | None:
         return publish_corner_evidence(corners_dir)
     except EvidenceStoreError as err:
         raise _cr().HarnessError(str(err)) from err
+
+
+def write_record(
+    record_paths: tuple[Path, Path | None, Path, Path, Path, Path | None],
+    record: dict,
+    md_text: str,
+    *,
+    overall: bool,
+    publish: Callable[[Path], Path | None],
+    sort_keys: bool = True,
+    default=None,
+    print_logs: bool = True,
+) -> int:
+    """The publish-before-write record tail the five bespoke `main()`s
+    hand-rolled identically until #754 (`run_pnp_mismatch.py`,
+    `run_res_array_head_resistance.py`, `run_res_array_resize.py`,
+    `run_trim_lsb_chained.py`, `run_trim_sweep.py`): publish the run's raw
+    evidence, then write the append-only `record.json`/`record.md` pair,
+    print the closing summary and return the exit code, `0 if overall else 2`.
+
+    `record_paths` is the tuple `setup_record_paths()` returns, taken as
+    is so no runner keeps a second copy of the path layout; only
+    `records_dir`, `corners_dir`, `record_md` and `record_json` are used.
+
+    `publish` is the caller's own `publish_run_evidence`, passed by name
+    (`publish=publish_run_evidence`), not this module's: the three
+    determination/narrative replay tests patch `rt.publish_run_evidence` on
+    the runner to keep the real artifact store out of a replay, and that seam
+    has to stay where it is. It runs FIRST and exactly once, so a store
+    failure (a `HarnessError`) propagates before any directory or file is
+    created -- the invariant that was maintained by hand in five places. It
+    is required on purpose: there is no default that could silently skip it.
+
+    `md_text` is the already-rendered Markdown (each runner has its own
+    `render_record()`). Rendering is pure, so evaluating it at the call site
+    touches neither the order nor the invariant.
+
+    `sort_keys` and `default` go straight to `json.dumps`, so each caller's
+    serialized bytes stay exactly what it wrote inline:
+    `run_pnp_mismatch.py` is the one caller without `default=str`.
+    `print_logs=False` drops the `logs    :` summary line, which
+    `res-array-resize` and `trim-lsb-chained` never printed.
+
+    Summary paths are relative to `REPO_DIR`, as every runner's inline
+    `relative_to(REPO_ROOT)` was (the same path)."""
+    records_dir, _, corners_dir, record_md, record_json, _ = record_paths
+    publish(corners_dir)
+    records_dir.mkdir(parents=True, exist_ok=True)
+    record_json.write_text(json.dumps(record, indent=2, sort_keys=sort_keys, default=default) + "\n")
+    record_md.write_text(md_text)
+
+    print()
+    print(f"record  : {record_md.relative_to(REPO_DIR)}")
+    print(f"json    : {record_json.relative_to(REPO_DIR)}")
+    if print_logs:
+        print(f"logs    : {corners_dir.relative_to(REPO_DIR)}/")
+    print(f"overall : {'PASS' if overall else 'FAIL'}")
+    return 0 if overall else 2
 
 
 def run_matrix_and_write_record(
@@ -817,40 +705,6 @@ def run_matrix_and_write_record(
     return record, overall
 
 
-def chain_lines(
-    prefix: str,
-    node_lo: str,
-    node_hi: str,
-    segments_um: list[float],
-    bulk: str,
-    r_w_um: float = 1.0,
-) -> list[str]:
-    """N series `sky130_fd_pr__res_high_po` unit instances between two nodes.
-
-    Reproduces the routed layout's own `bus_res_series` topology: each unit
-    is a separately-contacted two-terminal device (real drawn metal+via
-    between adjacent units), not a single device's internal length
-    subdivision -- so this emits N distinct `X` lines, each paying the model
-    card's own `rhead`/`leff` terms once, not one device with an
-    N-times-longer `L`.
-    """
-    lines = []
-    prev = node_lo
-    for i, length_um in enumerate(segments_um):
-        nxt = node_hi if i == len(segments_um) - 1 else f"{prefix}_n{i + 1}"
-        lines.append(
-            f"X{prefix}_{i} {prev} {nxt} {bulk} sky130_fd_pr__res_high_po "
-            f"W={r_w_um} L={length_um} mult=1 m=1"
-        )
-        prev = nxt
-    return lines
-
-
-def r1_segments_um(n_r1: int, r_lseg_um: float) -> list[float]:
-    """R1 leg unit lengths: `n_r1` coarse units of `r_lseg_um` length each."""
-    return [r_lseg_um] * n_r1
-
-
 _cr_module: ModuleType | None = None
 
 
@@ -901,24 +755,6 @@ def load_base_body(base_snapshot: Path, expected_params: set[str]) -> list[str]:
     return lines
 
 
-# The exact single-device lines the bespoke chained-array scripts replace
-# (verified present exactly once each in their base netlist snapshot before
-# substitution) -- identical `XR2A`/`XR2B`/`XR1` templates in both
-# `sim/res-array-resize/run_res_array_resize.py` and
-# `sim/trim-lsb-chained/run_trim_lsb_chained.py` (issue #198).
-TARGET_LINES = {
-    "XR2A": (
-        "XR2A VA VOUT VSS sky130_fd_pr__res_high_po W='r_w' "
-        "L='r_lseg*n_r2+r_lseg_trim*n_r2_trim' mult=1 m=1"
-    ),
-    "XR2B": (
-        "XR2B VB VOUT VSS sky130_fd_pr__res_high_po W='r_w' "
-        "L='r_lseg*n_r2+r_lseg_trim*n_r2_trim' mult=1 m=1"
-    ),
-    "XR1": "XR1 VBQ VB VSS sky130_fd_pr__res_high_po W='r_w' L='r_lseg*n_r1' mult=1 m=1",
-}
-
-
 # DR-005's ratified untrimmed output-accuracy window: 1.20 V +/-2%, i.e.
 # 1.176-1.224 V (spec/decision-records/DR-005-ratify-target-spec.md:34; the
 # same bounds the vref_27/vref_min/vref_max limits carry in
@@ -930,166 +766,6 @@ TARGET_LINES = {
 # comparability gate, not a spec line, and stays named DRAFT_VREF_WINDOW_V in
 # its two owning scripts.
 RATIFIED_VREF_WINDOW_V: tuple[float, float] = (1.176, 1.224)
-
-
-def r2_segments_um(
-    n_r2: int,
-    trim_code: int,
-    trim_unit_um: float = 1.0,
-    r_lseg_um: float = 5.0,
-    n_r2_fine_units: int = 20,
-) -> list[float]:
-    """R2A/R2B leg unit lengths at a given sizing (n_r2), a DOWNWARD trim
-    code, and a candidate fine-unit length.
-
-    coarse_units * r_lseg_um + n_r2_fine_units * trim_unit_um == r_lseg_um * n_r2
-    (the untrimmed leg length stays fixed at `r_lseg_um * n_r2`; only the
-    coarse/fine split of it moves with `trim_unit_um`). `trim_code` <= 0;
-    code 0 keeps all `n_r2_fine_units` fine units in circuit (= the
-    untrimmed length).
-
-    `trim_unit_um` defaults to 1.0, matching `res-array-resize`'s fixed fine
-    unit length (its shipped `R_LSEG_TRIM_UM`); `trim-lsb-chained` passes a
-    candidate value explicitly to compare fine-unit lengths (issue #106).
-    `r_lseg_um`/`n_r2_fine_units` default to the values both callers'
-    `R_LSEG_UM`/`N_R2_FINE_UNITS` module constants already agree on (issue
-    #198 -- consolidated from the two near-identical closed-form geometry
-    helpers those scripts previously defined locally).
-    """
-    cr = _cr()
-    if trim_code > 0:
-        raise cr.HarnessError(f"trim_code must be <= 0 (downward-only), got {trim_code}")
-    fine_um_at_code0 = n_r2_fine_units * trim_unit_um
-    coarse_um = r_lseg_um * n_r2 - fine_um_at_code0
-    if coarse_um <= 0 or (coarse_um % r_lseg_um) != 0:
-        raise cr.HarnessError(
-            f"trim_unit_um={trim_unit_um} does not divide the fixed {r_lseg_um * n_r2:.1f} um "
-            f"leg length into an integer number of {r_lseg_um} um coarse units (coarse_um="
-            f"{coarse_um})"
-        )
-    coarse_units = int(round(coarse_um / r_lseg_um))
-    active_fine = n_r2_fine_units + trim_code
-    if active_fine < 0:
-        raise cr.HarnessError(f"invalid decomposition at n_r2={n_r2}, trim={trim_code}")
-    return [r_lseg_um] * coarse_units + [trim_unit_um] * active_fine
-
-
-def substitute_chained_arrays(
-    body: list[str],
-    r1_seg: list[float],
-    r2_seg: list[float],
-    *,
-    base_snapshot: Path,
-) -> list[str]:
-    """Replace the three `TARGET_LINES` single-device lines in `body` with
-    chained unit-instance arrays at the explicit `r1_seg`/`r2_seg` unit
-    lengths (issue #617 -- factored out of `substitute_arrays` so callers
-    with their own segment lists, e.g. the head-resistance bench's
-    layout-transcribed geometry, share the same replacement loop and
-    missing-card diagnostics).
-
-    `base_snapshot` is included in the "missing expected line" error message
-    only -- callers pass their own `BASE_SNAPSHOT` constant so the error
-    still names the exact netlist snapshot involved.
-    """
-    cr = _cr()
-    out: list[str] = []
-    found: set[str] = set()
-    for line in body:
-        stripped = line.strip()
-        replaced = False
-        for key, target in TARGET_LINES.items():
-            if stripped == target:
-                if key in found:
-                    raise cr.HarnessError(f"{key} line appears more than once in base body")
-                found.add(key)
-                if key == "XR2A":
-                    out.extend(chain_lines("R2A", "VA", "VOUT", r2_seg, "VSS"))
-                elif key == "XR2B":
-                    out.extend(chain_lines("R2B", "VB", "VOUT", r2_seg, "VSS"))
-                elif key == "XR1":
-                    out.extend(chain_lines("R1", "VBQ", "VB", r1_seg, "VSS"))
-                replaced = True
-                break
-        if not replaced:
-            out.append(line)
-    missing = set(TARGET_LINES) - found
-    if missing:
-        raise cr.HarnessError(
-            f"expected line(s) for {sorted(missing)} not found exactly once in {base_snapshot}"
-        )
-    return out
-
-
-def substitute_arrays(
-    body: list[str],
-    n_r1: int,
-    n_r2: int,
-    trim_code: int,
-    trim_unit_um: float = 1.0,
-    *,
-    base_snapshot: Path,
-    r_lseg_um: float = 5.0,
-) -> list[str]:
-    """Replace the three `TARGET_LINES` single-device lines in `body` with
-    chained unit-instance arrays at the sizing given by `n_r1`/`n_r2`/
-    `trim_code` (issue #198 -- consolidated from the two
-    byte-for-byte-identical (module constants aside) copies this function
-    previously had in `run_res_array_resize.py` and
-    `run_trim_lsb_chained.py`); the replacement loop itself lives in
-    `substitute_chained_arrays()`.
-    """
-    return substitute_chained_arrays(
-        body,
-        r1_segments_um(n_r1, r_lseg_um),
-        r2_segments_um(n_r2, trim_code, trim_unit_um),
-        base_snapshot=base_snapshot,
-    )
-
-
-def dc_temp_sweep_control() -> list[str]:
-    """The DC-temperature-sweep-and-vref-TC-measurement `.control` block
-    shared by every bespoke chained-array script (`dc temp -40 125 11`,
-    `meas dc vref27`, and the five `let`/`print meas_*` lines) -- extracted
-    out of `build_deck()` so `trim-range-monotonicity/run_trim_sweep.py`'s
-    otherwise-private `build_deck()` can reuse it too (issue #152)."""
-    return [
-        ".control",
-        "save all",
-        "dc temp -40 125 11",
-        "meas dc vref27 FIND v(vref) AT=27",
-        "let vspan = 165",
-        "let meas_vref_27 = vref27",
-        "let meas_vref_min = minimum(v(vref))",
-        "let meas_vref_max = maximum(v(vref))",
-        "let meas_tc_ppm = (maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
-        "let meas_n_temp_points = length(v(vref))",
-        "print meas_vref_27",
-        "print meas_vref_min",
-        "print meas_vref_max",
-        "print meas_tc_ppm",
-        "print meas_n_temp_points",
-        "quit",
-        ".endc",
-        ".end",
-        "",
-    ]
-
-
-def build_deck(
-    slug: str, script_name: str, pdk, process: str, supply_v: float, body: list[str]
-) -> str:
-    """Assemble the DC-temperature-sweep-and-vref-TC-measurement deck skeleton
-    shared by the bespoke chained-array scripts (`dc temp -40 125 11`,
-    `meas dc vref27`, and the five `let`/`print meas_*` lines)."""
-    head = [
-        f"* {slug} deck (process={process}, supply={supply_v}) -- "
-        f"generated by sim/{slug}/{script_name}, do not edit",
-        ".option wnflag=1 reltol=1e-6 vntol=1e-9 abstol=1e-15",
-        f".param vsup={supply_v}",
-        f'.lib "{pdk.lib_file}" {process}',
-    ]
-    return "\n".join(head + body + dc_temp_sweep_control())
 
 
 def _invoke_ngspice(cmd: list[str], cwd: Path, timeout: int) -> tuple[str, str, int, bool]:
@@ -1149,54 +825,6 @@ def parse_measurements(log: str) -> dict[str, float]:
     return _cr().parse_measurements(log)
 
 
-_PRINT_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)$")
-
-
-def parse_samples(log: str, vectors) -> list[dict[str, float]]:
-    """Parse the repeated `op` + `print` blocks of a Monte Carlo loop.
-
-    A new sample starts whenever a vector name that is already in the current
-    sample repeats. Shared by the bespoke Monte Carlo run scripts (issue
-    #153) -- lifted to `pnp-mismatch/run_pnp_mismatch.py`'s already-
-    parameterized `(log, vectors)` signature rather than reading a
-    module-level `VECTORS` constant.
-    """
-    wanted = set(vectors)
-    samples: list[dict[str, float]] = []
-    current: dict[str, float] = {}
-    for line in log.splitlines():
-        m = _PRINT_LINE.match(line.strip())
-        if not m or m.group(1) not in wanted:
-            continue
-        name, value = m.group(1), float(m.group(2))
-        if name in current:
-            samples.append(current)
-            current = {}
-        current[name] = value
-    if current:
-        samples.append(current)
-    return [s for s in samples if wanted <= set(s)]
-
-
-def partition_by_window(
-    samples: list[dict[str, float]], key: str, window: tuple[float, float]
-) -> tuple[list[dict], list[dict]]:
-    """Split Monte Carlo draws into those with `sample[key]` inside `window`
-    and those outside it (issue #163).
-
-    Shared by `monte-carlo-untrimmed/run_mc_untrimmed.py` and
-    `error-amp-offset-mc/run_amp_offset_mc.py`, both of which call this with
-    `key="vout"` and their own module-level `OPERATING_VOUT_V` constant --
-    kept per-caller rather than moved here since the two callers already
-    define it independently (same name, same value, but no cross-file
-    coupling implied).
-    """
-    lo, hi = window
-    good = [s for s in samples if lo <= s[key] <= hi]
-    bad = [s for s in samples if not (lo <= s[key] <= hi)]
-    return good, bad
-
-
 def render_record_id_experiment(record_id: str, slug: str, title: str) -> list[str]:
     """`Record ID` + `Experiment` lines shared verbatim across every
     experiment's `render_record()` (issue #191).
@@ -1242,6 +870,29 @@ def render_pdk_tools_repo_state(r: dict) -> list[str]:
         + (" (working tree dirty at run time)" if r["git"]["dirty"] else " (clean working tree)")
     )
     return lines
+
+
+def append_only_notice(runner_path: str) -> str:
+    """The `Written by ... Append-only: never edit this file ...` sentence
+    that closes every record footer (issue #725).
+
+    Not bench-family-specific, so it lives here rather than in a sibling
+    module: the `## Checks` / Links / Timestamp / Supersedes blocks differ
+    per bench, but this sentence was the one footer line every writer
+    carried, as nine private copies (`corner-run.py`, `mc_common.py` and the
+    bespoke runners) that a wording change had to be kept in lockstep across
+    -- three of which had already drifted to `--` where the rest used an em
+    dash, which this canonical form normalises for future records.
+
+    `runner_path` is the repo-relative path the writer names itself by; pass
+    it verbatim, including any mode suffix (e.g.
+    `sim/trim-lsb-chained/run_trim_lsb_chained.py --qualify-dr005`).
+    """
+    return (
+        f"Written by `{runner_path}`. Append-only: never edit this "
+        "file — a correction is a new record with a `Supersedes` field (see "
+        "`sim/README.md`)."
+    )
 
 
 def render_log(header_lines, pdk, rc, timed_out, stamp, sections, raw) -> str:
@@ -1334,155 +985,6 @@ def write_log(
         stamp,
         raw,
     )
-
-
-def mean(values: list[float]) -> float:
-    """Arithmetic mean, exactly the common value when every value is equal.
-
-    Two reasons this is not `sum(values) / len(values)`:
-
-      * `math.fsum` is correctly rounded and identical on every interpreter,
-        while the builtin `sum` is not -- CPython 3.12 gave it Neumaier
-        compensation (gh-100425), so the same draws summed by the builtin
-        differ in the last bit between 3.11 and 3.12. These statistics are
-        recorded evidence compared across runs, so they must not depend on
-        which interpreter produced them.
-      * even correctly rounded, `fsum(values) / n` is not exact for every
-        (value, n): 7 draws of `1.21` come back as 1.2099999999999997. That is
-        below `min(values)`, so `per_vector_stats`, which reports `mean`
-        alongside `min` and `max`, would emit a block whose mean sits outside
-        its own range. The mean of a set of equal values is that value, so
-        answer from the definition instead (PR #515).
-
-    The equality test is `all(v == values[0] ...)`, not `min == max`: `min`
-    and `max` skip a NaN that is not the first element, so a draw list whose
-    finite values are all equal would take the shortcut with NaN still in it
-    and report a clean mean for a sample set that has none. `v == values[0]`
-    is false for a NaN wherever it sits, so a NaN anywhere declines the
-    shortcut and falls through to the sum, which propagates it.
-    """
-    if not values:
-        raise ZeroDivisionError("mean of no values")
-    if all(v == values[0] for v in values):
-        return values[0]
-    return math.fsum(values) / len(values)
-
-
-def stdev(values: list[float]) -> float:
-    """Sample standard deviation (n-1), exactly 0 when every value is equal.
-
-    The MC-off control points of the mismatch benches assert `sigma == 0.0`
-    exactly: with the mismatch switch off every draw is bit-identical, so any
-    non-zero sigma means mismatch leaked into the models. Deriving that sigma
-    through the mean leaves float residue whenever the mean is not exact --
-    ~1 ulp per draw, squared and summed into a sigma of ~1e-16 rather than 0.
-    That is how PR #515 found this: 20 draws of `1.21` gave 4.55626e-16 and
-    failed the check on CI's Python 3.11, while passing on 3.12, whose
-    compensated builtin `sum` happened to hide it.
-
-    `mean` is exact on equal values, so the shortcut below is what that
-    invariant rests on rather than an accident of rounding: the spread of a
-    set of equal values is zero by definition, on every interpreter and every
-    sample count. A single ulp of *real* spread still reports non-zero.
-
-    The shortcut tests `all(v == values[0] ...)` rather than `min == max` for
-    the reason given in `mean`: a NaN must not be able to pass for "every draw
-    is equal". A control point with a NaN draw has to keep reporting a NaN
-    sigma, so that `sigma == 0.0` fails loudly instead of recording a clean
-    spread for a sample set that is already broken.
-    """
-    n = len(values)
-    if n < 2:
-        return 0.0
-    if all(v == values[0] for v in values):
-        return 0.0
-    mu = mean(values)
-    return math.sqrt(math.fsum((v - mu) ** 2 for v in values) / (n - 1))
-
-
-def per_vector_stats(vectors: Sequence[str], samples: list[dict[str, float]]) -> dict:
-    """n/mean/sigma/max_abs/min/max for each name in `vectors`, across `samples`.
-
-    Lifted out of `run_amp_offset_mc.py` and `run_pnp_mismatch.py`'s
-    `evaluate()` (issue #245) -- both called this loop with an identical body,
-    differing only in which vector-list constant they iterated
-    (`STAT_VECTORS` vs `ALL_VECTORS`).
-    """
-    stats = {}
-    for name in vectors:
-        values = [s[name] for s in samples]
-        stats[name] = {
-            "n": len(values),
-            "mean": mean(values),
-            "sigma": stdev(values),
-            "max_abs": max(abs(v) for v in values),
-            "min": min(values),
-            "max": max(values),
-        }
-    return stats
-
-
-def mv(value: float) -> str:
-    """Format a volt-scale value as a millivolt string with 4 decimal places."""
-    return f"{value * 1e3:.4f}"
-
-
-def seed_stability_checks(
-    a: dict,
-    b: dict,
-    vector: str,
-    seed_a: int,
-    seed_b: int,
-    tol: float,
-    *,
-    sample_field: str = "max_abs",
-    sample_label: str = "magnitude",
-    sample_unit: str = "mV",
-    sample_scale: float = 1e3,
-    sample_precision: int = 4,
-) -> list[dict]:
-    """Two-check seed-stability block for one Monte Carlo vector (issue #154).
-
-    Compares a run seeded with `seed_a` against a second run seeded with
-    `seed_b`: `seed_sigma_stable[vector]` checks the sigma drift stays within
-    `tol`, `seed_sample_differs[vector]` checks the worst-sample value
-    (`stats[vector][sample_field]`) actually changed between seeds -- i.e.
-    the second draw wasn't a no-op. `SEED_A`/`SEED_B`/`SEED_SIGMA_TOL` are
-    per-script module constants with different *values* across the three
-    callers (`error-amp-offset-mc`, `pnp-mismatch`, `monte-carlo-untrimmed`),
-    so they are passed in rather than imported. `sample_field` defaults to
-    `"max_abs"` (error-amp-offset-mc, pnp-mismatch); `monte-carlo-untrimmed`
-    passes `sample_field="max", sample_label="VOUT", sample_unit="V",
-    sample_scale=1.0, sample_precision=6` to preserve its pre-existing
-    (differently-formatted, absolute-VOUT rather than mV-magnitude) detail
-    text.
-    """
-    sa = a["stats"][vector]["sigma"]
-    sb = b["stats"][vector]["sigma"]
-    drift = abs(sb / sa - 1.0) if sa else float("inf")
-    sample_a = a["stats"][vector][sample_field]
-    sample_b = b["stats"][vector][sample_field]
-    return [
-        {
-            "name": f"seed_sigma_stable[{vector}]",
-            "pass": drift <= tol,
-            "detail": (
-                f"sigma(seed {seed_b}) / sigma(seed {seed_a}) = "
-                f"{(sb / sa) if sa else float('nan'):.3f} "
-                f"({mv(sb)} mV vs {mv(sa)} mV; tolerance +/-{tol:.0%})"
-            ),
-        },
-        {
-            "name": f"seed_sample_differs[{vector}]",
-            "pass": sample_a != sample_b,
-            "detail": (
-                f"worst-sample {sample_label} differs between the two seeds "
-                f"({sample_a * sample_scale:.{sample_precision}f} {sample_unit} vs "
-                f"{sample_b * sample_scale:.{sample_precision}f} {sample_unit}), i.e. the "
-                "draw really did change"
-            ),
-        },
-    ]
 
 
 # --------------------------------------------------------------------------
