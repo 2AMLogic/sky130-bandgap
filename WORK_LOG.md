@@ -12,6 +12,15 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-07
 
+- **PR #893**: chore(loom): resync installed Loom to v0.20.108
+- **PR #892**: chore(loom): resync installed Loom to v0.20.103
+- **PR #509**: sim: record level-flag injector fails startup-stability standing current; latched revision loses eviction (DR-022)
+- **PR #890**: refactor(sim): dedupe pexlib SPICE helpers onto post_layout_spice
+- **PR #880**: chore(loom): resync installed Loom to v0.20.99
+- **Issue #889** (closed): Dedupe pexlib.parse_ports()/wrapper() onto post_layout_spice's parse_subckt_ports()/build_core_wrapper() (finish #771's pex-native consolidation)
+- **Issue #885** (closed): Remove attest_inventories.py's mirrored SCHEMATICS literal: import design_netlists' tuple so item 1 cannot omit a new cell silently
+- **Issue #884** (closed): Parse guarded post-layout startup arguments once
+- **Issue #703** (closed): Remove the zero fallback from the chained-trim model comparison
 - **PR #886**: refactor(sim): parse guarded post-layout startup arguments once
 - **PR #887**: fix(ci): import SCHEMATICS from design_netlists in attest_inventories
 - **PR #882**: fix(sim): drop the zero fallback from the chained-trim cross-check
