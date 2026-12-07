@@ -11,12 +11,13 @@ name: CI
 #     plus `layout/tests/`'s unit coverage for the routed-layout flow's own
 #     pass/fail gates — drawn-short, label-collision, coverage scoring, and
 #     (via the `pip install klayout` step below) the met2 escape plane's own
-#     DRC rules in `test_met2_drc.py` — the curated sky130 deck declares no
-#     `met2.*`/`via.*` rule, so that file is the only thing checking it,
+#     DRC rules in `test_met2_drc.py` — the flow's independent cross-check
+#     plus orphan-via gate for that plane,
 #     and `sim/tests/`'s coverage of the evidence-minting harnesses, which
 #     guards the provenance-hygiene invariants a committed, append-only
 #     record can never be repaired for afterwards, issue #288)
-#     -> `checks` job below, every push/PR. Headless, no PDK needed.
+#     -> `checks` job below, every push/PR/merge-group entry. Headless, no
+#     PDK needed.
 #   - `scripts/ci/check_signoff_pins.py` (issue #292), run by that same
 #     `check:ci` — re-hashes the committed artifact behind every
 #     `content_hash` in signoff/block-manifest.json and fails when one has
@@ -24,14 +25,18 @@ name: CI
 #     it compares each pin against the hash the cited *envelope* recorded and
 #     never opens the artifact, so `citation.input_verified` is null on every
 #     row and a re-grade of a rewritten GDS renders byte-identically.
-#     Stdlib-only, no klt/PDK/network. -> `checks` job, every push/PR.
+#     Stdlib-only, no klt/PDK/network. -> `checks` job, every push/PR and
+#     merge-group entry.
 #   - `sim/bin/corner-run.py sim/pdk-smoke` (the harness's own liveness test:
 #     proves the pinned sky130 PDK models load in ngspice, xschem netlists
 #     headlessly, and the PVT knobs actually reach the simulator) -> requires
 #     xschem + ngspice + the ~1 GB sky130 PDK via ciel, so per CLAUDE.md's
 #     "headless only" CI guideline it does NOT block every PR. It runs in the
-#     `pdk-smoke` job on a nightly schedule, on manual dispatch, and opt-in on
-#     a PR via the `run-pdk-smoke` label.
+#     `pdk-smoke` job of `.github/workflows/pdk-smoke.yml`, its own workflow:
+#     on a nightly schedule, on manual dispatch, and opt-in on a PR via the
+#     `run-pdk-smoke` label. Only that workflow listens for PR `labeled`
+#     events, so a label write on a PR (Loom's lifecycle labels included) can
+#     never re-run this file's `checks` / `signoff` jobs (issue #786).
 #   - Everything else claimed under `sim/<experiment>/` (pnp-characterization,
 #     resistor-flavor-characterization, resistor-tc-single-length,
 #     mos-matching-characterization, ...) is evidence captured by a human/agent
@@ -42,20 +47,22 @@ name: CI
 #     re-grades this block's T1 checklist manifest and requires the result to
 #     stay byte-identical to the committed signoff/signoff-report.json, so a
 #     manifest/citation/grader change fails here instead of rotting silently.
-#     -> `signoff` job below, every push/PR. Headless, no PDK needed
-#     (PyPI-only `klayout-tools` install). See signoff/README.md. This is the
-#     *grading* half only: a change to the cited artifact itself is caught by
-#     the pin check in the `checks` job above, not here (issue #292).
+#     -> `signoff` job below, every push/PR/merge-group entry. Headless, no
+#     PDK needed (PyPI-only `klayout-tools` install). See signoff/README.md.
+#     This is the *grading* half only: a change to the cited artifact itself
+#     is caught by the pin check in the `checks` job above, not here
+#     (issue #292).
 
 on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
-  schedule:
-    # 06:00 UTC daily
-    - cron: "0 6 * * *"
-  workflow_dispatch: {}
+    # Only events that deliver a new head or a (re)opened PR. Never a label
+    # event: `labeled` here re-ran the required `checks` / `signoff` jobs on
+    # every label write at an unchanged head (issue #786). The `run-pdk-smoke`
+    # label is listened for by pdk-smoke.yml alone.
+    types: [opened, synchronize, reopened]
+  merge_group:
 
 jobs:
   checks:
@@ -73,10 +80,10 @@ jobs:
         # in seconds and gives `layout/tests/test_met2_drc.py` the interpreter
         # it needs. Without it, that file's module-level `skipUnless(HAVE_
         # KLAYOUT, ...)` guard skips the *entire* file, and `test_met2_drc.py`
-        # is the only check that gates the met2 escape plane's own DRC rules
-        # (see its module docstring): `klt drc`'s curated sky130 deck carries
-        # no met2.*/via.* rule at all, so CI previously had zero coverage of
-        # the escape plane's geometry (run 30951454502: `OK (skipped=17)`).
+        # is the only place CI exercises the met2 escape plane's independent
+        # DRC cross-check and orphan-via gate (see its module docstring) --
+        # without the wheel, CI had zero coverage of the escape plane's
+        # geometry (run 30951454502: `OK (skipped=17)`).
         run: pip install klayout
 
       - name: npm run check:ci
@@ -101,74 +108,3 @@ jobs:
 
       - name: Re-grade the block manifest; require the committed report to match
         run: ./scripts/ci/check-signoff-freshness.sh
-
-  pdk-smoke:
-    name: PDK-gated harness smoke test (nightly / workflow_dispatch / 'run-pdk-smoke' label)
-    runs-on: ubuntu-latest
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'run-pdk-smoke'))
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      # xschem is built from a pinned source release, not apt: Ubuntu 24.04
-      # ships xschem 3.4.4, which leaves the sky130 symbols' `expr(...)`
-      # instance attributes (ad/as/pd/ps/nrd/nrs) unevaluated in the netlist,
-      # so ngspice dies on every corner with "Undefined parameter [expr]".
-      # 3.4.7 is the version the committed pdk-smoke records were made with
-      # and evaluates them to numbers. ngspice stays on apt (42), which
-      # reproduces those records exactly once the netlist is right.
-      - name: Install ngspice + xschem build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ngspice flex bison gawk tcl-dev tk-dev \
-            libx11-dev libxrender-dev libxpm-dev libcairo2-dev libjpeg-dev
-
-      - name: Build xschem from source (pinned)
-        env:
-          XSCHEM_VERSION: "3.4.7"
-          XSCHEM_SHA256: "8f6c7165c38f528b6cbae8f9fae72cde3b765652df90597011a5f7b5e7fdb273"
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl -fsSL -o xschem.tar.gz \
-            "https://github.com/StefanSchippers/xschem/archive/refs/tags/${XSCHEM_VERSION}.tar.gz"
-          echo "${XSCHEM_SHA256}  xschem.tar.gz" | sha256sum -c -
-          tar xzf xschem.tar.gz
-          cd "xschem-${XSCHEM_VERSION}"
-          ./configure --prefix=/usr/local
-          make -j"$(nproc)"
-          sudo make install
-          xschem --version
-
-      - name: Install ciel
-        run: pip install --user ciel==2.6.1
-
-      - name: Fetch + enable pinned sky130 PDK
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          commit="$(python3 -c "import json;print(json.load(open('sim/pdk.json'))['open_pdks_commit'])")"
-          ciel enable --pdk-family sky130 -l sky130_fd_pr "$commit"
-
-      # T1 item 1's derived netlists (design/netlist/) must match a fresh
-      # `klt netlist` of design/*.sch. The PDK-free half (schematic hash vs the
-      # netlist lock) runs in the `checks` job; this is the regeneration half,
-      # which needs the xschem 3.4.7 and pinned PDK built above.
-      - name: Design netlists match their schematics (klt netlist)
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          pip install "klayout-tools==$(python3 scripts/ci/check_signoff_freshness.py --print-version)"
-          eval "$(python3 sim/bin/corner-run.py --print-env)"
-          python3 scripts/ci/design_netlists.py --check-regen
-
-      - name: Run sim/pdk-smoke (quick PVT subset)
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          python3 sim/bin/corner-run.py sim/pdk-smoke --quick \
-            --subset-reason "CI liveness check (nightly/opt-in job, not a spec claim)"

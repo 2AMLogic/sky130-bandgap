@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Post-layout (extracted-netlist) re-run of `sim/output-voltage-tc`'s output
-voltage + box-method TC claim, against the routed, LVS-clean bandgap-core
+voltage + box-method TC claim, against the routed bandgap-core
 layout (issue #62) instead of `design/bandgap_core.sch` (issue #16).
 
 Schematic-level evidence assumes ideal parasitics; this record substantiates
@@ -27,7 +27,7 @@ ones structurally -- the entries differ only in provenance and in the DUT
 body.
 
 Everything above the per-bench declarations below is
-`sim/bin/post_layout_common.run_post_layout_experiment`, shared with every
+`sim/bin/post_layout_runner.run_post_layout_experiment`, shared with every
 other `sim/*-post-layout/run_*.py`.
 
 Usage
@@ -50,7 +50,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -59,8 +59,10 @@ WRAPPED_EXPERIMENT = "output-voltage-tc"  # manifest (corners/measurements/deck)
 WRAPPED_SCHEMATIC = "sim/output-voltage-tc/testbench/tb_vref_tc.sch"
 
 CLAIM_TAIL = (
-    "Measures the ROUTED, LVS-clean bandgap-core layout (issue #62) open-circuit, "
-    "untrimmed, via klt extract --parasitics translated to a simulatable netlist "
+    "Measures the ROUTED bandgap-core layout (issue #62, thick-oxide geometry per "
+    "issue #620; its LVS verdict is cited under 'Netlist provenance', not asserted "
+    "here) open-circuit, untrimmed, via klt extract --parasitics translated to a "
+    "simulatable netlist "
     "(sim/bin/post_layout_common.py) -- NOT design/bandgap_core.sch directly; see "
     "'Netlist provenance' below."
 )
@@ -79,7 +81,7 @@ SUBSET_REASON = (
 
 
 def run(argv: list[str]) -> int:
-    return plc.run_post_layout_experiment(
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -93,4 +95,4 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

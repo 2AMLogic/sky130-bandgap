@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Post-layout (extracted-netlist) re-run of `sim/startup-time`'s supply-ramp
-startup-time claim, against the routed, LVS-clean bandgap-core layout
+startup-time claim, against the routed bandgap-core layout
 (issue #62) instead of `design/bandgap_core.sch` (issue #16).
 
 Fifth increment of issue #16's post-layout suite, and the LAST of the five
@@ -54,7 +54,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -69,7 +69,9 @@ WRAPPED_SCHEMATIC = "sim/startup-time/testbench/tb_vref_startup.sch"
 CLAIM_SPLIT = "Ramps the supply feeding "
 
 CLAIM_TAIL = (
-    "Ramps the supply feeding the ROUTED, LVS-clean bandgap-core layout (issue #62) "
+    "Ramps the supply feeding the ROUTED bandgap-core layout (issue #62, thick-oxide "
+    "geometry per issue #620; its LVS verdict is cited under 'Netlist provenance', "
+    "not asserted here) "
     "from 0 V to the corner supply in t_ramp and measures the first time VREF rises "
     "through 1.08 V (90% of the 1.20 V draft nominal), open-circuit, over the full "
     "45-point PVT matrix, via klt extract --parasitics translated to a simulatable "
@@ -88,7 +90,7 @@ CLAIM_TAIL = (
 
 
 def run(argv: list[str]) -> int:
-    return plc.run_post_layout_experiment(
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -97,8 +99,10 @@ def run(argv: list[str]) -> int:
         claim_tail=CLAIM_TAIL,
         argv=argv,
         claim_split=CLAIM_SPLIT,
+        # Reproduce the committed klt-0.5.0 snapshot for this layout (#560).
+        legacy_layout_record_id="20260923-070209-dbd57a9",
     )
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

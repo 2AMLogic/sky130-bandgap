@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Post-layout (extracted-netlist) re-run of `sim/line-regulation`'s
-untrimmed line-regulation claim, against the routed, LVS-clean bandgap-core
+untrimmed line-regulation claim, against the routed bandgap-core
 layout (issue #62) instead of `design/bandgap_core.sch` (issue #16).
 
 Fourth increment of issue #16's post-layout suite, after
@@ -19,7 +19,7 @@ point too.
 outer `vsup` value for that source regardless of the corner loop), so the
 schematic-level bench collapses the runner's outer supply axis to the
 nominal 3.30 V and runs process x temperature in full (5 x 3 = 15 points) --
-this script reuses that exact subset via `post_layout_common.py`'s
+this script reuses that exact subset via `post_layout_runner.py`'s
 `supply_override` (added by this increment; symmetric to the
 `temp_override` `output-voltage-tc-post-layout` already used for its own
 in-deck box-TC sweep).
@@ -51,7 +51,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -60,8 +60,10 @@ WRAPPED_EXPERIMENT = "line-regulation"  # manifest (corners/measurements/deck) r
 WRAPPED_SCHEMATIC = "sim/line-regulation/testbench/tb_vref_linereg.sch"
 
 CLAIM_TAIL = (
-    "Measures the large-signal DC output shift of the ROUTED, LVS-clean bandgap-core "
-    "layout (issue #62) as the supply is swept 2.97 .. 3.63 V INSIDE the deck, "
+    "Measures the large-signal DC output shift of the ROUTED bandgap-core "
+    "layout (issue #62, thick-oxide geometry per issue #620; its LVS verdict is "
+    "cited under 'Netlist provenance', not asserted here) as the supply is swept "
+    "2.97 .. 3.63 V INSIDE the deck, "
     "open-circuit at VREF, over the process x temperature subset (see 'Corner matrix "
     "run' below), via klt extract --parasitics translated to a simulatable netlist "
     "(sim/bin/post_layout_common.py) -- NOT design/bandgap_core.sch directly; see "
@@ -84,7 +86,7 @@ SUBSET_REASON = (
 
 
 def run(argv: list[str]) -> int:
-    return plc.run_post_layout_experiment(
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -98,4 +100,4 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

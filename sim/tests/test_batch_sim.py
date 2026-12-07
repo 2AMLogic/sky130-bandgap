@@ -17,9 +17,12 @@ Properties pinned (the issue's test plan):
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -34,6 +37,7 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import sim_common  # noqa: E402
 
 
@@ -54,6 +58,11 @@ EXP = cr.load_experiment(EXP_DIR)
 PIN = json.loads((SIM_DIR / "pdk.json").read_text())
 LIB_SHA = "a" * 64
 BODY = ["V1 VDDA 0 'vsup'", "VALPHA ALPHA 0 0"]
+FRESHNESS_SCRIPT = SIM_DIR.parent / "scripts" / "ci" / "check_signoff_freshness.py"
+
+
+def pinned_klt_version() -> str:
+    return runpy.run_path(str(FRESHNESS_SCRIPT))["KLT_VERSION"]
 
 
 def full_matrix():
@@ -107,10 +116,75 @@ def klt_corner(corner, index=0, *, status="pass", diags=None, values=None, runti
     }
 
 
-def make_report(group, *, lib_sha=LIB_SHA, mutate=None, job="klt-sim-test", elapsed=500):
+def worker_env(*, banner="ngspice-46", cpu="Intel(R) Xeon(R) Platinum 8488C"):
+    """One `worker_environment` block, shaped like klt's own (issue #549): the
+    ~1.4 kB of ngspice banner, PDK stamp, build comparison and CPU model klt
+    attaches to *every* fleet job of a request."""
+    return {
+        "capture": "ok",
+        "simulator": {
+            "requested_binary": "ngspice", "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice", "version_probe": "ok",
+            "version_banner": f"******\n** {banner} : Circuit level simulation program\n"
+                              "** Compiled with KLU Direct Linear Solver\n" + "** pad\n" * 12,
+        },
+        "pdk": {
+            "variant": "sky130A", "root": "/opt/pdk", "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4" * 64,
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": False, "stamp_scope": "executed",
+        },
+        "cpu_model": cpu, "omp_num_threads": None, "image_manifest": None,
+        "model_inputs": None, "diagnostics": [],
+        "pdk_stamp_comparison": {"status": "not_comparable", "reason": "client_stamp_unavailable"},
+        "engine_build_comparison": {"status": "match"},
+    }
+
+
+def shard_ids(group, job="klt-sim-test", shards=3):
+    """The ids a `shards`-way sharded request reports, in report order."""
+    return [f"{job}-{group.supply_v:.2f}-s{i}" for i in range(shards)]
+
+
+def make_report(group, *, lib_sha=LIB_SHA, mutate=None, job="klt-sim-test", elapsed=500,
+                shards=None, worker_envs=None):
+    """`shards=N` gives the report the shape klt returns for a *sharded*
+    request (issue #523): `environment.remote` carries a `fleet` list of
+    per-shard entries and no top-level `job_id`, which is why every sharded
+    request used to record `job_id: null`.
+
+    `worker_envs` attaches klt's per-fleet-job `worker_environment` attestation
+    (issue #549): a list of blocks, cycled over the fleet entries, so
+    `[a]` gives every shard the same attestation and `[a, b]` alternates two.
+    `None` leaves it off entirely -- the shape every test predating #549
+    asserts on."""
     corners = [klt_corner(c, i) for i, c in enumerate(group.corners)]
     if mutate:
         corners = mutate(corners, group)
+    if shards:
+        ids = shard_ids(group, job, shards)
+        remote = {
+            "provider": "aws-batch-fleet",
+            "runner_compatibility": "match",
+            "fleet": [
+                {"job_id": jid, "instance_type": "c7i.4xlarge", "ami_id": "ami-1",
+                 "lifecycle": "spot",
+                 **({"worker_environment": copy.deepcopy(worker_envs[i % len(worker_envs)])}
+                    if worker_envs else {})}
+                for i, jid in enumerate(ids)
+            ],
+        }
+    else:
+        remote = {
+            "provider": "aws-batch-fleet",
+            "job_id": f"{job}-{group.supply_v:.2f}",
+            "instance_type": "c7i.4xlarge",
+            "ami_id": "ami-1",
+            "lifecycle": "spot",
+            "elapsed_seconds": elapsed,
+            "runner_compatibility": "match",
+            **({"worker_environment": copy.deepcopy(worker_envs[0])} if worker_envs else {}),
+        }
     return {
         "schema_version": 3,
         "status": "pass",
@@ -121,25 +195,19 @@ def make_report(group, *, lib_sha=LIB_SHA, mutate=None, job="klt-sim-test", elap
             "engine_version": "46",
             "models_lib_sha256": lib_sha,
             "netlist_sha256": "b" * 64,
-            "remote": {
-                "provider": "aws-batch-fleet",
-                "job_id": f"{job}-{group.supply_v:.2f}",
-                "instance_type": "c7i.4xlarge",
-                "ami_id": "ami-1",
-                "lifecycle": "spot",
-                "elapsed_seconds": elapsed,
-                "runner_compatibility": "match",
-            },
+            "remote": remote,
         },
         "provenance": {"klt_version": "0.6.0", "pdk": None},
     }
 
 
-def fake_runner(*, mutate=None, lib_sha=LIB_SHA, fail_supply=None, reverse=False):
+def fake_runner(*, mutate=None, lib_sha=LIB_SHA, fail_supply=None, reverse=False, shards=None,
+                worker_envs=None):
     def run(group):
         if fail_supply is not None and group.supply_v == fail_supply:
             return batch_sim.GroupOutcome(group, "t0", "t1", 1.0, 1, None, "klt sim exited 1: boom")
-        rep = make_report(group, lib_sha=lib_sha, mutate=mutate)
+        rep = make_report(group, lib_sha=lib_sha, mutate=mutate, shards=shards,
+                          worker_envs=worker_envs)
         if reverse:
             rep["corners"].reverse()
         (group.dir / "klt-report.json").write_text(json.dumps(rep))
@@ -266,7 +334,31 @@ class RequestFidelity(unittest.TestCase):
         klt = shutil.which("klt")
         if not klt:
             self.skipTest("klt not installed")
-        py = Path(klt).read_text(errors="replace").splitlines()[0].removeprefix("#!").strip()
+        try:
+            lines = Path(klt).read_text(errors="replace").splitlines()
+        except OSError as exc:
+            self.skipTest(f"cannot determine host klt version: {exc}")
+        if not lines or not lines[0].startswith("#!") or not lines[0][2:].strip():
+            self.skipTest(f"cannot determine host klt version: {klt} has no shebang interpreter")
+        shebang = lines[0][2:].strip()
+        py = shebang.split() if shebang.startswith("/usr/bin/env ") else [shebang]
+        try:
+            ver_proc = subprocess.run(
+                [*py, "-c", "import importlib.metadata; print(importlib.metadata.version('klayout-tools'))"],
+                capture_output=True,
+                text=True,
+            )
+        except OSError as exc:
+            self.skipTest(f"cannot determine host klt version: {exc}")
+        if ver_proc.returncode != 0:
+            detail = (ver_proc.stderr.strip() or ver_proc.stdout.strip())[-200:]
+            self.skipTest(f"cannot determine host klt version (exit {ver_proc.returncode}): {detail}")
+        host_version = ver_proc.stdout.strip()
+        if not host_version:
+            self.skipTest("cannot determine host klt version: empty version output")
+        pinned = pinned_klt_version()
+        if host_version != pinned:
+            self.skipTest(f"host klt is {host_version}, repo pins {pinned}")
         script = f"""
 import json, sys
 from pathlib import Path
@@ -277,7 +369,10 @@ pt = sim.CornerPoint('ss', {{}}, -40.0)
 sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={str(self.groups[0].netlist_path)!r},
     models_lib=lib, point=pt, analysis=req['analysis'], measurements_spec=req['measurements'], raw_path=None)
 """
-        proc = subprocess.run([py, "-c", script], capture_output=True, text=True)
+        try:
+            proc = subprocess.run([*py, "-c", script], capture_output=True, text=True)
+        except OSError as exc:
+            self.skipTest(f"klt private deck writer unavailable: {exc}")
         if proc.returncode != 0:
             self.skipTest(f"klt private deck writer unavailable: {proc.stderr[-200:]}")
         klt_deck = (self.tmp / "klt.deck").read_text().replace(
@@ -307,6 +402,110 @@ sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={s
         for m in EXP.measurements:
             self.assertIn(f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}", klt_deck.splitlines())
             self.assertIn(f"let meas_{m.name} = {m.expr}", local.splitlines())
+
+    def test_klt_deck_skips_when_host_klt_differs_from_pin(self):
+        pinned = pinned_klt_version()
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        for host_ver in ("0.9.3.dev5972+g04a6292b3f69", f"{pinned}.dev1", f"{pinned}rc1", f"{pinned}+local"):
+            with self.subTest(host_ver=host_ver):
+                calls = []
+
+                def fake_run(cmd, **_kwargs):
+                    calls.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{host_ver}\n", stderr="")
+
+                with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                        mock.patch.object(subprocess, "run", side_effect=fake_run):
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn(host_ver, str(cm.exception))
+                self.assertIn(pinned, str(cm.exception))
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0], "/fake/py")
+
+    def test_klt_deck_skips_when_host_klt_version_cannot_be_determined(self):
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        no_shebang = self.tmp / "no-shebang-klt"
+        no_shebang.write_text("not a script\n")
+        empty_klt = self.tmp / "empty-klt"
+        empty_klt.write_text("")
+        missing_klt = self.tmp / "missing-klt"
+
+        for label, klt_path in (
+            ("missing-shebang", no_shebang),
+            ("empty-file", empty_klt),
+            ("unreadable-file", missing_klt),
+        ):
+            with self.subTest(case=label):
+                with mock.patch.object(shutil, "which", return_value=str(klt_path)), \
+                        mock.patch.object(subprocess, "run") as run_mock:
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn("cannot determine host klt version", str(cm.exception))
+                run_mock.assert_not_called()
+
+        probe_failures = [
+            ("oserror", OSError("missing interpreter"), "missing interpreter"),
+            ("nonzero-exit", subprocess.CompletedProcess([], 1, stdout="", stderr="PackageNotFoundError"),
+             "PackageNotFoundError"),
+            ("empty-stdout", subprocess.CompletedProcess([], 0, stdout="  \n", stderr=""), "empty"),
+        ]
+        for label, effect, expected_substr in probe_failures:
+            with self.subTest(case=label):
+                side_effect = [effect]
+                with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                        mock.patch.object(subprocess, "run", side_effect=side_effect) as run_mock:
+                    with self.assertRaises(unittest.SkipTest) as cm:
+                        self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertIn("cannot determine host klt version", str(cm.exception))
+                self.assertIn(expected_substr, str(cm.exception))
+                self.assertEqual(run_mock.call_count, 1)
+
+    def test_klt_deck_runs_assertions_when_host_klt_matches_pin(self):
+        pinned = pinned_klt_version()
+        fake_klt = self.tmp / "fake-klt"
+        fake_klt.write_text("#!/fake/py\n")
+        _, lets, _cards = batch_sim.split_analyses(EXP.raw["deck"]["analyses"])
+        deck_lines = [
+            f'.lib "/PDK/{PIN["ngspice_lib"]}" ss',
+            ".temp -40.0",
+            f".include {self.groups[0].netlist_path}",
+            ".control",
+            "save all",
+            "dc valpha 0 1 0.004",
+            *[f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}" for m in EXP.measurements],
+            *[f"print {m.name}" for m in EXP.measurements],
+            "quit",
+            ".endc",
+            ".end",
+        ]
+
+        def make_runner(calls, extra_line=None):
+            def fake_run(cmd, **_kwargs):
+                calls.append(cmd)
+                if "importlib.metadata" in cmd[-1]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pinned}\n", stderr="")
+                lines = list(deck_lines)
+                if extra_line:
+                    lines.insert(-2, extra_line)
+                (self.tmp / "klt.deck").write_text("\n".join(lines) + "\n")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            return fake_run
+
+        ok_calls = []
+        with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                mock.patch.object(subprocess, "run", side_effect=make_runner(ok_calls)):
+            self.test_klt_generated_deck_matches_the_local_deck()
+        self.assertEqual(len(ok_calls), 2)
+
+        bad_calls = []
+        with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
+                mock.patch.object(subprocess, "run", side_effect=make_runner(bad_calls, "echo klt_expr_begin vref_dut")):
+            with self.assertRaises(AssertionError):
+                self.test_klt_generated_deck_matches_the_local_deck()
+        self.assertEqual(len(bad_calls), 2)
 
     def test_not_enabled_for_other_experiments(self):
         other = SimpleNamespace(slug="error-amp-loop", raw={}, measurements=[])
@@ -339,6 +538,16 @@ class ShardCount(unittest.TestCase):
     def test_partial_shards_round_up(self):
         # (3600 - 120) // 1000 = 3 units per job -> ceil(7 / 3)
         self.assertEqual(batch_sim.shard_hosts(7, 1000), 3)
+
+    def test_mc_batch_default_packs_samples_into_shards(self):
+        # The two MC benches' batch default: 300 samples at 240 s is 14 per
+        # shard (22 hosts, bound 3 480 s), not one Spot host per sample (#528).
+        self.assertEqual(batch_sim.shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S), 22)
+        self.assertEqual(batch_sim.shard_hosts(20, mc_batch.MC_BATCH_TIMEOUT_S), 2)
+        self.assertLessEqual(
+            batch_sim.job_bound_s(300, mc_batch.MC_BATCH_TIMEOUT_S),
+            batch_sim.FLEET_JOB_CEILING_S,
+        )
 
     def test_request_carries_the_shard_count(self):
         tmp = Path(tempfile.mkdtemp())
@@ -475,6 +684,150 @@ class Aggregation(unittest.TestCase):
                 self.assertTrue((corners / f"batch-v{v}" / name).is_file(), (v, name))
 
 
+class FleetJobIds(unittest.TestCase):
+    """A sharded `klt sim` request reports its fleet job ids under
+    `environment.remote.fleet[]` and leaves no top-level `job_id`, so reading
+    `remote["job_id"]` alone records `null` for every sharded request and the
+    one handle tying a record to its fleet jobs is lost (issue #523)."""
+
+    def setUp(self):
+        self.env = _Env()
+        self.addCleanup(shutil.rmtree, self.env.tmp, True)
+
+    # --- the read itself ------------------------------------------------
+
+    def test_flat_remote_is_one_job_id(self):
+        self.assertEqual(batch_sim.fleet_job_ids({"job_id": "klt-sim-a"}), ["klt-sim-a"])
+
+    def test_sharded_remote_is_every_shard_id_in_report_order(self):
+        remote = {"fleet": [{"job_id": "klt-sim-a"}, {"job_id": "klt-sim-b"},
+                            {"job_id": "klt-sim-c"}]}
+        self.assertEqual(batch_sim.fleet_job_ids(remote),
+                         ["klt-sim-a", "klt-sim-b", "klt-sim-c"])
+
+    def test_missing_or_empty_remote_is_no_ids_not_an_exception(self):
+        for remote in (None, {}, {"fleet": []}, "not-a-dict"):
+            with self.subTest(remote=remote):
+                self.assertEqual(batch_sim.fleet_job_ids(remote), [])
+
+    def test_fleet_entry_without_an_id_is_skipped_never_a_none(self):
+        remote = {"fleet": [{"job_id": "klt-sim-a"}, {"instance_type": "c7i"},
+                            {"job_id": None}, "junk"]}
+        self.assertEqual(batch_sim.fleet_job_ids(remote), ["klt-sim-a"])
+
+    # --- job_meta() -----------------------------------------------------
+
+    def _execute(self, shards=None, mutate=None):
+        (self.env.tmp / "sky130.lib.spice").write_text("lib")
+        sha = batch_sim.sha256_file(self.env.tmp / "sky130.lib.spice")
+        return self.env.execute(runner=fake_runner(lib_sha=sha, mutate=mutate, shards=shards))[0]
+
+    def _jobs(self, shards=None):
+        return self._execute(shards=shards)[2]["execution"]["jobs"]
+
+    def test_job_meta_on_an_unsharded_report_keeps_one_id_in_both_fields(self):
+        job = self._jobs()[0]
+        self.assertEqual(job["job_id"], "klt-sim-test-2.97")
+        self.assertEqual(job["job_ids"], ["klt-sim-test-2.97"])
+
+    def test_job_meta_on_a_sharded_report_lists_every_shard(self):
+        jobs = self._jobs(shards=3)
+        for job, supply in zip(jobs, (2.97, 3.30, 3.63)):
+            with self.subTest(supply=supply):
+                # `job_id` deliberately keeps its old meaning -- the single id,
+                # absent when klt sharded -- so record readers do not change shape.
+                self.assertIsNone(job["job_id"])
+                self.assertEqual(job["job_ids"],
+                                 [f"klt-sim-test-{supply:.2f}-s{i}" for i in range(3)])
+
+    # --- the consumers --------------------------------------------------
+
+    def test_corner_log_header_names_the_shard_ids_not_none(self):
+        self._execute(shards=3)
+        header = (self.env.tmp / "corners" / "tt_-40c_2.97v.log").read_text().splitlines()[2]
+        self.assertNotIn("None", header)
+        for i in range(3):
+            self.assertIn(f"klt-sim-test-2.97-s{i}", header)
+
+    def test_corner_result_carries_the_shard_ids(self):
+        res, _, _ = self._execute(shards=3)
+        self.assertEqual(res[0]["batch"]["job_ids"],
+                         [f"klt-sim-test-2.97-s{i}" for i in range(3)])
+
+    def test_synthetic_failure_for_a_missing_corner_carries_the_shard_ids(self):
+        def drop_first(corners, group):
+            return corners[1:] if group.supply_v == 2.97 else corners
+        res, blockers, _ = self._execute(shards=3, mutate=drop_first)
+        missing = next(r for r in res if not r["measurements"] or r["batch"]["failure"])
+        self.assertTrue(any("no result returned" in b for b in blockers))
+        self.assertEqual(missing["batch"]["job_ids"],
+                         [f"klt-sim-test-2.97-s{i}" for i in range(3)])
+
+    def test_died_before_simulating_error_names_every_shard_id(self):
+        """The fleet job died before simulating: the error is the only place
+        the ids are reported (no record is minted), so `job None` there loses
+        the handle entirely."""
+        def dead(corners, group):
+            return [klt_corner(c, values={}, status="error", diags=[{
+                "severity": "error", "code": "batch_job_failed",
+                "runner_code": "batch_runner_version_mismatch", "message": "skew"}])
+                for c in group.corners]
+        with self.assertRaises(batch_sim.BatchError) as cm:
+            self._execute(shards=3, mutate=dead)
+        msg = str(cm.exception)
+        self.assertNotIn("job None", msg)
+        for i in range(3):
+            self.assertIn(f"klt-sim-test-2.97-s{i}", msg)
+
+    # --- record prose ---------------------------------------------------
+
+    def test_record_prose_renders_every_shard_id_and_pluralises(self):
+        jobs = self._jobs(shards=3)
+        line = batch_sim.md_job_ids(jobs[0])
+        self.assertEqual(line, ", ".join(f"`klt-sim-test-2.97-s{i}`" for i in range(3)))
+        self.assertEqual(batch_sim.md_job_ids({"job_id": "a"}), "`a`")
+        self.assertEqual(batch_sim.md_job_ids({}), "(none reported)")
+        self.assertEqual(
+            batch_sim.md_fleet_job_ids([{"job_ids": ["a", "b"]}, {"job_id": "c"}]),
+            "`a`, `b`, `c`")
+        self.assertEqual(batch_sim.md_fleet_job_ids([]), "(none reported)")
+
+    def test_corner_run_execution_prose_names_the_shards_never_none(self):
+        res, blockers, extra = self._execute(shards=3)
+        text = "\n".join(cr.render_execution(extra["execution"], blockers))
+        self.assertNotIn("`None`", text)
+        for supply in (2.97, 3.30, 3.63):
+            for i in range(3):
+                self.assertIn(f"`klt-sim-test-{supply:.2f}-s{i}`", text)
+        self.assertIn("  - Jobs `klt-sim-test-2.97-s0`", text)
+
+    def test_no_consumer_still_renders_a_single_job_id_into_prose(self):
+        """The defect is one read repeated across benches, so the guard is
+        structural: no record-prose site may format `job_id` directly again
+        (issue #523). `batch_sim.job_meta()` keeps the field for record shape;
+        `trim-lsb-chained` and `pex-native` read `environment.remote`
+        themselves rather than `job_meta()` and are out of this issue's scope."""
+        consumers = [
+            SIM_DIR / "bin" / "corner-run.py",
+            SIM_DIR / "psrr-injector-attribution" / "run_psrr_injector_attribution.py",
+            SIM_DIR / "psrr-injector-candidates" / "run_psrr_injector_candidates.py",
+        ]
+        for path in consumers:
+            with self.subTest(path=path.name):
+                text = path.read_text()
+                self.assertNotRegex(text, r"`\{j\['job_id'\]\}`")
+                self.assertTrue(
+                    any(f"batch_sim.{h}(" in text
+                        for h in ("md_job_ids", "md_fleet_job_ids", "format_job_ids")),
+                    f"{path.name} does not render job ids through batch_sim")
+
+    def test_corner_run_execution_prose_is_unchanged_for_an_unsharded_run(self):
+        res, blockers, extra = self._execute()
+        text = "\n".join(cr.render_execution(extra["execution"], blockers))
+        self.assertIn("  - Job `klt-sim-test-2.97` (supply 2.97 V): klt status pass", text)
+
+
+
 class NoSilentLocalFallback(unittest.TestCase):
     def setUp(self):
         self.env = _Env()
@@ -591,6 +944,303 @@ class RecordIntegration(unittest.TestCase):
         self.assertFalse(record["overall_pass"])
 
 
+class MatrixBatchDryRun(unittest.TestCase):
+    """`print_batch_dry_run()`: the request preview `corner-run.py` and
+    `post_layout_common.py` each printed from a private copy until #720."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def groups(self):
+        return batch_sim.build_groups(
+            EXP, PIN, full_matrix(), BODY, "* fixture spiceinit", self.tmp / "batch", 60,
+            capacity_wait_s=60, runner_version_check="enforce", poll_interval_s=30,
+        )
+
+    def preview(self, groups):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            batch_sim.print_batch_dry_run(groups)
+        return out.getvalue()
+
+    def test_prints_the_list_then_the_first_request_then_the_notice(self):
+        groups = self.groups()
+        self.assertEqual(self.preview(groups), (
+            "\n-- batch requests (one klt sim job per supply voltage) --\n"
+            + "".join(
+                f"  {g.request_path}  ({len(g.corners)} corners at {g.supply_v:.2f} V)\n"
+                for g in groups
+            )
+            + f"\n-- request for {groups[0].supply_v:.2f} V --\n"
+            # print() adds its newline to a request file that already ends in one
+            + groups[0].request_path.read_text()
+            + "\n(dry run: nothing submitted, nothing written under sim/<experiment>/)\n"
+        ))
+
+    def test_one_line_per_supply_in_matrix_order(self):
+        groups = self.groups()
+        supplies = list(dict.fromkeys(c.supply_v for c in full_matrix()))
+        self.assertEqual([g.supply_v for g in groups], supplies)
+        lines = self.preview(groups).splitlines()
+        self.assertEqual(
+            [ln for ln in lines if "request.json" in ln],
+            [f"  {g.request_path}  ({len(g.corners)} corners at {g.supply_v:.2f} V)" for g in groups],
+        )
+        # blank, header, one line per request, blank, "-- request for", the
+        # request file's own lines, blank, notice
+        request_lines = len(groups[0].request_path.read_text().splitlines())
+        self.assertEqual(len(lines), len(groups) + request_lines + 6)
+
+    def test_the_notice_names_no_bench(self):
+        # Both matrix runners said the literal `<experiment>`; the Monte Carlo
+        # printer is the one that names its bench.
+        text = self.preview(self.groups())
+        self.assertIn("sim/<experiment>/)\n", text)
+        self.assertNotIn(f"sim/{EXP.slug}/", text)
+
+    def test_writes_nothing(self):
+        # The notice says nothing was written; hold the printer to it.
+        groups = self.groups()
+        before = {p: p.stat().st_mtime_ns for p in self.tmp.rglob("*")}
+        self.preview(groups)
+        after = {p: p.stat().st_mtime_ns for p in self.tmp.rglob("*")}
+        self.assertEqual(after, before)
+
+
+class MatrixExecutorAdapter(unittest.TestCase):
+    """`make_matrix_executor()`: the `execute_matrix` closure both matrix
+    runners defined privately until #720 -- same positional call into
+    `execute()`, the caller's policy passed as keywords, `BatchError` translated
+    into the caller's `HarnessError`."""
+
+    class HarnessError(RuntimeError):
+        pass
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.calls = {"execute": [], "first_line": []}
+
+        def fake_execute(*args, **kwargs):
+            self.calls["execute"].append((args, kwargs))
+            return ("results", "blockers", "extra")
+
+        patcher = mock.patch.object(batch_sim, "execute", fake_execute)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.cr = SimpleNamespace(
+            HarnessError=self.HarnessError,
+            evaluate_measurements="cr.evaluate_measurements",
+            tool_versions=lambda: {"ngspice": "n", "xschem": "x", "platform": "p", "python": "3"},
+            first_line=lambda cmd: self.calls["first_line"].append(cmd) or f"first line of {cmd[0]}",
+        )
+        self.args = SimpleNamespace(
+            timeout=600, batch_capacity_wait_s=600.5, batch_runner_version_check="warn"
+        )
+
+    def make(self, **policy):
+        return batch_sim.make_matrix_executor(
+            self.cr,
+            exp="exp", pin={"pin": True}, pdk="pdk", body=["* body"],
+            spiceinit_text="* spiceinit", work_dir=self.tmp / "batch",
+            repo_root=self.tmp, args=self.args, **policy,
+        )
+
+    def test_building_it_only_probes_the_local_tools(self):
+        execute_matrix = self.make()
+        self.assertTrue(callable(execute_matrix))
+        self.assertEqual(self.calls["execute"], [])
+        self.assertEqual(self.calls["first_line"], [["klt", "--version"]])
+
+    def test_the_tool_block_records_the_klt_version_line(self):
+        self.make()(["c"], self.tmp / "corners")
+        (args, _kwargs) = self.calls["execute"][0]
+        self.assertEqual(args[11], {
+            "ngspice": "n", "xschem": "x", "platform": "p", "python": "3",
+            "klt": "first line of klt",
+        })
+
+    def test_forwards_the_matrix_and_corners_dir_with_the_build_time_arguments(self):
+        matrix, corners_dir = ["c1", "c2", "c3"], self.tmp / "corners" / "r"
+        self.assertEqual(self.make()(matrix, corners_dir), ("results", "blockers", "extra"))
+        args, kwargs = self.calls["execute"][0]
+        self.assertEqual(args, (
+            "exp", {"pin": True}, "pdk", matrix, ["* body"], "* spiceinit",
+            self.tmp / "batch", corners_dir, self.tmp, 600, "cr.evaluate_measurements",
+            {"ngspice": "n", "xschem": "x", "platform": "p", "python": "3",
+             "klt": "first line of klt"},
+        ))
+        self.assertEqual(kwargs, {
+            "capacity_wait_s": 600.5, "runner_version_check": "warn",
+            "gate_slug": None, "enforce_job_ceiling": False,
+        })
+
+    def test_the_pre_layout_defaults_are_the_pre_layout_policy(self):
+        self.make()(["c"], self.tmp / "c")
+        _args, kwargs = self.calls["execute"][0]
+        self.assertIsNone(kwargs["gate_slug"])
+        self.assertIs(kwargs["enforce_job_ceiling"], False)
+
+    def test_the_post_layout_policy_keywords_are_forwarded(self):
+        self.make(gate_slug="psrr-dc-post-layout", enforce_job_ceiling=True)(["c"], self.tmp / "c")
+        _args, kwargs = self.calls["execute"][0]
+        self.assertEqual(kwargs["gate_slug"], "psrr-dc-post-layout")
+        self.assertIs(kwargs["enforce_job_ceiling"], True)
+
+    def test_each_call_passes_the_matrix_it_was_given(self):
+        execute_matrix = self.make()
+        execute_matrix(["a"], self.tmp / "1")
+        execute_matrix(["a", "b"], self.tmp / "2")
+        self.assertEqual([call[0][3] for call in self.calls["execute"]], [["a"], ["a", "b"]])
+        self.assertEqual([call[0][7] for call in self.calls["execute"]], [self.tmp / "1", self.tmp / "2"])
+
+    def test_batch_error_becomes_the_callers_harness_error(self):
+        def refuse(*_args, **_kwargs):
+            raise batch_sim.BatchError("no Spot capacity")
+
+        with mock.patch.object(batch_sim, "execute", refuse):
+            with self.assertRaises(self.HarnessError) as cm:
+                self.make()(["c"], self.tmp / "c")
+        self.assertEqual(str(cm.exception), "no Spot capacity")
+        self.assertIsInstance(cm.exception.__cause__, batch_sim.BatchError)
+
+    def test_anything_else_is_not_translated(self):
+        def broken(*_args, **_kwargs):
+            raise ValueError("not a batch problem")
+
+        with mock.patch.object(batch_sim, "execute", broken):
+            with self.assertRaises(ValueError):
+                self.make()(["c"], self.tmp / "c")
+
+
+class CornerRunBatchDryRun(unittest.TestCase):
+    """`corner-run.py --backend batch` end to end, with PDK resolution and
+    netlisting stubbed: the dry-run preview is the shared printer's output and
+    nothing else, a refused request surfaces as `HarnessError` (what the
+    `__main__` handler reports in one line) instead of the uncaught
+    `BatchError` it was before #720, and a real run hands
+    `run_matrix_and_write_record()` the shared executor wired to this runner's
+    own inputs."""
+
+    FIXTURE_NETLIST = "* fixture netlist\nV1 VDD 0 'vsup'\nXBG VREF GDRV VDD 0 bandgap_core\n.end\n"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.out = io.StringIO()
+        self.pdk = SimpleNamespace(
+            matches_pin=True, dir=self.tmp / "pdk" / PIN["variant"], variant=PIN["variant"],
+            installed_commit=PIN["open_pdks_commit"],
+        )
+
+        def fake_netlist(schematic, out_dir, _pdk):
+            produced = out_dir / (schematic.stem + ".spice")
+            produced.write_text(self.FIXTURE_NETLIST)
+            return produced
+
+        for patcher in (
+            mock.patch.object(cr, "BUILD_DIR", self.tmp / "build"),
+            mock.patch.object(cr, "resolve_pdk", lambda pin: self.pdk),
+            mock.patch.object(cr, "git_state", lambda: {"sha": "abc1234", "branch": "t", "dirty": False}),
+            mock.patch.object(cr, "netlist_with_xschem", fake_netlist),
+            mock.patch.object(cr, "tool_versions", lambda: {"ngspice": "fixture"}),
+            mock.patch.object(cr, "first_line", lambda cmd: f"fixture {cmd[0]}"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_main(self, argv, record=None):
+        """Run `cr.main(argv)` with stdout captured; with `record` given, a
+        real (non-dry-run) batch run stops at `run_matrix_and_write_record()`,
+        which `record` replaces. Whatever the run printed is in `self.out`."""
+        with contextlib.redirect_stdout(self.out):
+            if record is None:
+                return cr.main(argv)
+            with mock.patch.object(sim_common, "run_matrix_and_write_record", record):
+                self.assertEqual(cr.main(argv), 0)
+
+    def record_id(self):
+        return re.search(r"^record id\s+: (\S+)$", self.out.getvalue(), re.M).group(1)
+
+    def test_an_enabled_bench_prints_the_shared_preview_and_writes_no_record(self):
+        before = set(EXP_DIR.rglob("*"))
+        seen = {}
+        real = batch_sim.print_batch_dry_run
+
+        def spy(groups):
+            seen["groups"] = groups
+            real(groups)
+
+        with mock.patch.object(batch_sim, "print_batch_dry_run", spy):
+            self.assertEqual(self.run_main(["--backend", "batch", "--dry-run", str(EXP_DIR)]), 0)
+        text = self.out.getvalue()
+        run_dir = self.tmp / "build" / EXP.slug / self.record_id()
+        supplies = list(dict.fromkeys(c.supply_v for c in full_matrix()))
+        self.assertEqual(
+            [g.request_path for g in seen["groups"]],
+            [run_dir / "batch" / f"v{v:.2f}" / "request.json" for v in supplies],
+        )
+        # The header is corner-run's own; from the preview on, stdout is the
+        # shared printer's output on those groups and nothing else.
+        _head, marker, preview = text.partition("\n-- batch requests")
+        self.assertTrue(marker)
+        expected = io.StringIO()
+        with contextlib.redirect_stdout(expected):
+            real(seen["groups"])
+        self.assertEqual(marker + preview, expected.getvalue())
+        self.assertEqual(set(EXP_DIR.rglob("*")), before)
+
+    def test_a_refused_request_is_a_harness_error_not_an_uncaught_batch_error(self):
+        # `error-amp-loop` is named in BATCH_UNSUPPORTED_REASONS, so
+        # build_groups() refuses it with BatchError. Before #720 this branch
+        # did not translate that, the __main__ handler's `except HarnessError`
+        # missed it, and the operator got a traceback instead of
+        # `corner-run: error: ...`.
+        exp_dir = SIM_DIR / "error-amp-loop"
+        self.assertIn("error-amp-loop", batch_sim.BATCH_UNSUPPORTED_REASONS)
+        before = set(exp_dir.rglob("*"))
+        with self.assertRaises(cr.HarnessError) as cm:
+            self.run_main(["--backend", "batch", "--dry-run", str(exp_dir)])
+        self.assertNotIsInstance(cm.exception, batch_sim.BatchError)
+        self.assertIsInstance(cm.exception.__cause__, batch_sim.BatchError)
+        self.assertIn(batch_sim.BATCH_UNSUPPORTED_REASONS["error-amp-loop"], str(cm.exception))
+        self.assertEqual(set(exp_dir.rglob("*")), before)
+
+    def test_a_real_run_hands_run_matrix_the_shared_executor_on_this_runners_inputs(self):
+        calls = []
+        captured = {}
+
+        def fake_record(module, **kwargs):
+            captured["module"] = module
+            captured["execute_matrix"] = kwargs["execute_matrix"]
+            return {}, True
+
+        def fake_execute(*args, **kwargs):
+            calls.append((args, kwargs))
+            return ([], [], {})
+
+        with mock.patch.object(batch_sim, "execute", fake_execute):
+            self.run_main(["--backend", "batch", str(EXP_DIR)], record=fake_record)
+            self.assertEqual(calls, [])
+            self.assertEqual(captured["execute_matrix"](full_matrix(), "corners"), ([], [], {}))
+        self.assertIs(captured["module"], cr)
+        run_dir = self.tmp / "build" / EXP.slug / self.record_id()
+        # pin (not a variant-resolved copy), no gate slug, no ceiling: the
+        # pre-layout policy, exactly as the private closure passed it.
+        self.assertEqual(calls, [((
+            EXP, PIN, self.pdk, full_matrix(),
+            [ln for ln in self.FIXTURE_NETLIST.splitlines() if ln.strip() != ".end"],
+            (SIM_DIR / "spiceinit").read_text(), run_dir / "batch", "corners", cr.REPO_ROOT,
+            batch_sim.DEFAULT_BATCH_TIMEOUT_S, cr.evaluate_measurements,
+            {"ngspice": "fixture", "klt": "fixture klt"},
+        ), {
+            "capacity_wait_s": sim_common.DEFAULT_BATCH_CAPACITY_WAIT_S,
+            "runner_version_check": sim_common.DEFAULT_BATCH_RUNNER_VERSION_CHECK,
+            "gate_slug": None, "enforce_job_ceiling": False,
+        })])
+
+
 class ResolveXschemExprTests(unittest.TestCase):
     """xschem < 3.4.5 leaves `expr('...')` instance params unevaluated; the
     runner must produce the same netlist xschem 3.4.7 does (issue #320: the
@@ -626,6 +1276,247 @@ class ResolveXschemExprTests(unittest.TestCase):
             cr.resolve_xschem_expr(["X1 a b m W=1 p=expr('__import__(1)') q=0"])
         with self.assertRaises(cr.HarnessError):
             cr.resolve_xschem_expr(["X1 a b m W=1 p=expr('@missing * 2') q=0"])
+
+
+class WorkerEnvironmentTable(unittest.TestCase):
+    """klt attaches a full `worker_environment` attestation to *every* fleet
+    job, so a sharded request re-serialized a byte-identical ~1.4 kB block
+    once per shard: 1.4 MB of the committed records, 1-2 distinct values each
+    (issue #549). The blocks now live once in a content-keyed
+    `execution.worker_environments` table with each fleet entry referencing
+    its own, and one reader resolves either shape -- committed records keep
+    the inline form and must go on resolving identically."""
+
+    def setUp(self):
+        self.env = _Env()
+        self.addCleanup(shutil.rmtree, self.env.tmp, True)
+        self.a = worker_env()
+        self.b = worker_env(banner="ngspice-45", cpu="AMD EPYC 9R14")
+
+    def _execution(self, *, shards=3, worker_envs=None, mutate=None, lib_sha=None):
+        (self.env.tmp / "sky130.lib.spice").write_text("lib")
+        sha = lib_sha or batch_sim.sha256_file(self.env.tmp / "sky130.lib.spice")
+        (_res, blockers, extra), _ = self.env.execute(runner=fake_runner(
+            lib_sha=sha, shards=shards, worker_envs=worker_envs, mutate=mutate))
+        return extra["execution"], blockers
+
+    # --- the writer -----------------------------------------------------
+
+    def test_a_repeated_attestation_is_stored_once_and_referenced_per_shard(self):
+        """The headline case: 3 shards x 3 supplies that ran the same image
+        used to write 9 copies of the block; now one table entry and 9 refs."""
+        execution, _ = self._execution(worker_envs=[self.a])
+        table = execution["worker_environments"]
+        self.assertEqual(len(table), 1)
+        self.assertEqual(list(table.values()), [self.a])
+        key = next(iter(table))
+        entries = [e for j in execution["jobs"] for e in batch_sim.fleet_jobs(j["remote"])]
+        self.assertEqual(len(entries), 9)
+        for entry in entries:
+            self.assertNotIn("worker_environment", entry)
+            self.assertEqual(entry["worker_environment_ref"], key)
+
+    def test_a_shard_that_ran_a_different_environment_keeps_its_own_entry(self):
+        """Dedup must never merge two attestations that differ -- that is the
+        provenance the block exists to carry."""
+        execution, _ = self._execution(worker_envs=[self.a, self.b])
+        table = execution["worker_environments"]
+        self.assertEqual(len(table), 2)
+        self.assertEqual(sorted(table.values(), key=lambda w: w["cpu_model"]),
+                         sorted([self.a, self.b], key=lambda w: w["cpu_model"]))
+        # shards alternate a, b, a -- each entry must point at its own block.
+        for job in execution["jobs"]:
+            entries = batch_sim.fleet_jobs(job["remote"])
+            resolved = [batch_sim.fleet_worker_environment(e, table) for e in entries]
+            self.assertEqual(resolved, [self.a, self.b, self.a])
+
+    def test_the_ref_sits_exactly_where_the_inline_block_sat(self):
+        """Key order is part of what a reader of append-only evidence diffs,
+        so the ref replaces the block in place rather than moving to the end."""
+        raw = {"job_id": "s0", "worker_environment": self.a, "lifecycle": "spot"}
+        jobs = [{"remote": {"fleet": [dict(raw)]}}]
+        table = batch_sim.hoist_worker_environments(jobs)
+        entry = jobs[0]["remote"]["fleet"][0]
+        self.assertEqual(list(entry), ["job_id", "worker_environment_ref", "lifecycle"])
+        self.assertEqual(entry["worker_environment_ref"], next(iter(table)))
+
+    def test_an_unsharded_report_is_hoisted_the_same_way(self):
+        """`fleet_jobs()` already unifies the two request shapes, so an
+        unsharded run's single attestation goes through the same table rather
+        than staying inline and splitting the reader's job in two."""
+        execution, _ = self._execution(shards=None, worker_envs=[self.a])
+        table = execution["worker_environments"]
+        self.assertEqual(list(table.values()), [self.a])
+        for job in execution["jobs"]:
+            self.assertNotIn("worker_environment", job["remote"])
+            self.assertEqual(job["remote"]["worker_environment_ref"], next(iter(table)))
+
+    def test_a_run_with_no_attestation_gets_an_empty_table_and_no_rewrite(self):
+        execution, _ = self._execution(worker_envs=None)
+        self.assertEqual(execution["worker_environments"], {})
+        for job in execution["jobs"]:
+            for entry in batch_sim.fleet_jobs(job["remote"]):
+                self.assertNotIn("worker_environment_ref", entry)
+
+    def test_hoisting_leaves_the_klt_report_itself_inline(self):
+        """The report is the fleet's own artifact, copied verbatim into
+        `corners/<id>/batch-*/klt-report.json`; hoisting the record's copy must
+        not reach back into it (or into the blocker checks reading it)."""
+        self._execution(worker_envs=[self.a])
+        report = json.loads(
+            (self.env.tmp / "corners" / "batch-v2.97" / "klt-report.json").read_text())
+        for entry in report["environment"]["remote"]["fleet"]:
+            self.assertEqual(entry["worker_environment"], self.a)
+            self.assertNotIn("worker_environment_ref", entry)
+
+    # --- the round trip: resolved values, not the serialization ---------
+
+    def test_resolved_attestations_are_exactly_the_inline_forms_set(self):
+        """The issue's acceptance check: the record reports the same set of
+        distinct attestations the inline shape would have carried."""
+        for envs in ([self.a], [self.a, self.b]):
+            with self.subTest(distinct=len(envs)):
+                execution, _ = self._execution(worker_envs=envs)
+                self.assertEqual(batch_sim.execution_worker_environments(execution), envs)
+
+    def test_a_committed_inline_record_resolves_through_the_same_reader(self):
+        """Records on disk predate the table and are append-only, so the
+        reader must return their inline blocks with no table at all."""
+        inline = {"execution": {"jobs": [{"remote": {"fleet": [
+            {"job_id": "s0", "worker_environment": self.a},
+            {"job_id": "s1", "worker_environment": self.b},
+            {"job_id": "s2", "worker_environment": self.a},
+        ]}}]}}
+        self.assertEqual(
+            batch_sim.execution_worker_environments(inline["execution"]), [self.a, self.b])
+        entry = inline["execution"]["jobs"][0]["remote"]["fleet"][0]
+        self.assertEqual(batch_sim.fleet_worker_environment(entry), self.a)
+        self.assertEqual(batch_sim.fleet_worker_environment(entry, {}), self.a)
+
+    def test_the_reader_needs_no_shape_check_at_the_call_site(self):
+        """Same call, both shapes, same answer -- the point of the helper."""
+        key = batch_sim.worker_environment_key(self.a)
+        table = {key: self.a}
+        self.assertEqual(
+            batch_sim.fleet_worker_environment({"worker_environment": self.a}, table),
+            batch_sim.fleet_worker_environment({"worker_environment_ref": key}, table))
+
+    def test_an_entry_carrying_no_attestation_resolves_to_none(self):
+        for entry in ({}, {"job_id": "s0"}, None, "junk", {"worker_environment": None}):
+            with self.subTest(entry=entry):
+                self.assertIsNone(batch_sim.fleet_worker_environment(entry, {}))
+
+    def test_a_dangling_ref_is_loud_never_silently_absent(self):
+        """A record claiming provenance it cannot produce is lost evidence;
+        reading it as "absent" would hide that in an append-only tree."""
+        for table in (None, {}, {"other": self.a}):
+            with self.subTest(table=table):
+                with self.assertRaises(batch_sim.BatchError) as cm:
+                    batch_sim.fleet_worker_environment({"worker_environment_ref": "nope"}, table)
+                self.assertIn("nope", str(cm.exception))
+                self.assertIn("worker_environments", str(cm.exception))
+
+    # --- the key --------------------------------------------------------
+
+    def test_the_key_is_content_addressed_not_position_addressed(self):
+        self.assertEqual(batch_sim.worker_environment_key(self.a),
+                         batch_sim.worker_environment_key(copy.deepcopy(self.a)))
+        self.assertNotEqual(batch_sim.worker_environment_key(self.a),
+                            batch_sim.worker_environment_key(self.b))
+        # insertion order is not content
+        reordered = dict(reversed(list(self.a.items())))
+        self.assertEqual(batch_sim.worker_environment_key(reordered),
+                         batch_sim.worker_environment_key(self.a))
+
+    def test_the_key_is_a_bare_sha256_from_the_one_hashing_module(self):
+        key = batch_sim.worker_environment_key(self.a)
+        self.assertRegex(key, r"^[0-9a-f]{64}$")
+
+    # --- what must NOT change -------------------------------------------
+
+    def test_a_mismatched_model_library_still_blocks_a_sharded_run(self):
+        """Step 3 of the proposal: the blockers in `job_meta()` read the
+        report, so hoisting the record's copy cannot soften them."""
+        execution, blockers = self._execution(worker_envs=[self.a], lib_sha="f" * 64)
+        self.assertTrue(any("model library sha256" in b for b in blockers), blockers)
+        self.assertFalse(execution["remote_pdk_matches_pin"])
+        # and the attestation is still recorded for the run that failed
+        self.assertEqual(batch_sim.execution_worker_environments(execution), [self.a])
+
+    def test_the_fleet_job_ids_and_instance_facts_survive_hoisting(self):
+        execution, _ = self._execution(worker_envs=[self.a])
+        for job, supply in zip(execution["jobs"], (2.97, 3.30, 3.63)):
+            self.assertEqual(job["job_ids"],
+                             [f"klt-sim-test-{supply:.2f}-s{i}" for i in range(3)])
+        self.assertEqual(execution["remote_instance_types"], ["None"])  # sharded: no top-level
+        self.assertNotIn("`None`", "\n".join(
+            cr.render_execution(execution, execution["blockers"])))
+
+    def test_the_table_removes_the_repetition_it_was_added_for(self):
+        """The measurement, not just the shape: 9 shards sharing one block."""
+        inline, _ = self._execution(worker_envs=None)
+        hoisted, _ = self._execution(worker_envs=[self.a])
+        # Reconstruct what the inline shape would have cost on the same run.
+        inflated = copy.deepcopy(hoisted)
+        del inflated["worker_environments"]
+        for job in inflated["jobs"]:
+            for entry in batch_sim.fleet_jobs(job["remote"]):
+                entry.pop("worker_environment_ref", None)
+                entry["worker_environment"] = self.a
+        before = len(json.dumps(inflated))
+        after = len(json.dumps(hoisted))
+        self.assertLess(after, before)
+        # 9 copies -> 1: the saving is at least 7 blocks' worth.
+        self.assertGreater(before - after, 7 * len(json.dumps(self.a)))
+        self.assertEqual(batch_sim.execution_worker_environments(inflated),
+                         batch_sim.execution_worker_environments(hoisted))
+        self.assertEqual(inline["worker_environments"], {})
+
+
+class CommittedRecordsStillResolve(unittest.TestCase):
+    """The records already on disk are append-only and keep the inline shape,
+    so the reader has to go on reporting their provenance unchanged. This runs
+    against the real evidence rather than a fixture of it (issue #549)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.records = []
+        for path in sorted(SIM_DIR.glob("*/records/*.json")):
+            text = path.read_text()
+            if '"worker_environment"' not in text:
+                continue
+            cls.records.append((path, json.loads(text)))
+
+    def test_every_committed_attestation_resolves_with_no_table(self):
+        if not self.records:
+            self.skipTest("no committed record carries fleet attestation")
+        for path, record in self.records:
+            execution = record.get("execution") or {}
+            with self.subTest(record=path.name):
+                resolved = batch_sim.execution_worker_environments(execution)
+                self.assertTrue(resolved, f"{path}: attestation present but nothing resolved")
+                inline = [e["worker_environment"]
+                          for j in execution.get("jobs") or []
+                          for e in batch_sim.fleet_jobs(j.get("remote"))
+                          if isinstance(e.get("worker_environment"), dict)]
+                distinct = []
+                for block in inline:
+                    if block not in distinct:
+                        distinct.append(block)
+                self.assertEqual(resolved, distinct)
+
+    def test_hoisting_a_committed_record_preserves_its_resolved_provenance(self):
+        """Proof the two shapes are interchangeable on real data: hoist a
+        committed record's jobs and the resolved set is unchanged."""
+        if not self.records:
+            self.skipTest("no committed record carries fleet attestation")
+        path, record = max(self.records, key=lambda pr: len(json.dumps(pr[1])))
+        execution = copy.deepcopy(record["execution"])
+        before = batch_sim.execution_worker_environments(execution)
+        execution["worker_environments"] = batch_sim.hoist_worker_environments(execution["jobs"])
+        self.assertEqual(batch_sim.execution_worker_environments(execution), before,
+                         f"{path}: provenance changed under hoisting")
+        self.assertEqual(len(execution["worker_environments"]), len(before))
 
 
 if __name__ == "__main__":

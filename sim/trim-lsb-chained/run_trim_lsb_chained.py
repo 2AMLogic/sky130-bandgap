@@ -16,8 +16,7 @@ script produces the replacement record; the old record is untouched
 What changed in this script versus the #106 version:
 
   * Sizing is READ from `design/bandgap_core.sch` (`n_r1`, `n_r2`,
-    `r_lseg`, `r_w`, `r_lseg_trim`, `n_r2_fine`), not hard-coded. `--n-r2`
-    exists only for what-if sweeps and is stamped into the record.
+    `r_lseg`, `r_w`, `r_lseg_trim`, `n_r2_fine`).
   * The core body is a FRESH xschem netlist of
     `sim/output-voltage-tc/testbench/tb_vref_tc.sch` (xschem is available
     now), snapshotted next to the record, not the 2026-08-03 snapshot the
@@ -85,7 +84,6 @@ run locally).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import re
@@ -104,17 +102,24 @@ TB_SCH = SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
-from sim_common import (  # noqa: E402
-    add_common_args,
+from res_array_common import (  # noqa: E402
     chain_lines,
-    check_pdk_and_ngspice,
-    load_corner_run,
     r1_segments_um,
     r2_segments_um,
+)
+from sim_common import (  # noqa: E402
+    add_common_args,
+    append_only_notice,
+    check_pdk_and_ngspice,
+    load_corner_run,
+    new_record_id,
+    pdk_record_fields_compact,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     publish_run_evidence,
     setup_record_paths,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -131,6 +136,7 @@ TITLE = (
 PROCESSES = ("tt", "ss", "ff", "sf", "fs")
 SUPPLIES = (2.97, 3.30, 3.63)
 TEMP_SWEEP_ARGS = "temp -40 125 11"  # 16-point box-method sweep, unchanged from #106
+TEMP_C = 27  # klt's own temperature axis: one point; the -40..125 C sweep is in-deck (`dc temp`)
 VSPAN_C = 165.0  # -40..125 C, the TC denominator
 CHAINED_CODES = tuple(range(0, -17, -1))  # every downward code DR-002 certifies
 LUMPED_CODES = (0, -8, -16)
@@ -152,6 +158,13 @@ MEASUREMENTS = (
 )
 
 CLIENT_CONCURRENCY = 6  # klt client jobs in flight at once (fleet-side work, not local sims)
+
+# Batch knobs for `batch_sim.build_adhoc_group()`. Every other batch bench reads
+# these from its own `--batch-*` flags; this runner does not register them, so they
+# stay named constants here (the values the hand-built request used before #525).
+BATCH_CAPACITY_WAIT_S = 3600
+BATCH_RUNNER_VERSION_CHECK = "enforce"
+BATCH_POLL_INTERVAL_S = 10
 
 
 # --------------------------------------------------------------------------
@@ -259,7 +272,7 @@ def input_provenance(body: list[str]) -> dict:
     }
     return {
         "schematic_sha256": {k: batch_sim.sha256_file(v) for k, v in files.items()},
-        "netlist_body_sha256": hashlib.sha256("\n".join(body).encode()).hexdigest(),
+        "netlist_body_sha256": batch_sim.sha256_text("\n".join(body)),
         "startup_injector_in_bench": False,
     }
 
@@ -276,10 +289,11 @@ def _first_token(line: str) -> str:
     return parts[0] if parts else ""
 
 
-def chained_body(body: list[str], sizing: dict, n_r2: int, code: int) -> list[str]:
+def chained_body(body: list[str], sizing: dict, code: int) -> list[str]:
     """Replace the schematic's lumped head-resistance model + single-device
     legs with explicit unit-instance chains at `code`."""
     n_r1 = int(sizing["n_r1"])
+    n_r2 = int(sizing["n_r2"])
     r_lseg = sizing["r_lseg"]
     r_w = sizing["r_w"]
     trim_um = sizing["r_lseg_trim"]
@@ -365,42 +379,31 @@ def build_jobs() -> list[Job]:
     return jobs
 
 
-def build_request(job: Job, pin: dict, timeout_s: int) -> dict:
-    return {
-        "netlist": "netlist.cir",
-        "engine": "ngspice",
-        "backend": "batch",
-        "models": {"pdk": pin["variant"], "lib": pin["ngspice_lib"]},
-        "corners": {"process": list(PROCESSES), "temperature_c": [27]},
-        "analysis": {"kind": "dc", "args": TEMP_SWEEP_ARGS},
-        "measurements": [{"name": n, "spice": s, "unit": "V"} for n, s in MEASUREMENTS],
-        "options": {"timeout_s": timeout_s, "keep_artifacts": True},
-        "batch": {
-            "poll_interval_s": 10,
-            "capacity_wait_s": 3600,
-            "runner_version_check": "enforce",
-        },
-    }
-
-
-def write_groups(jobs, base_body, sizing, n_r2, pin, out_dir: Path, timeout_s: int):
+def write_groups(jobs, base_body, sizing, pin, out_dir: Path, timeout_s: int):
+    """One `batch_sim.Group` per job, built by the shared request builder
+    (`batch_sim.build_adhoc_group()`) rather than a private copy of it -- so
+    these requests get `remote.hosts` sharding and `options.ngspice_init`
+    (`sim/spiceinit`) like every other batch bench (issue #525)."""
     groups, by_dir = [], {}
     saved = with_vref_saved(base_body)
+    spiceinit = (SIM_DIR / "spiceinit").read_text()
+    measurements = [{"name": n, "spice": s, "unit": "V"} for n, s in MEASUREMENTS]
     for job in jobs:
-        body = chained_body(saved, sizing, n_r2, job.code) if job.config == "chained" else lumped_body(saved, job.code)
-        gdir = out_dir / job.name
-        gdir.mkdir(parents=True, exist_ok=True)
-        netlist = gdir / "netlist.cir"
-        netlist.write_text(
-            "\n".join([f"* {SLUG} {job.name} -- generated by sim/{SLUG}/run_trim_lsb_chained.py, do not edit",
-                       f".param vsup={job.supply_v}"] + body + [""])
+        body = chained_body(saved, sizing, job.code) if job.config == "chained" else lumped_body(saved, job.code)
+        netlist = "\n".join(
+            [f"* {SLUG} {job.name} -- generated by sim/{SLUG}/run_trim_lsb_chained.py, do not edit",
+             f".param vsup={job.supply_v}"] + body + [""]
         )
-        request = build_request(job, pin, timeout_s)
-        request_path = gdir / "request.json"
-        request_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
-        g = batch_sim.Group(job.supply_v, gdir, netlist, request_path, [], request)
+        g = batch_sim.build_adhoc_group(
+            job.name, out_dir, netlist, pin,
+            [cr.Corner(p, TEMP_C, job.supply_v) for p in PROCESSES],
+            {"kind": "dc", "args": TEMP_SWEEP_ARGS}, measurements, spiceinit, timeout_s,
+            capacity_wait_s=BATCH_CAPACITY_WAIT_S,
+            runner_version_check=BATCH_RUNNER_VERSION_CHECK,
+            poll_interval_s=BATCH_POLL_INTERVAL_S,
+        )
         groups.append(g)
-        by_dir[gdir] = job
+        by_dir[g.dir] = job
     return groups, by_dir
 
 
@@ -490,13 +493,24 @@ def evaluate(results: dict, missing: dict | None = None) -> list[dict]:
                 continue
             r = {c: results[(GRADED_CONFIG, proc, supply, c)] for c in CHAINED_CODES}
             reg = all(VREF_SANITY_V[0] <= r[c]["vref_max"] <= VREF_SANITY_V[1] for c in CHAINED_CODES)
+            off = [c for c in CHAINED_CODES if not VREF_SANITY_V[0] <= r[c]["vref_max"] <= VREF_SANITY_V[1]]
             add(f"collapse_free[{cid}]", reg,
-                f"all {len(CHAINED_CODES)} downward codes stay on the operating branch (vref_max in {VREF_SANITY_V})")
-            series = [r[c]["vref_27"] for c in sorted(CHAINED_CODES)]
-            steps = [b - a for a, b in zip(series, series[1:])]
-            add(f"monotonic[{cid}]", all(s > 0 for s in steps),
-                f"vref_27 strictly increasing from code -16 to 0 over all {len(series)} codes; "
-                f"smallest single-code step {min(steps) * 1000:.4f} mV, largest {max(steps) * 1000:.4f} mV")
+                f"all {len(CHAINED_CODES)} downward codes stay on the operating branch (vref_max in {VREF_SANITY_V})"
+                if reg else
+                f"{len(off)} of {len(CHAINED_CODES)} downward codes left the operating branch "
+                f"(vref_max outside {VREF_SANITY_V}): "
+                + "; ".join(f"code {c} vref_max {r[c]['vref_max']:.6f} V" for c in off))
+            ordered = sorted(CHAINED_CODES)
+            steps = [r[b]["vref_27"] - r[a]["vref_27"] for a, b in zip(ordered, ordered[1:])]
+            mono = all(s > 0 for s in steps)
+            add(f"monotonic[{cid}]", mono,
+                f"vref_27 strictly increasing from code -16 to 0 over all {len(ordered)} codes; "
+                f"smallest single-code step {min(steps) * 1000:.4f} mV, largest {max(steps) * 1000:.4f} mV"
+                if mono else
+                "vref_27 NOT strictly increasing from code -16 to 0; non-increasing transition(s): "
+                + "; ".join(f"code {a} -> {b} ({s * 1000:+.4f} mV)"
+                            for (a, b), s in zip(zip(ordered, ordered[1:]), steps) if s <= 0)
+                + f"; smallest single-code step {min(steps) * 1000:.4f} mV, largest {max(steps) * 1000:.4f} mV")
             span = r[0]["vref_27"] - r[-16]["vref_27"]
             for tag, sigma3 in (("range_covers_mc_spread", WORST_CASE_3SIGMA_DR002_V),
                                 ("range_covers_current_mc_spread", WORST_CASE_3SIGMA_CURRENT_V)):
@@ -566,10 +580,46 @@ MAGNITUDE_ONLY_NOTE = (
     "'+/-5 %', i.e. both directions. Under that reading the range requirement is 60 mV up AND 60 mV down "
     "from the 27 C untrimmed (code 0) point at 1.20 V. NARROW OPERATOR QUESTION (not decided here, range NOT "
     "waived): does 'magnitude only' intend to allow a one-sided trim, so that only one direction need reach "
-    "5 %? The verdict on this evidence does not depend on the answer: the demonstrated downward movement "
-    "(about 3.2 % of 1.20 V) is itself below 5 %, so range FAILS under either reading; only the up-direction "
-    "line would change, from FAIL to not-applicable."
+    "5 %?"
 )
+
+
+def magnitude_only_note(req: dict[str, dict]) -> str:
+    """MAGNITUDE_ONLY_NOTE plus the evidence-impact clause derived from this
+    run's own range verdicts (issue #694): whether the operator question's
+    answer would change the range outcome is a property of the measurements,
+    not a constant -- the frozen 'about 3.2 % ... range FAILS under either
+    reading' sentence contradicted its own table whenever range_down
+    actually reached 5 %."""
+    up, down = req["range_up"], req["range_down"]
+    verdicts = (up["verdict"], down["verdict"])
+    one_sided = ("PASS" if "PASS" in verdicts
+                 else "FAIL" if verdicts == ("FAIL", "FAIL") else "INSUFFICIENT_EVIDENCE")
+    two_sided = ("PASS" if verdicts == ("PASS", "PASS")
+                 else "FAIL" if "FAIL" in verdicts else "INSUFFICIENT_EVIDENCE")
+    if one_sided != two_sided:
+        directions = []
+        for name, result in (("upward", up), ("downward", down)):
+            detail = f"the {name} range is {result['verdict']}"
+            if result["worst_pct"] is not None:
+                detail += f" (about {result['worst_pct']:.1f} % of {DR005_NOMINAL_V:.2f} V at the worst complete corner)"
+            directions.append(detail)
+        tail = (f"The verdict on this evidence DOES depend on the answer: {' and '.join(directions)}. "
+                f"Range is {two_sided} under the two-sided reading and would be {one_sided} under a one-sided one.")
+    elif one_sided == "PASS":
+        tail = (f"The verdict on this evidence does not depend on the answer: the demonstrated movement "
+                f"reaches 5 % in both directions (up about {up['worst_pct']:.1f} %, down about "
+                f"{down['worst_pct']:.1f} % of {DR005_NOMINAL_V:.2f} V), so range PASSES under either "
+                f"reading.")
+    elif up["verdict"] == "FAIL" and down["verdict"] == "FAIL":
+        tail = (f"The verdict on this evidence does not depend on the answer: the demonstrated downward "
+                f"movement (about {down['worst_pct']:.1f} % of {DR005_NOMINAL_V:.2f} V) is itself below "
+                f"5 %, so range FAILS under either reading; only the up-direction line would change, from "
+                f"FAIL to not-applicable.")
+    else:
+        tail = (f"The verdict on this evidence does not depend on the answer: neither direction earns a "
+                f"PASS on this evidence, so range is {one_sided} under either reading.")
+    return f"{MAGNITUDE_ONLY_NOTE} {tail}"
 
 
 def _dr005_corner(series: dict[int, float | None], codes) -> dict:
@@ -677,12 +727,14 @@ def qualify_dr005(results: dict, config: str = GRADED_CONFIG, codes=CHAINED_CODE
         "direction": {
             "codes_up": sorted({c["n_codes_up"] for c in done}),
             "codes_down": sorted({c["n_codes_down"] for c in done}),
-            "note": "DR-002 certifies downward codes only (0..-16); no upward code exists, so the up "
-                    "direction demonstrates 0 mV." if done and all(c["n_codes_up"] == 0 for c in done) else "",
+            "note": "DR-002 certifies downward codes only (0..-16); no upward code exists. Code signs "
+                    "describe which trim codes are available, not which way VREF moves: the measured "
+                    "movement in each direction is graded by the trim-range rows from the extrema of "
+                    "the measured VREF series." if done and all(c["n_codes_up"] == 0 for c in done) else "",
         },
         "thresholds": {"nominal_v": DR005_NOMINAL_V, "range_fraction": DR005_RANGE_FRACTION,
                        "resolution_pct": DR005_RESOLUTION_PCT, "min_bits": DR005_MIN_BITS},
-        "magnitude_only": MAGNITUDE_ONLY_NOTE,
+        "magnitude_only": magnitude_only_note(req),
     }
 
 
@@ -721,7 +773,7 @@ def render_dr005_section(q: dict) -> list[str]:
     L.append(f"- **Incomplete corners**: {q['n_incomplete_corners']} of {q['n_corners']}.")
     L.append("- **Range basis**: movement of VREF(27 C) away from the code-0 (untrimmed) point, as a share of the "
              "specified 1.20 V (not of the measured VREF). Absolute reach versus 1.20 V is listed per corner "
-             "below for context; it is smaller still on the down side because code 0 sits above 1.20 V.")
+             "below for context.")
     L.append("")
     L.append("| corner | up (mV) | down (mV) | down (% of 1.20 V) | reach vs 1.20 V up/down (mV) | max step (mV) | "
              "max step (%) | effective codes (bits) |")
@@ -739,8 +791,51 @@ def render_dr005_section(q: dict) -> list[str]:
     return L
 
 
-def mint_dr005_record(source_json: Path, author: str = "") -> tuple[Path, Path]:
-    """Append-only derived qualification record beside `source_json`; refuses to overwrite."""
+def dr005_determination(dr002_engineering: dict, q: dict) -> str:
+    """The derived record's determination, built from the source record's
+    DR-002 engineering verdict and this qualification's own per-requirement
+    verdicts (issue #694) -- never a fixed paragraph, so the determination
+    cannot contradict the verdict table directly above it."""
+    if dr002_engineering["overall_pass"]:
+        dr002 = ("The DR-002 engineering PASS stands: the trim network is monotonic, collapse-free and its "
+                 "downward span/LSB satisfy DR-002's scoping criteria.")
+    else:
+        dr002 = (f"The DR-002 engineering result is FAIL ({dr002_engineering['checks_failed']} of "
+                 f"{dr002_engineering['checks']} checks failed in the source record) and is unchanged by "
+                 f"this qualification; see the source record's own checks.")
+    verdicts = {n: q["requirements"][n]["verdict"] for n in DR005_REQUIREMENTS}
+    failed = [n for n, v in verdicts.items() if v == "FAIL"]
+    holds = [n for n, v in verdicts.items() if v == "PASS"]
+    unresolved = [n for n, v in verdicts.items() if v == "INSUFFICIENT_EVIDENCE"]
+    if q["overall"] == "PASS":
+        dr005 = "The ratified DR-005 Trim row is **demonstrated**: every requirement above holds."
+    elif failed:
+        dr005 = ("The ratified DR-005 Trim row is **not demonstrated**: "
+                 + ", ".join(f"{n} FAILS" for n in failed) + ".")
+    else:
+        dr005 = ("The ratified DR-005 Trim row is neither demonstrated nor refuted on this evidence: no "
+                 "requirement has a FAIL verdict, but the incomplete corners leave the row unproven.")
+    if unresolved:
+        dr005 += f" Insufficient evidence for {', '.join(unresolved)}."
+    elif failed:
+        dr005 += (f" Only {holds[0]} holds." if len(holds) == 1
+                  else f" {', '.join(holds)} hold." if holds
+                  else " No literal requirement holds.")
+    if failed:
+        closing = (f"Closing the {', '.join(failed)} gap(s) needs circuit changes and/or a spec ruling, "
+                   "which are separate work. DR-005 is not relaxed by this record.")
+    elif q["overall"] == "PASS":
+        closing = "DR-005 is not relaxed by this record."
+    else:
+        closing = ("Completing the evidence (every corner's full code set) is separate work. DR-005 is not "
+                   "relaxed by this record.")
+    return " ".join((dr002, dr005, closing))
+
+
+def mint_dr005_record(source_json: Path, author: str = "", supersedes: str = "") -> tuple[Path, Path]:
+    """Append-only derived qualification record beside `source_json`; refuses
+    to overwrite. `supersedes` (the shared `--supersedes` flag) is stamped
+    into the record instead of a hardcoded first-qualification claim."""
     src = json.loads(source_json.read_text())
     source_md = source_json.with_suffix(".md")
     rec_id = f"{src['record_id']}-{DR005_RECORD_SUFFIX}"
@@ -753,27 +848,28 @@ def mint_dr005_record(source_json: Path, author: str = "") -> tuple[Path, Path]:
     git_info = cr.git_state()
     now = datetime.now(timezone.utc)
     rel = lambda p: str(p.resolve().relative_to(REPO_ROOT))  # noqa: E731
+    dr002_engineering = {"overall_pass": src["overall_pass"],
+                         "checks": len(src["checks"]),
+                         "checks_failed": sum(1 for c in src["checks"] if not c["pass"])}
     rec = {
         "record_id": rec_id,
         "kind": "derived-qualification",
         "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "author": author or cr.default_author(),
-        "supersedes": None,
+        "supersedes": supersedes or None,
         "source_record": {
             "record_id": src["record_id"],
             "json": rel(source_json), "json_sha256": batch_sim.sha256_file(source_json),
             "md": rel(source_md), "md_sha256": batch_sim.sha256_file(source_md),
-            "issue": 327,
         },
         "input_hashes": src["provenance"],
         "request_netlist_sha256": src.get("request_netlist_sha256"),
         "models_lib_sha256": src.get("local_models_sha256"),
         "sizing": src["sizing"],
         "git": git_info,
-        "dr002_engineering": {"overall_pass": src["overall_pass"],
-                              "checks": len(src["checks"]),
-                              "checks_failed": sum(1 for c in src["checks"] if not c["pass"])},
+        "dr002_engineering": dr002_engineering,
         "dr005_qualification": q,
+        "determination": dr005_determination(dr002_engineering, q),
         "new_simulation": False,
     }
     out_json.write_text(json.dumps(rec, indent=2, sort_keys=True, default=str) + "\n")
@@ -781,9 +877,9 @@ def mint_dr005_record(source_json: Path, author: str = "") -> tuple[Path, Path]:
          f"- **Record ID**: {rec_id}",
          f"- **Experiment**: `{SLUG}` -- derived DR-005 Trim-row qualification (issue #333)",
          f"- **Claim**: issue #333 -- grade the literal DR-005 Trim row (range >= +/-5 % of 1.20 V, resolution "
-         f"<= 0.25 %/step, >= 5 bits equivalent) from the measurements of record `{src['record_id']}` "
-         "(issue #327), separately from DR-002's engineering checks. No new simulation was run; every number is "
-         "recomputed from that record's committed `results`.",
+         f"<= 0.25 %/step, >= 5 bits equivalent) from the measurements of record `{src['record_id']}`, "
+         "separately from DR-002's engineering checks. No new simulation was run; every number is recomputed "
+         "from that record's committed `results`.",
          f"- **Source measurements**: `{rel(source_json)}` (sha256 `{rec['source_record']['json_sha256']}`), "
          f"`{rel(source_md)}` (sha256 `{rec['source_record']['md_sha256']}`)",
          f"- **Input hashes (from the source record)**: netlist body `{src['provenance']['netlist_body_sha256']}`; "
@@ -795,20 +891,14 @@ def mint_dr005_record(source_json: Path, author: str = "") -> tuple[Path, Path]:
          f"{rec['dr002_engineering']['checks']} checks failed)",
          f"- **Repo state**: `{git_info['sha']}`",
          f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
-         "- **Supersedes**: (none -- first DR-005 qualification of this trim network; the source record is "
-         "untouched and remains the DR-002 engineering record)",
+         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}",
          ""]
     L.extend(render_dr005_section(q))
     L.append("## Determination")
     L.append("")
-    L.append("The DR-002 engineering PASS stands: the trim network is monotonic, collapse-free and its downward "
-             "span/LSB satisfy DR-002's scoping criteria. The ratified DR-005 Trim row is **not demonstrated**: "
-             "see the per-requirement verdicts above. Resolution is the only literal requirement that holds. "
-             "Closing the range and code-coverage gaps needs circuit changes (extra/upward codes), which are "
-             "separate work, as is any spec ruling. DR-005 is not relaxed by this record.")
+    L.append(rec["determination"])
     L.append("")
-    L.append(f"Written by `sim/{SLUG}/run_trim_lsb_chained.py --qualify-dr005`. Append-only: never edit this "
-             "file -- a correction is a new record with a `Supersedes` field (see `sim/README.md`).")
+    L.append(append_only_notice(f"sim/{SLUG}/run_trim_lsb_chained.py --qualify-dr005"))
     L.append("")
     out_md.write_text("\n".join(L))
     return out_md, out_json
@@ -820,8 +910,7 @@ def mint_dr005_record(source_json: Path, author: str = "") -> tuple[Path, Path]:
 def render_record(r: dict) -> str:
     L: list[str] = []
     add = L.append
-    results = {(k.split("|")[0], k.split("|")[1], float(k.split("|")[2]), int(k.split("|")[3])): v
-               for k, v in r["results"].items()}
+    results = parse_results_json(r["results"])
     s = r["sizing"]
 
     add(f"# Record {r['record_id']}")
@@ -832,8 +921,7 @@ def render_record(r: dict) -> str:
         "downward span, LSB) against the routed layout's chained fine-trim topology at the CURRENT design "
         f"sizing (`n_r1={s['n_r1']:g}`, `n_r2={s['n_r2']:g}`, `r_lseg_trim={s['r_lseg_trim']:g}` um, "
         f"`n_r2_fine={s['n_r2_fine']:g}`, read from `design/bandgap_core.sch`), over the full 5-process x "
-        "3-supply corner matrix and the -40..125 C range. Replaces the STALE `n_r1=7`/`n_r2=50` record "
-        "`20260806-052035-dea0ca5` (not edited)."
+        "3-supply corner matrix and the -40..125 C range."
     )
     add(
         "- **Netlist provenance**: a fresh xschem netlist of `sim/output-voltage-tc/testbench/tb_vref_tc.sch` "
@@ -853,7 +941,12 @@ def render_record(r: dict) -> str:
         "- **Corner matrix**: process tt/ss/ff/sf/fs x supply 2.97/3.30/3.63 V (15 corners); config `chained` at "
         "all 17 downward codes 0..-16, config `lumped` at codes 0/-8/-16; each with the in-deck "
         f"`dc {TEMP_SWEEP_ARGS}` box-method sweep (16 points). One request per (config, supply, code) with the "
-        "five processes on klt's process axis (`klt sim` cannot alter `.param vsup` or the netlist's trim code)."
+        "five processes on klt's process axis (`klt sim` cannot alter `.param vsup` or the netlist's trim code). "
+        "Each request is written by the shared builder `sim/bin/batch_sim.py::build_adhoc_group()` (issue #525), "
+        "so it carries `remote.hosts` sharding -- the five units of a request are split so each fleet job's serial "
+        "bound fits the 3600 s whole-job ceiling -- and `sim/spiceinit` as `options.ngspice_init`, matching every "
+        "other batch bench and this bench's own local path. Records of this bench written before that migration "
+        "(`20261008-163545-ffa415c`, `20261112-224417-24a14a1`) carry neither field."
     )
     add("- **Metric scope**: monotonicity, downward span, DR-002 endpoint-average LSB `(V(0)-V(-16))/16`, "
         "adjacent-code steps and the 1.5x3-sigma comparison all use VREF at **27 C** (the trim temperature, "
@@ -928,7 +1021,7 @@ def render_record(r: dict) -> str:
     add("")
     add("| process | supply (V) | max |dVREF27| over codes 0/-8/-16 (mV) | LSB lumped (mV) | LSB chained (mV) |")
     add("|---|---|---|---|---|")
-    worst = 0.0
+    diffs = []
     for supply in SUPPLIES:
         for proc in PROCESSES:
             keys = [(cfg, proc, supply, c) for cfg in ("lumped", "chained") for c in LUMPED_CODES]
@@ -937,12 +1030,18 @@ def render_record(r: dict) -> str:
                 continue
             d = max(abs(results[("lumped", proc, supply, c)]["vref_27"] - results[("chained", proc, supply, c)]["vref_27"])
                     for c in LUMPED_CODES) * 1000
-            worst = max(worst, d)
+            diffs.append(d)
             lsb_l = (results[("lumped", proc, supply, 0)]["vref_27"] - results[("lumped", proc, supply, -16)]["vref_27"]) / 16 * 1000
             lsb_c = (results[("chained", proc, supply, 0)]["vref_27"] - results[("chained", proc, supply, -16)]["vref_27"]) / 16 * 1000
             add(f"| {proc} | {supply:.2f} | {d:.4f} | {lsb_l:.4f} | {lsb_c:.4f} |")
     add("")
-    add(f"Worst lumped-vs-chained VREF(27 C) difference at the sampled codes: {worst:.4f} mV.")
+    n_corners = len(SUPPLIES) * len(PROCESSES)
+    if diffs:
+        add(f"Worst lumped-vs-chained VREF(27 C) difference at the sampled codes: {max(diffs):.4f} mV "
+            f"({len(diffs)}/{n_corners} corners compared).")
+    else:
+        add(f"Worst lumped-vs-chained VREF(27 C) difference at the sampled codes: not available "
+            f"(0/{n_corners} corners could be compared).")
     add("")
 
     add("## Checks (graded config `chained`)")
@@ -970,7 +1069,6 @@ def render_record(r: dict) -> str:
     add("- **Links**:")
     add(f"  - wrapped schematic: `{TB_SCH.relative_to(REPO_ROOT)}`")
     add(f"  - netlist snapshot: `{r['links']['snapshot']}`")
-    add("  - superseded (stale) record: `sim/trim-lsb-chained/records/20260806-052035-dea0ca5.md` (untouched)")
     add(f"  - current-design MC (3-sigma freshness check): `{MC_CURRENT_RECORD}`")
     add("  - DR-002's own LSB formula / criteria: `sim/trim-range-monotonicity/records/20260803-170704-b976d0f.md`")
     add(f"  - runner: `sim/{SLUG}/run_trim_lsb_chained.py`")
@@ -978,12 +1076,9 @@ def render_record(r: dict) -> str:
     add(f"  - record_json: `{r['links']['json']}`")
     add("  - decision record: `spec/decision-records/DR-002-trim-network-scoping.md`")
     add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
-    add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
+    add(f"- **Supersedes**: {r['supersedes'] or '(none specified)'}")
     add("")
-    add(
-        f"Written by `sim/{SLUG}/run_trim_lsb_chained.py`. Append-only: never edit this file — "
-        "a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    add(append_only_notice(f"sim/{SLUG}/run_trim_lsb_chained.py"))
     add("")
     return "\n".join(L)
 
@@ -1040,11 +1135,7 @@ def verify(args) -> int:
     pin = cr.load_pin()
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch, verbose=False)
     sizing = read_design_sizing()
-    n_r2 = int(args.n_r2) if args.n_r2 is not None else int(sizing["n_r2"])
-    sizing = {**sizing, "n_r2": float(n_r2)}
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
     print(f"experiment : {SLUG}")
     print(f"record id  : {record_id}")
@@ -1066,15 +1157,14 @@ def verify(args) -> int:
 
     jobs = build_jobs()
     timeout_s = args.timeout
-    groups, by_dir = write_groups(jobs, body, sizing, n_r2, pin, run_dir / "requests", timeout_s)
+    groups, by_dir = write_groups(jobs, body, sizing, pin, run_dir / "requests", timeout_s)
     print(f"requests   : {len(groups)} under {(run_dir / 'requests').relative_to(REPO_ROOT)}")
     if args.dry_run:
         print("(dry run: nothing submitted, nothing written under sim/ records)")
         return 0
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id, with_snapshot=True
-    )
+    record_paths = setup_record_paths(HERE, record_id, with_snapshot=True)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
     try:
         outcomes = run_batch(groups)
     except batch_sim.BatchError as err:
@@ -1113,8 +1203,7 @@ def verify(args) -> int:
         "author": args.author or cr.default_author(),
         "supersedes": args.supersedes,
         "sizing": sizing,
-        "pdk": {"variant": pdk.variant, "installed_commit": pdk.installed_commit,
-                "matches_pin": pdk.matches_pin, "lib_file": str(pdk.lib_file)},
+        "pdk": pdk_record_fields_compact(pdk),
         "tools": cr.tool_versions(),
         "klt_version": cr.first_line(["klt", "--version"]) if hasattr(cr, "first_line") else "klt",
         "local_models_sha256": local_sha,
@@ -1141,22 +1230,14 @@ def verify(args) -> int:
             "snapshot": str(snapshot.relative_to(REPO_ROOT)),
         },
     }
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, default=str) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(
+        record_paths, record, render_record(record), overall=overall,
+        publish=publish_run_evidence, default=str, print_logs=False,
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--n-r2", type=int, default=None,
-                   help="override n_r2 (default: read from design/bandgap_core.sch); what-if use only")
     p.add_argument("--qualify-dr005", metavar="SOURCE_JSON", default=None,
                    help="no simulation: mint the append-only derived DR-005 qualification record beside an "
                         "existing record JSON of this experiment (issue #333)")
@@ -1167,7 +1248,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     if args.qualify_dr005:
-        out_md, out_json = mint_dr005_record(Path(args.qualify_dr005).resolve(), args.author)
+        out_md, out_json = mint_dr005_record(Path(args.qualify_dr005).resolve(), args.author, args.supersedes)
         print(f"record : {out_md.relative_to(REPO_ROOT)}")
         print(f"json   : {out_json.relative_to(REPO_ROOT)}")
         return 0
@@ -1175,8 +1256,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_trim_lsb_chained: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_trim_lsb_chained")

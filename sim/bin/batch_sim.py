@@ -26,6 +26,13 @@ three supplies become three concurrently submitted batch jobs. The 251-point
 `dc valpha 0 1 0.004` sweep inside a corner is never partitioned or
 shortened.
 
+The Monte Carlo benches' adapter (`sim/error-amp-offset-mc`,
+`sim/monte-carlo-untrimmed`: one `klt sim` request per point, their shared
+flag block, report parsing and collection) is the sibling `mc_batch.py`
+(issue #808), which depends on this module one way. Nothing here imports it
+or any other `sim/bin/` module: the standard library and
+`scripts/ci/content_hash.py` only.
+
 Nothing here ever falls back to running a corner locally: a failed
 submission, an interrupted job or a missing corner is reported as such and
 can never yield an overall PASS.
@@ -33,17 +40,24 @@ can never yield an overall PASS.
 
 from __future__ import annotations
 
-import hashlib
+import copy
 import json
 import re
 import shutil
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
+
+# Re-exported on purpose: `batch_sim.sha256_file` and `batch_sim.sha256_text`
+# are how the benches and `sim/tests/*` already reach the bare-hex helpers.
+from content_hash import sha256_file, sha256_text  # noqa: E402
 
 #: Experiments whose deck shape this adapter has been validated against,
 #: including a live single-corner comparison on the fleet. Everything else
@@ -87,25 +101,32 @@ BATCH_UNSUPPORTED_REASONS = {
     ),
 }
 
-#: Post-layout benches (`sim/*-post-layout/`, issue #396) whose manifest is a
-#: single analysis card plus `let` lines -- the only shape `split_analyses()`
-#: can express as a `klt sim` request. The deck body is the extracted-netlist
-#: body, shipped to the fleet inside the request's netlist file like any other.
-POST_LAYOUT_BATCH_ENABLED_SLUGS = frozenset(
-    {"psrr-dc-post-layout", "quiescent-current-post-layout", "startup-stability-post-layout"}
-)
+#: Post-layout benches (`sim/*-post-layout/`, issues #396 and #398) that may
+#: run with `--backend batch`. The deck body is the extracted-netlist body,
+#: shipped to the fleet inside the request's netlist file like any other. All
+#: seven are enabled: three are a single analysis card plus `let` lines (#396),
+#: the other four are the `meas`-card translation below (#398, enabled by
+#: #510 once the runner accepted `analysis_steps`).
+POST_LAYOUT_BATCH_ENABLED_SLUGS = frozenset({
+    "psrr-dc-post-layout",
+    "quiescent-current-post-layout",
+    "startup-stability-post-layout",
+    "startup-ramp-post-layout",
+    "startup-time-post-layout",
+    "line-regulation-post-layout",
+    "output-voltage-tc-post-layout",
+})
 
 #: Post-layout benches (issue #398) whose manifests carry `meas` cards. They
 #: are translated: `split_analyses()` turns the cards into `spice`
 #: measurements and `build_request()` sends one `analysis_steps[]` step, the
-#: same shape as `STEP_REQUEST_SLUGS`. They are NOT enabled for the same
-#: reason those are not: the fleet runner's klt (0.7.0 on 2026-10-21) rejects
-#: `analysis_steps` with `batch_runner_feature_unsupported` before simulating
-#: (live single-corner submission of `startup-time-post-layout`, 2026-10-21),
-#: so `--dry-run` prints the requests and a real `--backend batch` run is
-#: refused with this reason. Move a slug into
-#: `POST_LAYOUT_BATCH_ENABLED_SLUGS` once the runner image accepts the shape
-#: and a live single-corner run matches the bench's newest local record.
+#: same shape as `STEP_REQUEST_SLUGS`. Kept as its own set because that
+#: request shape differs from the scalar-analysis benches', not because it is
+#: held back: the fleet runner's klt rejected `analysis_steps` with
+#: `batch_runner_feature_unsupported` until klayout-tools#3516 (closed
+#: 2026-11-07, runner klt 0.9.0), and these four were enabled on 2026-11-13
+#: (issue #510) after one live single-corner run each matched the bench's
+#: newest local record -- see `sim/README.md`.
 POST_LAYOUT_STEP_REQUEST_SLUGS = frozenset({
     "startup-ramp-post-layout",
     "startup-time-post-layout",
@@ -113,14 +134,16 @@ POST_LAYOUT_STEP_REQUEST_SLUGS = frozenset({
     "output-voltage-tc-post-layout",
 })
 
-POST_LAYOUT_BATCH_REFUSALS = {
-    slug: (
-        "its `meas` cards are sent as an `analysis_steps[]` request, which the batch fleet's "
-        "runner klt (0.7.0 on 2026-10-21) does not support yet "
-        "(`batch_runner_feature_unsupported`); enable it once the runner image is updated"
-    )
-    for slug in sorted(POST_LAYOUT_STEP_REQUEST_SLUGS)
-}
+#: Post-layout benches whose request the fleet runner cannot execute yet, slug
+#: -> reason, named by `require_batch_enabled()` instead of the generic "not
+#: enabled" and admitted by `--dry-run` so the request can still be printed.
+#: **Empty since issue #510** (2026-11-13): every post-layout bench is
+#: enabled. The mechanism is kept, not the entries -- add a slug here (and
+#: leave it out of `POST_LAYOUT_BATCH_ENABLED_SLUGS`) when the runner image
+#: rejects a request shape we can already build, and move it back once the
+#: runner accepts the shape AND a live single-corner run matches that bench's
+#: newest local record.
+POST_LAYOUT_BATCH_REFUSALS: dict[str, str] = {}
 
 
 def require_batch_enabled(
@@ -145,6 +168,17 @@ def require_batch_enabled(
 #: sweep (issue #320 measured ~6.4 ks per corner on an AWS sweep host).
 DEFAULT_BATCH_TIMEOUT_S = 10800
 
+#: The same default for the post-layout benches (`post_layout_common.py`),
+#: which is where `DEFAULT_BATCH_TIMEOUT_S` does not fit: no `remote.hosts`
+#: split can bring a 10 800 s per-unit budget under the fleet's whole-job
+#: ceiling (issue #510), so the declared budget was unenforceable and every
+#: shard carried one unit. The slowest corner measured across all seven
+#: post-layout benches' newest records is 96.7 s
+#: (`startup-ramp-post-layout`, `20260924-041313-999407b`), so 600 s is ~6x
+#: the worst case and still lets `shard_hosts()` pack 5 units per job
+#: (bound 3 120 s for the 15-corner-per-supply groups these benches build).
+POST_LAYOUT_BATCH_TIMEOUT_S = 600
+
 #: The fleet's whole-job ceiling and the fixed per-job overhead klt adds to its
 #: fully-serial bound (`timeout_s x units + overhead`); a job still running at
 #: the ceiling is killed and every unit reports `batch_job_timeout`.
@@ -163,6 +197,50 @@ def shard_hosts(units: int, timeout_s: float) -> int:
     """
     per_job = max(1, int((FLEET_JOB_CEILING_S - FLEET_JOB_OVERHEAD_S) // max(1, timeout_s)))
     return max(1, -(-max(1, units) // per_job))
+
+
+def job_bound_s(units: int, timeout_s: float, hosts: int | None = None) -> float:
+    """klt's conservative fully-serial bound for the largest of a request's
+    shard jobs: `timeout_s x ceil(units / hosts) + overhead`. `hosts` defaults
+    to what `build_request()` would send (`shard_hosts()`)."""
+    units = max(1, units)
+    hosts = max(1, hosts or shard_hosts(units, timeout_s))
+    return timeout_s * -(-units // hosts) + FLEET_JOB_OVERHEAD_S
+
+
+def require_job_bound_fits(
+    units: int,
+    timeout_s: float,
+    *,
+    what: str = "this request",
+    hint: str = f"the post-layout default is {POST_LAYOUT_BATCH_TIMEOUT_S}s",
+) -> None:
+    """Raise `BatchError` unless a request of `units` units at `timeout_s` can
+    be sharded under the fleet's whole-job ceiling.
+
+    klt only *warns* when the bound exceeds `max_job_seconds`, and the job is
+    then killed at the ceiling with every unit reported `batch_job_timeout` --
+    so a budget that cannot fit is a declared-but-unenforceable budget, not a
+    conservative one. Sharding cannot save a `timeout_s` whose single-unit
+    bound already exceeds the ceiling, which is the case this refuses.
+
+    `hint` closes the message with a budget that does fit. It defaults to the
+    post-layout path this was written for (#510); a caller on another path
+    passes its own, so the message never points a Monte Carlo run at a
+    per-corner default that is not its own (issue #528).
+    """
+    bound = job_bound_s(units, timeout_s)
+    if bound <= FLEET_JOB_CEILING_S:
+        return
+    raise BatchError(
+        f"{what}: a batch job bound of {bound:.0f}s (--timeout {timeout_s:g}s x "
+        f"{-(-max(1, units) // shard_hosts(max(1, units), timeout_s))} units per shard + "
+        f"{FLEET_JOB_OVERHEAD_S}s overhead) exceeds the fleet's whole-job ceiling of "
+        f"{FLEET_JOB_CEILING_S}s (klt's `max_job_seconds`, which it only warns about); a job "
+        "still running at the ceiling is killed and every unit is reported "
+        f"`batch_job_timeout`. No remote.hosts value fits -- pass --timeout "
+        f"{FLEET_JOB_CEILING_S - FLEET_JOB_OVERHEAD_S}s or less ({hint})"
+    )
 
 #: klt exit codes that still carry a full report on stdout (`docs/cli/sim.md`
 #: "Exit codes": 0 pass, 3 limit failure, 4 error/inconclusive/not_checked).
@@ -215,14 +293,6 @@ class GroupOutcome:
 # --------------------------------------------------------------------------
 # request construction
 # --------------------------------------------------------------------------
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def spiceinit_lines(spiceinit_text: str) -> list[str]:
@@ -432,6 +502,7 @@ def build_groups(
     poll_interval_s: float,
     gate_slug: str | None = None,
     allow_step_requests: bool = False,
+    enforce_job_ceiling: bool = False,
 ) -> list[Group]:
     """Write one netlist + request per supply voltage into `out_dir`.
 
@@ -440,7 +511,13 @@ def build_groups(
     checked against `POST_LAYOUT_BATCH_ENABLED_SLUGS`.
     `allow_step_requests` admits `STEP_REQUEST_SLUGS` and
     `POST_LAYOUT_STEP_REQUEST_SLUGS` (tests, local klt checks, `--dry-run`);
-    a real run never sets it."""
+    a real run never sets it.
+    `enforce_job_ceiling` refuses a `timeout_s` whose per-shard bound cannot
+    fit the fleet's whole-job ceiling (`require_job_bound_fits()`), instead of
+    letting klt warn and submit anyway. The post-layout path sets it (issue
+    #510); the pre-layout path does not, because its `DEFAULT_BATCH_TIMEOUT_S`
+    was measured from a ~6.4 ks corner (issue #320) and changing that budget
+    is a separate decision."""
     if gate_slug is None:
         if exp.slug not in BATCH_ENABLED_SLUGS and not (
             allow_step_requests and exp.slug in STEP_REQUEST_SLUGS
@@ -480,6 +557,12 @@ def build_groups(
             raise BatchError(
                 f"supply {supply} V: the requested corners are not a process x temperature "
                 "cross product, which a single klt sim request cannot express"
+            )
+        if enforce_job_ceiling:
+            require_job_bound_fits(
+                len(processes) * len(temps),
+                timeout_s,
+                what=f"{gate_slug or exp.slug} at supply {supply:.2f} V",
             )
         gdir = out_dir / f"v{supply:.2f}"
         gdir.mkdir(parents=True, exist_ok=True)
@@ -539,53 +622,22 @@ def build_adhoc_group(
     return Group(supplies.pop(), gdir, netlist_path, request_path, list(corners), request, label)
 
 
-def build_mc_group(
-    label: str,
-    out_dir: Path,
-    netlist: str,
-    pin: dict,
-    process: str,
-    temp_c: float,
-    supply_v: float,
-    samples: int,
-    seed: int,
-    measurements: list[dict],
-    spiceinit_text: str,
-    timeout_s: int,
-    *,
-    capacity_wait_s: float,
-    runner_version_check: str,
-    poll_interval_s: float,
-    analysis: dict | None = None,
-    hosts: int | None = None,
-    max_concurrent_jobs: int | None = None,
-    resume: bool = False,
-) -> Group:
-    """One request for a Monte Carlo point: `samples` draws of one (process
-    section, temperature), the sampling done by klt's `monte_carlo` seed contract
-    (one ngspice run per sample, `.options seed=` derived from `seed`) instead of
-    a bespoke `.control` `setseed`/`reset` loop. `process` is a `.lib` section, so a
-    `*_mm` name turns the PDK's local-mismatch switch on and a plain one is the
-    sigma == 0 control. `netlist` is the complete pre-`.lib` text. `analysis`
-    defaults to `.op`. `resume` makes `run_klt` pass `--resume`, so klt reuses a
-    matching `<point dir>/klt-out/checkpoint.json` and runs only the shards the
-    earlier attempt did not finish. Written to `out_dir/<label>/`; the corner list is empty
-    because the point is not a PVT cross product."""
-    gdir = out_dir / label
-    gdir.mkdir(parents=True, exist_ok=True)
-    netlist_path = gdir / "netlist.cir"
-    netlist_path.write_text(netlist)
-    temp = int(temp_c) if float(temp_c).is_integer() else temp_c
-    request = build_request(
-        netlist_path.name, pin, [process], [temp], analysis or {"kind": "op", "args": ""},
-        measurements, spiceinit_text, timeout_s, capacity_wait_s=capacity_wait_s,
-        runner_version_check=runner_version_check, poll_interval_s=poll_interval_s,
-        hosts=hosts, monte_carlo={"n": samples, "seed": seed, "vary": "mismatch"},
-        max_concurrent_jobs=max_concurrent_jobs,
-    )
-    request_path = gdir / "request.json"
-    request_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
-    return Group(supply_v, gdir, netlist_path, request_path, [], request, label, resume)
+def print_batch_dry_run(groups: list[Group]) -> None:
+    """Print what a PVT-matrix runner's `--backend batch --dry-run` shows: one
+    line per request, the first request's file in full, then the notice that
+    nothing was submitted or written under `sim/<experiment>/`.
+
+    `groups` are what `build_groups()` wrote; this only reads their request
+    files back and prints. Unlike the Monte Carlo printer in `mc_batch.py`, the
+    notice names no bench: `corner-run.py` and `post_layout_common.py` both printed
+    these lines from identical private copies until issue #720, and the
+    literal `<experiment>` is what both of them said."""
+    print("\n-- batch requests (one klt sim job per supply voltage) --")
+    for g in groups:
+        print(f"  {g.request_path}  ({len(g.corners)} corners at {g.supply_v:.2f} V)")
+    print(f"\n-- request for {groups[0].supply_v:.2f} V --")
+    print(groups[0].request_path.read_text())
+    print("(dry run: nothing submitted, nothing written under sim/<experiment>/)")
 
 
 def _unique(values) -> list:
@@ -605,7 +657,9 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def run_klt(group: Group, klt: str = "klt") -> GroupOutcome:
+def run_klt(
+    group: Group, klt: str = "klt", *, wait_for_capacity: int | None = None
+) -> GroupOutcome:
     """Submit one request through `klt sim --backend batch` and wait for it.
 
     The only thing this runs locally is the klt client (S3 put/get + polling).
@@ -617,6 +671,8 @@ def run_klt(group: Group, klt: str = "klt") -> GroupOutcome:
         klt, "sim", str(group.request_path),
         "--backend", "batch", "--format", "json", "-o", str(outdir),
     ]
+    if wait_for_capacity is not None:
+        cmd.extend(["--wait-for-capacity", str(wait_for_capacity)])
     if getattr(group, "resume", False):
         cmd.append("--resume")
     started, t0 = _now(), time.monotonic()
@@ -685,7 +741,7 @@ def collect(
             remote = (o.report.get("environment") or {}).get("remote") or {}
             diag = next(iter((o.report["corners"][0].get("diagnostics")) or [{}]), {})
             lines.append(
-                f"  {o.group.describe()}: job {remote.get('job_id')} "
+                f"  {o.group.describe()}: job(s) {format_job_ids(fleet_job_ids(remote))} "
                 f"[{diag.get('runner_code') or diag.get('code')}]: {diag.get('message')}"
             )
         raise BatchError(
@@ -775,11 +831,14 @@ def corner_result(
             "diagnostics": diags,
             "failure": failure,
             "job_id": job.get("job_id"),
+            "job_ids": meta_job_ids(job),
         },
     }
 
 
-def synthetic_failure(exp, corner, timeout_s: int, reason: str, evaluate: Callable, job_id) -> dict:
+def synthetic_failure(
+    exp, corner, timeout_s: int, reason: str, evaluate: Callable, job_id, job_ids=None
+) -> dict:
     checks, _ = evaluate(exp, {})
     return {
         "corner_id": corner.id,
@@ -796,8 +855,183 @@ def synthetic_failure(exp, corner, timeout_s: int, reason: str, evaluate: Callab
         "pass": False,
         "log": None,
         "batch": {"klt_status": None, "klt_corner_id": None, "diagnostics": [],
-                  "failure": reason, "job_id": job_id},
+                  "failure": reason, "job_id": job_id, "job_ids": list(job_ids or [])},
     }
+
+
+def fleet_jobs(remote: dict | None) -> list[dict]:
+    """The per-fleet-job entries of one request's `environment.remote`.
+
+    klt reports an unsharded request as a flat `{job_id, ...}` and a sharded
+    one as `{"fleet": [{job_id, ...}, ...]}` with no top-level `job_id`, so a
+    caller that reads `remote["job_id"]` alone records `None` for every sharded
+    request even though the ids are right there (issue #523)."""
+    if not isinstance(remote, dict):
+        return []
+    fleet = remote.get("fleet")
+    if isinstance(fleet, list):
+        return [f for f in fleet if isinstance(f, dict)]
+    return [remote]
+
+
+def fleet_job_ids(remote: dict | None) -> list[str]:
+    """Every fleet job id of one request, in report order: one element for an
+    unsharded report, one per shard for a sharded one. An entry carrying no id
+    is skipped rather than recorded as a `None`, and a missing or empty
+    `remote` gives `[]`."""
+    return [j["job_id"] for j in fleet_jobs(remote) if j.get("job_id")]
+
+
+#: Field a record's fleet entry carries in place of an inline
+#: `worker_environment`, naming that block in `execution.worker_environments`.
+WORKER_ENVIRONMENT_REF = "worker_environment_ref"
+
+#: Where `hoist_worker_environments()` parks the blocks, and where
+#: `fleet_worker_environment()` resolves a ref from.
+WORKER_ENVIRONMENTS_TABLE = "worker_environments"
+
+
+def worker_environment_key(worker_environment: dict) -> str:
+    """Content key of one worker attestation block: sha256 of its canonical
+    JSON. Two fleet jobs that ran the same image share a key; one that ran a
+    different ngspice build, PDK stamp or CPU gets its own, so keying by
+    content can never merge two attestations that differ."""
+    return sha256_text(json.dumps(worker_environment, sort_keys=True, separators=(",", ":")))
+
+
+def hoist_worker_environments(jobs: list[dict]) -> dict[str, dict]:
+    """Move every fleet entry's `worker_environment` into one content-keyed
+    table, leaving each entry a `WORKER_ENVIRONMENT_REF` to its own block.
+
+    klt reports one full attestation per fleet job -- the worker's ngspice
+    `version_banner`, PDK stamp, engine-build comparison and CPU model, around
+    1.4 kB -- so a sharded request re-serializes a byte-identical block once
+    per shard. At issue #549 that repetition was 1.4 MB of the records on
+    disk, with only 1-2 distinct values per record (worst case: 360 fleet
+    entries, 2 distinct blocks, one of them written 341 times).
+
+    Every distinct block is kept and each entry still references *its own*, so
+    a shard that genuinely ran a different environment stays exactly as
+    visible as before; only byte-identical repeats stop being written.
+
+    `jobs` is a `job_meta()` list, mutated in place. A rewritten job's
+    `remote` is replaced with a *copy*, so the klt report it was read from --
+    and every other consumer of that report, including the blocker checks in
+    `job_meta()` -- still sees the inline shape. Returns the table for
+    `execution[WORKER_ENVIRONMENTS_TABLE]`, `{}` when no entry carried an
+    attestation at all, in which case no entry is rewritten either.
+
+    Read a table back with `fleet_worker_environment()`: records committed
+    before this change keep the inline shape, which that reader also accepts.
+    """
+    table: dict[str, dict] = {}
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        remote = job.get("remote")
+        if not isinstance(remote, dict):
+            continue
+        candidate = copy.deepcopy(remote)
+        rewrote = False
+        for entry in fleet_jobs(candidate):
+            block = entry.get("worker_environment")
+            if not isinstance(block, dict):
+                continue
+            key = worker_environment_key(block)
+            if table.setdefault(key, block) != block:
+                raise BatchError(
+                    f"worker_environment content key collision on {key}: two attestation "
+                    "blocks that differ hash alike, so the record cannot name them apart"
+                )
+            # Rebuild in place so the ref sits exactly where the block sat.
+            rebuilt = [(WORKER_ENVIRONMENT_REF, key) if k == "worker_environment" else (k, v)
+                       for k, v in entry.items()]
+            entry.clear()
+            entry.update(rebuilt)
+            rewrote = True
+        if rewrote:
+            job["remote"] = candidate
+    return table
+
+
+def fleet_worker_environment(entry: dict, worker_environments: dict | None = None) -> dict | None:
+    """One fleet entry's worker attestation, resolved from either record shape.
+
+    Records committed before issue #549 carry the block inline on the entry;
+    records written after it carry a `WORKER_ENVIRONMENT_REF` into the
+    record's `execution.worker_environments` table. Pass that table (absent on
+    an older record, hence the default) and the same block comes back either
+    way, so no consumer needs a shape check at the call site.
+
+    `None` when the entry carried no attestation at all -- the pre-#523 fleet
+    shape, a hand-written fixture, an unsharded report klt gave no worker
+    block. A ref with no matching table entry is a `BatchError`: the record
+    claims provenance it cannot produce, and silently reading that as "absent"
+    would hide lost evidence in an append-only tree.
+    """
+    if not isinstance(entry, dict):
+        return None
+    inline = entry.get("worker_environment")
+    if isinstance(inline, dict):
+        return inline
+    ref = entry.get(WORKER_ENVIRONMENT_REF)
+    if ref is None:
+        return None
+    block = (worker_environments or {}).get(ref)
+    if not isinstance(block, dict):
+        raise BatchError(
+            f"fleet entry references worker_environment {ref!r}, which is absent from the "
+            f"record's `execution.{WORKER_ENVIRONMENTS_TABLE}` table"
+        )
+    return block
+
+
+def execution_worker_environments(execution: dict | None) -> list[dict]:
+    """Every distinct worker attestation one record's `execution` block
+    carries, in first-seen order, resolved from either shape.
+
+    The provenance question a reader actually asks ("which environments ran
+    this record?"), answered identically for a record that inlined its blocks
+    and one that referenced them."""
+    if not isinstance(execution, dict):
+        return []
+    table = execution.get(WORKER_ENVIRONMENTS_TABLE) or {}
+    found: list[dict] = []
+    for job in execution.get("jobs") or []:
+        remote = job.get("remote") if isinstance(job, dict) else None
+        for entry in fleet_jobs(remote):
+            block = fleet_worker_environment(entry, table)
+            if block is not None and block not in found:
+                found.append(block)
+    return found
+
+
+def meta_job_ids(job: dict) -> list[str]:
+    """One `job_meta()` entry's ids, tolerating an entry built before
+    `job_ids` existed (a hand-written fixture, an older record read back)."""
+    ids = job.get("job_ids")
+    if ids:
+        return list(ids)
+    return [job["job_id"]] if job.get("job_id") else []
+
+
+def format_job_ids(ids, *, empty: str = "(none reported)", backtick: bool = False) -> str:
+    """Fleet job ids for one line of prose. `backtick=True` for a record's
+    markdown, plain for a log header or an stderr message."""
+    if not ids:
+        return empty
+    return ", ".join(f"`{i}`" if backtick else str(i) for i in ids)
+
+
+def md_job_ids(job: dict, *, empty: str = "(none reported)") -> str:
+    """One `job_meta()` entry's fleet job ids, backtick-quoted for record prose."""
+    return format_job_ids(meta_job_ids(job), empty=empty, backtick=True)
+
+
+def md_fleet_job_ids(jobs: list[dict], *, empty: str = "(none reported)") -> str:
+    """Every fleet job id across a record's `execution.jobs[]`, backtick-quoted."""
+    return format_job_ids([i for j in jobs for i in meta_job_ids(j)],
+                          empty=empty, backtick=True)
 
 
 def job_meta(o: GroupOutcome, local_lib_sha256: str, blockers: list[str]) -> dict:
@@ -812,7 +1046,11 @@ def job_meta(o: GroupOutcome, local_lib_sha256: str, blockers: list[str]) -> dic
     job_elapsed = remote.get("elapsed_seconds")
     meta = {
         "supply_v": o.group.supply_v,
+        # `job_id` keeps its original meaning -- the request's single fleet job
+        # id, absent when klt sharded the request -- so readers of committed
+        # records do not change shape; `job_ids` is the complete list (#523).
         "job_id": remote.get("job_id"),
+        "job_ids": fleet_job_ids(remote),
         "submitted_at": o.submitted_at,
         "collected_at": o.collected_at,
         "submit_to_collect_wall_s": round(o.wall_s, 1),
@@ -886,15 +1124,19 @@ def assemble(
     for corner in matrix:
         k = _key(corner.process, corner.temp_c, corner.supply_v)
         hits = by_key.get(k, [])
-        job_id = next((m["job_id"] for m in jobs_meta if m["supply_v"] == corner.supply_v), None)
+        jm = next((m for m in jobs_meta if m["supply_v"] == corner.supply_v), None)
+        job_id = jm["job_id"] if jm else None
+        job_ids = meta_job_ids(jm) if jm else []
         if not hits:
             blockers.append(f"{corner.id}: no result returned")
-            results.append(synthetic_failure(exp, corner, timeout_s, "no result returned for this corner", evaluate, job_id))
+            results.append(synthetic_failure(
+                exp, corner, timeout_s, "no result returned for this corner", evaluate,
+                job_id, job_ids))
         elif len(hits) > 1:
             blockers.append(f"{corner.id}: {len(hits)} duplicate results returned")
             results.append(synthetic_failure(
                 exp, corner, timeout_s, f"{len(hits)} duplicate results returned; refusing to pick one",
-                evaluate, job_id))
+                evaluate, job_id, job_ids))
         else:
             kc, group, meta = hits[0]
             results.append(corner_result(exp, corner, kc, timeout_s, evaluate, meta, "", group.request))
@@ -983,7 +1225,8 @@ def write_corner_logs(
         lines = [
             f"# corner: {corner.id}",
             f"# process={corner.process} temp={corner.temp_c:g}C supply={corner.supply_v:.2f}V",
-            f"# executed on the batch fleet; job {b.get('job_id')}; klt corner status: {b.get('klt_status')}",
+            f"# executed on the batch fleet; job(s) {format_job_ids(meta_job_ids(b))}; "
+            f"klt corner status: {b.get('klt_status')}",
             "# ngspice exit code / signal: not exposed by klt sim (see sim/README.md)",
             f"# engine wall clock: {res['elapsed_s']}s (--timeout was {res['timeout_s']}s)",
             f"# result: {'PASS' if res['pass'] else 'FAIL'}"
@@ -1015,6 +1258,59 @@ def write_corner_logs(
 # --------------------------------------------------------------------------
 
 
+def make_matrix_executor(
+    cr,
+    *,
+    exp,
+    pin: dict,
+    pdk,
+    body: list[str],
+    spiceinit_text: str,
+    work_dir: Path,
+    repo_root: Path,
+    args,
+    gate_slug: str | None = None,
+    enforce_job_ceiling: bool = False,
+) -> Callable:
+    """The `execute_matrix` closure a PVT-matrix runner hands to
+    `sim_common.run_matrix_and_write_record()` under `--backend batch`: called
+    as `execute_matrix(matrix, corners_dir)`, it runs `execute()` on the
+    caller's behalf and translates `BatchError` into `cr.HarnessError`, the
+    exception each runner's `__main__` handler reports as a one-line error.
+
+    `corner-run.py` and `post_layout_common.py` each defined this closure
+    privately until issue #720. What differs between them is policy, passed in
+    rather than repeated: `gate_slug` (a post-layout bench is gated under its
+    own slug, not the wrapped manifest's) and `enforce_job_ceiling` (the
+    post-layout path refuses an over-ceiling `--timeout`, issue #510); both
+    default to the pre-layout path's behaviour. `args` supplies the already
+    resolved `.timeout`, `.batch_capacity_wait_s` and
+    `.batch_runner_version_check` the flag block (`sim_common.add_batch_args`)
+    parsed.
+
+    `cr` is the `corner-run.py` module: the local tool versions (plus the
+    `klt --version` line, recorded as `execution.klt_client`) and the
+    measurement evaluator come from it, as they did from both callers."""
+    local_tools = cr.tool_versions()
+    local_tools["klt"] = cr.first_line(["klt", "--version"])
+
+    def execute_matrix(matrix_, corners_dir_):
+        try:
+            return execute(
+                exp, pin, pdk, matrix_, body, spiceinit_text,
+                work_dir, corners_dir_, repo_root, args.timeout,
+                cr.evaluate_measurements, local_tools,
+                capacity_wait_s=args.batch_capacity_wait_s,
+                runner_version_check=args.batch_runner_version_check,
+                gate_slug=gate_slug,
+                enforce_job_ceiling=enforce_job_ceiling,
+            )
+        except BatchError as err:
+            raise cr.HarnessError(str(err)) from err
+
+    return execute_matrix
+
+
 def execute(
     exp,
     pin: dict,
@@ -1034,6 +1330,7 @@ def execute(
     poll_interval_s: float = 30.0,
     runner: Callable[[Group], GroupOutcome] = run_klt,
     gate_slug: str | None = None,
+    enforce_job_ceiling: bool = False,
 ) -> tuple[list[dict], list[str], dict]:
     """Build, submit, collect and fold a batch run. Returns
     `(results, overall_blockers, record_extra)`; raises `BatchError` when no
@@ -1042,6 +1339,7 @@ def execute(
         exp, pin, matrix, body, spiceinit_text, work_dir, timeout_s,
         capacity_wait_s=capacity_wait_s, runner_version_check=runner_version_check,
         poll_interval_s=poll_interval_s, gate_slug=gate_slug,
+        enforce_job_ceiling=enforce_job_ceiling,
     )
     started, t0 = _now(), time.monotonic()
     outcomes = collect(groups, runner)
@@ -1054,6 +1352,7 @@ def execute(
     write_corner_logs(results, matrix, outcomes, corners_dir, repo_root)
 
     jobs = extra["jobs"]
+    worker_environments = hoist_worker_environments(jobs)
     versions = sorted({str(j["engine_version"]) for j in jobs})
     types = sorted({str(j["remote"].get("instance_type")) for j in jobs})
     amis = sorted({str(j["remote"].get("ami_id")) for j in jobs})
@@ -1066,6 +1365,7 @@ def execute(
         "collected_at": finished,
         "submit_to_collect_wall_s": round(total_wall, 1),
         "jobs": jobs,
+        WORKER_ENVIRONMENTS_TABLE: worker_environments,
         "corner_runtime_sum_s": round(sum(runtimes), 1),
         "corner_runtime_min_s": round(min(runtimes), 1) if runtimes else None,
         "corner_runtime_max_s": round(max(runtimes), 1) if runtimes else None,

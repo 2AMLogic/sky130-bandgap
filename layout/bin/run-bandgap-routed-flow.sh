@@ -18,8 +18,10 @@
 # Raw outputs (GDS, .gen.json, extract/LVS payloads, renders) are staged in the
 # git-ignored layout/bandgap-core/staging/<record-id>/ and stored in the fleet
 # artifact store (manifests/artifacts/layout-bandgap-core-<record-id>.manifest.json,
-# issue #426); only record.md and the verdict JSONs are committed under
-# reports/<record-id>/. Needs $KLT_ARTIFACT_BROKER and a `klt` with
+# issue #426); the summary files below are committed under reports/<record-id>/
+# and therefore excluded from the store and its manifest -- rule 4 of
+# scripts/ci/check_artifact_manifests.py forbids storing bytes that are also
+# committed (issue #657). Needs $KLT_ARTIFACT_BROKER and a `klt` with
 # `artifact put` on PATH; without them the flow exits before writing anything
 # (no local fallback). `reports/LATEST` is no longer updated.
 #
@@ -27,12 +29,21 @@
 # install (same pin as sim/pdk.json; `ciel enable --pdk-family sky130 <sha>`).
 #
 # Gate (the script's exit status): DRC clean, composed area within the
-# < 0.05 mm^2 budget *at the real 108-unit ladder count*, every expected
-# device class (`pnp`/`nfet`/`pfet`/`res_generic_po`) present in the
-# extracted netlist, and a non-zero promoted `pin_count`. `klt lvs`-clean is
-# recorded but NOT gated -- see gen_bandgap_routed.py's RES_TRIM_TOPOLOGY_NOTE/
-# ROUTING_PLANE_NOTE and the generated record.md for why it is blocked
-# upstream.
+# < 0.08 mm^2 (DR-007) budget *at the real ladder count* (2 legs x 49
+# coarse + 2 legs x 20 fine units -- `N_R2_COARSE`/`N_R2_TRIM_UNITS` in
+# layout/bin/layout_common.py), every expected device class
+# (`pnp`/`nfet`/`pfet`/`res_high_po`) present in the extracted netlist, and
+# a non-zero promoted `pin_count`; plus, since issue #620: every MOS finger
+# bound to its 5 V thick-oxide wrapper in a raw PDK-bound extraction, zero
+# applicable HV violations from the pinned PDK's FEOL-enabled source deck
+# (negative enclosure control included), and the supply/tie ERC gate
+# passing on the exact composed GDS. `klt lvs` is recorded but NOT gated:
+# it has not been blocked upstream since `MCC` was drawn as the `amp_cc`
+# block (layout/generator-notes.md#mcc-mim-infeasible-note) -- `lvs_clean`
+# is simply not wired into the exit status, so a budget-only regression
+# stays distinguishable from an LVS regression at a glance. See
+# `flow_gate`'s docstring in layout/bin/routed_gates.py and the
+# generated record.md for the recorded verdict.
 set -euo pipefail
 
 LAYOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,13 +81,24 @@ python3 "$LAYOUT_DIR/bin/gen_bandgap_routed.py" \
 STATUS=$?
 set -e
 
+# Summary files: copied verbatim into the committed reports/<record-id>/ after
+# publish, so they are excluded from the artifact store and its manifest (the
+# single list drives both the --exclude passes and the copy loop, issue #657).
+SUMMARY_FILES=(record.md drc.json extract.json lvs.json lvs.combined.json
+               met2-drc.json hv-drc.json flavour.json amp-terminal-census.json erc.json
+               erc.negative-control.json erc-verdict.json nwell-boxes.json)
+EXCLUDE_ARGS=()
+for f in "${SUMMARY_FILES[@]}"; do
+  EXCLUDE_ARGS+=(--exclude "$f")
+done
+
 # Store the raw outputs, then commit only the summary. A publish failure
 # leaves the staged files in place and nothing under reports/.
 python3 "$LAYOUT_DIR/bin/publish_layout_evidence.py" publish "$OUT_DIR" \
-  --bench layout-bandgap-core --run-id "$RECORD_ID" || exit 1
+  --bench layout-bandgap-core --run-id "$RECORD_ID" "${EXCLUDE_ARGS[@]}" || exit 1
 
 mkdir -p "$SUMMARY_DIR"
-for f in record.md drc.json extract.json lvs.json lvs.combined.json met2-drc.json; do
+for f in "${SUMMARY_FILES[@]}"; do
   [[ -f "$OUT_DIR/$f" ]] && cp "$OUT_DIR/$f" "$SUMMARY_DIR/$f"
 done
 

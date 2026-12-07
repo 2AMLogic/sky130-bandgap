@@ -47,7 +47,8 @@ corridor left at all, whatever lane/margin/placement lever was pulled at them
 (`layout/matching-plan.md` Sections 7d-7o). Until #511 there was no other
 plane -- sky130's curated deck stopped at met1, so klayout-tools#454/#468's
 `"metal2"` role resolved to the *same* met1 layer this module already fills
-(ROUTING_PLANE_NOTE). #511 adds met2 as a genuine third connectivity level.
+(layout/generator-notes.md#routing-plane-note). #511 adds met2 as a
+genuine third connectivity level.
 
 :meth:`Met1Bus.via1` and :meth:`Met1Bus.hseg2`/:meth:`Met1Bus.vseg2` draw on
 it: a met1 landing pad, a `via.drawing` (68/44) cut, a met2 landing pad, and
@@ -70,11 +71,10 @@ proven by this flow's own `klt drc` stage:
                      block's own port pitch, which is far coarser
 
 Held by construction here and re-proved by this module's own
-:meth:`Met1Bus.conflicts` regardless of what the curated deck checks:
-klayout-tools#513 (merged via #515) gave the curated deck met2/via1 width,
-spacing and enclosure rules, but not the met2 min-area rule (`m2.6`, left
-out because the curated deck's rule vocabulary has no `area` check
-primitive) and not a net-aware short check (`m2.2`'s width/space rule sees
+:meth:`Met1Bus.conflicts` regardless of what the curated deck checks: at
+the pinned klayout-tools==0.8.0 the curated deck checks the met2/via1
+width, spacing, enclosure and min-area rules (`met2.area.1` included),
+but not a net-aware short check (`m2.2`'s width/space rule sees
 geometry, not electrical identity, so two different nodes' met2 that
 actually *touch* -- no gap between them -- is not a spacing violation for
 `klt drc` to catch; :meth:`conflicts` is what does). The sizes below are
@@ -104,11 +104,10 @@ Standard library only, matching every other script under `layout/bin/`.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
-from layout_common import run_klt_json
+from layout_common import klt_draw_overlay
 
 # --- sky130 layers, all read from the tool's own published contract --------
 #: `klayout_tools.decks.sky130.EXTRACTION_DECK.metals[0]` -- local interconnect,
@@ -683,50 +682,24 @@ class Met1Bus:
         geometry is still copied into the composed cell in full -- the bbox is
         only consulted by the router's obstacle test. (The same technique the
         retired PNP-recognition overlay used before upstream
-        klayout-tools#440 made it unnecessary.)
+        klayout-tools#440 made it unnecessary.) The `klt draw` call and the
+        report envelope are `layout_common.klt_draw_overlay`'s (issue #804).
         """
-        params = {"shapes": self.shapes, "labels": self.labels}
-        params_path = out_dir / f"{cell_name}.draw.json"
-        params_path.write_text(json.dumps(params, indent=2) + "\n")
-        gds_path = out_dir / f"{cell_name}.gds"
-        draw_report = run_klt_json(
+        return klt_draw_overlay(
             klt,
-            "draw",
-            "--params",
-            str(params_path),
-            "--cell-name",
-            cell_name,
-            "-o",
-            str(gds_path),
-        )
-        (out_dir / f"{cell_name}.draw.report.json").write_text(
-            json.dumps(draw_report, indent=2) + "\n"
-        )
-
-        gen_report = {
-            "schema_version": 1,
-            "generator": "draw",
-            "cell_name": cell_name,
-            "gds_path": str(gds_path.resolve()),
-            "pdk": pdk,
-            "bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0},
-            "device_count": 0,
-            "ports": [],
-            "drc_hints": {
-                "min_spacing_um": None,
-                "matched_group_id": None,
-                "snapped_to_grid": False,
-                "notes": [note],
+            out_dir,
+            cell_name=cell_name,
+            pdk=pdk,
+            shapes=self.shapes,
+            labels=self.labels,
+            note=note,
+            extra={
+                "met1_via_count": self.via_count,
+                "met1_wire_count": self.wire_count,
+                "met1_label_count": len(self.labels),
+                "via1_count": self.via1_count,
+                "met2_rect_count": len(self.met2_rects),
+                "met2_wire_count": self.met2_wire_count,
             },
-            "warnings": [],
-            "met1_via_count": self.via_count,
-            "met1_wire_count": self.wire_count,
-            "met1_label_count": len(self.labels),
-            "via1_count": self.via1_count,
-            "met2_rect_count": len(self.met2_rects),
-            "met2_wire_count": self.met2_wire_count,
-        }
-        (out_dir / f"{cell_name}.gen.json").write_text(
-            json.dumps(gen_report, indent=2) + "\n"
+            save_draw_report=True,
         )
-        return gen_report

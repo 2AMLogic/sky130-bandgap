@@ -13,7 +13,8 @@ What it writes (all under signoff/attest/, plus the manifest pins):
 
   item 1   design-sources.inventory.json   .sch/.sym sources + derived netlists
   item 9   testbench-inventory.json        every runnable testbench + cold start
-  item 10  repo-hygiene.inventory.json     README, LICENSE, CI workflow, commands
+  item 10  repo-hygiene.inventory.json     README, LICENSE, both CI workflows,
+                                            the commands of the push/PR one
   item 2   (no inventory)                  the envelope pins the routed GDS
   item-{1,2,9,10}.evidence.json            the envelopes `klt signoff` grades
 
@@ -31,12 +32,18 @@ Modes:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
+# sys.path[0] is not this directory and the insert above is load-bearing.
+from content_hash import sha256_file_tagged, sha256_text, tagged  # noqa: E402
+from design_netlists import SCHEMATICS  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ATTEST = REPO_ROOT / "signoff" / "attest"
@@ -46,7 +53,6 @@ PINNED_INPUTS = REPO_ROOT / "signoff" / "pinned-inputs.json"
 ROUTED_GDS = (
     "layout/bandgap-core/reports/20260923-070209-dbd57a9/bandgap_core_routed.gds"
 )
-SCHEMATICS = ("bandgap_core", "error_amp", "startup_injector")
 
 RED = "\033[31m"
 RESET = "\033[0m"
@@ -56,10 +62,6 @@ SWITCH_NOTE = (
     "generic form klt 0.7.0 grades; replace with `klt signoff --attest` once a "
     "klayout-tools release carries it (klayout-tools#2844)."
 )
-
-
-def sha256_file(path: Path) -> str:
-    return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
 
 
 def dump(document: dict) -> str:
@@ -83,7 +85,7 @@ def entries(roles: list[tuple[str, str]]) -> list[dict]:
             continue
         seen.add(path)
         out.append(
-            {"path": path, "role": role, "content_hash": sha256_file(REPO_ROOT / path)}
+            {"path": path, "role": role, "content_hash": sha256_file_tagged(REPO_ROOT / path)}
         )
     return out
 
@@ -183,17 +185,40 @@ def testbench_dirs() -> tuple[list[dict], list[str]]:
     return rows, record_only
 
 
+# Helpers outside sim/bin that sim/bin modules import, so editing one must
+# move the item-9 hash like editing the harness: the post-layout harness
+# census and scorer (scripts/ci/mos_flavour.py), and the artifact-store
+# publisher every harness publishes through (scripts/ci/artifact_store.py,
+# issue #848).
+HARNESS_SHARED_HELPERS = ("scripts/ci/mos_flavour.py", "scripts/ci/artifact_store.py")
+
+
+def harness_roles() -> list[tuple[str, str]]:
+    """The shared harness: the PDK pin, the ngspice config, every sim/bin/*.py and the
+    HARNESS_SHARED_HELPERS they import from outside sim/bin.
+
+    The module list is derived from the tree -- git-tracked files only, so
+    local scratch under sim/bin/ cannot move the inventory -- rather than
+    hard-coded: bench families keep growing sibling shared modules
+    (post_layout_common.py, injector_common.py), and a literal list left each
+    new one outside the item-9 freshness gate (issue #602). pdk-env.sh is
+    shell setup, not a bench driver; per-bench runners are inventoried under
+    `testbenches`.
+    """
+    git_files = tracked_under("sim/bin")
+    roles = [("sim/pdk.json", "pdk-pin"), ("sim/spiceinit", "harness")]
+    roles += [(path, "harness") for path in HARNESS_SHARED_HELPERS]
+    for path in sorted((REPO_ROOT / "sim" / "bin").glob("*.py")):
+        if not path.is_file() or (git_files is not None and path not in git_files):
+            continue
+        roles.append((path.relative_to(REPO_ROOT).as_posix(), "harness"))
+    return roles
+
+
 def testbench_inventory() -> dict:
     rows, record_only = testbench_dirs()
     pdk = json.loads((REPO_ROOT / "sim/pdk.json").read_text())
-    harness = entries(
-        [
-            ("sim/pdk.json", "pdk-pin"),
-            ("sim/bin/corner-run.py", "harness"),
-            ("sim/bin/sim_common.py", "harness"),
-            ("sim/spiceinit", "harness"),
-        ]
-    )
+    harness = entries(harness_roles())
     benches = []
     for row in rows:
         benches.append(
@@ -228,7 +253,7 @@ def testbench_inventory() -> dict:
             ),
         },
         "tools": {
-            "xschem": "3.4.7 (built from source by .github/workflows/ci.yml)",
+            "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
             "ngspice": "see the `tools` block of each sim/*/records/*.json",
             "klayout-tools": klt_version(),
             "python": "3.9+, standard library only (sim/README.md)",
@@ -247,14 +272,18 @@ def repo_hygiene() -> dict:
         "schema_version": 1,
         "t1_item": 10,
         "description": (
-            "Repo hygiene: README, LICENSE, and the CI workflow that runs on "
-            "every push/PR, with the commands it runs."
+            "Repo hygiene: README, LICENSE, and the two CI workflows -- "
+            ".github/workflows/ci.yml, which runs on every push/PR, and "
+            ".github/workflows/pdk-smoke.yml, the opt-in PDK-gated job that "
+            "builds the xschem the item-9 tool versions record and runs the "
+            "item-1 netlist regeneration check -- with the commands ci.yml runs."
         ),
         "files": entries(
             [
                 ("README.md", "readme"),
                 ("LICENSE", "license"),
                 (".github/workflows/ci.yml", "ci-workflow"),
+                (".github/workflows/pdk-smoke.yml", "pdk-smoke-workflow"),
                 ("package.json", "ci-entry-points"),
             ]
         ),
@@ -271,7 +300,7 @@ def inventory_passes(inventory: dict | None) -> bool:
     """Mechanical verdict: the inventory is non-empty and every row has its anchors.
 
     Item 2 has no inventory (the envelope pins the GDS, whose existence
-    sha256_file already asserted by reading it), so it passes by construction.
+    sha256_file_tagged already asserted by reading it), so it passes by construction.
     """
     if inventory is None:
         return True
@@ -310,7 +339,7 @@ def build() -> dict[Path, str]:
     summaries = {
         1: "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
         9: "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
-        10: "Repo hygiene: README, LICENSE, CI workflow and the commands it runs.",
+        10: "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
     }
     pins: dict[int, tuple[str, str]] = {}
     for item, (filename, inventory) in inventories.items():
@@ -318,12 +347,12 @@ def build() -> dict[Path, str]:
         text = dump(inventory)
         out[path] = text
         rel = path.relative_to(REPO_ROOT).as_posix()
-        digest = f"sha256:{hashlib.sha256(text.encode()).hexdigest()}"
+        digest = tagged(sha256_text(text))
         pins[item] = (rel, digest)
         out[ATTEST / f"item-{item}.evidence.json"] = dump(
             envelope(item, summaries[item], rel, rel, digest, inventory)
         )
-    gds_hash = sha256_file(REPO_ROOT / ROUTED_GDS)
+    gds_hash = sha256_file_tagged(REPO_ROOT / ROUTED_GDS)
     pins[2] = (ROUTED_GDS, gds_hash)
     out[ATTEST / "item-2.evidence.json"] = dump(
         envelope(

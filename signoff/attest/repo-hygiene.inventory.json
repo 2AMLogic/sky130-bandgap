@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "t1_item": 10,
-  "description": "Repo hygiene: README, LICENSE, and the CI workflow that runs on every push/PR, with the commands it runs.",
+  "description": "Repo hygiene: README, LICENSE, and the two CI workflows -- .github/workflows/ci.yml, which runs on every push/PR, and .github/workflows/pdk-smoke.yml, the opt-in PDK-gated job that builds the xschem the item-9 tool versions record and runs the item-1 netlist regeneration check -- with the commands ci.yml runs.",
   "files": [
     {
       "path": "README.md",
       "role": "readme",
-      "content_hash": "sha256:2f4197fc0e5ebe2151fd437e976e26c39bac3c33d20d9fc42ba2ad6e52bbbd64"
+      "content_hash": "sha256:1a1a2b97ec12d17084539d3865ff6922d673a14175ddc6799360ff3a07ba7fd0"
     },
     {
       "path": "LICENSE",
@@ -16,12 +16,17 @@
     {
       "path": ".github/workflows/ci.yml",
       "role": "ci-workflow",
-      "content_hash": "sha256:ad0102a2bee50a25ffd2af4e31a9e852dd2c646c5c8537364beb368160a0d96e"
+      "content_hash": "sha256:0f6afd52460043a6dc01e9f5ca828bf6f217cc671b3abcf744b3e682bcba33b4"
+    },
+    {
+      "path": ".github/workflows/pdk-smoke.yml",
+      "role": "pdk-smoke-workflow",
+      "content_hash": "sha256:5fb3cad9ee1b6d2d3578846e469a071a87ce73e89cc70f5a218933038da21a97"
     },
     {
       "path": "package.json",
       "role": "ci-entry-points",
-      "content_hash": "sha256:74b7a287c673e1a2e328572eebf9ebf21fef68772101a2bc56d75c144c2a190d"
+      "content_hash": "sha256:c89789624e09cccd946981aa07f01723c84400e5a32c38b9a81d27169e90ef2c"
     }
   ],
   "ci": {
@@ -34,13 +39,7 @@
       "pip install klayout",
       "npm run check:ci",
       "pip install \"klayout-tools==$(python3 scripts/ci/check_signoff_freshness.py --print-version)\"",
-      "./scripts/ci/check-signoff-freshness.sh",
-      "|",
-      "|",
-      "pip install --user ciel==2.6.1",
-      "|",
-      "|",
-      "|"
+      "./scripts/ci/check-signoff-freshness.sh"
     ],
     "entry_point": "npm run check:ci (package.json)"
   }

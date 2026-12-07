@@ -14,6 +14,26 @@ rendered markdown text and the handful of scoreboard booleans/counts that
 -- `met1_conflicts`, `merged_pin_names`, `met1_split_routed`, `met2_drc`'s
 own status -- are already in `main()`'s hands before Step 10 runs, so they
 are not round-tripped through here).
+
+Issue #781 finished that split. Through #384 this module still imported 18
+symbols back from `gen_bandgap_routed.py` -- `BLOCKS`, the sizing constants
+and every `*_NOTE` the record interpolates -- so `gen_bandgap_routed.main()`
+had to defer its own `from routed_record import render_record` into the
+function body. Those symbols now live with their owners: the record-only
+helpers here, the `*_NOTE` constants in `routed_record_notes.py` (split out
+by issue #833), the sizing constants this module and `BLOCKS` share in
+`layout_common.py`, and `BLOCKS` itself arrives as `render_record()`'s
+`blocks` argument. Issue #818 closed the last edge: `MOS_HALVES` and
+`trim_tap_port`, the two schematic-to-port declarations this module reads,
+moved from `bus_routing.py` into `layout_common.py`, so this module no
+longer loads the router it used to import in full for those two names. This
+module therefore sits directly above `layout_common` and never imports
+`gen_bandgap_routed` or any routing module; see
+`layout/tests/test_import_graph.py` for the routed flow's full layer
+diagram and executable import-graph checks. `routed_record_notes` is a
+zero-import leaf module, so it sits outside that layer table alongside the
+other leaf helpers (`met1_bus`, `erc_supply_record`, `mos_flavour`,
+`content_hash`).
 """
 
 from __future__ import annotations
@@ -21,37 +41,40 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 
-from gen_bandgap_routed import (  # noqa: E402
-    BLOCKS,
-    DUMMY_DEVICE_NOTE,
-    INTERNAL_NODE_LABEL_NOTE,
-    MCC_AREA_UM2_NOTE,
+import met1_bus  # noqa: E402  -- local module, resolved from this script's dir
+from layout_common import (  # noqa: E402
+    AMP_M_CC,
+    MOS_HALVES,
+    N_R2_COARSE,
     N_R2_TRIM_CODES,
-    PNP_EMITTER_GEOMETRY_NOTE,
-    RES_BULK_ARITY_NOTE,
-    RES_CLASS,
-    RES_HEAD_SIZING_NOTE,
-    RES_TRIM_LENGTH_NOTE,
+    N_R2_TRIM_UNITS,
     R_LSEG_TRIM_UM,
     R_LSEG_UM,
-    SUBSTRATE_NET_NOTE,
-    met2_drc_coverage_note,
-    r2_leg_length,
-    trim_tap_ladder,
-)
-from bus_routing import MOS_HALVES  # noqa: E402
-from layout_common import (  # noqa: E402
-    N_R2_COARSE,
-    N_R2_TRIM_UNITS,
     git_repo_state,
     klt_version,
+    r2_leg_length,
     schematic_net_coverage,
+    trim_tap_port,
+)
+from mos_flavour import HVI_MOS_MODELS  # noqa: E402  -- shared with sim/ (issue #727)
+from routed_record_notes import (  # noqa: E402  -- leaf module, static prose only (issue #833)
+    DUMMY_DEVICE_NOTE,
+    HV_FIXUP_NOTE,
+    INTERNAL_NODE_LABEL_NOTE,
+    MCC_AREA_UM2_NOTE,
+    PNP_EMITTER_GEOMETRY_NOTE,
+    RES_BULK_ARITY_NOTE,
+    RES_HEAD_SIZING_NOTE,
+    RES_TRIM_LENGTH_NOTE,
+    SUBSTRATE_NET_NOTE,
 )
 
 
@@ -72,84 +95,286 @@ class RecordResult:
     r2_leg_matches: bool
     all_classes: bool
     pin_count: int
+    flavour_clean: bool = True
+    hv_clean: bool = True
+    erc_clean: bool = True
 
 
-def render_record(
-    *,
-    args: argparse.Namespace,
-    cell: str,
-    klt: str,
-    out_dir: Path,
-    compose: dict[str, Any],
-    drc: dict[str, Any],
-    met2_drc: dict[str, Any],
-    extract: dict[str, Any],
-    lvs: dict[str, Any],
-    lvs_combined: dict[str, Any],
-    lvs_plain: dict[str, Any],
-    inner_compose: dict[str, Any],
-    met1_routes: list[dict[str, Any]],
-    met1_conflicts: list[Any],
-    met1_components: dict[str, int],
-    met1_split_routed: dict[str, int],
-    merged_pin_names: list[str],
-    reports: dict[str, dict[str, Any]],
-    bus_summary: dict[str, Any],
-) -> RecordResult:
-    """Render the acceptance-criteria scoreboard + prose record.md.
+#: DR-007's ratified Area limit, `< 0.08 mm^2`, strict: relaxed from 0.05
+#: to fit the drawn MCC cap (operator-ratified, #62). One number feeds both
+#: the `within_budget` comparison and every figure the record prints for it.
+AREA_BUDGET_MM2 = 0.08
+AREA_BUDGET_UM2 = AREA_BUDGET_MM2 * 1000.0 * 1000.0
 
-    Extracted verbatim from `gen_bandgap_routed.main()`'s own Step 10
-    ("Record") -- see that function's docstring history and issue #227.
-    Every parameter here is a value `main()` already has fully computed by
-    the time it reaches Step 10; this function adds no new computation over
-    devices/nets/etc. beyond what the record text itself states.
+#: Layout database units per micron (1 dbu = 1 nm, the KLayout default every
+#: cell here is drawn on). The area verdict is taken on integer dbu so it does
+#: not depend on where the box sits: float subtraction of translated
+#: coordinates can land a hair under the exact figure.
+DBU_PER_UM = 1000
+AREA_BUDGET_DBU2 = round(AREA_BUDGET_UM2 * DBU_PER_UM * DBU_PER_UM)
+
+
+def area_within_budget(bbox: dict[str, Any]) -> tuple[float, bool]:
+    """Return (area in um^2, strictly under the budget), compared in exact dbu."""
+    width = round(bbox["x1"] * DBU_PER_UM) - round(bbox["x0"] * DBU_PER_UM)
+    height = round(bbox["y1"] * DBU_PER_UM) - round(bbox["y0"] * DBU_PER_UM)
+    area_dbu2 = width * height
+    return area_dbu2 / (DBU_PER_UM * DBU_PER_UM), area_dbu2 < AREA_BUDGET_DBU2
+
+
+def fmt_area_um2(area_um2: float) -> str:
+    """Whole um^2 when exact, else enough decimals to verify a near-limit verdict."""
+    if area_um2 == int(area_um2):
+        return f"{int(area_um2):,}"
+    return f"{area_um2:,.6f}".rstrip("0")
+
+
+def lvs_findings(
+    lvs: dict[str, Any], extract: dict[str, Any], amp_census: dict[str, Any] | None
+) -> list[str]:
+    """Render this run's LVS findings and the independent PDK-bound census."""
+    devices = lvs.get("counts", {}).get("devices", {})
+    lines = [
+        f"`klt extract` reported {extract.get('device_count')} drawn devices. "
+        f"The LVS comparison counted {devices.get('layout')} layout devices "
+        f"and matched {devices.get('matched')} to the reference.",
+        "",
+    ]
+    findings = Counter(
+        (item["category"], item["severity"]) for item in lvs.get("mismatches", [])
+    )
+    for (category, severity), count in sorted(findings.items()):
+        lines.append(f"- `{category}` — {count} {severity}{'s' if count != 1 else ''}.")
+    if amp_census is not None:
+        if findings:
+            lines.append("")
+        if amp_census["clean"]:
+            lines.append(
+                f"The PDK-bound terminal census places all {AMP_M_CC} MCC fingers "
+                "on GDRV (gate) and VDD (both diffusions and bulk)."
+            )
+        else:
+            lines.append("The amplifier terminal census failed. See [the census](amp-terminal-census.json).")
+    return lines
+
+
+
+#: The sky130 poly-resistor device class design/bandgap_core.sch specifies
+#: (`sky130_fd_pr__res_high_po`), as the extraction deck's
+#: `ResistorDevice.name` reports it -- the class the record's device-class
+#: table and criterion 3 read. Its `klt gen res_array` `flavor` spelling
+#: (`RES_FLAVOR`) lives with the floorplan in bandgap_blocks.py.
+RES_CLASS = "res_high_po"
+
+
+def trim_tap_ladder(reports: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every trim code the drawn metal option can select, per code, with the
+    leg length that code yields -- read off the block's own reported ports.
+
+    This is the whole ladder, not just its endpoints, because the ladder's
+    *direction* is the thing DR-002 constrains and a two-row table cannot
+    show a direction. Code 0 is the far end of the fine chain and yields the
+    schematic's own `L` exactly; code -k skips the last k fine units and
+    yields `L - k` um. `certified` is DR-002's own range (0..-16): the drawn
+    ladder can express four codes past it (-17..-20, down to the bare coarse
+    leg), and they are listed **flagged**, not silently offered, because
+    spec/decision-records/DR-002-trim-network-scoping.md certifies the
+    monotonic operating point only over 0..-16 (issue #46,
+    sim/trim-range-monotonicity/).
+
+    Every port index is validated against the block's own reported ports, so
+    a count-constant change fails loudly here instead of silently
+    mislabelling a tap.
+
+    These are **not** emitted as `pins[]` entries -- they are reported into
+    the record as documentation of where the metal option lands. See
+    INTERNAL_NODE_LABEL_NOTE: every one of these taps sits on a node interior
+    to the schematic's own `R2A`/`R2B` device, and promoting an interior node
+    to a top-level pin is what was splitting those two devices on the layout
+    side.
     """
-    composed_bbox = compose["bbox_um"]
-    composed_area_um2 = (composed_bbox["x1"] - composed_bbox["x0"]) * (
-        composed_bbox["y1"] - composed_bbox["y0"]
+
+    bid = "res_trim"
+    available = {p["name"] for p in reports[bid]["ports"]}
+    coarse_um = R_LSEG_UM * N_R2_COARSE
+    rows: list[dict[str, Any]] = []
+    for k in range(N_R2_TRIM_UNITS + 1):
+        ports: dict[str, str] = {}
+        for leg, name in ((0, "A"), (1, "B")):
+            port = trim_tap_port(leg, -k)
+            if port not in available:
+                raise KeyError(f"block '{bid}' has no trim-tap port '{port}'")
+            ports[name] = port
+        rows.append(
+            {
+                "code": -k,
+                "block": bid,
+                "ports": ports,
+                "leg_um": coarse_um + R_LSEG_TRIM_UM * (N_R2_TRIM_UNITS - k),
+                "certified": k <= N_R2_TRIM_CODES,
+            }
+        )
+    return rows
+
+
+#: The escape plane's two layers, in the (gds-label, role-layer-tuple) shape
+#: `drc.json["coverage"]["layers_in_stream_without_rules"]` reports them.
+ESCAPE_PLANE_LAYERS: tuple[tuple[str, tuple[int, int]], ...] = (
+    ("68/44", met1_bus.VIA1_LAYER),
+    ("69/20", met1_bus.MET2_LAYER),
+)
+
+
+def met2_drc_coverage_note(unchecked: list[str]) -> str:
+    """record.md's prose for the "does `klt drc` see the escape plane"
+    question, driven by `drc.json`'s own `coverage.layers_in_stream_without_rules`
+    rather than a hardcoded claim.
+
+    A pure function of that one list -- not inlined at the call site -- for
+    the same reason as :func:`flow_gate`: it is unit-testable without a
+    `klt` install, and it is the one place this flow used to state, as fact,
+    that `klt drc`'s curated sky130 deck "carries no met2.*/via.* rule at
+    all" unconditionally. That was true through issue #62's twenty-third
+    increment; klayout-tools#513 (merged via #515) added the met2/via1
+    width, spacing and enclosure rules, so the correct claim now depends on
+    what this run's own `coverage` block says, not on a fixed increment-era
+    fact -- a stale hardcoded version of this text once printed "does not
+    check any of this geometry" one sentence before quoting a `coverage`
+    list that named *neither* escape-plane layer as unchecked, contradicting
+    itself in the same paragraph.
+    """
+    escape_unchecked = [
+        gds for gds, layer in ESCAPE_PLANE_LAYERS
+        if f"{layer[0]}/{layer[1]}" in unchecked
+    ]
+    if escape_unchecked:
+        return (
+            "**`klt drc` does not fully check this geometry, and says so.** "
+            "The curated sky130 deck's `coverage` block "
+            "(klayout-tools#189) lists this run's unchecked stream layers as "
+            f"`{', '.join(unchecked) or '--'}`, which includes "
+            f"**{', '.join(escape_unchecked)}** of the escape plane's two "
+            "layers (`via.drawing` 68/44, `met2.drawing` 69/20) -- so its "
+            "`violation_count` above is *silent* about at least one of them "
+            "rather than clean about it. This flow checks them itself "
+            "against the installed sky130A PDK's own source deck "
+            "(`libs.tech/klayout/drc/sky130A_mr.drc`: `m2.1`, `m2.2`, "
+            "`m2.6`, `via.1a`, `via.2`, `via.4a`/`via.5a`, `m2.4`/`m2.5`) "
+            "in `layout/bin/met2_drc.py`, and gates on it -- see the met2 "
+            "DRC row in Results and [`met2-drc.json`](met2-drc.json)."
+        )
+    return (
+        "**`klt drc` now checks this geometry, and says so.** `drc.json`'s "
+        "own `coverage` block (klayout-tools#189) confirms neither "
+        "escape-plane layer (`via.drawing` 68/44, `met2.drawing` 69/20) is "
+        f"in this run's unchecked-layer list (`{', '.join(unchecked) or '--'}`), "
+        "and at this flow's pinned `klayout-tools==0.8.0` the curated "
+        "deck's met2/via1 rule set includes the min-area rule "
+        "(`met2.area.1`, `m2.6`) alongside the width, spacing and enclosure "
+        "rules klayout-tools#513 (merged via #515) added. "
+        "`layout/bin/met2_drc.py` still re-checks the full sky130A "
+        "source-deck rule set independently -- this plane is the "
+        "flow's own hand-drawn geometry, so a curated-deck regression is "
+        "caught here rather than at a tool upgrade. It applies a stricter "
+        "enclosure bar than the source deck (0.085 um on every edge, not "
+        "two adjacent edges), so a fully covered via can pass the curated "
+        "deck and fail this check; and it adds the one "
+        "check `klt drc` at the pinned build passes clean: an orphan via1 "
+        "cut with no metal on one side (`via.4a_a`/`m2.4_a`; upstream "
+        "klayout-tools#5737 closed that gap after 0.8.0). See the met2 "
+        "DRC row in Results and [`met2-drc.json`](met2-drc.json)."
     )
-    budget_um2 = 0.08 * 1000.0 * 1000.0  # DR-007: relaxed from 0.05 to fit the drawn MCC cap (operator-ratified, #62)
 
-    sha, branch, dirty = git_repo_state(args.repo_root)
-    klt_ver = klt_version(klt)
 
-    drc_clean = drc.get("status") == "clean"
-    within_budget = composed_area_um2 <= budget_um2
-    device_counts = extract.get("device_counts", {})
-    routed_nets = [r for r in met1_routes if r["routed"]]
-    unrouted = [r["net"] for r in met1_routes if not r["routed"]]
-    labelled_pins = [p for p in inner_compose.get("pins", []) if p.get("labelled")]
-    trim_taps = trim_tap_ladder(reports)
-    r2_length = r2_leg_length()
-    pin_count = extract.get("pin_count", 0)
-    lvs_clean = lvs.get("status") == "match"
-    classes_present = {
-        "pnp": device_counts.get("pnp", 0) > 0,
-        "nfet": device_counts.get("nfet", 0) > 0,
-        "pfet": device_counts.get("pfet", 0) > 0,
-        # `res_high_po` since 2AMLogic/klayout-tools#463 (merged via #475) --
-        # the schematic's own flavour, drawable at last. The base
-        # `res_generic_po` counts too: the class the layout should carry is
-        # whichever flavour it drew, and neither is "plain interconnect".
-        "resistor": (
-            device_counts.get(RES_CLASS, 0) > 0
-            or device_counts.get("res_generic_po", 0) > 0
-        ),
-    }
-    all_classes = all(classes_present.values())
-    block_params = {b["id"]: b["params"] for b in BLOCKS}
-    r2_units = block_params["res_r2"]["num"]
-    trim_units = block_params["res_trim"]["num"]
-    full_scale_ladder = (
-        r2_units == 2 * N_R2_COARSE and trim_units == 2 * N_R2_TRIM_UNITS
-    )
 
-    # Criterion 1 is scored against design/bandgap_core.sch's own inter-block
-    # node list, NOT against this flow's `connectivity[]` declaration.
-    coverage = schematic_net_coverage(met1_routes)
-    fully_drawn = [c for c in coverage if c["status"] == "drawn"]
-    full_connectivity = len(fully_drawn) == len(coverage) and not unrouted
+@dataclass(frozen=True)
+class _RecordContext:
+    """Everything `render_record()` hands its section renderers (issue #833).
 
+    The raw inputs plus every value derived from them that more than one
+    section reads, all computed once up front in `render_record()`. Each
+    `_render_*` helper below reads from here and returns its own lines, so a
+    section can be read and tested without auditing the others for shared
+    locals.
+    """
+
+    args: argparse.Namespace
+    cell: str
+    blocks: list[dict[str, Any]]
+    reports: dict[str, dict[str, Any]]
+    drc: dict[str, Any]
+    met2_drc: dict[str, Any]
+    extract: dict[str, Any]
+    lvs: dict[str, Any]
+    lvs_combined: dict[str, Any]
+    lvs_plain: dict[str, Any]
+    inner_compose: dict[str, Any]
+    met1_routes: list[dict[str, Any]]
+    met1_conflicts: list[Any]
+    met1_components: dict[str, int]
+    met1_split_routed: dict[str, int]
+    merged_pin_names: list[str]
+    bus_summary: dict[str, Any]
+    gds_digest: str
+    flavour: dict[str, Any] | None
+    hv_drc: dict[str, Any] | None
+    erc: dict[str, Any] | None
+    amp_census: dict[str, Any] | None
+    composed_area_um2: float
+    within_budget: bool
+    sha: str
+    branch: str
+    dirty: bool
+    klt_ver: str
+    drc_clean: bool
+    device_counts: dict[str, Any]
+    routed_nets: list[dict[str, Any]]
+    unrouted: list[str]
+    labelled_pins: list[dict[str, Any]]
+    trim_taps: list[dict[str, Any]]
+    r2_length: dict[str, Any]
+    pin_count: int
+    lvs_clean: bool
+    all_classes: bool
+    r2_units: int
+    trim_units: int
+    full_scale_ladder: bool
+    coverage: list[dict[str, Any]]
+    fully_drawn: list[dict[str, Any]]
+    full_connectivity: bool
+    flavour_clean: bool
+    hv_clean: bool
+    erc_clean: bool
+    met2_hop_rows: list[tuple[str, dict[str, Any]]]
+    unchecked: list[str]
+
+
+def _render_scoreboard(ctx: _RecordContext) -> list[str]:
+    """Title, intro, the acceptance-criteria table and its checklist."""
+    args = ctx.args
+    lvs = ctx.lvs
+    met1_routes = ctx.met1_routes
+    flavour = ctx.flavour
+    hv_drc = ctx.hv_drc
+    composed_area_um2 = ctx.composed_area_um2
+    within_budget = ctx.within_budget
+    drc_clean = ctx.drc_clean
+    device_counts = ctx.device_counts
+    routed_nets = ctx.routed_nets
+    unrouted = ctx.unrouted
+    r2_length = ctx.r2_length
+    pin_count = ctx.pin_count
+    lvs_clean = ctx.lvs_clean
+    all_classes = ctx.all_classes
+    r2_units = ctx.r2_units
+    trim_units = ctx.trim_units
+    full_scale_ladder = ctx.full_scale_ladder
+    coverage = ctx.coverage
+    fully_drawn = ctx.fully_drawn
+    full_connectivity = ctx.full_connectivity
+    flavour_clean = ctx.flavour_clean
+    hv_clean = ctx.hv_clean
+    erc_clean = ctx.erc_clean
     lines: list[str] = []
     a = lines.append
     a(f"# Bandgap-core routed layout record: {args.record_id}")
@@ -184,7 +409,7 @@ def render_record(
         f"design/bandgap_core.sch's `r_lseg*n_r2` = "
         f"{r2_length['spec_um']:.0f} um (delta "
         f"{r2_length['delta_um']:+.0f} um); composed bbox "
-        f"{composed_area_um2:,.0f} um^2 vs {budget_um2:,.0f} um^2 budget |"
+        f"{fmt_area_um2(composed_area_um2)} um^2 vs {AREA_BUDGET_UM2:,.0f} um^2 budget |"
     )
     a(
         f"| 3 | Extract: correct device classes + promoted pins | "
@@ -205,7 +430,8 @@ def render_record(
         "the nineteenth increment -- **#508 via #511** (sky130's curated "
         "deck gains met2 as a third connectivity level, which is what makes "
         "criterion 1's escape plane real connectivity rather than inert "
-        "geometry; see ROUTING_PLANE_NOTE / MET2_ESCAPE_NOTE). "
+        "geometry; see layout/generator-notes.md#routing-plane-note / "
+        "#met2-escape-note). "
         "2AMLogic/klayout-tools#506 (the generic arity reconciliation #505 "
         "deferred, filed by the fifteenth increment) has since closed as "
         "COMPLETED too -- this flow never needed it, because its own "
@@ -257,26 +483,54 @@ def render_record(
         "same way: this layout physically pays the head resistance once per "
         "separately-contacted instance, so re-reporting each leg at the "
         "single-device value would state a resistance the fabricated cell "
-        "does not have. See RES_HEAD_RESISTANCE_NOTE, DR-003 and "
+        "does not have. See "
+        "layout/generator-notes.md#res-head-resistance-note, DR-003 and "
         "layout/matching-plan.md Section 7z |"
+    )
+    a(
+        f"| 6 | Thick-oxide MOS: flavour bound + HV-legal (issue #620) | "
+        f"{'MET' if flavour_clean and hv_clean and erc_clean else 'NOT MET'} | "
+        f"raw PDK-bound extraction binds "
+        f"{json.dumps((flavour or {}).get('observed', {}))} to the 5 V "
+        f"wrappers against the schematic's "
+        f"{json.dumps((flavour or {}).get('expected', {}))} fingers; HV "
+        f"rule group on the pinned PDK's FEOL-enabled source deck: "
+        f"{(hv_drc or {}).get('hv_violation_count', 0)} violations, "
+        f"{(hv_drc or {}).get('hv_categories_declared_count', 0)} HV "
+        f"categories declared, enclosure control "
+        f"{'passed' if (hv_drc or {}).get('control', {}).get('passed') else 'FAILED'}; "
+        f"supply/tie ERC on this GDS "
+        f"{'PASS' if erc_clean else 'FAIL'} (negative control included) -- "
+        f"see \"Thick-oxide geometry and flavour binding\" below |"
     )
     a("")
     a(f"- [{'x' if drc_clean else ' '}] DRC on the composed, routed layout is clean")
     a(
         f"- [{'x' if within_budget else ' '}] Composed bbox area "
-        f"({composed_area_um2:,.0f} um^2) is within the < 0.05 mm^2 "
-        f"({budget_um2:,.0f} um^2) budget, **at the real full-length ladder "
-        f"count** ({r2_units} coarse + {trim_units} fine units)"
+        f"({fmt_area_um2(composed_area_um2)} um^2) is within the "
+        f"< {AREA_BUDGET_MM2:g} mm^2 ({AREA_BUDGET_UM2:,.0f} um^2) budget, "
+        f"**at the real full-length ladder count** "
+        f"({r2_units} coarse + {trim_units} fine units)"
     )
     a("")
+    return lines
+
+
+def _render_flow(ctx: _RecordContext) -> list[str]:
+    """The numbered `## Flow` list."""
+    cell = ctx.cell
+    blocks = ctx.blocks
+    lines: list[str] = []
+    a = lines.append
     a("## Flow")
     a("")
-    a(f"1. `klt gen` once per matched device group ({len(BLOCKS)} blocks).")
+    a(f"1. `klt gen` once per matched device group ({len(blocks)} blocks).")
     a(
         "2. `klt draw` once, for the whole cell: every intra-block bus and "
         "every inter-block net, on met1 over mcon -- plus, for the hops met1 "
         "has no corridor for, a met2 escape over `via.drawing` "
-        "(MET2_ESCAPE_NOTE) -- and one met1 net label per *schematic* node. "
+        "(layout/generator-notes.md#met2-escape-note) -- and one met1 net "
+        "label per *schematic* node. "
         "`bandgap_core_bus.draw.json`, summarised in `bus-summary.json`."
     )
     a(
@@ -286,19 +540,51 @@ def render_record(
         "step 2, and the four trim-tap pin entries earlier records carried "
         "are gone (INTERNAL_NODE_LABEL_NOTE). `compose.request.json`."
     )
+    a(
+        "3b. `klt draw` once more, for the thick-oxide legality overlay: "
+        "hvi/nwell/npc markers that put the `voltage_flavor='hvi'` blocks' "
+        "own geometry past the pinned PDK's enclosure thresholds (issue "
+        "#620; HV_FIXUP_NOTE below). `bandgap_core_hv_fixup.draw.json`."
+    )
     a("4. `klt drc <composed> --deck sky130`.")
     a(
         "4b. `layout/bin/met2_drc.py <composed>` -- the escape plane's own "
-        "DRC, because the curated deck step 4 runs is still missing the "
-        "met2 min-area rule (`m2.6`; klayout-tools#513/#515 added the rest)."
+        "DRC: an independent cross-check of the full sky130A source-deck "
+        "threshold set plus orphan-via detection, on top of the curated "
+        "deck step 4 runs."
+    )
+    a(
+        "4c. `klt drc <composed> --engine klayout --deck-file "
+        "sky130A.feol.lydrc` -- the pinned PDK's own source deck with its "
+        "FEOL group enabled, negative enclosure control included: the one "
+        "deck that carries the hvi/npc/nwell rules 5 V geometry must "
+        "satisfy (issue #620)."
     )
     a(f"5. `klt extract <composed> --deck sky130 --top {cell}`.")
+    a(
+        "5b. `klt extract <composed> --deck sky130 --pdk sky130A --top "
+        f"{cell}` -- the PDK-bound run whose raw X cards name the wrapper "
+        "each MOS finger bound; the flavour gate reads it (issue #620)."
+    )
+    a(
+        "5c. `klt erc <composed>` twice -- the supply spec and the "
+        "swapped-tie negative control, with this GDS's own well boxes "
+        "re-derived into both specs (issue #620)."
+    )
     a(
         "6. `klt lvs` against the xschem-derived reference netlist (issue "
         "#8), twice -- with and without `options.combine_devices`."
     )
     a("7. `klt render` for the visual check below.")
     a("")
+    return lines
+
+
+def _render_device_halves_and_blocks(ctx: _RecordContext) -> list[str]:
+    """`## Device-half binding` and `## Blocks`."""
+    blocks = ctx.blocks
+    lines: list[str] = []
+    a = lines.append
     a("## Device-half binding")
     a("")
     a(
@@ -336,7 +622,7 @@ def render_record(
     a("")
     a("| id | generator | matched group | real target |")
     a("| --- | --- | --- | --- |")
-    for block in BLOCKS:
+    for block in blocks:
         a(
             f"| `{block['id']}` | `{block['generator']}` | "
             f"{block['matched_group_label']} | {block['real_target']} |"
@@ -344,6 +630,18 @@ def render_record(
     a("")
     a(f"Note: {MCC_AREA_UM2_NOTE}")
     a("")
+    return lines
+
+
+def _render_intra_block_busses(ctx: _RecordContext) -> list[str]:
+    """`## Intra-block busses drawn on met1` and its three proofs."""
+    met1_conflicts = ctx.met1_conflicts
+    met1_components = ctx.met1_components
+    met1_split_routed = ctx.met1_split_routed
+    merged_pin_names = ctx.merged_pin_names
+    bus_summary = ctx.bus_summary
+    lines: list[str] = []
+    a = lines.append
     a("## Intra-block busses drawn on met1")
     a("")
     a(
@@ -456,6 +754,16 @@ def render_record(
         "collision, is the tool gap)."
     )
     a("")
+    return lines
+
+
+def _render_inter_block_nets(ctx: _RecordContext) -> list[str]:
+    """`## Inter-block nets drawn on met1` and the met2 escape plane."""
+    met1_routes = ctx.met1_routes
+    met2_hop_rows = ctx.met2_hop_rows
+    unchecked = ctx.unchecked
+    lines: list[str] = []
+    a = lines.append
     a("## Inter-block nets drawn on met1")
     a("")
     a("| net | terminals | routed | plane | schematic node |")
@@ -470,12 +778,6 @@ def render_record(
             f"{route['schematic']} |"
         )
     a("")
-    met2_hop_rows = [
-        (route["net"], hop)
-        for route in met1_routes
-        for hop in route.get("hops", [])
-        if hop.get("met2")
-    ]
     a("### The met2 escape plane")
     a("")
     a(
@@ -492,7 +794,7 @@ def render_record(
         "layer this flow's own bussing already occupies. The escape is tried "
         "**strictly last**, after every met1 elbow, channel path and "
         "Z-detour has been drawn and rolled back, so met1 remains the "
-        "primary plane -- see MET2_ESCAPE_NOTE."
+        "primary plane -- see layout/generator-notes.md#met2-escape-note."
     )
     a("")
     if met2_hop_rows:
@@ -507,9 +809,152 @@ def render_record(
                 f"{len(hop.get('points', []))}-point |"
             )
         a("")
-    unchecked = drc.get("coverage", {}).get("layers_in_stream_without_rules", [])
     a(met2_drc_coverage_note(unchecked))
     a("")
+    return lines
+
+
+def _render_thick_oxide(ctx: _RecordContext) -> list[str]:
+    """`## Thick-oxide geometry and flavour binding` (flavour / HV / ERC)."""
+    flavour = ctx.flavour
+    hv_drc = ctx.hv_drc
+    erc = ctx.erc
+    lines: list[str] = []
+    a = lines.append
+    a("## Thick-oxide geometry and flavour binding (issue #620)")
+    a("")
+    a(
+        "The schematic specifies 5 V thick-oxide MOS devices "
+        "(`*_g5v0d10v5`) for a 3.3 V +/-10% supply (DR-005); through the "
+        "previous record this layout drew every one of them as thin-oxide "
+        "1.8 V geometry, and nothing could see the difference -- the "
+        "curated deck binds both flavours to the same generic class, and "
+        "its DRC ruleset carries no hvi/npc/nwell rule at all. Three "
+        "checks close that now, all gated (`mos_flavour_bound`, "
+        "`hv_drc_clean`, `erc_supply_clean`)."
+    )
+    a("")
+    if flavour is not None:
+        a("### Flavour: raw PDK-bound extraction vs. the schematic's fingers")
+        a("")
+        a(
+            "A separate `klt extract --pdk sky130A` binds every extracted "
+            "device to the PDK wrapper its geometry implies and writes the "
+            "binding as raw subckt-wrapper `X` cards -- before any "
+            "translation to the generic classes the LVS path compares "
+            "(which stays on the step-5 extract, unchanged). Expected "
+            "counts are summed from `reference.spice`'s own `m=` per "
+            "polarity, not asserted:"
+        )
+        a("")
+        a("| polarity | 5 V wrapper card | expected fingers | observed |")
+        a("| --- | --- | --- | --- |")
+        obs = flavour.get("observed", {})
+        for polarity, model in HVI_MOS_MODELS.items():
+            a(
+                f"| {polarity} | `{model}` | "
+                f"{flavour.get('expected', {}).get(polarity)} | "
+                f"{obs.get(polarity, 0)} |"
+            )
+        a("")
+        a(
+            "Unexpected MOS wrapper cards: "
+            f"`{json.dumps(flavour.get('unexpected_mos_models', {})) or 'none'}`."
+            " A single wrong card fails the gate twice over -- its "
+            "polarity comes up one short and the census gains an "
+            "unexpected model -- so one thin-oxide card among 72 correct "
+            "ones cannot pass. The negative control (the original "
+            "thin-oxide GDS's raw extraction binding 19 + 54 `*_01v8` "
+            "cards) is pinned in "
+            "`layout/tests/test_routed_flow_gates.py`."
+        )
+        a("")
+    if hv_drc is not None:
+        a("### HV legality: the pinned PDK's own source deck, FEOL on")
+        a("")
+        a(
+            f"The pinned sky130A deck's HVI/HVDIFFTAP/HVPOLY/HVNTM checks "
+            "ship gated behind `FEOL = false`; the working copy this run "
+            "built flips only that switch "
+            f"(`{Path(hv_drc.get('deck', {}).get('source', '')).name}`, "
+            "source sha256 "
+            f"`{hv_drc.get('deck', {}).get('source_sha256', '')[:16]}…` -> "
+            f"copy sha256 "
+            f"`{hv_drc.get('deck', {}).get('feol_copy_sha256', '')[:16]}…`, "
+            "in the artifact store). "
+            f"{hv_drc.get('hv_categories_declared_count', 0)} HV rule "
+            "categories are declared by the run "
+            "(`coverage.rule_categories`), the enclosure control "
+            f"(the raw `{hv_drc.get('control', {}).get('block')}` "
+            "generator output, no overlay) "
+            + (
+                "produced the required "
+                f"{', '.join(hv_drc.get('control', {}).get('required_categories', []))} "
+                "markers"
+                if hv_drc.get("control", {}).get("passed")
+                else "**FAILED to produce its markers**"
+            )
+            + ", and the composed GDS reports **"
+            f"{hv_drc.get('hv_violation_count', 0)}** HV violations: "
+            f"`{json.dumps(hv_drc.get('hv_violations', {})) or 'none'}`."
+        )
+        a("")
+        a(
+            f"Non-HV findings from the same run are reported, never gated "
+            "here: "
+            f"{hv_drc.get('non_hv_violation_count', 0)} markers across "
+            "categories the curated deck either already reports or the "
+            "generator geometry triggers independent of the thick-oxide "
+            "change (full per-category counts in `hv-drc.json`). "
+            f"Note: {HV_FIXUP_NOTE}"
+        )
+        a("")
+    if erc is not None:
+        a("### Supply/tie ERC on this exact GDS")
+        a("")
+        counts = erc.get("well_box_count", {})
+        a(
+            "The two specs `layout/bin/run-erc-supply-flow.sh` invokes, "
+            "run here against the exact composed GDS (sha256 "
+            f"`{erc.get('gds_sha256', '')[:16]}…`). Their `ties[]` carry "
+            "absolute well boxes of the pre-thick-oxide GDS, so both were "
+            "re-derived from this GDS's merged 64/20 region -- "
+            f"{counts.get('VDD', 0)} PMOS-body wells on `VDD`, "
+            f"{counts.get('VSS', 0)} PNP base tubs on `VSS` "
+            "(boxes in `erc-verdict.json`; derived specs in the artifact "
+            "store). Gated with `erc_supply_record`'s own item-11 gate:"
+        )
+        a("")
+        a("| run | verdict | detail |")
+        a("| --- | --- | --- |")
+        for kind, label in (
+            ("supply", "supply spec"),
+            ("negative_control", "swapped-tie control"),
+        ):
+            entry = erc.get(kind, {})
+            a(
+                f"| {label} | {'**PASS**' if entry.get('passed') else '**FAIL**'} | "
+                f"`erc_status` {entry.get('erc_status')}, "
+                f"{entry.get('finding_count')} findings, exit "
+                f"{entry.get('exit')}"
+                + (
+                    "; " + "; ".join(entry.get("reasons", []))
+                    if entry.get("reasons")
+                    else ""
+                )
+                + " |"
+            )
+        a("")
+    return lines
+
+
+def _render_schematic_coverage(ctx: _RecordContext) -> list[str]:
+    """`## Schematic inter-block nets: drawn vs. labelled only`."""
+    coverage = ctx.coverage
+    fully_drawn = ctx.fully_drawn
+    full_connectivity = ctx.full_connectivity
+    lines: list[str] = []
+    a = lines.append
     a("## Schematic inter-block nets: drawn vs. labelled only")
     a("")
     a(
@@ -519,10 +964,12 @@ def render_record(
         "in different blocks, and whether drawn metal joins **all** the "
         "blocks the schematic says it reaches. "
         "Every one of these nodes is *expressible*: MOS gates are contactable "
-        "(MOS_GATE_NOTE), the resistor blocks carry the schematic's own "
-        "flavour (RES_FLAVOR_NOTE), and -- new in this increment -- a hop "
-        "that met1 has no corridor for can escape onto met2 "
-        "(MET2_ESCAPE_NOTE). A row that is not `drawn` would therefore be "
+        "(layout/generator-notes.md#mos-gate-note), the resistor blocks "
+        "carry the schematic's own flavour "
+        "(layout/generator-notes.md#res-flavor-note), and -- new in this "
+        "increment -- a hop that met1 has no corridor for can escape onto "
+        "met2 (layout/generator-notes.md#met2-escape-note). A row that is "
+        "not `drawn` would therefore be "
         "this flow's own router failing on a floorplan that can express the "
         "node, not a capability being waited on."
     )
@@ -552,6 +999,18 @@ def render_record(
         "against an impossible bar rather than a missed one."
     )
     a("")
+    return lines
+
+
+def _render_promoted_pins(ctx: _RecordContext) -> list[str]:
+    """`## Promoted top-level pins`, trim taps and the R2 leg length."""
+    inner_compose = ctx.inner_compose
+    labelled_pins = ctx.labelled_pins
+    trim_taps = ctx.trim_taps
+    r2_length = ctx.r2_length
+    pin_count = ctx.pin_count
+    lines: list[str] = []
+    a = lines.append
     a("## Promoted top-level pins")
     a("")
     a(
@@ -656,6 +1115,30 @@ def render_record(
             f"{RES_TRIM_LENGTH_NOTE}"
         )
     a("")
+    return lines
+
+
+def _render_results(ctx: _RecordContext) -> list[str]:
+    """`## Results` and its device-class / LVS sub-sections."""
+    drc = ctx.drc
+    met2_drc = ctx.met2_drc
+    extract = ctx.extract
+    lvs = ctx.lvs
+    lvs_combined = ctx.lvs_combined
+    lvs_plain = ctx.lvs_plain
+    met1_routes = ctx.met1_routes
+    met1_conflicts = ctx.met1_conflicts
+    met1_split_routed = ctx.met1_split_routed
+    flavour = ctx.flavour
+    hv_drc = ctx.hv_drc
+    erc = ctx.erc
+    amp_census = ctx.amp_census
+    drc_clean = ctx.drc_clean
+    device_counts = ctx.device_counts
+    unrouted = ctx.unrouted
+    pin_count = ctx.pin_count
+    lines: list[str] = []
+    a = lines.append
     a("## Results")
     a("")
     a("| Stage | Status | Detail |")
@@ -673,6 +1156,31 @@ def render_record(
         f"via1 cuts={met2_drc.get('counts', {}).get('via1_cuts')}, "
         f"met2 polygons={met2_drc.get('counts', {}).get('met2_polygons')} |"
     )
+    if hv_drc is not None:
+        a(
+            f"| HV DRC (PDK source deck, FEOL on) | "
+            f"{hv_drc.get('status')} | HV violations="
+            f"{hv_drc.get('hv_violation_count')}, non-HV markers="
+            f"{hv_drc.get('non_hv_violation_count')}, control "
+            f"{'passed' if hv_drc.get('control', {}).get('passed') else 'FAILED'} |"
+        )
+    if flavour is not None:
+        a(
+            f"| MOS flavour (raw PDK-bound extract) | "
+            f"{'bound' if flavour.get('clean') else 'MISMATCH'} | "
+            f"observed={json.dumps(flavour.get('observed', {}))} vs "
+            f"expected={json.dumps(flavour.get('expected', {}))}, "
+            f"unexpected={json.dumps(flavour.get('unexpected_mos_models', {}))} |"
+        )
+    if erc is not None:
+        a(
+            f"| supply/tie ERC (this repo's own) | "
+            f"{'clean' if erc.get('clean') else 'FAIL'} | "
+            f"wells VDD/VSS="
+            f"{erc.get('well_box_count', {}).get('VDD')}/"
+            f"{erc.get('well_box_count', {}).get('VSS')}, negative control "
+            f"{'flagged every well' if erc.get('negative_control', {}).get('passed') else 'FAILED'} |"
+        )
     a(
         f"| extract | ok | device_count={extract.get('device_count')}, "
         f"device_counts={json.dumps(device_counts)}, pin_count={pin_count} |"
@@ -737,49 +1245,9 @@ def render_record(
             f"{block.get('matched')} |"
         )
     a("")
-    a(
-        "Device counts here are **after** `klt lvs`'s "
-        "`options.combine_devices` has folded both sides (this increment "
-        "turns it on): the layout's series ladder segments and parallel "
-        "array units collapse into the lumped devices the schematic states, "
-        "which is only possible because the busses above are actually drawn. "
-        f"`klt extract` saw {extract.get('device_count')} drawn devices; the "
-        f"comparison sees {lvs_devices.get('layout')}."
-    )
+    lines.extend(lvs_findings(lvs, extract, amp_census))
     a("")
-    a(f"Mismatch categories: `{json.dumps(lvs.get('category_counts', {}))}`.")
-    a("")
-    a(
-        "The residual gap has exactly **one** disclosed cause left, as of "
-        "this (issue #108) increment, and it is neither a topology error "
-        "in either netlist, a connectivity difference, nor a layout "
-        "defect: the single deliberately-undrawn device. Seven causes "
-        "tracked by prior records -- the deck-synthesized substrate net, "
-        "undeclarable array dummies, the resistor device-class arity "
-        "mismatch, unrouted schematic nodes, the R2 divider leg length, "
-        "the PNP `ae`/`pe`/`ne` transcription gap, and (as of this "
-        "increment) the `res_high_po` per-instance head-resistance value "
-        "gap -- are **retired**; see \"Retired since the last increment\" "
-        "below."
-    )
-    a("")
-    a(
-        "1. **`MMCC`, the amp's compensation cap, is in the reference but "
-        "deliberately not drawn in this layout** (see the Blocks note "
-        "above), so one reference device has no layout counterpart by "
-        "construction. This is the *only* mismatch on either side."
-    )
-    a("")
-    a(
-        "Not worked around by editing either netlist to match the other. "
-        "`reference.spice` states design/bandgap_core.sch; rewriting it to "
-        "enumerate the layout's own shortfalls would make LVS compare the "
-        "layout against itself, which is not evidence. `MMCC` is a "
-        "deliberate scope choice (a single-ended compensation cap this "
-        "layout does not draw), not a defect either side could fix."
-    )
-    a("")
-    a("### Retired since the last increment")
+    a("### Changes in earlier layout records")
     a("")
     a(
         "- **The R2 divider legs draw the length the schematic specifies.** "
@@ -798,7 +1266,7 @@ def render_record(
         "already occupied it. Retired by 2AMLogic/klayout-tools#508 (merged "
         "via #511) plus the escape router built on it -- see \"The met2 "
         "escape plane\" above. `net.split` and `net.merged` are both **0** "
-        "in the categories line above; they were 10 and 3."
+        "in that comparison; they were previously 10 and 3."
     )
     a(
         "- **The trim ladder's nodes no longer split R2A/R2B into unpairable "
@@ -822,7 +1290,8 @@ def render_record(
     )
     a(
         "- **`res_high_po`'s per-instance head-resistance value gap is "
-        "closed** (issue #108). RES_HEAD_RESISTANCE_NOTE's finding still "
+        "closed** (issue #108). The finding at "
+        "layout/generator-notes.md#res-head-resistance-note still "
         "holds -- this flow's own multi-primitive R2A/R2B/R1 decomposition "
         "genuinely pays the fixed per-instance offset once per drawn "
         "primitive, not once per logical device -- but `reference.spice` "
@@ -830,57 +1299,52 @@ def render_record(
         "approximation (`380 + 325*L` once per leg), which is not what "
         "`klt lvs`'s own `combine_devices` sums the layout side to. This "
         "increment settles that transcription-convention question by "
-        "stating the CHAINED value instead (RES_RESIZE_NOTE and "
+        "stating the CHAINED value instead "
+        "(layout/generator-notes.md#res-resize-note and "
         "reference.spice's own RESISTOR VALUE CONVENTION note), computed "
         "from the same real `sky130_fd_pr__res_high_po` model constants "
-        "RES_HEAD_RESISTANCE_NOTE cites -- exactly reproducing what "
+        "layout/generator-notes.md#res-head-resistance-note cites -- "
+        "exactly reproducing what "
         "`combine_devices` sums the layout side to. Measured: `R1`/`R2A`/"
         "`R2B` all move from `device.property` mismatches to full matches, "
-        "`mismatch_count` moving from 4 (pre-resize) to the 1 above."
+        "`mismatch_count` moving from 4 (pre-resize) to 1 in the issue #108 comparison."
     )
     a(
         "- **The R2 leg is drawn one coarse unit longer (issue #178).** "
         f"{RES_HEAD_SIZING_NOTE}"
     )
     a("")
+    return lines
+
+
+def _render_caveats(ctx: _RecordContext) -> list[str]:
+    """`## Visual verification` and `## What this record does NOT claim`."""
+    extract = ctx.extract
+    coverage = ctx.coverage
+    fully_drawn = ctx.fully_drawn
+    full_connectivity = ctx.full_connectivity
+    met2_hop_rows = ctx.met2_hop_rows
+    lines: list[str] = []
+    a = lines.append
     a("## Visual verification")
     a("")
     a("![routed overview](renders/overview.png)")
     a("")
     a("## What this record does NOT claim")
     a("")
-    a(
-        f"- **Not LVS-clean.** `klt lvs` reports `{lvs.get('status')}` with "
-        f"`mismatch_count={lvs.get('mismatch_count')}` against the "
-        "xschem-derived reference netlist, and `devices.matched` is "
-        f"{lvs_devices.get('matched')}. The one cause above (`MMCC`, "
-        "deliberately not drawn) is the whole of it. The count moved "
-        "18 -> 4 when reference.spice's PNP cards gained emitter geometry "
-        "(a transcription fix, not a drawn-shape change), held at 4 across "
-        "issue #91's R2-leg-length fix and picking up klayout-tools#518/"
-        "#519/#521/#526's `res_high_po` head-resistance correction (which "
-        "made the disclosed `r` delta *larger*, not smaller, because this "
-        "flow's own trim-tap decomposition charges the fixed per-instance "
-        "offset once per drawn primitive rather than once per logical "
-        "device -- see RES_HEAD_RESISTANCE_NOTE), and now moves 4 -> 1 "
-        "with issue #108's resize propagation: reference.spice now states "
-        "the CHAINED value for `R1`/`R2A`/`R2B` (RES_RESIZE_NOTE, "
-        "reference.spice's own RESISTOR VALUE CONVENTION note) instead of "
-        "the single-device approximation, which is what `combine_devices` "
-        "actually sums the layout side to -- so the three `device.property` "
-        "mismatches this cause carried are gone, not just smaller."
-    )
     if full_connectivity:
         a(
             "- **Fully inter-block routed, but not on one plane.** All "
             f"{len(fully_drawn)}/{len(coverage)} schematic inter-block nets "
             "are joined across every block they reach -- and "
             f"{len(met2_hop_rows)} of the hops that get them there are drawn "
-            "on met2, not met1. Most of that plane's geometry is now checked "
-            "by `klt drc` itself (klayout-tools#513, merged via #515); this "
-            "repo's own `layout/bin/met2_drc.py` covers the one rule that "
-            "isn't (`m2.6`, met2 min area) against the installed PDK's "
-            "source rules. The connectivity itself is the extractor's, "
+            "on met2, not met1. That plane's DRC rules are checked by "
+            "`klt drc` itself (klayout-tools#513, merged via #515, started "
+            "the set; `met2.area.1`, `m2.6`, is in it at the pinned "
+            "0.8.0), and re-checked independently -- orphan vias "
+            "(`via.4a_a`/`m2.4_a`) included -- by this repo's own "
+            "`layout/bin/met2_drc.py` against the installed PDK's source "
+            "rules. The connectivity itself is the extractor's, "
             "since klayout-tools#511 made met2 a level of the curated "
             "extraction deck's own graph."
         )
@@ -893,15 +1357,6 @@ def render_record(
             "router could reach and stops where it could not, which the "
             "coverage table names per row."
         )
-    a(
-        "- **MOS finger bussing is drawn, and the m=N devices it produces "
-        "are this record's own claim, not the tool's.** Each `bus_mos_comb` "
-        "trunk is hand-placed geometry; what makes it evidence is that "
-        "`klt extract` reads the drawn shapes back and `klt lvs`'s "
-        "`combine_devices` folds the fingers into a single device with the "
-        "schematic's own W -- see the device table in the extracted netlist, "
-        "not this sentence."
-    )
     a(
         "- **The PNP devices are drawn geometry recognised by the deck, not "
         "vendor `pnp_05v5` cell instances.** `klt gen bjt_array` draws a "
@@ -916,13 +1371,30 @@ def render_record(
         "is real drawn connectivity -- both new this increment.** The "
         f"`pnp` and `{RES_CLASS}` counts above already exclude each "
         f"array's dummy edge units ({extract.get('dummy_devices_dropped', 0)} "
-        "dropped this run); see \"Retired since the last increment\" above "
+        "dropped this run); see \"Changes in earlier layout records\" above "
         "for both."
     )
     a("")
+    return lines
+
+
+def _render_provenance_and_links(ctx: _RecordContext) -> list[str]:
+    """`## Provenance` and `## Links`."""
+    args = ctx.args
+    cell = ctx.cell
+    drc = ctx.drc
+    gds_digest = ctx.gds_digest
+    sha = ctx.sha
+    branch = ctx.branch
+    dirty = ctx.dirty
+    klt_ver = ctx.klt_ver
+    lines: list[str] = []
+    a = lines.append
     a("## Provenance")
     a("")
     a(f"- Record ID: `{args.record_id}`")
+    if gds_digest:
+        a(f"- Composed GDS sha256: `{gds_digest}`")
     a(f"- `klt` version: `{klt_ver}` (pinned, see `layout/requirements.txt`)")
     a(
         "- KLayout engine version: "
@@ -938,11 +1410,186 @@ def render_record(
         "[`extract.json`](extract.json), "
         "[`lvs.combined.json`](lvs.combined.json), [`lvs.json`](lvs.json)"
     )
+    a(
+        "- [`hv-drc.json`](hv-drc.json), [`flavour.json`](flavour.json), "
+        "[`amp-terminal-census.json`](amp-terminal-census.json), "
+        "[`erc.json`](erc.json), "
+        "[`erc.negative-control.json`](erc.negative-control.json), "
+        "[`erc-verdict.json`](erc-verdict.json), "
+        "[`nwell-boxes.json`](nwell-boxes.json) -- the PDK-bound extract, "
+        "the derived ERC specs and the FEOL deck copy live in the artifact "
+        "store with the rest of the raw outputs"
+    )
     a("- [`bus-summary.json`](bus-summary.json)")
     a(f"- [`{cell}.extract.spice`]({cell}.extract.spice), [`reference.spice`](reference.spice)")
     a(f"- [`{cell}.gds`]({cell}.gds)")
     a("- [`render.json`](render.json), [`renders/overview.png`](renders/overview.png)")
     a("")
+
+    return lines
+
+
+def render_record(
+    *,
+    args: argparse.Namespace,
+    cell: str,
+    klt: str,
+    out_dir: Path,
+    compose: dict[str, Any],
+    drc: dict[str, Any],
+    met2_drc: dict[str, Any],
+    extract: dict[str, Any],
+    lvs: dict[str, Any],
+    lvs_combined: dict[str, Any],
+    lvs_plain: dict[str, Any],
+    inner_compose: dict[str, Any],
+    met1_routes: list[dict[str, Any]],
+    met1_conflicts: list[Any],
+    met1_components: dict[str, int],
+    met1_split_routed: dict[str, int],
+    merged_pin_names: list[str],
+    blocks: list[dict[str, Any]],
+    reports: dict[str, dict[str, Any]],
+    bus_summary: dict[str, Any],
+    gds_digest: str = "",
+    flavour: dict[str, Any] | None = None,
+    hv_drc: dict[str, Any] | None = None,
+    erc: dict[str, Any] | None = None,
+    amp_census: dict[str, Any] | None = None,
+) -> RecordResult:
+    """Render the acceptance-criteria scoreboard + prose record.md.
+
+    Extracted verbatim from `gen_bandgap_routed.main()`'s own Step 10
+    ("Record") -- see that function's docstring history and issue #227.
+    Every parameter here is a value `main()` already has fully computed by
+    the time it reaches Step 10; this function adds no new computation over
+    devices/nets/etc. beyond what the record text itself states.
+
+    The driver passes the floorplan from `bandgap_blocks.py` as `blocks`
+    so this module can render any supplied table. The record reads three
+    things from it: the ladder unit counts, the block count in the Flow
+    section and the Blocks table.
+    """
+    composed_area_um2, within_budget = area_within_budget(compose["bbox_um"])
+    sha, branch, dirty = git_repo_state(args.repo_root)
+    klt_ver = klt_version(klt)
+
+    drc_clean = drc.get("status") == "clean"
+    device_counts = extract.get("device_counts", {})
+    routed_nets = [r for r in met1_routes if r["routed"]]
+    unrouted = [r["net"] for r in met1_routes if not r["routed"]]
+    labelled_pins = [p for p in inner_compose.get("pins", []) if p.get("labelled")]
+    trim_taps = trim_tap_ladder(reports)
+    r2_length = r2_leg_length()
+    pin_count = extract.get("pin_count", 0)
+    lvs_clean = lvs.get("status") == "match"
+    classes_present = {
+        "pnp": device_counts.get("pnp", 0) > 0,
+        "nfet": device_counts.get("nfet", 0) > 0,
+        "pfet": device_counts.get("pfet", 0) > 0,
+        # `res_high_po` since 2AMLogic/klayout-tools#463 (merged via #475) --
+        # the schematic's own flavour, drawable at last. The base
+        # `res_generic_po` counts too: the class the layout should carry is
+        # whichever flavour it drew, and neither is "plain interconnect".
+        "resistor": (
+            device_counts.get(RES_CLASS, 0) > 0
+            or device_counts.get("res_generic_po", 0) > 0
+        ),
+    }
+    all_classes = all(classes_present.values())
+    block_params = {b["id"]: b["params"] for b in blocks}
+    r2_units = block_params["res_r2"]["num"]
+    trim_units = block_params["res_trim"]["num"]
+    full_scale_ladder = (
+        r2_units == 2 * N_R2_COARSE and trim_units == 2 * N_R2_TRIM_UNITS
+    )
+
+    # Criterion 1 is scored against design/bandgap_core.sch's own inter-block
+    # node list, NOT against this flow's `connectivity[]` declaration.
+    coverage = schematic_net_coverage(met1_routes)
+    fully_drawn = [c for c in coverage if c["status"] == "drawn"]
+    full_connectivity = len(fully_drawn) == len(coverage) and not unrouted
+
+    # Facts that used to be bound mid-section and read hundreds of lines
+    # later: computed here so no section depends on another's side effects.
+    flavour_clean = bool((flavour or {}).get("clean"))
+    hv_clean = bool((hv_drc or {}).get("clean"))
+    erc_clean = bool((erc or {}).get("clean"))
+    met2_hop_rows = [
+        (route["net"], hop)
+        for route in met1_routes
+        for hop in route.get("hops", [])
+        if hop.get("met2")
+    ]
+    unchecked = drc.get("coverage", {}).get("layers_in_stream_without_rules", [])
+
+    ctx = _RecordContext(
+        args=args,
+        cell=cell,
+        blocks=blocks,
+        reports=reports,
+        drc=drc,
+        met2_drc=met2_drc,
+        extract=extract,
+        lvs=lvs,
+        lvs_combined=lvs_combined,
+        lvs_plain=lvs_plain,
+        inner_compose=inner_compose,
+        met1_routes=met1_routes,
+        met1_conflicts=met1_conflicts,
+        met1_components=met1_components,
+        met1_split_routed=met1_split_routed,
+        merged_pin_names=merged_pin_names,
+        bus_summary=bus_summary,
+        gds_digest=gds_digest,
+        flavour=flavour,
+        hv_drc=hv_drc,
+        erc=erc,
+        amp_census=amp_census,
+        composed_area_um2=composed_area_um2,
+        within_budget=within_budget,
+        sha=sha,
+        branch=branch,
+        dirty=dirty,
+        klt_ver=klt_ver,
+        drc_clean=drc_clean,
+        device_counts=device_counts,
+        routed_nets=routed_nets,
+        unrouted=unrouted,
+        labelled_pins=labelled_pins,
+        trim_taps=trim_taps,
+        r2_length=r2_length,
+        pin_count=pin_count,
+        lvs_clean=lvs_clean,
+        all_classes=all_classes,
+        r2_units=r2_units,
+        trim_units=trim_units,
+        full_scale_ladder=full_scale_ladder,
+        coverage=coverage,
+        fully_drawn=fully_drawn,
+        full_connectivity=full_connectivity,
+        flavour_clean=flavour_clean,
+        hv_clean=hv_clean,
+        erc_clean=erc_clean,
+        met2_hop_rows=met2_hop_rows,
+        unchecked=unchecked,
+    )
+
+    lines: list[str] = []
+    for section in (
+        _render_scoreboard,
+        _render_flow,
+        _render_device_halves_and_blocks,
+        _render_intra_block_busses,
+        _render_inter_block_nets,
+        _render_thick_oxide,
+        _render_schematic_coverage,
+        _render_promoted_pins,
+        _render_results,
+        _render_caveats,
+        _render_provenance_and_links,
+    ):
+        lines.extend(section(ctx))
 
     text = "\n".join(lines)
     (out_dir / "record.md").write_text(text)
@@ -954,5 +1601,7 @@ def render_record(
         r2_leg_matches=r2_length["matches"],
         all_classes=all_classes,
         pin_count=pin_count,
+        flavour_clean=flavour_clean,
+        hv_clean=hv_clean,
+        erc_clean=erc_clean,
     )
-

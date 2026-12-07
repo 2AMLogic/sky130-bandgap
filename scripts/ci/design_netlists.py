@@ -18,26 +18,33 @@ to a schematic that no longer exists, so this module owns three things:
   --check-regen  regenerate each netlist in a temp dir and diff it against the
                  committed one. Needs xschem; runs in the `pdk-smoke` job.
 
-The first line of an xschem netlist is `** sch_path: <absolute path>`, which
-differs per checkout, so `klt netlist --check` reports `drifted` on any
-machine other than the generating one. Committed netlists therefore carry the
-repo-relative path instead (the form sim/*/netlist-snapshots already use), and
---check-regen normalizes the same line before comparing.
+xschem stamps the absolute path of every schematic it touches into the
+netlist: line 0 (`** sch_path: <absolute path>`) and, for each subcircuit it
+expands through a symbol, a `** sym_path:` / `** sch_path:` pair. Those
+differ per checkout, so `klt netlist --check` reports `drifted` on any
+machine other than the generating one. Committed netlists therefore carry
+repo-relative paths instead (the form sim/*/netlist-snapshots already use),
+and normalize() rewrites every such line before --check-regen compares.
 
 xschem must be 3.4.7 (the version CI builds; 3.4.4 leaves the sky130 symbols'
-`expr(...)` attributes unevaluated, see .github/workflows/ci.yml).
+`expr(...)` attributes unevaluated, see .github/workflows/pdk-smoke.yml).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
+# sys.path[0] is not this directory and the insert above is load-bearing.
+from content_hash import sha256_file_tagged  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DESIGN = REPO_ROOT / "design"
@@ -49,18 +56,45 @@ XSCHEM_VERSION = "3.4.7"
 RED = "\033[31m"
 RESET = "\033[0m"
 
-
-def sha256_file(path: Path) -> str:
-    return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
+PATH_COMMENT_PREFIXES = ("** sch_path: ", "** sym_path: ")
 
 
-def normalize(text: str, name: str) -> str:
-    """Replace the machine-local `** sch_path:` first line with the repo-relative one."""
+def normalize(text: str, name: str, repo_root: Path | None = None) -> str:
+    """Rewrite every `** sch_path:` / `** sym_path:` line to a repo-relative path.
+
+    Line 0 becomes `** sch_path: design/{name}.sch`. Every other such line
+    (xschem emits a `** sym_path:` / `** sch_path:` pair for each subcircuit
+    it expands through a symbol) has the checkout-root prefix stripped, so the
+    netlist reads the same from every checkout. A path that is still absolute
+    after that belongs to no checkout and raises ValueError rather than
+    committing a machine-local path.
+    """
+    root = REPO_ROOT if repo_root is None else repo_root
+    roots = tuple(sorted({root.resolve().as_posix(), root.as_posix()}))
     lines = text.splitlines(keepends=True)
     if not lines or not lines[0].startswith("** sch_path:"):
         raise ValueError(f"{name}: netlist does not start with a `** sch_path:` line")
     lines[0] = f"** sch_path: design/{name}.sch\n"
+    for offset, line in enumerate(lines[1:], start=1):
+        for prefix in PATH_COMMENT_PREFIXES:
+            if line.startswith(prefix):
+                lines[offset] = _make_relative(line, prefix, roots, name, offset + 1)
     return "".join(lines)
+
+
+def _make_relative(line: str, prefix: str, roots: tuple[str, ...], name: str, number: int) -> str:
+    """Strip the checkout root from one `** sch_path:` / `** sym_path:` line."""
+    body = line[len(prefix):]
+    path = body.rstrip("\r\n")
+    eol = body[len(path):]
+    for root in roots:
+        if path.startswith(root + "/"):
+            return prefix + path[len(root) + 1:] + eol
+    if os.path.isabs(path):
+        raise ValueError(
+            f"{name}: line {number} keeps an absolute path outside the checkout: {path}"
+        )
+    return line
 
 
 def generate(name: str, workdir: Path) -> str:
@@ -105,9 +139,9 @@ def write() -> int:
             path.write_text(text)
             entries[name] = {
                 "schematic": f"design/{name}.sch",
-                "schematic_hash": sha256_file(DESIGN / f"{name}.sch"),
+                "schematic_hash": sha256_file_tagged(DESIGN / f"{name}.sch"),
                 "netlist": f"design/netlist/{name}.spice",
-                "netlist_hash": sha256_file(path),
+                "netlist_hash": sha256_file_tagged(path),
             }
     LOCK.write_text(
         json.dumps(
@@ -139,12 +173,12 @@ def check_lock() -> int:
             errors.append(f"{name}: no entry in the netlist lock")
             continue
         sch, net = REPO_ROOT / entry["schematic"], REPO_ROOT / entry["netlist"]
-        if sha256_file(sch) != entry["schematic_hash"]:
+        if sha256_file_tagged(sch) != entry["schematic_hash"]:
             errors.append(
                 f"{entry['schematic']} changed since design/netlist/{name}.spice was derived "
                 "from it; re-run scripts/ci/design_netlists.py --write"
             )
-        if sha256_file(net) != entry["netlist_hash"]:
+        if sha256_file_tagged(net) != entry["netlist_hash"]:
             errors.append(f"{entry['netlist']} was edited by hand; re-run --write")
     for extra in sorted(set(entries) - set(SCHEMATICS)):
         errors.append(f"{extra}: lock entry for a schematic this script does not manage")

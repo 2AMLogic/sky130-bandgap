@@ -225,7 +225,11 @@ emit_klt_yield.py --envelope-id <new-id>` is that mode: it reads the source
 record's committed corner logs, writes `<new-id>-klt-yield{-input}.json` plus a
 `<new-id>-klt-yield.md` note carrying the **Supersedes** line and the reason,
 leaves the source record's own `.json`/`.md` untouched, and refuses outright if
-any of the three target files already exists. Worked example:
+any of the three target files already exists. The bare `emit_klt_yield.py
+<record_id>` refuses the same way when `<record_id>-klt-yield{,-input}.json`
+already exists (issue #713) — re-mint a committed record under a new id, and
+delete the uncommitted envelope first to regrade one that is not yet
+committed. Worked example:
 `records/20260923-062524-1e38c62-klt-yield.md` (issue #288 — the superseded
 envelope had leaked an absolute, machine-local `samples` path).
 
@@ -343,7 +347,9 @@ completed post-layout benches above:
   far below anything that would change which corners pass or fail a ±2 %
   window.
 - The much larger shifts the other benches document (`sim/quiescent-current-post-layout/`'s
-  −35.8 % Iq, `sim/psrr-dc-post-layout/`'s −4.05 dB PSRR,
+  −35.8 % Iq [re-measured 2026-11-15 by issue #560 at the klt-0.8.0 pin: −10.5 % mean,
+  verdict unchanged 45/45 PASS — see that bench's `README.md`],
+  `sim/psrr-dc-post-layout/`'s −4.05 dB PSRR,
   `sim/line-regulation-post-layout/`'s +29.6 mV `vref_nom`) are, per those
   same README's own attributions, either (a) the **drawn chained-array
   topology** — a `design/bandgap_core.sch` change from the DR-003 resize
@@ -385,12 +391,37 @@ For any future post-layout bench whose DUT is fully covered by the existing
 all-extracted (or, per the two rows above, mixed-provenance) path, the whole
 run — extraction, device translation, body substitution, record minting,
 corner loop, record schema — is
-`sim/bin/post_layout_common.run_post_layout_experiment()`; a new bench is a
+`sim/bin/post_layout_runner.run_post_layout_experiment()` (the per-bench runner,
+split out of `sim/bin/post_layout_common.py` by issue #803); a new bench is a
 ~40-line file declaring its slug, the schematic-level experiment it wraps,
 that experiment's testbench, and its claim sentence (see
 `sim/quiescent-current-post-layout/run_post_layout_iq.py`, the shortest
 example). Only pass `temp_override`/`supply_override`/`subset_reason` if the
-bench's own deck sweeps that axis internally.
+bench's own deck sweeps that axis internally. Pass
+`requires_drawn_injector=True` only for a bench whose DUT must be the composed
+cell (the two startup benches): the runner then runs
+`post_layout_common.require_layout_draws_injector()` itself, right after its
+single parse of the arguments, and extracts from the record that check passed
+(#869, #884) — a bench never parses `argv` or runs that guard on its own.
+
+That runner sits on two `sim/bin` modules, each importing only the layer
+below it: `post_layout_common.py` (layout-record resolution, `klt extract
+--parasitics`, the cross-bench parasitics-snapshot lookup,
+`build_extracted_body()`) and, under it since issue #816, the leaf
+`post_layout_spice.py` -- the pure SPICE-text layer
+(`translate_extracted_netlist()`, the MOS-flavour wrapper gate, the
+`.subckt` slicing/wrapping helpers), which imports nothing but the stdlib
+and `scripts/ci/mos_flavour.py`:
+
+```
+post_layout_spice  <-  post_layout_common  <-  post_layout_runner
+```
+
+`sim/pex-native/measure_command.py` imports `sim_common` and
+`post_layout_spice` directly for the same reason (a `klt pex
+--measure-command` hook needs the translator, not the layout-record and
+snapshot machinery), and `sim/tests/test_post_layout_batch.py`'s
+`ModuleBoundaryTest` pins the boundary with a fresh-interpreter import.
 
 Such a script still has to behave like the harness:
 
@@ -437,55 +468,157 @@ failed, `1` harness/setup error (no record written).
 ### Post-layout benches on the batch backend (issue #396)
 
 The `sim/*-post-layout/run_post_layout_*.py` runners share
-`sim/bin/post_layout_common.py`, which now accepts `--backend local|batch`
-(default `local`), `--batch-capacity-wait-s` and `--batch-runner-version-check`
-with the same meaning as `corner-run.py`'s, and `--timeout` defaults to 10800 s
-with `--backend batch`. The extracted-netlist body is written into each
-request's netlist file, so nothing but the klt client runs on the dispatch host;
-`--dry-run` prints the per-supply requests and submits nothing; a failed
-submission is an error, never a local run.
+`sim/bin/post_layout_runner.py`'s `run_post_layout_experiment()`, which now
+accepts `--backend local|batch` (default `local`), `--batch-capacity-wait-s`
+and `--batch-runner-version-check` with the same meaning as `corner-run.py`'s,
+and `--timeout` defaults to 600 s with `--backend batch`
+(`batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S`). The extracted-netlist body is
+written into each request's netlist file, so nothing but the klt client runs
+on the dispatch host; `--dry-run` prints the per-supply requests and submits
+nothing; a failed submission is an error, never a local run.
+
+That 600 s is this path's own budget, not `corner-run.py`'s 10 800 s
+(`batch_sim.DEFAULT_BATCH_TIMEOUT_S`, sized in issue #320 from a ~6.4 ks
+homotopy-stepped DC corner). The fleet caps a **whole job** at
+`max_job_seconds` = 3 600 s and klt bounds a job conservatively at
+`timeout_s x units-per-shard + 120 s`, so a 10 800 s per-corner budget cannot
+fit at any `remote.hosts` value: klt only warns, then the job is killed at the
+ceiling with every unit reported `batch_job_timeout`, i.e. the declared budget
+was unenforceable and each shard carried a single corner. The slowest corner
+across all seven post-layout benches' newest records is 96.7 s
+(`startup-ramp-post-layout`, record `20260924-041313-999407b`), so 600 s is
+~6x the measured worst case and `batch_sim.shard_hosts()` packs 5 corners per
+job (bound 3 120 s for the 15-corners-per-supply groups these benches build).
+On this path an over-ceiling `--timeout` is now a **loud error** rather than a
+warning: `batch_sim.require_job_bound_fits()` refuses anything above 3 480 s
+before submission, and for `--dry-run` too, so a request that could not run is
+never printed as if it were valid (issue #510). The pre-layout path keeps its
+own 10 800 s default and is deliberately not ceiling-enforced -- that budget is
+#320's measurement and changing it is a separate decision.
+
+**`--timeout` means different things on the two Monte Carlo backends.** For
+`sim/monte-carlo-untrimmed` and `sim/error-amp-offset-mc`, a local run bounds
+one **point** -- all N samples run in a single ngspice `.control` loop -- so
+their local defaults stay 3 600 s and 7 200 s. On the fleet the same number
+becomes the request's `options.timeout_s`, which bounds **one sample**: an MC
+request's units are its `monte_carlo.n` draws. Passing a per-point budget
+through unchanged therefore declared a bound `n` times larger than klt
+enforces, and at 3 600 s even a single sample is over the whole-job ceiling, so
+no `remote.hosts` split fit and every request asked for **one Spot host per
+sample** -- the three committed `monte-carlo-untrimmed` batch attempts asked
+for 280 hosts each and lost 174 / 177 / 170 shards, for samples that finish in
+14-39 s (issue #528). With `--backend batch` and no `--timeout`, both runners
+now default to 240 s (`mc_batch.MC_BATCH_TIMEOUT_S`), ~6x the slowest sample
+measured across both benches' batch records (38.8 s,
+`monte-carlo-untrimmed/records/20261105-061037-ef9df345`; the error-amp bench's
+worst is 3.9 s), which packs 14 samples per job -- 300 samples shard to 22
+hosts at a 3 480 s bound. As on the post-layout path, an over-ceiling
+`--timeout` is a **loud error** before anything is written or submitted, on
+`--dry-run` too, and it names a budget that fits. Pass `--timeout` explicitly
+to override on either backend.
 
 | Runner | `--backend batch` | Why |
 |---|---|---|
 | `psrr-dc-post-layout` | yes | `ac` analysis, scalar expressions |
 | `quiescent-current-post-layout` | yes | `op` analysis, scalar expressions |
 | `startup-stability-post-layout` | yes | `dc` + `let` intermediates (inlined, as for `startup-stability`) |
-| `startup-ramp-post-layout` | `--dry-run` only (runner klt) | translated; `tran` deck measured with `meas tran ... WHEN/FIND AT` cards |
-| `startup-time-post-layout` | `--dry-run` only (runner klt) | translated; `tran` deck measured with `meas tran FIND ... AT` cards |
-| `line-regulation-post-layout` | `--dry-run` only (runner klt) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card |
-| `output-voltage-tc-post-layout` | `--dry-run` only (runner klt) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card |
-| `error-amp-offset-mc` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
+| `startup-ramp-post-layout` | yes (issue #510) | translated; `tran` deck measured with `meas tran ... WHEN/FIND AT` cards, sent as one `analysis_steps[]` step |
+| `startup-time-post-layout` | yes (issue #510) | translated; `tran` deck measured with `meas tran FIND ... AT` cards, sent as one `analysis_steps[]` step |
+| `line-regulation-post-layout` | yes (issue #510) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
+| `output-voltage-tc-post-layout` | yes (issue #510) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
+| `error-amp-offset-mc` | yes (issue #514) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
 | `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point); the `config` axis rides in the netlist as `.param <coeff>=0` |
 | `psrr-injector-attribution` | yes (`--dry-run` prints the requests) | variant set, not Monte Carlo: per variant x supply, one `ac` and one `op` request over the 5 x 3 process x temperature cross product, each variant's netlist from `variant_body()` (30 requests for the full run); same shape as `psrr-injector-candidates` |
 
-The four `meas` benches (issue #398) are **translated but refused for real runs**:
-`batch_sim.split_analyses()` turns each `meas` card into a `klt sim` `spice`
-measurement, the manifest's expressions read them by name, and the deck is sent
-as one `analysis_steps[]` step (klt only lets an expression read a `meas`
-result inside a step's own plot). The fleet runner's klt is 0.7.0, which rejects
-`analysis_steps` before simulating (`batch_runner_feature_unsupported`; live
-single-corner submission of `startup-time-post-layout`, 2026-10-21, tracked at
-klayout-tools#3516), so `--dry-run` prints their requests and a real
-`--backend batch` run is refused with that reason
-(`batch_sim.POST_LAYOUT_BATCH_REFUSALS`). Move a slug into
-`POST_LAYOUT_BATCH_ENABLED_SLUGS` once the runner image accepts the shape and
-a live single-corner run matches the local record. Checked locally instead:
-the `startup-time-post-layout` request run through `klt sim --backend local`
-(tt / 27 C / 3.30 V) gives `vref_final=1.193888`, `gdrv_final=2.08979`,
-`t_start_ms=0.08886417`, `vdd_final=3.3`, identical to the matching row of
-record `20260923-070906-dbd57a9`.
+The four `meas` benches (issue #398) are **translated, and enabled since
+2026-11-13** (issue #510): `batch_sim.split_analyses()` turns each `meas` card
+into a `klt sim` `spice` measurement, the manifest's expressions read them by
+name, and the deck is sent as one `analysis_steps[]` step (klt only lets an
+expression read a `meas` result inside a step's own plot). klt reports those
+entries as `main.<name>`; `batch_sim.plain_name()` strips the qualifier. They
+were held back on 2026-10-21 because the fleet runner's klt (0.7.0) rejected
+`analysis_steps` before simulating (`batch_runner_feature_unsupported`, live
+single-corner submission of `startup-time-post-layout`, klayout-tools#3516,
+closed 2026-11-07). Re-checked on the fleet at enablement time rather than
+trusting that date stamp: every probe below reports
+`remote.runner_klt_version` **0.9.0** with
+`remote.runner_request_features = {required: [analysis_steps,
+options.ngspice_init], missing: [], status: supported}`, so the 0.7.0 claim is
+stale and the shape runs.
+
+`batch_sim.POST_LAYOUT_BATCH_REFUSALS` is kept as the mechanism (a refused
+slug is named with its reason and still admitted by `--dry-run`) but is now
+**empty**: add a slug there, and leave it out of
+`POST_LAYOUT_BATCH_ENABLED_SLUGS`, when the runner rejects a request shape we
+can already build; move it back once the runner accepts the shape AND a live
+single-corner run matches that bench's newest local record.
+
+Enabled after one `tt / 27 degC / 3.30 V` corner of each ran on the fleet
+through its own runner (`--backend batch`, capacity wait 600 s; ngspice **47**
+and open_pdks `f6eeac7`, against local records minted under ngspice 46) and was
+compared to the newest local record for that corner:
+
+| bench | fleet probe record | compared with | fleet job | result |
+|---|---|---|---|---|
+| `startup-time-post-layout` | `20261113-095509-bcacdb6` | `20260923-070906-dbd57a9` | `klt-sim-3481989a0aca` | all 5 measurements equal |
+| `startup-ramp-post-layout` | `20261113-094533-bcacdb6` | `20260924-041313-999407b` | `klt-sim-58fceda8faf6` | all 11 measurements equal |
+| `line-regulation-post-layout` | `20261113-094825-bcacdb6` | `20260923-075227-dbd4dda` | `klt-sim-e1852616cb6a` | 4 of 7 equal; 3 differ in the 6th-7th significant digit |
+| `output-voltage-tc-post-layout` | `20261113-095223-bcacdb6` | `20260923-074724-dbd4dda` | `klt-sim-e55381372ffe` | all 5 measurements equal |
+
+`line-regulation-post-layout`'s three differences are last-printed-digit
+rounding, not a model delta: `line_shift_mv` 0.3215409 vs 0.321543
+(6.5e-6 relative), `line_reg_pct_per_v` 0.04081122 vs 0.04081149 (6.6e-6),
+`line_psrr_db` 66.24616 vs 66.2461 (9.1e-7); `vref_nom`, both sweep
+endpoints and `n_supply_points` are identical. The same class of difference
+appeared on `startup-ramp` in the pre-layout twin (#493).
+
+Two things these probes deliberately do **not** show. First, each probe record's
+own verdict is **FAIL because it is a one-corner subset**
+(`--subset-reason "issue #510 single-corner fleet comparison"`), not because the
+fleet disagreed -- they are enablement evidence, not reference records, and
+re-qualifying these four benches full-matrix is #370 slice C'. Second,
+`output-voltage-tc-post-layout`'s corner itself fails (`tc_ppm` 178.6325 above
+its limit, `vref_min` 1.167687 below its floor) -- the local record
+`20260923-074724-dbd4dda` carries the *same* two failures with byte-identical
+values, so that is the bench's standing result, not a tool delta.
+
+One submission was refused with `batch_no_capacity` before these landed (the
+fleet was at `BATCH_MAX_VCPU=224`, shared with `ci-spot`; a 600 s capacity-wait
+budget was exhausted after 6 launch attempts). It was re-submitted with a
+1 800 s capacity wait and passed; nothing was run locally in between, per this
+repo's "a failed batch submission is an error, never a local run" rule.
 
 `error-amp-offset-mc --backend batch --dry-run` (issue #398) prints one request
 per `MismatchPoint` (3 temperatures, the MC-off control, the second-seed point;
-`batch_sim.build_mc_group()`): the point's `.lib` section is the request's
+`mc_batch.build_mc_group()`): the point's `.lib` section is the request's
 process (`tt_mm` mismatch on, plain `tt` the sigma = 0 control), `monte_carlo`
 carries `n` and `seed`, and the runner's `let` vectors are the request's
 `measurements[]` (one table, `VECTOR_EXPRS`, feeds both paths). klt runs one
 ngspice per sample with an `.options seed=` derived from `monte_carlo.seed`,
 which is **not** the stream `setseed N` + `reset` produces, so a batch run
 matches the local record in distribution, not sample for sample. A real
-`--backend batch` run is refused: turning klt's per-sample reports back into a
-record is not implemented. Checked on the fleet instead (2026-10-21, runner
+`--backend batch` run (issue #514) submits the requests concurrently
+(`batch_sim.collect()`), folds each report's `corners[]` (one per draw, ordered
+by `monte_carlo.sample_index`) into the same per-sample `VECTORS` list
+`parse_samples()` returns locally, and then shares the local path's `rratio`
+derivation, `mc_solve_yield` window, `evaluate()` and `render_record()`. A draw
+klt returned without every vector is dropped and counted
+(`execution.jobs[].samples_dropped`). Each point leaves
+`corners/<record_id>/<corner_id>.samples.json` and `.request.json` in place of
+the ngspice `.log`. The record gains an `execution` block (job ids, fleet engine
+version), and its `tools.ngspice` line names the fleet's ngspice rather than the
+dispatch host's. A submit/collect failure, a report whose draw count differs
+from the request, a model-library sha256 differing from the pinned one, or
+runner skew is an error with no record, no local fallback and nothing written
+under `sim/error-amp-offset-mc/`. The report-parsing half
+(`mc_batch.samples_from_report()`, `mc_batch.shard_loss()`) is shared with
+`monte-carlo-untrimmed`, so a collector defect shows up in one place for both
+benches. **No real fleet report for this bench is committed anywhere in this
+repo**: the collector's unit tests parse hand-built reports whose shape is taken
+from klt's own Monte Carlo report contract, not captured from a live run, so the
+shape is unverified against the fleet. The re-qualification run itself (issue
+#370) is where that first gets exercised, and it should be a small-N one for
+that reason. The request shape *was* checked on the fleet (2026-10-21, runner
 klt accepts the shape; `tt_mm` / 27 C, N = 60 of the 300, `klt sim --backend
 batch`, 3 shard jobs, 60/60 corners passed, none outside the operating window):
 sigma(vos) / sigma(vout) / sigma(dvbe8) / sigma(dvbe1) are 1.03 / 0.99 / 0.92 /
@@ -494,7 +627,7 @@ sigma(vos) / sigma(vout) / sigma(dvbe8) / sigma(dvbe1) are 1.03 / 0.99 / 0.92 /
 1.2107 V). The MC-off control and second-seed points were not run on the fleet.
 
 `monte-carlo-untrimmed --backend batch --dry-run` (issue #398) is built the same
-way (`batch_sim.build_mc_group()`, one table `VECTOR_EXPRS` feeding the local
+way (`mc_batch.build_mc_group()`, one table `VECTOR_EXPRS` feeding the local
 `let` lines and the request's `measurements[]`). Differences from the offset
 runner: the `config` axis (which device family's `sw_mm_*` coefficients are
 zeroed) is written into each request's netlist after the circuit body, which is
@@ -610,6 +743,26 @@ What it does, and what it deliberately does not change:
   per supply, the exact `request.json`, `netlist.cir` and `klt-report.json`.
   Per-corner `elapsed_s` is the remote engine wall clock; it is never a
   dispatch-call duration.
+- **Worker attestation lives in a table, not on every fleet entry** (issue
+  #549). klt attaches a full `worker_environment` block -- the worker's
+  ngspice `version_banner`, PDK stamp, engine-build comparison and CPU model,
+  about 1.4 kB -- to *every* fleet job of a request, so a sharded request used
+  to re-serialize a byte-identical block once per shard (1.4 MB of the records
+  then on disk, at 1-2 distinct values per record). Records written from #549
+  on keep each distinct block exactly once in
+  `execution.worker_environments`, keyed by the sha256 of its canonical JSON,
+  with every fleet entry carrying a `worker_environment_ref` to **its own**
+  block -- so a shard that genuinely ran a different environment is as visible
+  as it ever was, and only identical repeats stop being written. Records
+  committed before it keep the inline shape, because `sim/` is append-only;
+  **read either shape through
+  `batch_sim.fleet_worker_environment(entry, table)`** (one entry) or
+  **`batch_sim.execution_worker_environments(execution)`** (a record's distinct
+  blocks) rather than reaching for `entry["worker_environment"]`, which is
+  present only on the older records. A `*_ref` with no table entry raises
+  rather than reading as "no attestation": that would hide lost evidence. The
+  `klt-report.json` copies under `corners/<record-id>/` are the fleet's own
+  artifacts and always keep klt's inline shape.
 - **Failure semantics**: a corner is PASS only if klt reports no error
   diagnostic, no timeout, and every measurement is present and in limits.
   The `timeout` diagnostic (per-corner budget) and the fleet job's own

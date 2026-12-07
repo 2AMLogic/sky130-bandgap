@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Post-layout (extracted-netlist) re-run of `sim/psrr-dc`'s power-supply
-rejection ratio claim, against the routed, LVS-clean bandgap-core layout
+rejection ratio claim, against the routed bandgap-core layout
 (issue #62) instead of `design/bandgap_core.sch` (issue #16).
 
 Third increment of issue #16's post-layout suite, after
@@ -53,7 +53,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -63,7 +63,9 @@ WRAPPED_SCHEMATIC = "sim/psrr-dc/testbench/tb_vref_psrr.sch"
 
 CLAIM_TAIL = (
     "Measures the AC supply-to-VREF transfer function (1 V AC magnitude on the supply, "
-    "PSRR = -db(v(vref))) of the ROUTED, LVS-clean bandgap-core layout (issue #62) -- now "
+    "PSRR = -db(v(vref))) of the ROUTED bandgap-core layout (issue #62, thick-oxide "
+    "geometry per issue #620; its LVS verdict is cited under 'Netlist provenance', "
+    "not asserted here) -- now "
     "including the drawn VDD/VSS routing's own series R/C parasitics directly in the signal "
     "path under test -- open-circuit at VREF, over the full 45-point PVT matrix, via "
     "klt extract --parasitics translated to a simulatable netlist "
@@ -73,7 +75,7 @@ CLAIM_TAIL = (
 
 
 def run(argv: list[str]) -> int:
-    return plc.run_post_layout_experiment(
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -90,4 +92,4 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

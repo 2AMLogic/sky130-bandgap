@@ -767,10 +767,7 @@ def render_record(record: dict) -> str:
     )
     lines.append(f"- **Supersedes**: {r['supersedes'] or '(none)'}")
     lines.append("")
-    lines.append(
-        "Written by `sim/bin/corner-run.py`. Append-only: never edit this file — "
-        "a correction is a new record with a `Supersedes` field (see `sim/README.md`)."
-    )
+    lines.append(sim_common.append_only_notice("sim/bin/corner-run.py"))
     lines.append("")
     return "\n".join(lines)
 
@@ -791,8 +788,12 @@ def render_execution(ex: dict, blockers: list[str]) -> list[str]:
     ]
     for j in ex["jobs"]:
         rem = j.get("remote") or {}
+        # A sharded request has no top-level job id and one per shard (#523),
+        # so the label is plural whenever the fleet split the request.
+        ids = batch_sim.meta_job_ids(j)
         lines.append(
-            f"  - Job `{j['job_id']}` (supply {j['supply_v']:.2f} V): klt status {j['klt_status']}, "
+            f"  - Job{'s' if len(ids) != 1 else ''} {batch_sim.format_job_ids(ids, backtick=True)} "
+            f"(supply {j['supply_v']:.2f} V): klt status {j['klt_status']}, "
             f"{rem.get('instance_type')} {rem.get('lifecycle')} {rem.get('availability_zone')}, "
             f"wall {j['submit_to_collect_wall_s']} s = job {j['job_elapsed_s']} s + "
             f"queue/provision/transfer {j['queue_provision_and_transfer_s']} s"
@@ -841,11 +842,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             f"{batch_sim.DEFAULT_BATCH_TIMEOUT_S} with --backend batch"
         ),
     )
-    p.add_argument(
-        "--backend",
-        choices=("local", "batch"),
-        default="local",
-        help=(
+    sim_common.add_batch_args(
+        p,
+        backend_help=(
             "where corners run: 'local' (default, one ngspice per corner on this host) or "
             "'batch' (klt sim --backend batch on the Spot batch fleet; enabled for "
             + ", ".join(sorted(batch_sim.BATCH_ENABLED_SLUGS))
@@ -853,29 +852,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "falls back to running the matrix locally"
         ),
     )
-    p.add_argument(
-        "--batch-capacity-wait-s",
-        type=float,
-        default=3600.0,
-        help="wait this long for Spot capacity per batch submission (default 3600)",
-    )
-    p.add_argument(
-        "--batch-runner-version-check",
-        choices=("enforce", "warn"),
-        default="enforce",
-        help="klt runner/client version-skew policy for batch jobs (default enforce)",
-    )
-    p.add_argument(
-        "-j",
-        "--jobs",
-        type=int,
-        default=1,
-        help=(
-            "run up to N corners concurrently (default: 1, serial -- today's "
-            "behavior). Each corner is an independent ngspice process with its "
-            "own --timeout, enforced per-process either way"
-        ),
-    )
+    sim_common.add_jobs_arg(p)
     p.add_argument(
         "--allow-pdk-mismatch",
         action="store_true",
@@ -893,8 +870,7 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     if args.timeout is None:
         args.timeout = batch_sim.DEFAULT_BATCH_TIMEOUT_S if args.backend == "batch" else 300
-    if args.backend == "batch" and args.jobs > 1:
-        raise HarnessError("--jobs is a local-concurrency flag; --backend batch ignores it, drop it")
+    sim_common.reject_batch_jobs(args, HarnessError)
     pin = load_pin()
     pdk = resolve_pdk(pin)
 
@@ -956,18 +932,16 @@ def main(argv: list[str]) -> int:
     print(f"scratch run dir : {run_dir}")
 
     if args.dry_run and args.backend == "batch":
-        groups = batch_sim.build_groups(
-            exp, pin, matrix, body, SPICEINIT_FILE.read_text(), run_dir / "batch", args.timeout,
-            capacity_wait_s=args.batch_capacity_wait_s,
-            runner_version_check=args.batch_runner_version_check,
-            poll_interval_s=30.0,
-        )
-        print("\n-- batch requests (one klt sim job per supply voltage) --")
-        for g in groups:
-            print(f"  {g.request_path}  ({len(g.corners)} corners at {g.supply_v:.2f} V)")
-        print(f"\n-- request for {groups[0].supply_v:.2f} V --")
-        print(groups[0].request_path.read_text())
-        print("(dry run: nothing submitted, nothing written under sim/<experiment>/)")
+        try:
+            groups = batch_sim.build_groups(
+                exp, pin, matrix, body, SPICEINIT_FILE.read_text(), run_dir / "batch", args.timeout,
+                capacity_wait_s=args.batch_capacity_wait_s,
+                runner_version_check=args.batch_runner_version_check,
+                poll_interval_s=30.0,
+            )
+        except batch_sim.BatchError as err:
+            raise HarnessError(str(err)) from err
+        batch_sim.print_batch_dry_run(groups)
         return 0
 
     if args.dry_run:
@@ -991,20 +965,17 @@ def main(argv: list[str]) -> int:
     }
     execute_matrix = None
     if args.backend == "batch":
-        local_tools = tool_versions()
-        local_tools["klt"] = first_line(["klt", "--version"])
-
-        def execute_matrix(matrix_, corners_dir_):
-            try:
-                return batch_sim.execute(
-                    exp, pin, pdk, matrix_, body, SPICEINIT_FILE.read_text(),
-                    run_dir / "batch", corners_dir_, REPO_ROOT, args.timeout,
-                    evaluate_measurements, local_tools,
-                    capacity_wait_s=args.batch_capacity_wait_s,
-                    runner_version_check=args.batch_runner_version_check,
-                )
-            except batch_sim.BatchError as err:
-                raise HarnessError(str(err)) from err
+        execute_matrix = batch_sim.make_matrix_executor(
+            sys.modules[__name__],
+            exp=exp,
+            pin=pin,
+            pdk=pdk,
+            body=body,
+            spiceinit_text=SPICEINIT_FILE.read_text(),
+            work_dir=run_dir / "batch",
+            repo_root=REPO_ROOT,
+            args=args,
+        )
 
     _record, overall = sim_common.run_matrix_and_write_record(
         sys.modules[__name__],
@@ -1036,8 +1007,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except HarnessError as err:
-        print(f"corner-run: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    sim_common.run_cli(main, prog="corner-run", error=HarnessError)

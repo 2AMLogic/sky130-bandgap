@@ -14,9 +14,16 @@ submit fails the run, nothing is retried locally). Then
 | `check_inputs.py` / `pexlib.py` | refuses pin mismatch, injector-less reference, incomplete matrix |
 | `records/` | append-only runs: klt report (`pex-stdout.json`), `inputs.json` hashes, per-job fleet receipts |
 
-Notes: klt 0.8.0 writes resistors as `X$n … res_high_po r=V` cards, which
-`post_layout_common.translate_extracted_netlist` does not match; `pexlib.normalize_klt_resistors`
-rewrites them (value-preserving) rather than editing the shared translator.
+The hook passes the extracted netlist directly to `post_layout_spice.translate_extracted_netlist`.
+For unbound klt 0.8.0 resistors (`X$n … res_high_po r=V`), the translator emits
+a two-terminal `R$n` card at the extracted resistance. When the hook finds any
+of these generic X cards, their count must equal the translator's total resistor
+count. The translator also accepts the legacy `R$n … res_high_po` syntax.
+
+Since issue #614, `run.sh` extracts with the pinned `--pdk sky130A`. Bound
+resistors keep their bulk terminal, `sky130_fd_pr__res_high_po` model and drawn
+geometry. The PNP macros and MOS wrappers are described in the 2026-11-20 section below.
+
 `pex-netlist.spice` in a record is klt's `-o` file: with klt 0.8.0 it holds the extracted SPICE netlist, not a JSON report (written before the final stdout report);
 `pex-stdout.json` is the complete report.
 
@@ -57,9 +64,8 @@ bench (900 `R` cards, klt 0.5.0) had +32 % / +29.5 % / +29.7 % and K −1.9 %.
 
 ### Resistor value and temperature behaviour (normaliser check)
 
-`rtc`: resistance of the PDK model `sky130_fd_pr__res_high_po` (the schematic's
-device) versus the fixed `R` card that `normalize_klt_resistors` +
-`translate_extracted_netlist` emit, tt corner:
+At the tt corner, `rtc` compares the schematic's `sky130_fd_pr__res_high_po`
+model with the fixed `R` card that the shared translator emits for an unbound device.
 
 | resistor (Ω) | −40 °C | 27 °C | 125 °C |
 |---|---|---|---|
@@ -73,10 +79,18 @@ device) versus the fixed `R` card that `normalize_klt_resistors` +
 **The normaliser preserves the value at 27 °C (to 2 mΩ) and does not preserve
 temperature behaviour**: the rewritten card is a plain resistor with no TC, while
 the model rises +5.2 % from 27 to 125 °C and falls −2.4 % to −40 °C. It cannot be
-the cause of the 27 °C delta (next table, "normaliser" = 0), but the extracted
-side's `vref_min` / `vref_max` / TC are evaluated with temperature-flat resistors,
-so those three observables are not a like-for-like comparison. This is a
-pilot-bench limitation of `pexlib`, not an extraction defect; not changed here.
+account for the ≈ 27.7 mV mean `vref_27` delta (see the paired measurements below), and the
+like-for-like gap it described **is closed on the graded path since issue #614**
+(2026-11-20): `run.sh` extracts with `--pdk`, the extracted side's 145 resistors
+are the PDK model itself (the same numbers as the "model" rows above, re-probed
+at the 0.8.0 pin on the bound card `sky130_fd_pr__res_high_po l=5 w=1`:
+1955.24 / 2003.84 / 2108.60 Ω at −40 / 27 / 125 °C, tt), and the fixed-card
+rewrite no longer runs for new records. What is left of the limitation, and
+deliberately so: the **MOS class stays hand-translated** — the layout draws no
+`hvi` marker, so klt's binding picks the thin-oxide `_01v8` pair while the
+design instantiates `g5v0d10v5` (#619; the binding override and LVS flavour
+gaps are klayout-tools#6965 / #6966) — and this historical `rtc` table plus
+`attribute_delta.py` still describe the pre-#614 records they were measured on.
 
 ### Probe tt / 27 °C / 3.30 V (V)
 
@@ -113,11 +127,212 @@ The divider gives `VREF = VB + K·ΔVBE` (checks to < 1 µV on both sides), so
 
 ### Disposition
 
-Still open: whether the 1136 Ω / 88 Ω pin-net arms are physical routing
-resistance or the klt star model's allocation (it splits each net's single lumped
-R over every terminal, including DC-idle gate terminals — a documented
-approximation in the extractor's own header, `--distributed-rc` refines it only
-for `--critical-net` nets). Separating the two needs per-segment geometry or a
-`--critical-net VB,VBQ --distributed-rc` rerun, which is a new pex record and out
-of scope here. No klayout-tools gap is filed: no defect is shown, only a
-modelling approximation. Not done: changing limits or `n_r2` (out of scope).
+Answered 2026-11-15 by the distributed-RC rerun below (issue #541): the 1136 Ω /
+88 Ω pin-net arms are **not** a star-allocation artefact. Re-allocating the same
+total VB/VBQ resistance as a ladder moves the tt `vref_27` delta from −27.753 mV
+to −28.493 mV — nothing survives *removal* of the star allocation because there
+was nothing to remove: ~103 % of the delta is still there, so it tracks the
+nets' conserved **total** R, not how that R is split over terminals. Details and
+limits: see the next section. No klayout-tools gap is filed (no defect is
+shown); not done: changing limits or `n_r2` (out of scope).
+
+## Distributed-RC rerun (2026-11-15, issue #541)
+
+The experiment the pilot's Disposition named, now run: `run.sh
+20261115-distributed-rc-r2 --critical-net VB --critical-net VBQ
+--distributed-rc` (repeated flags — klt never splits a comma-joined value).
+Same pin (klt 0.8.0), same `delta-limits.json` (both records' `inputs.json`
+carry the same `delta_limits_sha256`), same GDS and reference hashes, batch
+fleet, 15 corners × 2 sides, receipts committed under the record. The record
+proves the ladder applied by both checks: `extraction.distributed_rc == true`,
+`extraction.critical_nets == ["VB","VBQ"]`, and 7 `RVB_seg` cards whose both
+nodes are `VB__t<n>` leg nets (the pilot has 0 — a silently-unmatched net name
+cannot produce them). Segment sums conserve the star totals exactly: VB
+5114.5 Ω (9 segments; the middle leg is the net itself, feeding `RVB_seg4
+VB__t5 VB` / `RVB_seg5 VB VB__t6`), VBQ 199.5 Ω (8 segments). First attempt
+`20261115-distributed-rc/` lost two schematic-side 2.97 V shards to an S3
+upload failure (`lost_shard`, 10 of 75 rows errored, `pex.rc` 4); it is kept
+as append-only evidence of that transient, and the r2 record is the graded one.
+
+Reproduce the tables: `python3 -I sim/pex-native/attribute_delta.py all
+--record sim/pex-native/records/20261115-distributed-rc-r2` (same budget as the
+pilot's: `legs` pure Python, `rtc` one `ngspice -b`, `probe` five sequential
+single-corner runs — no grid).
+
+### Leg resistance
+
+| leg | units | device sum (ohm) | extracted incl. parasitics (ohm) | delta | internal-link parasitic (ohm) | pin-net/other (ohm) |
+|---|---|---|---|---|---|---|
+| `R1` (VB->VBQ) | 7 | 14026.89 | 17479.2 | +24.6 % | 612.3 | 2840.0 |
+| `R2A` (VOUT->VA) | 69 | 109030.60 | 116902.3 | +7.2 % | 7276.6 | 595.1 |
+| `R2B` (VOUT->VB) | 69 | 109030.60 | 118121.8 | +8.3 % | 7192.6 | 1898.6 |
+
+K = R2B/R1: device 7.7730, extracted 6.7579 (-13.06 %).
+142 chain-internal links: 102.0 / 105.3 / 187.3 ohm (min/median/max); 0 within 5 % of the old 2 x 229.7 = 459.5 ohm star.
+
+The leg table's `K_extracted` is a **two-terminal network** value. On this
+record it is not the divider's operating point: a ladder net is shared by more
+than one current path, so leg K (−13.06 %) and operating K (−5.05 %, below)
+differ — under the pilot's star model the two coincided (7.3766 both ways),
+which is why the pilot's identity closed and this one does not. The probe's
+`schematic` column and every `rtc` number are unchanged from the pilot's section
+(same schematic netlist, same zero normaliser); the extracted columns move with
+the extraction, which is the result reported below. `attribute_delta.py` now
+prints the operating K so the two records are comparable on that line. The
+`array_parasitics_only` memo
+is likewise not apples-to-apples across the two records: the ablation classifies
+a card by whether either node is a resistor-array terminal, and a mid-chain
+ladder segment between two non-array terminals shorts where the star arm
+carried no current.
+
+### Probe tt / 27 C / 3.30 V (V)
+
+| node | schematic | extracted | extracted_model_R | array_parasitics_only | no_parasitics |
+|---|---|---|---|---|---|
+| `VREF` | 1.210747 | 1.182253 | 1.182253 | 1.181781 | 1.210673 |
+| `VA` | 0.726301 | 0.723085 | 0.723085 | 0.722908 | 0.726296 |
+| `VB` | 0.726473 | 0.723249 | 0.723249 | 0.723071 | 0.726460 |
+| `VBQ` | 0.664171 | 0.661059 | 0.661059 | 0.661033 | 0.664167 |
+| `dVBE` | 0.062302 | 0.062190 | 0.062190 | 0.062038 | 0.062293 |
+
+K schematic (model R2B/R1 at 27 C) = 7.7730
+
+K operating ((VREF-VB)/dVBE): schematic 7.7730, extracted 7.3807 (-5.05 %) -- the leg-network K above equals this only under the star model.
+
+### Attribution
+
+| share of extracted - schematic `VREF` | mV |
+|---|---|
+| total | -28.494 |
+| K-ratio change at fixed dVBE | -63.243 |
+| branch-current change (shift of VB) | -3.224 |
+| dVBE change x K | -0.758 |
+| unexplained (identity residual) | +38.732 |
+| normaliser (extracted vs model-R, measured) | +0.000 |
+| memo: resistor-array parasitics | -28.892 |
+| memo: all other-net parasitics | +0.472 |
+| memo: no-parasitic extracted - schematic | -0.074 |
+
+(The −63.243 mV K-ratio share and the +38.732 mV residual are the leg-network
+K artefact described above — the identity closes exactly when recomputed with
+the operating K: −3.224 mV + (7.3807 − 7.7730)·62.302 mV + 7.3807·(−0.112 mV)
+≈ −28.49 mV.)
+
+### What the rerun settles
+
+**Star allocation is not the cause.** tt / 27 °C / 3.30 V `vref_27` delta:
+−27.753 mV (star, pilot) → −28.493 mV (ladder, this record, unchanged limits).
+Removing the star allocation recovered nothing — the delta is 0.740 mV *worse*
+under the ladder — so the failing deltas track the nets' **total** R, which the
+ladder conserves, not its allocation across terminals. On the operating-K view
+the two records agree: −5.10 % (star) vs −5.05 % (ladder).
+
+Two limits on that statement:
+
+* **Not a physicality verdict.** `--distributed-rc` conserves each net's total
+  R exactly (VB 5114.5 Ω, VBQ 199.5 Ω, both models). Whether 5114.5 Ω is the
+  physically right total for VB's routing is untouched by this record; the
+  extractor's own netlist header calls the ladder "still an approximation
+  (terminal position is a device-placement proxy, not true per-segment routing
+  geometry)". Answering that needs per-segment routing geometry or
+  `--resistance-graph` (refused together with `--distributed-rc` on this pin) —
+  answered afterwards in `records/20261116-geometry-r/` (#573, section
+  "Geometry check of the VB/VBQ totals" below); this record is unchanged.
+* **Mixed-model K.** Only VB and VBQ moved to a ladder. VOUT (979.6 Ω, 6
+  terminals) and VA (5206.2 Ω, 17 terminals) stay star-modelled: R2A is
+  bit-identical across the two records (116902.3 Ω), while R1 (VB→VBQ ends) and
+  R2B (VB end) changed. The new K is computed from a netlist whose critical
+  nets are laddered and whose remaining nets are star-modelled.
+
+No klayout-tools gap is filed: the result does not show star allocation is the
+cause, so no defect is demonstrated — the pilot Disposition's "modelling
+approximation" note stands, now with the allocation term measured as ≈ 0.
+
+## Geometry check of the VB/VBQ totals (2026-11-16, issue #573)
+
+Record `records/20261116-geometry-r/` (`geometry_resistance.py`, `geometry_probe.py`,
+unit test `test_geometry_resistance.py`; input hashes in `inputs.json`, GDS sha256
+`311c0f14…`, klt pin not used for the numbers). `klt pex --resistance-graph` was
+**not** the route: on the 0.8.0 pin it is usable with `--extract-only` but all 156
+nets report `resistance_source: legacy` (VB 5114.5357 Ω unchanged).
+
+**Verdict: extractor approximation (disclose) — not a layout change.**
+
+* Why 5114.5 Ω: klt charges every conductor fragment of a net **in series**.
+  VB's fragments are 8 li1 straps (0.24 × 10.45 µm, ≈ 43.5 sq × 12.8 Ω ≈ 557 Ω each)
+  that tie 8 pfet gates to the met1 trunk, plus 2 short resistor-head stubs.
+  The gate straps carry no DC current, yet they are 4.5 kΩ of the 5.1 kΩ.
+  Only VB__t8 and VB__t9 (the two `res_high_po` terminals) carry current, and the
+  ladder puts seg8 = 998.987 Ω between them.
+* Geometry path between those two terminals (poly head to body edge + li1 + mcon
+  + met1 trunk, 2-D grid solve per fragment at 40 / 20 nm pitch; sky130A.tech
+  `allpolynonres` 48.2, `allli` 12.8, `allm1` 0.125 Ω/sq, mcon 9.3 Ω/cut, poly
+  licon `pc,xpc` 152 Ω/cut): **≈ 95–101 Ω without licon, ≈ 399–405 Ω with the
+  two 152 Ω licon cuts**. Whether the resistor model's head term already contains
+  the licon is not established, so both are reported; discretisation spread
+  between the two pitches is ≈ 6 %; the licon question dominates the uncertainty.
+  Branch treatment: the trunk is a tree, only the terminal-to-terminal path is
+  summed; gate straps are dead branches at DC.
+* VBQ: head arm + met1 to the emitter plates ≈ 50–52 Ω (≈ 202–204 Ω with the
+  licon) against 199.5 Ω extracted — VBQ's total is **consistent** with
+  geometry within that uncertainty (emitter-plate li1/licon spreading not modelled).
+* Effect on the failing row (`geometry_probe.py 95 399`, copy of the r2 extraction,
+  tt / 27 °C / 3.30 V, one `ngspice -b` per value, record untouched):
+
+| `RVB_seg8` | `vref_27` delta vs schematic |
+|---|---|
+| 998.987 Ω (record) | −28.494 mV |
+| 399 Ω (geometry, with licon) | −8.855 mV |
+| 95 Ω (geometry, no licon) | +1.695 mV |
+
+  So one mis-sized ladder segment explains ≈ 20–30 mV of the −28.5 mV, and the
+  limit is 5 mV. Not re-graded: other corners, other rows, and the star-modelled
+  VA/VOUT nets. Next step: a klt gap (series-sum of dead branches /
+  `--distributed-rc` segment sizing) filed as 2AMLogic/klayout-tools#5894; re-extraction
+  with a fixed tool is #540's business.
+
+## PDK-bound re-run (2026-11-20, issue #614)
+
+Record `records/20261120-pdk-bound/` used the same GDS, reference netlist and
+`delta-limits.json` as the pilot. Their hashes match in the two `inputs.json`
+files. The `extracted_sha256` values differ. Both runs used pinned klt 0.8.0
+and the batch fleet. For the bound run, `run.sh` passed `--pdk sky130A` and
+`--pdk-root` to both `klt pex` steps. Device cards therefore come out PDK-bound instead
+of generic: 145 × `sky130_fd_pr__res_high_po l=.. w=..` (bulk terminal and
+drawn geometry kept, model temperature behaviour live), 24 × the two fixed PNP
+macros (16 small + 8 large — the same split the hand `AE` threshold made), and
+73 × MOS wrappers. The parasitic network is bit-identical to the pilot's
+(total R 179145.6648 Ω). The hook passed the bound resistors through, and the
+record's `pex-stdout.json` carries `provenance.pdk` for the first time.
+
+**The MOS class is the one hand translation kept** (issue step 4): the routed
+GDS draws no `hvi` (75/20) geometry, so klt's flavour-keyed binding writes the
+thin-oxide `_01v8` pair for all 73 MOS while the design instantiates
+`g5v0d10v5`. Simulating `_01v8` as-drawn would swap the extracted side to a
+different oxide flavour than the schematic side — a far larger like-for-like
+artefact than the one this re-run removes. The bound MOS cards are rewritten
+to `g5v0d10v5` (geometry preserved; the `nrd`/`nrs = 0.29/W` and
+`sa=sb=sd=0` terms the generic path adds are kept, since the bound card
+carries neither and the PDK wrapper's own `nrd/nrs` default differs from the
+design's convention). Layout finding: #619; tool gaps: klayout-tools#6965
+(binding has no flavour override) and #6966 (LVS collapses flavours, which is
+how the missing marker passed LVS).
+
+### Per-observable movement (pilot → bound, 15 corners)
+
+| observable | pilot (fixed-R extracted side) | bound (model-R extracted side) | movement |
+|---|---|---|---|
+| `vref_27` delta | −28.196…−27.216 mV (mean −27.747) | −28.041…−27.352 mV (mean −27.745) | −0.153 to +0.155 mV across paired corners, mean +0.0011 mV |
+| `vref_min` delta | −33.310…−32.065 mV (mean −32.741) | −35.308…−33.529 mV (mean −34.876) | mean −2.135 mV |
+| `vref_max` delta | −23.859…−22.744 mV (mean −23.119) | −23.362…−22.283 mV (mean −22.561) | mean +0.558 mV |
+| box TC, extracted side | 136.5…212.0 ppm/°C (mean 199.6) | 145.0…226.8 ppm/°C (mean 213.4) | mean +13.8 ppm/°C |
+
+The deltas compare extracted VREF with schematic VREF for each observable.
+At TT and 3.30 V the bound extracted sweep reached its maximum of 1.194683 V
+at −40 °C and its minimum of 1.151732 V at 125 °C. The schematic box TC spans
+85.5…158.5 ppm/°C in both records. All 45 graded deltas exceed their limits in
+the bound run (`graded-deltas.json`). The ≈ −27.7 mV mean `vref_27` delta
+is tracked in #573 and klayout-tools#5894. The pilot and the other
+pre-#614 records are untouched; `attribute_delta.py` still reads them by
+default (its `legs` parser expects the `res_high_po r=` dialect and does not
+parse bound records).

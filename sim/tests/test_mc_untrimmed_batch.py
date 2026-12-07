@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Coverage for `sim/monte-carlo-untrimmed/run_mc_untrimmed.py --backend batch`
-(issue #398): each `Point` becomes one `klt sim` Monte Carlo request instead of a
-`setseed` / `reset` / `dowhile` ngspice loop, and the `config` axis (which
+(issue #398): each `Point` becomes one `klt sim` Monte Carlo request instead of
+a `setseed` / `reset` / `dowhile` ngspice loop, and the `config` axis (which
 mismatch coefficients are zeroed) rides in the request's netlist.
+
+The bench-independent half of this coverage -- the request-shape, budget, seed
+wording and collector tests of the ONE `mc_batch` collector both MC benches
+drive -- lives in `mc_batch_shared.py` (issues #536, #759); only what reads
+this bench's own constants stays here.
 
 No ngspice, no fleet: the tests build requests from the committed netlist
 snapshot and read them back.
@@ -10,7 +15,6 @@ snapshot and read them back.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import sys
 import tempfile
@@ -21,64 +25,54 @@ from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
+sys.path.insert(0, str(SIM_DIR / "tests"))
 sys.path.insert(0, str(SIM_DIR / "monte-carlo-untrimmed"))
 
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
+import mc_batch_shared  # noqa: E402
 import sim_common  # noqa: E402
 
 cr = sim_common.load_corner_run()
-PIN = json.loads((SIM_DIR / "pdk.json").read_text())
-SPICEINIT = (SIM_DIR / "spiceinit").read_text()
+BENCH_DIR = SIM_DIR / "monte-carlo-untrimmed"
+R = mc_batch_shared._load_runner(BENCH_DIR / "run_mc_untrimmed.py", "mc_untrimmed")
+BODY = mc_batch_shared.latest_snapshot_body(BENCH_DIR)
 
 
-def _load_runner():
-    path = SIM_DIR / "monte-carlo-untrimmed" / "run_mc_untrimmed.py"
-    spec = importlib.util.spec_from_file_location("mc_untrimmed", path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["mc_untrimmed"] = mod
-    spec.loader.exec_module(mod)
-    return mod
+class _UntrimmedBench:
+    """What the shared mixins read: this bench's runner, directory and deck
+    constants."""
+
+    R = R
+    BENCH_DIR = BENCH_DIR
+    PIN = mc_batch_shared.PIN
+    BODY = BODY
+    SPICEINIT = mc_batch_shared.SPICEINIT
+    ARGS = mc_batch_shared.DEFAULT_ARGS
+    MISMATCH_COUNT = len(R.TEMPS_C) * len(R.CONFIGS)
 
 
-R = _load_runner()
-SNAPSHOT = sorted((SIM_DIR / "monte-carlo-untrimmed" / "netlist-snapshots").glob("*.spice"))[-1]
-BODY = cr.netlist_body(SNAPSHOT)
-ARGS = SimpleNamespace(timeout=3600, batch_capacity_wait_s=60.0, batch_runner_version_check="enforce")
-
-
-class BatchRequests(unittest.TestCase):
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.points = R.build_points(300)
-        self.groups = R.build_batch_groups(PIN, BODY, self.points, SPICEINIT, Path(self._tmp.name), ARGS)
-
-    def test_one_request_per_point_with_its_section_seed_and_samples(self):
-        self.assertEqual(len(self.groups), len(self.points))
-        for g, p in zip(self.groups, self.points):
-            with self.subTest(point=p.corner_id):
-                req = g.request
-                self.assertEqual(req["backend"], "batch")
-                self.assertEqual(req["corners"], {"process": [p.section], "temperature_c": [int(p.temp_c)]})
-                self.assertEqual(req["monte_carlo"], {"n": p.samples, "seed": p.seed, "vary": "mismatch"})
-                self.assertEqual(req["analysis"], {"kind": "op", "args": ""})
-                self.assertEqual(json.loads(g.request_path.read_text()), req)
-
-    def test_max_concurrent_jobs_is_off_by_default_and_passed_through(self):
-        for g in self.groups:
-            self.assertNotIn("max_concurrent_jobs", g.request["batch"])
-        args = SimpleNamespace(**vars(ARGS), batch_max_concurrent_jobs=20)
+class BatchRequests(_UntrimmedBench, mc_batch_shared.BatchRequestsShared, unittest.TestCase):
+    def test_max_concurrent_jobs_is_passed_through(self):
+        # The default-off half lives in the shared fixture (issue #577); only
+        # this bench's argparse defines the flag, so the pass-through half
+        # stays bench-local.
+        args = SimpleNamespace(**vars(self.ARGS), batch_max_concurrent_jobs=20)
         with tempfile.TemporaryDirectory() as tmp:
-            groups = R.build_batch_groups(PIN, BODY, self.points, SPICEINIT, Path(tmp), args)
+            groups = self.R.build_batch_groups(self.PIN, self.BODY, self.points, self.SPICEINIT,
+                                               Path(tmp), args)
             for g in groups:
                 self.assertEqual(g.request["batch"]["max_concurrent_jobs"], 20)
                 self.assertEqual(json.loads(g.request_path.read_text()), g.request)
 
-    def test_resume_is_off_by_default_and_reaches_the_klt_command_line(self):
-        self.assertFalse(any(g.resume for g in self.groups))
-        args = SimpleNamespace(**vars(ARGS), batch_resume=True)
+    def test_resume_reaches_the_klt_command_line(self):
+        # The default-off half lives in the shared fixture (issue #577); only
+        # this bench's argparse defines the flag, so the pass-through half
+        # stays bench-local.
+        args = SimpleNamespace(**vars(self.ARGS), batch_resume=True)
         with tempfile.TemporaryDirectory() as tmp:
-            groups = R.build_batch_groups(PIN, BODY, self.points[:1], SPICEINIT, Path(tmp), args)
+            groups = self.R.build_batch_groups(self.PIN, self.BODY, self.points[:1],
+                                               self.SPICEINIT, Path(tmp), args)
             self.assertTrue(groups[0].resume)
             self.assertEqual(json.loads(groups[0].request_path.read_text()), groups[0].request)
             for group, expect in ((groups[0], True), (self.groups[0], False)):
@@ -92,36 +86,6 @@ class BatchRequests(unittest.TestCase):
             R.check_batch_only_flags(SimpleNamespace(backend="local", batch_resume=True))
         R.check_batch_only_flags(SimpleNamespace(backend="batch", batch_resume=True))
         R.check_batch_only_flags(SimpleNamespace(backend="local", batch_resume=False))
-
-    def test_shard_loss_names_unlaunched_and_lost_counts(self):
-        report = {
-            "environment": {"remote": {"unlaunched_shards": 11}},
-            "corners": [{"diagnostics": [{"code": "lost_shard"}]}, {"diagnostics": []}],
-        }
-        msg = R.shard_loss(report)
-        self.assertIn("11 unlaunched_shards", msg)
-        self.assertIn("1 lost_shard", msg)
-        self.assertEqual(R.shard_loss({"corners": []}), "")
-
-    def test_roles_map_to_sections(self):
-        by_role = {}
-        for g, p in zip(self.groups, self.points):
-            by_role.setdefault(p.role, []).append(g.request)
-        (control,) = by_role["control"]
-        self.assertEqual(control["corners"]["process"], ["tt"])
-        self.assertEqual(control["monte_carlo"]["n"], R.N_CONTROL)
-        self.assertEqual(len(by_role["mismatch"]), len(R.TEMPS_C) * len(R.CONFIGS))
-        self.assertEqual({r["corners"]["process"][0] for r in by_role["mismatch"]}, {"tt_mm"})
-        (seed_b,) = by_role["seed-check"]
-        self.assertEqual(seed_b["monte_carlo"]["seed"], R.SEED_B)
-
-    def test_measurements_are_the_local_loops_lets(self):
-        req = self.groups[0].request
-        self.assertEqual([m["name"] for m in req["measurements"]], list(R.VECTORS))
-        control = R.control_block(self.points[0])
-        for name, expr in R.VECTOR_EXPRS:
-            self.assertIn(f"let {name} = {expr}", control)
-            self.assertIn({"name": name, "expr": expr}, req["measurements"])
 
     def test_config_axis_zeroes_exactly_that_configs_coefficients(self):
         for g, p in zip(self.groups, self.points):
@@ -149,90 +113,138 @@ class BatchRequests(unittest.TestCase):
         for banned in (".save", ".lib", ".temp", ".control"):
             self.assertNotIn(banned, text)
 
-    def test_sharding_is_sized_by_sample_count(self):
-        self.assertEqual(self.groups[0].request["remote"]["hosts"], 300)
+
+class OverCeilingBudgetIsRefused(_UntrimmedBench, mc_batch_shared.OverCeilingBudgetShared,
+                                 unittest.TestCase):
+    LOCAL_TIMEOUT_S = 3600
 
 
-def _report(point, n=None, lib_sha="abc", drop=(), shuffle=False):
-    """A stubbed klt report: one `corners[]` entry per Monte Carlo draw."""
-    n = point.samples if n is None else n
-    corners = []
-    for k in range(n):
-        ms = [] if k in drop else [
-            {"name": "vout", "value": 1.2 + k * 1e-3}, {"name": "vgdrv", "value": 2.0 + k * 1e-3},
+class TimeoutDefaultFollowsTheBackend(_UntrimmedBench, mc_batch_shared.TimeoutDefaultShared,
+                                      unittest.TestCase):
+    LOCAL_TIMEOUT_S = 3600
+
+
+class CliBlock(_UntrimmedBench, mc_batch_shared.CliBlockShared, unittest.TestCase):
+    LOCAL_TIMEOUT_S = 3600
+    BENCH_FLAGS = [["--batch-max-concurrent-jobs"], ["--batch-resume"]]
+
+    def test_the_bench_flags_still_parse_after_the_shared_block(self):
+        # Only this bench's argparse defines the two flags (issue #577); the
+        # shared block must neither swallow them nor change their defaults.
+        args = self.R.parse_args(
+            ["--backend", "batch", "--batch-max-concurrent-jobs", "20", "--batch-resume"]
+        )
+        self.assertEqual(args.batch_max_concurrent_jobs, 20)
+        self.assertIs(args.batch_resume, True)
+        self.assertEqual(args.timeout, mc_batch.MC_BATCH_TIMEOUT_S)
+        plain = self.R.parse_args(["--backend", "batch"])
+        self.assertIsNone(plain.batch_max_concurrent_jobs)
+        self.assertIs(plain.batch_resume, False)
+
+
+class BatchCollection(_UntrimmedBench, mc_batch_shared.BatchCollectionShared,
+                      unittest.TestCase):
+    BENCH_NAME = "monte-carlo-untrimmed"
+    REPORT_STEP = 1e-3
+
+    @staticmethod
+    def _report_measurements(k, step):
+        return [
+            {"name": "vout", "value": 1.2 + step}, {"name": "vgdrv", "value": 2.0 + step},
         ]
-        corners.append({"process": point.section, "temperature_c": point.temp_c, "status": "pass",
-                        "monte_carlo": {"sample_index": k}, "measurements": ms, "diagnostics": []})
-    if shuffle:
-        corners.reverse()
-    return {"corner_count": n, "corners": corners, "status": "pass",
-            "environment": {"models_lib_sha256": lib_sha, "engine_version": "45",
-                            "remote": {"job_id": f"job-{point.corner_id}"}}}
 
-
-class BatchCollection(unittest.TestCase):
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        tmp = Path(self._tmp.name)
-        self.lib = tmp / "sky130.lib.spice"
-        self.lib.write_text("lib")
-        self.sha = __import__("hashlib").sha256(b"lib").hexdigest()
-        self.pdk = SimpleNamespace(lib_file=self.lib)
-        self.points = R.build_points(20)
-        self.corners_dir = tmp / "corners"
-        R.BUILD_DIR, self._old = tmp / "build", R.BUILD_DIR
-        self.addCleanup(setattr, R, "BUILD_DIR", self._old)
-
-    def _run(self, make_report):
-        def fake_collect(groups, runner=None, max_workers=None):
-            return [batch_sim.GroupOutcome(g, "t0", "t1", 1.0, 0, make_report(p), None, "", g.request_path)
-                    for g, p in zip(groups, self.points)]
-        orig = batch_sim.collect
-        batch_sim.collect = fake_collect
-        self.addCleanup(setattr, batch_sim, "collect", orig)
-        return R.collect_batch(PIN, self.pdk, BODY, self.points, ARGS, self.corners_dir)
-
-    def test_samples_ordered_and_same_shape_as_local_parse(self):
-        by_point, execution = self._run(lambda p: _report(p, lib_sha=self.sha, shuffle=True))
-        first = by_point[self.points[0].corner_id]
-        self.assertEqual(len(first), 20)
-        self.assertEqual(set(first[0]), set(R.VECTORS))
-        self.assertEqual([s["vout"] for s in first], sorted(s["vout"] for s in first))
-        self.assertEqual(execution["backend"], "batch")
-        self.assertEqual(execution["jobs"][0]["job_id"], f"job-{self.points[0].corner_id}")
-
-    def test_draws_without_values_are_dropped_and_counted(self):
-        by_point, execution = self._run(lambda p: _report(p, lib_sha=self.sha, drop={3, 4}))
-        self.assertEqual(len(by_point[self.points[0].corner_id]), 18)
-        self.assertEqual(execution["jobs"][0]["samples_dropped"], 2)
-
-    def test_wrong_sample_count_is_refused(self):
-        with self.assertRaises(cr.HarnessError) as cm:
-            self._run(lambda p: _report(p, n=p.samples - 1, lib_sha=self.sha))
-        self.assertIn("requested", str(cm.exception))
-
-    def test_model_library_mismatch_is_refused(self):
-        with self.assertRaises(cr.HarnessError) as cm:
-            self._run(lambda p: _report(p, lib_sha="deadbeef"))
-        self.assertIn("sha256", str(cm.exception))
-
-    def test_submit_failure_is_an_error_not_a_local_run(self):
-        def boom(groups, runner=None, max_workers=None):
-            raise batch_sim.BatchError("submit failed")
-        orig = batch_sim.collect
-        batch_sim.collect = boom
-        self.addCleanup(setattr, batch_sim, "collect", orig)
-        with self.assertRaises(cr.HarnessError) as cm:
-            R.collect_batch(PIN, self.pdk, BODY, self.points, ARGS, self.corners_dir)
-        self.assertIn("submit failed", str(cm.exception))
+    def test_samples_sidecar_keeps_this_benchs_config_axis(self):
+        """`config` is this bench's extra per-point field; the shared collector
+        takes it through `extra_fields` and keeps it in its historical place,
+        right after `section` (issue #522)."""
+        self._run(lambda p: self._report(p, lib_sha=self.sha))
+        point = self.points[0]
+        written = json.loads(mc_batch.samples_path(self.corners_dir, point.corner_id).read_text())
+        self.assertEqual(written["config"], point.config)
+        self.assertEqual(list(written)[:3], ["point", "section", "config"])
 
     def test_emit_klt_yield_reads_batch_samples_when_no_log(self):
-        self._run(lambda p: _report(p, lib_sha=self.sha, drop={0}))
+        self._run(lambda p: self._report(p, lib_sha=self.sha, drop={0}))
         import emit_klt_yield as E
         cid = E.corner_id_for(27.0)
         vout = E.load_vout_samples(self.corners_dir / f"{cid}.log")
         self.assertEqual(len(vout), 19)  # the dropped draw is absent, the rest converged
+
+
+class SeedWording(_UntrimmedBench, mc_batch_shared.SeedWordingShared, unittest.TestCase):
+    """The shared tests cover the seed lines both benches render. This bench's
+    record also carries a convergence table whose prose names the seeding
+    mechanism, and a batch record that says `setseed` there -- "ngspice draws
+    sequentially per `setseed`" -- names a mechanism that did not run (issue
+    #523). The local wording is unchanged byte for byte."""
+
+    def test_local_convergence_note_is_unchanged_byte_for_byte(self):
+        for execution in (None, {}, self.LOCAL):
+            with self.subTest(execution=execution):
+                self.assertEqual(
+                    R.convergence_sequence_note(execution),
+                    "ngspice draws sequentially per `setseed`, so the first K samples of "
+                    "the full run are identical to what a standalone K-sample run would "
+                    "produce \u2014 this is a real convergence trend, not a re-simulation "
+                    "at each row")
+
+    def test_batch_convergence_note_never_says_setseed(self):
+        note = R.convergence_sequence_note(self.BATCH)
+        self.assertNotIn("setseed", note)
+        self.assertIn("monte_carlo", note)
+
+    def test_batch_convergence_note_claims_only_the_verified_property(self):
+        """The rows are prefixes of one `monte_carlo.sample_index`-ordered draw
+        sequence -- that much `mc_batch.samples_from_report()` guarantees. That
+        a standalone K-sample request reproduces the first K draws of an
+        N-sample one is a local `setseed` property this repo has not shown for
+        klt's derived per-sample seeds, so the batch wording must not claim it."""
+        note = R.convergence_sequence_note(self.BATCH)
+        self.assertIn("sample_index", note)
+        self.assertIn("not a re-simulation at each row", note)
+        self.assertIn("not known to reproduce these same first K draws", note)
+        clause = R.convergence_sequence_clause({"backend": "batch"}, 300, 100)
+        self.assertNotIn("identical to a standalone", clause)
+        self.assertEqual(
+            R.convergence_sequence_clause(None, 300, 100),
+            "same seed stream, the 300-sample run's first 100 draws are identical "
+            "to a standalone 100-sample run")
+
+    def test_sample_count_sufficient_detail_follows_the_backend(self):
+        """The check detail is stored in the record JSON, so a committed record
+        replays whatever was written at run time; only the generator can be
+        fixed, and only for the next record."""
+        point = {"convergence": [{"n": 100, "sigma": 0.008, "mean": 1.2},
+                                 {"n": 300, "sigma": 0.0081, "mean": 1.2}]}
+        local = R.convergence_check(point, None)[0]["detail"]
+        batch = R.convergence_check(point, self.BATCH)[0]["detail"]
+        self.assertIn("same seed stream, the 300-sample run's first 100 draws are "
+                      "identical to a standalone 100-sample run", local)
+        self.assertNotIn("identical to a standalone", batch)
+        self.assertIn("ordered by sample_index", batch)
+        # everything outside the mechanism clause is untouched
+        self.assertIn("relative change", batch)
+        self.assertIn("Full checkpoint series: N=100", batch)
+
+    def test_a_batch_record_renders_the_convergence_draw_order(self):
+        md = R.render_record(self._record("batch"))
+        self.assertIn("`monte_carlo.sample_index` fixes the draw order", md)
+
+    def test_a_local_record_renders_the_sequential_setseed_claim(self):
+        md = R.render_record(self._record(None))
+        self.assertIn("ngspice draws sequentially per `setseed`", md)
+
+
+class CommittedRecordsAreNotRewritten(_UntrimmedBench, mc_batch_shared.CommittedRecordsShared,
+                                      unittest.TestCase):
+    """Rendering a committed untrimmed record writes nothing back."""
+
+
+class SharedHelpers(_UntrimmedBench, mc_batch_shared.SharedHelpersMixin, unittest.TestCase):
+    """The report helpers, the collector and the seed-contract predicates are
+    `mc_batch`'s for this runner too (issues #514, #522, #533); this bench's
+    `BatchRequests` no longer carries the guard, so it no longer materializes
+    its requests just to call `shard_loss()` on an in-memory dict."""
 
 
 if __name__ == "__main__":

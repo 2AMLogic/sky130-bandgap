@@ -7,36 +7,41 @@ xschem + ngspice analog flow.
 
 ![fleet burndown](https://raw.githubusercontent.com/2AMLogic/2am/main/fleet-metrics/charts/sky130-bandgap.svg)
 
-**Status: active development, not spec-conformant.** Bandgap-core layout is
-DRC-clean, fully routed, and `klt lvs` reports **`mismatch_count: 0`** (22/22
-devices matched; the composed cell is 70,360 µm², inside the `< 0.08 mm²`
-budget of [DR-007](spec/decision-records/DR-007-mcc-area-budget.md)). Nothing
-here has been taped out or measured in silicon. Ladder: simulation-complete →
-layout DRC/LVS-clean → shuttle seat → measured silicon over temperature;
-current position is mid-ladder, a **layout-complete** block with disclosed
-spec failures. The verdicts below are copied from
-[`design/block-characterization-report.md`](design/block-characterization-report.md)
-(section 2 is the row-by-row record; read it, not this table, for numbers and
-binding corners). The report is a dated snapshot; the newest `sim/*/records/`
-entry is authoritative for its own claim.
+**Status: active development, not spec-conformant.** The routed bandgap core
+passes DRC, HV DRC and ERC. All 15 declared met1 nets are connected, including
+VDD, and all 32 amplifier PFET fingers checked by the extraction match their
+schematic nets. LVS still reports five mismatches. [Layout record](layout/bandgap-core/reports/20261124-181030-d436ab4c/record.md)
+
+Repairing the VDD trunk restored regulation. Across 15 process and supply
+corners at 27 °C, the extracted reference delivers 1.002–1.007 V against the
+1.176–1.224 V target. The cause of the shortfall is open. All seven post-layout
+benches report an overall failure. The block has yet to reach tape-out or
+silicon measurement. [Output-voltage and TC record](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md)
+
+The table combines the schematic verdicts in section 2 of the
+[characterization report](design/block-characterization-report.md) with the
+post-layout measurements on the repaired routing.
 
 | Spec row | Verdict | Where |
 |---|---|---|
-| Output reference, ±2% untrimmed | Schematic **PASS 45/45**; mismatch MC graded on three separate layers — evidence **present**, ≥50% harness sanity floor **PASS** (79–96% yield inside the window, N=300 requested), **DR-005 3σ spec FAIL** (mean±3σ falls outside [1.176, 1.224] V at all three temperatures; −40 °C has only 238 converged draws; `tt_mm` is local-mismatch only, no joint process×mismatch evidence; see `sim/monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.md`); post-layout **FAIL 14/15** (`vref_min` below 1.176 V; open upstream klayout-tools#2359, not confirmed as a design defect) | report rows 1a–1c |
+| Output reference, ±2% untrimmed | Schematic **PASS 45/45**; mismatch MC graded on three separate layers — evidence **present**, ≥50% harness sanity floor **PASS** (79–96% yield inside the window, N=300 requested), **DR-005 3σ spec FAIL** (mean±3σ falls outside [1.176, 1.224] V at all three temperatures; −40 °C has only 238 converged draws; `tt_mm` is local-mismatch only, no joint process×mismatch evidence; see `sim/monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.md`). Post-layout **FAIL 15/15** at 27 °C (1.002–1.007 V) | report rows 1a–1c. [Output and TC](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md) |
 | Trim | Two layers, graded separately. **DR-002 engineering checks: PASS** (schematic-level, 15/15 corners) — monotonic, downward span 38.46–38.75 mV, LSB 2.404–2.422 mV/code (≤ 3.000), re-derived at the current `n_r2=51` design. **DR-005 ratified-spec qualification: FAIL** — range ≥ ±5% not demonstrated (0 mV up, 38.46–38.75 mV = 3.2% down, vs 60 mV each way; DR-002 certifies downward trim only), ≥ 5-bit coverage not demonstrated (17 codes = 4.09 bits); resolution ≤ 0.25%/step passes (0.2025%). The "magnitude only" wording is undefined in DR-005 (narrow operator question disclosed, range not waived). A post-layout extracted-chain trim check is not yet done | report row 2; `sim/trim-lsb-chained/records/20261008-163545-ffa415c-dr005-qualification.md` |
-| Temp coefficient, `< 50 ppm/°C` | **FAIL at every corner** — 142–159 ppm/°C schematic, 90–186 ppm/°C post-layout; disposition (keep the row, disclose the FAIL, defer curvature correction) in [DR-009](spec/decision-records/DR-009-tc-floor-disposition-defer-curvature-correction.md) | report rows 3a–3b |
-| PSRR, `> 60 dB` DC–1 kHz | Schematic **PASS 45/45**; post-layout **FAIL 25/45** since the startup injector was drawn in (worst 22.75 dB); resize cannot fix it, [DR-011](spec/decision-records/DR-011-startup-injector-psrr-fix-infeasible-by-resize.md), issues #300/#315 | report rows 4a–4f |
-| Supply, 3.3 V ±10% | **PASS** (operability; line regulation PASS, post-layout margin eroded by the injector) | report rows 5–5c |
-| Iq, `< 50 µA` | **PASS 45/45** schematic and post-layout (the `< 20 µA` stretch is not met) | report rows 6a–6c |
-| Area, `< 0.08 mm²` | **PASS** (70,360 µm²) | report row 7 |
-| Startup, self-starting `< 1 ms` | **MIXED** — self-starting **PASS** (schematic 45/45, post-layout 8/8); the ratified `t_start < 1 ms` measurement passes everywhere, but the startup-ramp `vref` spread check **FAILS 13/45** schematic and post-layout ([DR-010](spec/decision-records/DR-010-startup-ramp-vref-spread-settling-tail.md)); the bare-core startup-time bench fails by construction | report rows 8a–8e |
+| Temp coefficient, `< 50 ppm/°C` | **FAIL at every corner**. Schematic box TC is 142–159 ppm/°C. The extracted layout measures 651–797 ppm/°C across 15 corners. | report rows 3a–3b. [DR-009](spec/decision-records/DR-009-tc-floor-disposition-defer-curvature-correction.md), [Output and TC](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md) |
+| PSRR, `> 60 dB` DC–1 kHz | The bare-core schematic **passes 45/45** corners. With the startup injector, the schematic **fails 24/45** and the repaired layout **fails 27/45**. The layout’s worst in-band PSRR is 22.15 dB. | report rows 4a and 4d. [DR-011](spec/decision-records/DR-011-startup-injector-psrr-fix-infeasible-by-resize.md), [Post-layout PSRR record](sim/psrr-dc-post-layout/records/20261124-181909-d436ab4c.md) |
+| Supply, 3.3 V ±10% | Schematic operability and line regulation **PASS**. The post-layout sweep measures 0.020–3.80 %/V. All 15 corners fail the bench’s nominal output-voltage floor of 1.14 V. | report rows 5–5c. [Line regulation](sim/line-regulation-post-layout/records/20261124-181351-d436ab4c.md) |
+| Iq, `< 50 µA` | Schematic **PASS 45/45**. Extracted Iq is 10.16–18.32 µA across all 45 corners. The bench records **15/45 failures** on its separate 1 V reference-voltage floor. | report rows 6a–6c. [Quiescent current](sim/quiescent-current-post-layout/records/20261124-181542-d436ab4c.md) |
+| Area, `< 0.08 mm²` | **PASS**. The routed cell occupies 75,481 µm². | report row 7. [DR-007](spec/decision-records/DR-007-mcc-area-budget.md), [layout record](layout/bandgap-core/reports/20261124-181030-d436ab4c/record.md) |
+| Startup, self-starting `< 1 ms` | Schematic self-starting **PASS 45/45**. The schematic ramp-spread check fails 13/45. On the repaired layout, the startup-time bench fails 15/45, ramp fails 45/45, and stability fails 8/8. | report rows 8a–8e. [DR-010](spec/decision-records/DR-010-startup-ramp-vref-spread-settling-tail.md), [time](sim/startup-time-post-layout/records/20261124-181351-d436ab4c.md), [ramp](sim/startup-ramp-post-layout/records/20261124-181545-d436ab4c.md), [stability](sim/startup-stability-post-layout/records/20261124-182029-d436ab4c.md) |
 
 LVS determinism, the `combine_devices` resistor accounting, the `MCC` cap and
 the pinned `klt` build are explained in
 [`layout/README.md`](layout/README.md#routing-the-core-and-closing-on-lvs-issue-62)
 and `layout/matching-plan.md` (Sections 7bb/7cc/7ff); the `klt` pin is
-deliberately not bumped past the nondeterministic combine step
-([klayout-tools#2374](https://github.com/2AMLogic/klayout-tools/issues/2374)).
+`klayout-tools==0.8.0` (`layout/requirements.txt`), and
+[klayout-tools#2374](https://github.com/2AMLogic/klayout-tools/issues/2374)
+no longer holds it back: the 1000-repeat re-measure in
+`layout/bandgap-core/combine-determinism/20261022-070000-e6e4be0/` shows the
+combine nondeterminism does not occur from 0.7.0 on.
 What remains: curvature correction (the TC row stays a disclosed FAIL until it
 lands), the injector PSRR fix, and the operator tier award.
 
@@ -81,6 +86,10 @@ port-parity gap DR-005 flagged.
 Bootstrapping the open-source flow (xschem + ngspice + sky130 PDK via
 ciel) on a dev machine, plus a smoke test proving the toolchain works
 end-to-end: see [`docs/environment-setup.md`](docs/environment-setup.md).
+
+Where the block stands and what work comes next:
+[`docs/ROADMAP.md`](docs/ROADMAP.md) (the verdict of record remains
+`signoff/signoff-report.json`).
 
 Operating the AI agent fleet against this repo — in particular keeping a
 dispatch host's checkout current so agents do not run stale role

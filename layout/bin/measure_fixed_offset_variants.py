@@ -12,8 +12,9 @@ sky130's curated extraction deck models `res_high_po` as
 #519). This flow draws each logical schematic resistor as a *series chain of
 separately contacted* primitives (`res_r2`/`res_trim`/`res_r1`, 70/70/7 per
 logical device -- required so every DR-002 trim tap lands on real,
-individually contacted metal; see `gen_bandgap_routed.py`'s
-RES_HEAD_RESISTANCE_NOTE), so `options.combine_devices` sums the head/end
+individually contacted metal; see
+layout/generator-notes.md#res-head-resistance-note), so
+`options.combine_devices` sums the head/end
 term once per drawn primitive rather than once for the logical device.
 
 klayout-tools#559 filed that as an accounting question; #583 answered it by
@@ -64,11 +65,12 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from layout_common import git  # noqa: E402
+from layout_common import git, klt_requirements_pin, require_file  # noqa: E402
 
 CELL = "bandgap_core_routed"
 REFERENCE_TOP = "bandgap_core"
 DECK = "sky130"
+PROG = "measure_fixed_offset_variants.py"
 
 #: The four accounting combinations, as (label, defer_at_extract, pass_deck).
 VARIANTS: tuple[tuple[str, bool, bool], ...] = (
@@ -81,12 +83,6 @@ VARIANTS: tuple[tuple[str, bool, bool], ...] = (
 #: Which resistor `device.property` findings to report per variant, keyed by
 #: the reference-side device name the flow's `reference.spice` uses.
 RESISTORS = ("R2A", "R2B", "R1")
-
-
-def _require(path: Path, what: str) -> Path:
-    if not path.is_file():
-        raise SystemExit(f"measure_fixed_offset_variants.py: {what} not found: {path}")
-    return path
 
 
 def _run_variant(
@@ -282,21 +278,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     record = args.record.resolve()
-    gds = _require(record / f"{CELL}.gds", "layout GDS")
-    reference = _require(record / "reference.spice", "reference netlist")
-    primary = _require(record / f"{CELL}.extract.spice", "primary extracted netlist")
+    gds = require_file(record / f"{CELL}.gds", "layout GDS", prog=PROG)
+    reference = require_file(record / "reference.spice", "reference netlist", prog=PROG)
+    primary = require_file(
+        record / f"{CELL}.extract.spice", "primary extracted netlist", prog=PROG
+    )
 
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     record_id = args.record_id or out_dir.name
 
-    repo_sha = git(args.repo_root, "rev-parse", "HEAD")
-    pin_line = ""
-    requirements = args.repo_root / "layout" / "requirements.txt"
-    if requirements.is_file():
-        for line in requirements.read_text().splitlines():
-            if line.strip().startswith("klayout-tools @"):
-                pin_line = line.strip()
+    repo_root = args.repo_root.resolve()
+    repo_sha = git(repo_root, "rev-parse", "HEAD")
+    pin_line = klt_requirements_pin(repo_root)
 
     rows: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="fixed-offset-variants-") as tmp:
@@ -327,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         "schema_version": 1,
         "harness": "layout/bin/measure_fixed_offset_variants.py",
         "record_id": record_id,
-        "source_record": str(record.relative_to(args.repo_root.resolve())),
+        "source_record": str(record.relative_to(repo_root)),
         "repo_sha": repo_sha,
         "klt_pin": pin_line,
         "cell": CELL,

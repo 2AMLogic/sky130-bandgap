@@ -11,7 +11,7 @@
     "note": "Records the revision in force when this inventory was written. A PDK re-pin (#369) or requalification (#370) changes sim/pdk.json; this inventory then goes stale and must be regenerated."
   },
   "tools": {
-    "xschem": "3.4.7 (built from source by .github/workflows/ci.yml)",
+    "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
     "ngspice": "see the `tools` block of each sim/*/records/*.json",
     "klayout-tools": "0.8.0",
     "python": "3.9+, standard library only (sim/README.md)"
@@ -23,19 +23,69 @@
       "content_hash": "sha256:720eb7f55cd9bb77a73d10fda45811a448c8deb3b5e8ea5ef8928348da3357a7"
     },
     {
+      "path": "sim/spiceinit",
+      "role": "harness",
+      "content_hash": "sha256:7b5350d05d41130e5473ca284e89fbb2cac330e7ac023ab0226190acd961d917"
+    },
+    {
+      "path": "scripts/ci/mos_flavour.py",
+      "role": "harness",
+      "content_hash": "sha256:073f1baff7239ee4dad2f46181978c065a23df6d48c47642b504e560f694efd9"
+    },
+    {
+      "path": "scripts/ci/artifact_store.py",
+      "role": "harness",
+      "content_hash": "sha256:073af94fb5f783b25a5265218848f7adffbd80f9da6773721a5593fe03c13baf"
+    },
+    {
+      "path": "sim/bin/batch_sim.py",
+      "role": "harness",
+      "content_hash": "sha256:4d96e31c24b00a3405db4a51d04d3b29670153e71755e9e9b6910a13af4eae65"
+    },
+    {
       "path": "sim/bin/corner-run.py",
       "role": "harness",
-      "content_hash": "sha256:7e83637ee287c25edb1407ba9518bfd7ba93789b7204beda09332602e962d7f2"
+      "content_hash": "sha256:b8dfa9943bbc5e291a999405605c682d899eac13f67d778398dae183d93ec2b0"
+    },
+    {
+      "path": "sim/bin/injector_common.py",
+      "role": "harness",
+      "content_hash": "sha256:4954841facd5836ef04be9365a31cb7d2be9eeb546393f75f2b5c41a7adc7c4d"
+    },
+    {
+      "path": "sim/bin/mc_batch.py",
+      "role": "harness",
+      "content_hash": "sha256:8ae9e632aaad1f4ee589cb2b2e569a9f87e75c0d28cc2c0b7ab9a3b346e1af97"
+    },
+    {
+      "path": "sim/bin/mc_common.py",
+      "role": "harness",
+      "content_hash": "sha256:a3fe1e93b57ad43395d444e70832e5b94a8810b64fa52f63479c5d4f89f219e6"
+    },
+    {
+      "path": "sim/bin/post_layout_common.py",
+      "role": "harness",
+      "content_hash": "sha256:a12168acbe7270cc839408664866c29d0cf9eed2fd3870a4adf441e30438d9fd"
+    },
+    {
+      "path": "sim/bin/post_layout_runner.py",
+      "role": "harness",
+      "content_hash": "sha256:e566a9cb49daa7c24aebcfc71ddb9115907bce22a15036a4dee58c653f43b472"
+    },
+    {
+      "path": "sim/bin/post_layout_spice.py",
+      "role": "harness",
+      "content_hash": "sha256:3e83b0d779b7823bf16acc0f58f052bc2ccb5ec14c571d1caa07aad77f8ffdee"
+    },
+    {
+      "path": "sim/bin/res_array_common.py",
+      "role": "harness",
+      "content_hash": "sha256:406cfe4d7062ec1b1334c6a91a520bd44362bfa1e32920cfbd507716a3208f9b"
     },
     {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:ed1622a0ef8adc96352fd12e3b08053619ea54592fa06386ea9954f1f3876821"
-    },
-    {
-      "path": "sim/spiceinit",
-      "role": "harness",
-      "content_hash": "sha256:7b5350d05d41130e5473ca284e89fbb2cac330e7ac023ab0226190acd961d917"
+      "content_hash": "sha256:7c80c7dbc87ce6fb2d9cc1f4a4276d8421e60bcef1e4dda3c745fb46fbc5b575"
     }
   ],
   "testbenches": [
@@ -83,7 +133,7 @@
         {
           "path": "sim/error-amp-offset-mc/run_amp_offset_mc.py",
           "role": "runner",
-          "content_hash": "sha256:876e1fecf70539826f31a9de723bfb014aa765ce3fa9742469239102487bfbb0"
+          "content_hash": "sha256:1531ae6c31c61aabb907663cc43c1e06018fefe754871b9f1fc91dbe41189f8b"
         }
       ]
     },
@@ -110,7 +160,7 @@
         {
           "path": "sim/line-regulation-post-layout/run_post_layout_linereg.py",
           "role": "runner",
-          "content_hash": "sha256:43a633900dbf61bdfac9700342d21d5c8e011570e5e652df68621fe6cedd8afc"
+          "content_hash": "sha256:2ca79c3ccea51a11765b3da86d2fd647ca69d6969849de0929e01650a7701480"
         }
       ]
     },
@@ -121,7 +171,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:217a23cb5ffa29a3798d34f004ee492cc1983ef9c17285bda2d56cf0c8cfa819"
+          "content_hash": "sha256:a35395ea1feb76c4477bd496f4f89f21a5a042c4e189918ddab145a42a0325b4"
         }
       ]
     },
@@ -180,7 +230,7 @@
         {
           "path": "sim/output-voltage-tc-post-layout/run_post_layout_vref_tc.py",
           "role": "runner",
-          "content_hash": "sha256:ddc34da37f485d021c80ef5147e38c62dd1e8e259c8e6fdf283aff80f87107e7"
+          "content_hash": "sha256:262c5fe41b54f941dee41efbfd40f937d13f6cfc0545f0b3532cb2ec7cfd7d92"
         }
       ]
     },
@@ -223,7 +273,7 @@
         {
           "path": "sim/pnp-mismatch/run_pnp_mismatch.py",
           "role": "runner",
-          "content_hash": "sha256:3cd9f81039c8768bfb3171242076d806f57e5e3e4fa18b4a6778fa8ef446fac2"
+          "content_hash": "sha256:2fb5c32dcee502889e9ee5fd8228bae687fc5a2c35aeb6061b59248cb069f5d3"
         }
       ]
     },
@@ -250,7 +300,7 @@
         {
           "path": "sim/psrr-dc-post-layout/run_post_layout_psrr.py",
           "role": "runner",
-          "content_hash": "sha256:a13e2c8fe4348360d4a834fb897a714acdf2a94f58966fe933e904222ce05af8"
+          "content_hash": "sha256:e1c7a7a5cef5f8320383f8eb70506e42125714062cf7d68c06212139aaa170be"
         }
       ]
     },
@@ -261,7 +311,7 @@
         {
           "path": "sim/psrr-dc-with-injector/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:0d41dd8ca4b40c7b8c6b78ac139d7baaad64aa30327abe11e442f2b8acd32376"
+          "content_hash": "sha256:a1cbf921d5ae24f0778caaa572168af369c0f30ff4d5749a4281215162e8f519"
         },
         {
           "path": "sim/psrr-dc-with-injector/testbench/tb_vref_psrr_injector.sch",
@@ -277,7 +327,7 @@
         {
           "path": "sim/psrr-injector-attribution/run_psrr_injector_attribution.py",
           "role": "runner",
-          "content_hash": "sha256:1edc1581efe835d176318927bdcad9eac7f9572e8cba705c0b9bdef9c6806bd3"
+          "content_hash": "sha256:17153ec2291c3d6a9ae50f99194827509e871ac57605df404cb4d266449f258e"
         }
       ]
     },
@@ -288,7 +338,7 @@
         {
           "path": "sim/psrr-injector-candidates/run_psrr_injector_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:305ba70dd0e56dd4a4a388e94be8f2d6c10f767c84bc47337cdaa243fe9f66d7"
+          "content_hash": "sha256:eb2faeaca01daa637f0fd1029da17e7e9f8f36edf6ed34a320c4b0df596bd859"
         }
       ]
     },
@@ -315,7 +365,7 @@
         {
           "path": "sim/quiescent-current-post-layout/run_post_layout_iq.py",
           "role": "runner",
-          "content_hash": "sha256:d1c359ff34be509bf87f69a8ed76c1f8b4cefbe0726a9f51faddc8520587f291"
+          "content_hash": "sha256:a817b4b01a7b1b72b5968877c42f2cd929181424a415b1d76af85f24762454d6"
         }
       ]
     },
@@ -326,7 +376,7 @@
         {
           "path": "sim/res-array-head-resistance/run_res_array_head_resistance.py",
           "role": "runner",
-          "content_hash": "sha256:a1839493eb5989f762d54877dd150a89fa295fd8a367814911dd4ff3e5cb4054"
+          "content_hash": "sha256:d3870e9e0fe451b3dd39cd341610108ea831ea3eeb5e8cc24cadc00fa9838519"
         }
       ]
     },
@@ -337,7 +387,7 @@
         {
           "path": "sim/res-array-resize/run_res_array_resize.py",
           "role": "runner",
-          "content_hash": "sha256:07987bc6132b597f9617b1e53c5e5a48b949ec58ab0da5722ea9bcd2b9bf99ec"
+          "content_hash": "sha256:9c0c64ced27bb884c019cfd61d9bd2b10f4915e33d68d6412f7e6b791fa9c93d"
         }
       ]
     },
@@ -396,7 +446,7 @@
         {
           "path": "sim/startup-ramp-post-layout/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:50add4e713cb9942c3e46706722af711ca4f15fc24647a37f4984cb5981c345c"
+          "content_hash": "sha256:93f99e11687f017dce000960c137789159c3b8ed3ca7fc5bf2f48369017c45f5"
         },
         {
           "path": "sim/startup-ramp-post-layout/testbench/tb_startup_ramp_pl.sch",
@@ -406,7 +456,7 @@
         {
           "path": "sim/startup-ramp-post-layout/run_post_layout_startup_ramp.py",
           "role": "runner",
-          "content_hash": "sha256:0866074444fc3617fa5013583d1fd50da06f2195f831565db79c78dea6387f93"
+          "content_hash": "sha256:f8ace5c18ae463733084be3e387fd050f21c0ffbe95108c612c93c53399e3e3d"
         }
       ]
     },
@@ -433,7 +483,7 @@
         {
           "path": "sim/startup-stability-post-layout/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:7c700f4a57cd77d9b2dfd7f6b3d5bda631756ef60ca5663b4e24237d1fe277f1"
+          "content_hash": "sha256:30fea61fe299b3d765458abd1aa91c1ca8bfe131cd174a6d4e8442c0dc3e01f8"
         },
         {
           "path": "sim/startup-stability-post-layout/testbench/tb_startup_stability_pl.sch",
@@ -443,7 +493,7 @@
         {
           "path": "sim/startup-stability-post-layout/run_post_layout_startup_stability.py",
           "role": "runner",
-          "content_hash": "sha256:42b034a6b562c7449641d004bdba550e44e7ec3d3fb4e150286b2846512d91c7"
+          "content_hash": "sha256:c4f717fd23c5133c10512422a74b39ac0147154290a585b7beaef1b2f791162b"
         }
       ]
     },
@@ -470,7 +520,18 @@
         {
           "path": "sim/startup-time-post-layout/run_post_layout_startup_time.py",
           "role": "runner",
-          "content_hash": "sha256:d20736862eb0e63c2a9c16aebd8965ceb77ed949aa19cd96adc842863dd489ad"
+          "content_hash": "sha256:f66abd10eade2ab62d486b1dc6e5696e1ed40e5ee1457d8b2e91b5e1724d742b"
+        }
+      ]
+    },
+    {
+      "directory": "sim/tc-curvature-candidates",
+      "cold_start": "python3 sim/tc-curvature-candidates/run_candidates.py",
+      "files": [
+        {
+          "path": "sim/tc-curvature-candidates/run_candidates.py",
+          "role": "runner",
+          "content_hash": "sha256:0777c83e589039e5530dad1b3c95286e16773350785dc8348c9d351c33123edf"
         }
       ]
     },
@@ -481,7 +542,7 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:6756b51fb75c025bc241cf5f1b450b377491b48ff9d7e01df98242f95716a9c0"
+          "content_hash": "sha256:916cccadc6fa5f003ac2ae1f2ef68150ab86845d6cc739e6bdb59beea819236e"
         }
       ]
     },
@@ -492,7 +553,7 @@
         {
           "path": "sim/trim-range-monotonicity/run_trim_sweep.py",
           "role": "runner",
-          "content_hash": "sha256:9905fec19262d2a951a264a724ef3b9d92ae7ee260ee2e7289083eea0dd77246"
+          "content_hash": "sha256:bd81d7d58942022f9ab07af227bb72f8c2bffeafa3b9f903038b7c9d33e99720"
         }
       ]
     }

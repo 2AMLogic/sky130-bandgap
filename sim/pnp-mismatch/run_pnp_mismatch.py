@@ -28,12 +28,11 @@ Exit status: 0 every check passed, 2 a record was written but a check failed,
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -44,22 +43,30 @@ BUILD_DIR = SIM_DIR / "build" / "pnp-mismatch"
 SPICEINIT_FILE = SIM_DIR / "spiceinit"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
-from sim_common import (  # noqa: E402
+import mc_common  # noqa: E402
+from mc_common import (  # noqa: E402
     MismatchPoint,
-    add_common_args,
     build_mismatch_points,
-    check_pdk_and_ngspice,
-    load_corner_run,
     mv,
     parse_samples,
     per_vector_stats,
+    render_mc_controls,
+    seed_stability_checks,
+)
+from sim_common import (  # noqa: E402
+    add_common_args,
+    check_pdk_and_ngspice,
+    load_corner_run,
+    new_record_id,
+    pdk_record_fields,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
+    run_cli,
     run_ngspice,
-    seed_stability_checks,
     publish_run_evidence,
     setup_record_paths,
     write_corner_log,
+    write_record,
 )
 
 cr = load_corner_run()
@@ -306,8 +313,6 @@ def render_record(r: dict) -> str:
     L: list[str] = []
     add = L.append
     mm_points = [p for p in r["points"] if p["role"] == "mismatch"]
-    ctrl = next((p for p in r["points"] if p["role"] == "control"), None)
-    seedb = next((p for p in r["points"] if p["role"] == "seed-check"), None)
     n = r["statistics"]["n_samples"]
 
     add(f"# Record {r['record_id']}")
@@ -354,15 +359,20 @@ def render_record(r: dict) -> str:
         f"  - {len(r['points'])} ngspice points executed: {len(mm_points)} Monte Carlo "
         f"points (N = {n} each), one MC-off control point, one second-seed point."
     )
+    comparable_clause = (
+        " N matches gf180-bandgap's PNP mismatch record, so the two repos' σ figures are "
+        "directly comparable."
+        if n == N_SAMPLES
+        else ""
+    )
     add(
         f"- **Statistical convention**: **N = {n}** Monte Carlo samples per temperature, "
         f"local mismatch only (section `{MM_SECTION}`: `MC_MM_SWITCH=1`, `MC_PR_SWITCH=0`, "
         f"`mismatch_factor=1`). Spread is reported as **1 σ** of the pair's emitter-voltage "
         f"difference ΔVBE with 3 σ alongside; σ is the sample standard deviation (N−1), so "
         f"its own relative standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. "
-        f"Reproducible: `setseed {SEED_A}` (the second-seed point uses {SEED_B}). N matches "
-        f"gf180-bandgap's PNP mismatch record, so the two repos' σ figures are directly "
-        f"comparable."
+        f"Reproducible: `setseed {SEED_A}` (the second-seed point uses {SEED_B})."
+        f"{comparable_clause}"
     )
     add(f"- **Result**: {'PASS' if r['overall_pass'] else 'FAIL'} — see the tables below.")
     add("")
@@ -442,41 +452,18 @@ def render_record(r: dict) -> str:
             )
     add("")
 
-    add("## Controls (the reason this record can be believed)")
-    add("")
-    if ctrl:
-        sig = ", ".join(f"σ({p.vector}) = {ctrl['stats'][p.vector]['sigma']:.3g} V" for p in PAIRS)
-        add(
-            f"- **MC-off control** (`{ctrl['corner_id']}`, section `{OFF_SECTION}`, "
-            f"N = {ctrl['parsed_samples']}): identical deck with `MC_MM_SWITCH=0`. "
-            f"{sig} — exactly zero, so the spread reported above is the mismatch switch "
-            f"and not solver noise or a re-randomised bias point. This is the check that "
-            f"would have caught a wrong/no-op switch name, the main way this experiment "
-            f"could have produced plausible-looking nonsense."
+    pair_vectors = [p.vector for p in PAIRS]
+    L.extend(
+        render_mc_controls(
+            r,
+            ctrl_vectors=pair_vectors,
+            seed_vectors=pair_vectors,
+            seed_label=f"`setseed {SEED_B}`",
         )
-    if seedb:
-        add(
-            f"- **Second-seed point** (`{seedb['corner_id']}`, `setseed {SEED_B}`, "
-            f"N = {seedb['parsed_samples']}): "
-            + "; ".join(
-                f"σ({p.vector}) = {mv(seedb['stats'][p.vector]['sigma'])} mV"
-                for p in PAIRS
-            )
-            + " — see the seed-stability checks below: the individual samples change, σ "
-            "does not."
-        )
+    )
     add("")
 
-    add("## Checks")
-    add("")
-    for p in r["points"]:
-        add(f"- `{p['corner_id']}` ({p['role']}): **{'PASS' if p['pass'] else 'FAIL'}**")
-        for c in p["checks"]:
-            add(f"  - {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    for c in r["cross_point_checks"]:
-        add(f"- {'PASS' if c['pass'] else 'FAIL'} `{c['name']}` — {c['detail']}")
-    add(f"- **Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**")
-    add("")
+    L.extend(mc_common.render_mc_checks(r))
 
     add("## Divergences worth stating explicitly")
     add("")
@@ -508,24 +495,18 @@ def render_record(r: dict) -> str:
         "two biases gf180-bandgap used, so both cross-references hold."
     )
     add(
-        f"4. **N and seed** match gf180-bandgap (N = {N_SAMPLES}, fixed `setseed`); the "
-        "MC-off control point and the second-seed point are additions this record makes "
-        "that the gf180 precedent did not have."
+        (
+            f"4. **N and seed** match gf180-bandgap (N = {N_SAMPLES}, fixed `setseed`); "
+            if n == N_SAMPLES
+            else f"4. **Seed convention** uses fixed `setseed` (default N = {N_SAMPLES} "
+            f"matches gf180-bandgap; this run used `--samples {n}`); "
+        )
+        + "the MC-off control point and the second-seed point are additions this record "
+        "makes that the gf180 precedent did not have."
     )
     add("")
 
-    add("- **Links**:")
-    for key, value in r["links"].items():
-        add(f"  - {key}: `{value}`")
-    add(f"- **Timestamp / author**: {r['timestamp']}, {r['author']}")
-    add(f"- **Supersedes**: {r['supersedes'] or '(none — first record for this claim)'}")
-    add("")
-    add(
-        "Written by `sim/pnp-mismatch/run_pnp_mismatch.py`. Append-only: never edit this "
-        "file — a correction is a new record with a `Supersedes` field (see "
-        "`sim/README.md`)."
-    )
-    add("")
+    L.extend(mc_common.render_mc_footer(r, runner_path="sim/pnp-mismatch/run_pnp_mismatch.py"))
     return "\n".join(L)
 
 
@@ -564,13 +545,10 @@ def main(argv: list[str]) -> int:
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch)
 
     points = build_points(args.samples)
-    git_info = cr.git_state()
-    now = datetime.now(timezone.utc)
-    record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
+    record_id, git_info, now = new_record_id()
 
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
-        HERE, record_id
-    )
+    record_paths = setup_record_paths(HERE, record_id)
+    _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
 
     print(f"experiment      : {SLUG}")
     print(f"record id       : {record_id}")
@@ -657,14 +635,7 @@ def main(argv: list[str]) -> int:
             for p in PAIRS
         ],
         "statistics": {"n_samples": args.samples, "seed_a": SEED_A, "seed_b": SEED_B},
-        "pdk": {
-            "root": str(pdk.root),
-            "variant": pdk.variant,
-            "installed_commit": pdk.installed_commit,
-            "pinned_commit": pin["open_pdks_commit"],
-            "matches_pin": pdk.matches_pin,
-            "lib_file": str(pdk.lib_file),
-        },
+        "pdk": pdk_record_fields(pdk, pin),
         "tools": cr.tool_versions(),
         "git": git_info,
         "points": ordered,
@@ -680,22 +651,8 @@ def main(argv: list[str]) -> int:
         },
     }
 
-    publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    record_md.write_text(render_record(record))
-
-    print()
-    print(f"record  : {record_md.relative_to(REPO_ROOT)}")
-    print(f"json    : {record_json.relative_to(REPO_ROOT)}")
-    print(f"logs    : {corners_dir.relative_to(REPO_ROOT)}/")
-    print(f"overall : {'PASS' if overall else 'FAIL'}")
-    return 0 if overall else 2
+    return write_record(record_paths, record, render_record(record), overall=overall, publish=publish_run_evidence)
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except cr.HarnessError as err:
-        print(f"run_pnp_mismatch: error: {err}", file=sys.stderr)
-        sys.exit(1)
+    run_cli(main, prog="run_pnp_mismatch")

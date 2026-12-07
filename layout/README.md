@@ -116,6 +116,36 @@ topology (shorted-net) corruption, since a single corruption class can
 pass by accident on a compare that ignores the other axis. Both must (and
 do) report `status: "mismatch"`.
 
+## Expected LVS warnings on the trivial cell
+
+The good-reference LVS run reports `status: "match"` with a *nonzero*
+`mismatch_count`. That is not a contradiction: on this minimal, highly
+symmetric cell every mismatch entry is expected to be
+`severity: "warning"` -- documented quirks, not defects. A record's
+results table and the `lvs.json` envelope behind it are the per-run
+truth; this section is the standing interpretation of the warning
+categories those entries fall into:
+
+- **`device.body_unverified`**: the curated sky130 extraction deck draws
+  no distinct NMOS substrate/tap layer, so every body terminal compares
+  against a deck-synthesized `vsubs` net rather than a real schematic
+  net (documented in `klt extract`'s own "Coverage" docs).
+- **`topology`, ambiguous net pairing**: the array's unit devices are
+  electrically interchangeable (no two devices connect to a common net
+  that would anchor a unique pairing), so `NetlistComparer` resolves the
+  correspondence structurally rather than uniquely -- expected for a
+  fully symmetric matched array, not a defect.
+- **`topology`, unused device class on both sides**: device classes the
+  sky130 deck can recognise (e.g. `pfet`, `pnp`, `resistor`) but that
+  this cell draws none of -- not a real topology mismatch.
+
+Entries at any other severity are not covered by this interpretation.
+The per-run verdict the flow gates on is each envelope's own `status`
+field -- `layout/bin/render-record.py` asserts `"match"` on the good
+reference and `"mismatch"` on both negative controls, and exits non-zero
+if any flips -- so a record never needs to re-derive a verdict from the
+entry list.
+
 ## Repeatability
 
 `layout/bin/run-trivial-cell-flow.sh` was run twice in immediate succession
@@ -139,7 +169,7 @@ layout/
     run-erc-supply-flow.sh    # T1 item 11: klt erc supply-spec run -> bandgap-core/erc/
     erc_supply_record.py      # that flow's gate + record.md renderer
     met1_bus.py               # hand-drawn met1 bussing + the met2/via1 escape plane
-    met2_drc.py               # DRC for the met2 plane the curated deck has no rules for
+    met2_drc.py               # independent DRC cross-check + orphan-via gate for the met2 plane
     measure_mim_overlay_feasibility.py  # re-runnable "can MCC be a MiM overlay?" measurement
     measure_combine_devices_determinism.py  # re-runnable "does klt lvs's verdict reproduce?" measurement
     render-record.py          # renders + verdict-checks a record's record.md
@@ -321,8 +351,9 @@ table, and a quantitative LVS mismatch analysis. Summary of what it measures:
 | LVS | not attempted | runs; **`mismatch_count: 0`** as of issue #62's thirty-first increment (`MCC` now drawn) — see below |
 
 Getting from the #15 skeleton to this state took roughly twenty-three
-increments (the full history is `layout/matching-plan.md` Sections 7a-7u,
-not repeated here); a few changes are worth knowing before reading a record:
+increments (`layout/matching-plan.md` Section 7 keeps a short entry for each
+one; the full narratives are archived in
+[`matching-plan-history.md`](matching-plan-history.md), not repeated here); a few changes are worth knowing before reading a record:
 
 1. **Full-length ladder.** `res_array` gained a `rows` fold parameter
    (2AMLogic/klayout-tools#415, merged upstream), so the real R2A/R2B ladder
@@ -354,12 +385,13 @@ not repeated here); a few changes are worth knowing before reading a record:
    escape for the three hops (`D1`, `GDRV`, `VSS`) that had no met1 corridor
    under any router lever tried (search depth, channel window, row-0
    margin/re-placement, a genuine 2D row split — `matching-plan.md` Sections
-   7d-7o). The escape plane's own DRC is checked by this repo's own
-   `layout/bin/met2_drc.py` against the installed PDK's source rules, since
-   the curated *DRC* deck's met2/via coverage is still incomplete:
-   [klayout-tools#513](https://github.com/2AMLogic/klayout-tools/issues/513)
-   (closed, merged via #515) added the met2/via width, spacing, and
-   via-enclosure rules, but the met2 min-area rule (`m2.6`) is still missing.
+   7d-7o). The escape plane's own DRC is re-checked by this repo's own
+   `layout/bin/met2_drc.py` against the installed PDK's source rules, as an
+   independent cross-check plus orphan-via detection on top of the curated
+   *DRC* deck, which at the pinned `klayout-tools==0.8.0` covers the
+   met2/via width, spacing, enclosure, and min-area rules
+   ([klayout-tools#513](https://github.com/2AMLogic/klayout-tools/issues/513),
+   closed, merged via #515, started the set).
 
 **All 12 of 12 schematic inter-block nets are joined across every block they
 reach — criterion 1 is MET, not partial.** Measured against
@@ -389,8 +421,9 @@ realizing it — a `cap_mim` MIM-cap overlay if feasible, or the MOS cap the
 schematic already states otherwise. Checked and found infeasible on two
 independent grounds (tooling: PR #124, `layout/matching-plan.md` Section
 7bb, filed as [klayout-tools#775](https://github.com/2AMLogic/klayout-tools/issues/775);
-LVS device-class matching: Section 7cc, `MCC_MIM_INFEASIBLE_NOTE` in
-`gen_bandgap_routed.py`). `MCC` is now drawn as the `pfet` MOS-as-capacitor
+LVS device-class matching: Section 7cc,
+`layout/generator-notes.md#mcc-mim-infeasible-note`). `MCC` is now drawn as
+the `pfet` MOS-as-capacitor
 device the schematic already specifies (block `amp_cc`), and `klt lvs`
 reports **`mismatch_count: 0`** — the cause above is retired. The composed
 cell now measures 73,989 µm². The Area budget was relaxed from 50,000 µm² to
@@ -519,7 +552,7 @@ exists to unblock).
 ### The flow's own gates, and their unit tests
 
 `run-bandgap-routed-flow.sh`'s exit status is not `klt`'s verdict — it is
-`gen_bandgap_routed.flow_gate()`, ten named conditions that must all hold
+`routed_gates.flow_gate()`, ten named conditions that must all hold
 (DRC clean, met2 DRC clean, area within budget, ladder at full scale, **the
 drawn R2 leg length equal to the schematic's**, every device class extracted,
 pins promoted, **no drawn shorts**, **no merged pin names**, **no split
@@ -539,7 +572,7 @@ failure mode that must never pass silently:
   `mcon.space.1` thresholds — is detectable here rather than showing up as a
   mystery LVS merge.
 - **Label-collision check**
-  (`gen_bandgap_routed.assert_no_merged_pin_names()`). A pin label landing on
+  (`routed_gates.assert_no_merged_pin_names()`). A pin label landing on
   a pad another node's metal already contacts renames *that* node, and
   `klt extract` emits the result as a single `A|B` net with no diagnostic
   ([2AMLogic/klayout-tools#470](https://github.com/2AMLogic/klayout-tools/issues/470)).
@@ -553,14 +586,18 @@ failure mode that must never pass silently:
   (closed, merged via #515) has since added the width/spacing/enclosure rules
   for that level to the curated *DRC* deck (`met2.width.1`, `met2.space.1`,
   `via.width.1`, `via.space.1`, `met1.enclosing.via.1`, `met2.enclosing.via.1`),
-  so `klt drc` now checks met2/via1 width, spacing, and via enclosure. What it
-  still can't check is the met2 min-area rule (`m2.6`): #515 left it out because
-  no `area` check primitive exists in the curated deck's rule vocabulary. This
-  checker applies the installed sky130A PDK's own source rules (`m2.1`, `m2.2`,
-  `m2.6`, `via.1a`, `via.2`, `via.4a`/`via.5a`, `m2.4`/`m2.5`) to the composed
-  stream instead — its remaining reason to exist is the uncovered `m2.6` area
-  gate.
-- **R2 leg-length check** (`gen_bandgap_routed.r2_leg_length()`). The drawn
+  and at the pinned `klayout-tools==0.8.0` the min-area rule (`met2.area.1`,
+  `m2.6`) is covered too — each run's own `drc.json` rule list says so. This
+  checker still applies the installed sky130A PDK's own source rules (`m2.1`,
+  `m2.2`, `m2.6`, `via.1a`, `via.2`, `via.4a`/`via.5a`, `m2.4`/`m2.5`) to the
+  composed stream as an independent cross-check, with a stricter enclosure bar
+  (0.085 µm on every edge rather than two adjacent edges, so a fully covered
+  via can pass the curated deck and fail here), and adds the one check `klt
+  drc` at the pinned build passes clean: an orphan via1 cut with no metal on
+  one side (`via.4a_a`/`m2.4_a`; upstream
+  [klayout-tools#5737](https://github.com/2AMLogic/klayout-tools/issues/5737)
+  closed that gap after 0.8.0).
+- **R2 leg-length check** (`layout_common.r2_leg_length()`). The drawn
   divider leg's length against `design/bandgap_core.sch`'s own
   `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim`. `klt lvs` can only report a
   resistor's *value*, and only once both sides pair; `klt drc` has no opinion
@@ -570,7 +607,7 @@ failure mode that must never pass silently:
   direction DR-002 forbids (issue #91). The check itself already existed and
   reported the defect — into `record.md` only. It is a gate row now.
 - **Split-node check** (`met1_bus.Met1Bus.components()` scored by
-  `gen_bandgap_routed.split_routed_nets()`). The inverse of the drawn-short
+  `routed_gates.split_routed_nets()`). The inverse of the drawn-short
   check: a node this router reports as routed whose own metal is still in
   two pieces. It spans both routing planes — a met1 piece counts as joined
   to a met2 piece only where a via1 cut of the same net sits inside both —
@@ -583,12 +620,24 @@ this flow's `connectivity[]` declaration) and also drives the router's
 ordering search, so a scoring bug silently changes which layout gets drawn.
 
 ```bash
-npm run test:unit    # or: python3 -m unittest discover -s layout/tests
+npm run test:unit    # or: scripts/ci/py311.sh -m unittest discover -s layout/tests
 ```
+
+CI pins Python 3.11 (`.github/workflows/ci.yml`) and is the authority — 3.11
+is the supported floor, so `npm run test:unit` and `npm run test:compile`
+resolve a 3.11 interpreter for local runs via `scripts/ci/py311.sh` (PATH,
+then a uv-managed `~/.local/share/uv/python` cpython-3.11, else `python3`
+with a warning), so a newer-only stdlib API can no longer pass locally and
+fail in CI (issue #587).
 
 `layout/tests/test_routed_flow_gates.py` covers those plus the gate
 composition, in milliseconds, with **no `klt` install and no PDK** — so they
-run in `npm run check:ci` on every push. Before these existed the three were
+run in `npm run check:ci` on every push. The router's own internals and drawn
+geometry live in sibling files, one concern each (issue #556):
+`test_bus_routing.py` (finger-bus/gate-contact geometry, the open-channel
+router, and the repair pass driven through the real router),
+`test_met2_escape.py` (the met2 escape plane), and `test_ladder_geometry.py`
+(the resistor-ladder scoreboard helpers). Before these existed the three were
 exercised only end-to-end, which meant their *failure* paths were never
 exercised at all: a passing flow run by construction never reaches them. The
 suite includes two regression cases read from this directory's own
