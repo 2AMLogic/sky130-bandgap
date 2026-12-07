@@ -156,6 +156,29 @@ class ProbeStockSnapshot(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("\nXMPC2 NG NG NC1 VDD ", self.probe.variant(name))
 
+    def _runner_cards(self, name):
+        """Device cards the batch runner builds for `name` (the topology the probe must match)."""
+        rpic = load_script_module(SIM_DIR / "psrr-injector-candidates" / "run_psrr_injector_candidates.py",
+                                  "run_psrr_injector_candidates_for_probe")
+        body = rpic.variant_body(rpic.load_base_body(), rpic.VARIANTS_BY_NAME[name])
+        lines = [ln for card in body for ln in card.splitlines()]
+        return {ln.split()[0]: ln for ln in lines if ln.startswith("X")}
+
+    def test_runner_names_build_the_runners_device_cards(self):
+        for name in ("flag_mng", "mpc2_vs_flag", "mpc2_vs_flaglatch"):
+            with self.subTest(name=name):
+                want = self._runner_cards(name)
+                body = self.probe.variant(name)
+                got = {ln.split()[0]: ln for ln in body.splitlines() if ln.startswith("X")}
+                for inst in self.FLAG_INSTANCES | {"XMPC2"}:
+                    self.assertEqual(got[inst], want[inst], inst)
+                self.assertNotIn("XMNG", got)
+
+    def test_latch_gates_only_the_load_and_vs_names_differ_from_flag(self):
+        latch = self.probe.variant("mpc2_vs_flaglatch")
+        self.assertIn("\nXMFL FL FH VDD VDD ", latch)
+        self.assertIn("\nXMFL FL VSS VDD VDD ", self.probe.variant("mpc2_vs_flag"))
+
 
 class PsrrManifestRequest(unittest.TestCase):
     def setUp(self):
