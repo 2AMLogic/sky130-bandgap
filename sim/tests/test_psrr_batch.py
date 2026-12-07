@@ -110,6 +110,35 @@ def good_values(group, corner):
     return {"v_vref": 1.17, "v_gdrv": 2.0, "i_vdd": -1e-5, "v_ng": 0.01, "v_ne": 0.5, "v_nc1": 1.5}
 
 
+class ProbeStockSnapshot(unittest.TestCase):
+    FLAG_INSTANCES = {"XMFL", "XMFI", "XMFP", "XMFN", "XMNF"}
+
+    @classmethod
+    def setUpClass(cls):
+        path = SIM_DIR / "psrr-injector-candidates" / "probe_itrav.py"
+        cls.probe = load_script_module(path, "probe_itrav")
+
+    def test_stock_uses_the_shipped_two_high_stack(self):
+        body = self.probe.variant("stock")
+        self.assertIn("\nXMPC2 NG NG NC1 VDD ", body)
+        instances = {line.split()[0] for line in body.splitlines() if line.startswith("X")}
+        self.assertTrue(instances.isdisjoint(self.FLAG_INSTANCES | {"XMPC3"}))
+
+    def test_flagvs_adds_each_flag_instance_once_and_retargets_mpc2(self):
+        body = self.probe.variant("flagvs")
+        self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+        self.assertIn("\nXMFL FL VSS VDD VDD ", body)
+        for name in self.FLAG_INSTANCES:
+            with self.subTest(instance=name):
+                self.assertEqual(body.count(f"\n{name} "), 1)
+
+    def test_flag_clamp_length_can_be_set_without_the_load_length(self):
+        body = self.probe.variant("flagC2p5vs")
+        cards = {line.split()[0]: line.split() for line in body.splitlines() if line.startswith("X")}
+        self.assertIn("L=20", cards["XMFL"])
+        self.assertIn("L=2.5", cards["XMNF"])
+
+
 class PsrrManifestRequest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

@@ -2,7 +2,7 @@
 """Orientation probe (NOT evidence): eviction-margin screen for injector candidates.
 
 One ngspice run per invocation. Forces GDRV over alpha in [0.75, 1] (11 points)
-on the core + injector instance taken from the newest sim/startup-stability
+on the core + injector instance taken from the stock sim/startup-stability
 netlist snapshot, and prints the smallest signed forced current -- the same
 quantity as that bench's `itrav_min` (`vecmin(ifsu[188,250])`) on a coarser
 grid. A sub-window minimum can only OVER-estimate the full-window minimum, so a
@@ -25,9 +25,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# Skip three-high bodies (`XMPC3`, DR-018): since then the newest snapshot is not the shipped stack.
-SNAP = sorted(p for p in (ROOT / "sim/startup-stability/netlist-snapshots").glob("*.spice")
-              if "XMPC3" not in p.read_text())[-1]
+# DR-021 qualified this shipped two-high body under the pinned PDK. Later
+# snapshots can contain candidate edits that the probe applies itself.
+SNAP = ROOT / "sim/startup-stability/netlist-snapshots/20261111-234331-ebc9a64b.spice"
 LIB = Path.home() / ".ciel/sky130A/libs.tech/combined/sky130.lib.spice"
 MNG = ("XMNG NG VSENSE VSS VSS sky130_fd_pr__nfet_g5v0d10v5 L=20 W=1 nf=1 ad=0.29 as=0.29 "
        "pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0 sd=0 m=1")
@@ -40,12 +40,12 @@ MNGQ = ("XMNGQ NG VSENSE NQ VSS sky130_fd_pr__nfet_g5v0d10v5 L=20 W=1 nf=1 ad=0.
         "XQG VSS VSS NQ sky130_fd_pr__pnp_05v5_W0p68L0p68 m=1")
 
 
-def flag_cards(*args: str) -> str:
+def flag_cards(**lengths: str) -> str:
     import importlib.util
     spec = importlib.util.spec_from_file_location("rpic", ROOT / "sim/psrr-injector-candidates/run_psrr_injector_candidates.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod._flag_cards(*args)
+    return mod._flag_cards(**lengths)
 
 
 def subckts() -> str:
@@ -61,9 +61,13 @@ def variant(name: str) -> str:
         s = s.replace("XMNS NG", MNGQ + "\nXMNS NG", 1)
     elif "mng" in name:
         s = s.replace("XMNS NG", MNG + "\nXMNS NG", 1)
-    if "flag" in name:
-        m = re.search(r"flag(?:L([0-9p]+))?(?:C([0-9p]+))?", name)
-        s = s.replace("XMNS NG", flag_cards(*(g.replace("p", ".") for g in m.groups() if g)) + "\nXMNS NG", 1)
+    if (flag := re.search(r"flag(?:L(?P<l_load>[0-9p]+))?(?:C(?P<l_clamp>[0-9p]+))?", name)):
+        lengths = {
+            key: value.replace("p", ".")
+            for key, value in flag.groupdict().items()
+            if value is not None
+        }
+        s = s.replace("XMNS NG", flag_cards(**lengths) + "\nXMNS NG", 1)
     if (m := re.search(r"mref([0-9p]+)", name)):
         s = s.replace(".param m_ref=1", ".param m_ref=" + m.group(1).replace("p", "."))
     if "mpc2vs" in name or "flagvs" in name:

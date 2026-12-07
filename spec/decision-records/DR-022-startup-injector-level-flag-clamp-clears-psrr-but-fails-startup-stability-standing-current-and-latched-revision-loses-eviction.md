@@ -55,7 +55,8 @@ record `sim/startup-stability/records/20261113-082144-99138c6.md`, `Supersedes:
 - 31 corners measured, **all 31 FAIL**; 14 corners lost to `batch_no_capacity` (fleet at its vCPU
   budget after the 600 s wait) are unmeasured and count as not measured.
 - Every measured failure is the **standing current**: `i_su_standing` 2.0-5.9 uA against the
-  `<= 0.2 uA` limit, and `i_standing` 3.2-5.9 uA against `<= 1 uA`. The always-on load `XMFL`
+  `<= 0.2 uA` limit, and `i_standing` 2.05-5.85 uA against `<= 1 uA` (excluding the
+  `fs/125/3.63` control artefact below). The always-on load `XMFL`
   conducts through `XMFI` once `VSENSE` is up, so the flag costs a `VDD` -> `VSS` current the
   budget does not allow. Single-equilibrium (`ncross_su = 1`), `itrav_min` and the `imin_off`
   limits all hold at the measured corners.
