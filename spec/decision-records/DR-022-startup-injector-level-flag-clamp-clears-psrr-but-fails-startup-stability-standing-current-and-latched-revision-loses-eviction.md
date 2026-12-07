@@ -31,7 +31,7 @@ Failure modes, by name:
 | DR | failure | why this avoids it |
 |---|---|---|
 | DR-015 | room-temp eviction margin lost to an `NG` clamp | `XMNF`'s gate is `FH` = 0 V (not a `VSENSE` ~0.3-0.5 V subthreshold gate) until `VSENSE` crosses the inverter trip, above the window edge |
-| DR-016 | `NG` pull-down at the window edge | same; plus `L=20` on `XMNF` — at `L=2` its off-state leakage alone took `tt/27/2.97` to 1.9e-10 A (measured), at `L=20` it is 4.07e-9 A |
+| DR-016 | `NG` pull-down at the window edge | same; plus `L=20` on `XMNF` — at `tt/27/2.97` the coarse probe gives 3.93e-9 A at `L=2` vs 4.07e-9 A at `L=20`; the stock bench gives 4.458 nA vs 4.645 nA (both clear the 1 nA floor, so `L` is not what decides eviction) |
 | DR-017/019 | `MNI` conducts at `NG` = a VBE at 27 C / -40 C | `FH` = `VDD` drives `XMNF` hard on, so `NG` ~ 0 V (`ng` column below), no VBE-raised source |
 | DR-018 | three-high stack fails `startup-stability` at 125 C | the stack is unchanged (two-high) |
 | DR-020 | one-signal `VSENSE` gate floors `NG` at a VBE; a `VSENSE`-gated clamp costs edge eviction | clamp gate is a full-swing flag, not `VSENSE` |
@@ -93,7 +93,7 @@ change agents may not make.
 ## Alternatives considered
 
 - **`flag_mng` alone** (no `MPC2` rewire): 40.3 dB at `ff/125/3.63` — the stack, not `NG`, dominates.
-- **`XMNF` at `L=2`**: off-state leakage fails `tt/27/2.97` eviction (1.9e-10 A).
+- **`XMNF` at `L=2`**: does not help. At `tt/27/2.97` it still clears the 1 nA eviction floor (bench `itrav_min` 4.458129 nA vs 4.645421 nA at `L=20`), and `i_su_standing` is unchanged at 2.605645 µA, so the standing-current failure remains. An earlier 0.19 nA figure was wrong and is withdrawn.
 - **Re-run the lost corners locally** — rejected (host rules: no local grids).
 
 ## Spec lines affected

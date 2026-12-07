@@ -57,20 +57,22 @@ def subckts() -> str:
 
 def variant(name: str) -> str:
     s = subckts()
+    flag_vs = False
     if "mngq" in name:
         s = s.replace("XMNS NG", MNGQ + "\nXMNS NG", 1)
     elif "mng" in name:
         s = s.replace("XMNS NG", MNG + "\nXMNS NG", 1)
-    if (flag := re.search(r"flag(?:L(?P<l_load>[0-9p]+))?(?:C(?P<l_clamp>[0-9p]+))?", name)):
+    if (flag := re.search(r"flag(?:L(?P<l_load>[0-9p]+))?(?:C(?P<l_clamp>[0-9p]+))?(?P<vs>vs)?", name)):
         lengths = {
             key: value.replace("p", ".")
             for key, value in flag.groupdict().items()
-            if value is not None
+            if value is not None and key != "vs"
         }
+        flag_vs = flag.group("vs") is not None
         s = s.replace("XMNS NG", flag_cards(**lengths) + "\nXMNS NG", 1)
     if (m := re.search(r"mref([0-9p]+)", name)):
         s = s.replace(".param m_ref=1", ".param m_ref=" + m.group(1).replace("p", "."))
-    if "mpc2vs" in name or "flagvs" in name:
+    if "mpc2vs" in name or flag_vs:
         s = s.replace("XMPC2 NG NG NC1 VDD", "XMPC2 NG VSENSE NC1 VDD")
     if "h3" in name:
         s = s.replace("XMPC2 NG NG NC1 VDD", "XMPC2 NC2 NC2 NC1 VDD")

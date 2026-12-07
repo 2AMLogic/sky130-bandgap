@@ -137,6 +137,24 @@ class ProbeStockSnapshot(unittest.TestCase):
         cards = {line.split()[0]: line.split() for line in body.splitlines() if line.startswith("X")}
         self.assertIn("L=20", cards["XMFL"])
         self.assertIn("L=2.5", cards["XMNF"])
+        self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+
+    def test_vs_suffix_after_lengths_keeps_the_vsense_gate(self):
+        # (name, XMFL length, XMNF length): the trailing `vs` must still rewire XMPC2.
+        for name, l_load, l_clamp in (("flagL20vs", "20", "20"), ("flagC20vs", "20", "20"),
+                                      ("flagL20C20vs", "20", "20"), ("flagL2vs", "2", "20"),
+                                      ("flagC2vs", "20", "2")):
+            with self.subTest(name=name):
+                body = self.probe.variant(name)
+                cards = {ln.split()[0]: ln.split() for ln in body.splitlines() if ln.startswith("X")}
+                self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+                self.assertIn(f"L={l_load}", cards["XMFL"])
+                self.assertIn(f"L={l_clamp}", cards["XMNF"])
+
+    def test_without_vs_suffix_mpc2_gate_stays_on_ng(self):
+        for name in ("flag", "flagC2"):
+            with self.subTest(name=name):
+                self.assertIn("\nXMPC2 NG NG NC1 VDD ", self.probe.variant(name))
 
 
 class PsrrManifestRequest(unittest.TestCase):
