@@ -10,6 +10,10 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-06
+
+- **Issue #432** (closed): Follow-on from PR #431: first live routed-flow run with artifact broker
+
 ### 2026-12-05
 
 - **PR #878**: chore(loom): resync installed Loom to v0.20.92
