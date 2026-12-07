@@ -397,7 +397,12 @@ split out of `sim/bin/post_layout_common.py` by issue #803); a new bench is a
 that experiment's testbench, and its claim sentence (see
 `sim/quiescent-current-post-layout/run_post_layout_iq.py`, the shortest
 example). Only pass `temp_override`/`supply_override`/`subset_reason` if the
-bench's own deck sweeps that axis internally.
+bench's own deck sweeps that axis internally. Pass
+`requires_drawn_injector=True` only for a bench whose DUT must be the composed
+cell (the two startup benches): the runner then runs
+`post_layout_common.require_layout_draws_injector()` itself, right after its
+single parse of the arguments, and extracts from the record that check passed
+(#869, #884) — a bench never parses `argv` or runs that guard on its own.
 
 That runner sits on two `sim/bin` modules, each importing only the layer
 below it: `post_layout_common.py` (layout-record resolution, `klt extract

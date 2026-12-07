@@ -4,17 +4,27 @@ ONCE per run: the record that passes the injector check is the record that is
 extracted and the record the provenance cites (issue #869).
 
 `sim/startup-stability-post-layout/` and `sim/startup-ramp-post-layout/`
-claim to measure the COMPOSED cell, so each entry point's `run()` calls
+claim to measure the COMPOSED cell, so each entry point's `run()` declares
+`requires_drawn_injector=True` and the shared runner calls
 `post_layout_common.require_layout_draws_injector()` -- the guard
-`test_post_layout_injector_guard.py` covers on its own -- before handing the
-run to the shared runner. Until #869 those were two independent selections:
-the guard resolved `layout/bandgap-core/reports/LATEST`, and the runner's
+`test_post_layout_injector_guard.py` covers on its own -- right after its
+single parse of `argv`, before anything else. Until #869 those were two
+independent selections: the guard resolved
+`layout/bandgap-core/reports/LATEST`, and the runner's
 `build_extracted_body()` resolved it again for the parasitics extraction and
 the record's `layout_provenance`. `LATEST` is a mutable pointer the layout
 flow advances, so a run straddling an advance accepted record A, then
 extracted core-only record B and cited B: an unprotected core measured and
 recorded as the composed cell, the hazard the guard exists to stop (#299),
 with nothing in the output to show for it.
+
+Until #884 the same two wrappers also built the CLI parser themselves: each
+parsed `argv` only to answer `--help` and a malformed flag before the guard
+touched the layout record, then handed the ORIGINAL `argv` to the runner,
+which parsed it a second time. The runner now owns that sequence outright --
+parse once, guard, extract from the record the guard checked -- so the
+ordering and reuse guarantees of #869 have one place to maintain, and a
+valid invocation parses its arguments exactly once.
 
 Both entry points are driven here through their own `run()`, against a
 synthetic `layout/bandgap-core/` whose pointer advances to a core-only record
@@ -219,11 +229,11 @@ class _DrivenEntryPoint(unittest.TestCase):
     ):
         """A scratch repo standing in for everything the entry point reads or
         writes outside its own module. Yields the entry point's `run` beside
-        the layout tree, a record of what the run asked for (every parasitics
-        resolution, every provenance handed to the record writer) and the
-        calls that resolved the layout. With `advance_latest_after_guard` the
-        pointer moves to the core-only record the moment the real guard has
-        returned."""
+        the layout tree, a record of what the run asked for (every argument
+        parse, every parasitics resolution, every provenance handed to the
+        record writer) and the calls that resolved the layout. With
+        `advance_latest_after_guard` the pointer moves to the core-only record
+        the moment the real guard has returned."""
         scratch = Path(tempfile.mkdtemp(dir=self.tmp))
         repo = scratch / "repo"
         repo.mkdir()
@@ -271,6 +281,7 @@ class _DrivenEntryPoint(unittest.TestCase):
                 "CALLS_FILE": str(layout.calls),
             }
         resolver = mock.Mock(wraps=plc.resolve_latest_layout)
+        parser = mock.Mock(wraps=plr.parse_post_layout_args)
         out, err = io.StringIO(), io.StringIO()
         with contextlib.ExitStack() as stack:
             for patcher in (
@@ -287,7 +298,8 @@ class _DrivenEntryPoint(unittest.TestCase):
                     ),
                 ),
                 mock.patch.object(plc, "resolve_latest_layout", resolver),
-                mock.patch.object(plc, "require_layout_draws_injector", guard),
+                mock.patch.object(plr, "require_layout_draws_injector", guard),
+                mock.patch.object(plr, "parse_post_layout_args", parser),
                 mock.patch.object(plc, "resolve_parasitics_snapshot", fake_parasitics),
                 mock.patch.object(sim_common, "check_pdk_and_ngspice", mock.Mock(return_value=pdk)),
                 mock.patch.object(sim_common, "run_matrix_and_write_record", fake_record),
@@ -307,6 +319,7 @@ class _DrivenEntryPoint(unittest.TestCase):
                     seen=seen,
                     resolver=resolver,
                     guard=guard,
+                    parser=parser,
                     stdout=out,
                     stderr=err,
                 )
@@ -316,8 +329,8 @@ class TestTheCheckedRecordIsTheOneExtracted(_DrivenEntryPoint):
     def test_a_latest_advance_after_the_guard_does_not_redirect_the_run(self) -> None:
         """The guard accepts the injector-inclusive record; the pointer then
         moves to the core-only one. The extraction and the provenance must
-        still name the record that was checked, and `LATEST` must have been
-        resolved once for the whole run."""
+        still name the record that was checked, `LATEST` must have been
+        resolved once for the whole run, and the arguments parsed once."""
         for slug in BENCHES:
             for store_backed in (False, True):
                 with self.subTest(slug=slug, store_backed=store_backed):
@@ -339,6 +352,7 @@ class TestTheCheckedRecordIsTheOneExtracted(_DrivenEntryPoint):
                     )
                     run.guard.assert_called_once()
                     run.resolver.assert_called_once()
+                    run.parser.assert_called_once_with([])
                     if store_backed:
                         self.assertEqual(provenance["layout_gds_source"]["kind"], "artifact-store")
                         self.assertEqual(
@@ -356,6 +370,23 @@ class TestTheCheckedRecordIsTheOneExtracted(_DrivenEntryPoint):
                     else:
                         self.assertEqual(provenance["layout_gds_source"]["kind"], "in-tree")
                         self.assertEqual(provenance["layout_reference"], {"kind": "in-tree"})
+
+
+class TestTheArgumentsAreParsedOnce(_DrivenEntryPoint):
+    def test_a_valid_invocation_is_parsed_once_in_total(self) -> None:
+        """Issue #884: the wrapper declares its precondition and hands the
+        original `argv` on; the shared runner parses it exactly once --
+        nothing ahead of the guard for its sake, nothing downstream of it --
+        in either form the record ships."""
+        for slug in BENCHES:
+            for store_backed in (False, True):
+                with self.subTest(slug=slug, store_backed=store_backed):
+                    argv = ["--subset-reason", "parse-once fixture"]
+                    with self.driven(slug, store_backed=store_backed) as run:
+                        self.assertEqual(run.run(argv), 0)
+                    run.parser.assert_called_once_with(argv)
+                    run.guard.assert_called_once()
+                    run.resolver.assert_called_once()
 
 
 class TestACoreOnlyStartIsRefusedBeforeExtraction(_DrivenEntryPoint):
@@ -378,7 +409,7 @@ class TestArgumentHandlingPrecedesLayoutAccess(_DrivenEntryPoint):
     def test_help_and_an_invalid_flag_never_reach_the_layout(self) -> None:
         """`--help` and a bad flag are answered by the parser alone: no
         injector check, no `LATEST` resolution, and for a store-backed record
-        no fetch from the artifact store."""
+        no fetch from the artifact store. Each is the run's only parse."""
         for slug in BENCHES:
             with self.subTest(slug=slug):
                 with self.driven(slug, store_backed=True) as run:
@@ -386,12 +417,14 @@ class TestArgumentHandlingPrecedesLayoutAccess(_DrivenEntryPoint):
                         (["--help"], 0, run.stdout, "usage:"),
                         (["--no-such-flag"], 2, run.stderr, "unrecognized arguments"),
                     ):
+                        run.parser.reset_mock()
                         with self.assertRaises(SystemExit) as caught:
                             run.run(argv)
                         self.assertEqual(caught.exception.code, code)
                         self.assertIn(expected, stream.getvalue())
                         stream.seek(0)
                         stream.truncate(0)
+                        run.parser.assert_called_once_with(argv)
                     run.guard.assert_not_called()
                     run.resolver.assert_not_called()
                     self.assertEqual(run.seen.parasitics, [])

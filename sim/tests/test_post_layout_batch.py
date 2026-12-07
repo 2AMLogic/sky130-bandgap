@@ -573,7 +573,13 @@ class ModuleBoundaryTest(unittest.TestCase):
         ]
         self.assertEqual(
             sorted(alias.name for alias in seam.names),
-            ["PostLayoutError", "REPO_ROOT", "SIM_DIR", "build_extracted_body"],
+            [
+                "PostLayoutError",
+                "REPO_ROOT",
+                "SIM_DIR",
+                "build_extracted_body",
+                "require_layout_draws_injector",
+            ],
         )
         for name in ("parse_post_layout_args", "resolve_record_claim_and_title",
                      "check_claim_matches_lvs_verdict", "run_post_layout_experiment",

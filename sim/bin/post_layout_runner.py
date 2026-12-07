@@ -14,16 +14,24 @@ and `build_extracted_body()`.
 Follows `sim/bin/sim_common.py`'s sibling-module rule for bench families
 (alongside `post_layout_common.py`, `injector_common.py`, `mc_common.py` and
 `res_array_common.py`). The boundary is one-way: this module takes
-`PostLayoutError`, `SIM_DIR`, `REPO_ROOT` and `build_extracted_body` from
-`post_layout_common`, and nothing there imports this module, so the
-extraction/translation layer's other consumers (`sim/pex-native/`,
-`scripts/ci/tests/test_mos_flavour.py`) no longer pull in `argparse` or
-`batch_sim` to reach it.
+`PostLayoutError`, `SIM_DIR`, `REPO_ROOT`, `build_extracted_body` and the
+injector guard `require_layout_draws_injector` from `post_layout_common`, and
+nothing there imports this module, so the extraction/translation layer's
+other consumers (`sim/pex-native/`, `scripts/ci/tests/test_mos_flavour.py`)
+no longer pull in `argparse` or `batch_sim` to reach it.
 
 Two preconditions are `sim_common`'s single implementations, delegated to
 rather than copied: the PDK-pin / `ngspice` check
 (`sim_common.check_pdk_and_ngspice()`, issue #247) and the `__main__` error
 dispatch (`sim_common.run_cli()`, issue #753).
+
+The per-bench CLI is parsed here and only here (issue #884): a bench hands
+its `run()` the original `argv`, and `run_post_layout_experiment()` parses it
+once. The two guarded startup benches used to parse it themselves as well,
+ahead of the injector guard, so that `--help` and a malformed flag never
+needed the layout record; the runner now runs that guard for a bench that
+declares `requires_drawn_injector=True`, first thing after its own parse, so
+the ordering holds without a second parser.
 """
 
 from __future__ import annotations
@@ -40,6 +48,7 @@ from post_layout_common import (  # noqa: E402  (importers put sim/bin on sys.pa
     REPO_ROOT,
     SIM_DIR,
     build_extracted_body,
+    require_layout_draws_injector,
 )
 
 
@@ -252,7 +261,7 @@ def run_post_layout_experiment(
     subset_reason: str = "",
     claim_split: str | None = None,
     legacy_layout_record_id: str | None = None,
-    layout_selection=None,
+    requires_drawn_injector: bool = False,
 ) -> int:
     """Run one bench's whole post-layout re-verification and write its record.
 
@@ -306,13 +315,22 @@ def run_post_layout_experiment(
     committed klt-0.5.0 snapshot for that layout. Other layouts use the
     PDK-bound snapshot key `<layout-record-id>-pdk`.
 
-    `layout_selection` is the `post_layout_common.LayoutSelection` a bench
-    resolved BEFORE calling this runner -- what `require_layout_draws_injector()`
-    returns. The extraction and the provenance then use that record, GDS and
-    reference instead of resolving `reports/LATEST` again, so a pointer
-    advanced after the bench's own check cannot hand the extraction a record
-    the check never saw (issue #869). Omitted, the layout is resolved here:
-    the benches with no record precondition do that.
+    `requires_drawn_injector` declares that this bench's DUT is the COMPOSED
+    cell -- core plus the drawn startup injector -- so the layout record
+    under test must draw the injector. The runner then runs the existing
+    guard, `post_layout_common.require_layout_draws_injector()`, itself
+    (issue #884): first thing after the one parse of `argv` and before every
+    other precondition, which is where the two startup benches' own wrappers
+    used to run it. So `--help` and a malformed flag are still answered by
+    the parser alone, without touching the layout record, and a core-only
+    record is still refused before the PDK, `klt`, the wrapped manifest or
+    any parasitics are looked at. The guard returns the record it checked,
+    and that selection -- not a second read of `reports/LATEST` -- is what
+    `build_extracted_body()` extracts and cites (issue #869): a pointer
+    advanced after the check cannot hand the extraction a record the check
+    never saw. The two own-manifest startup benches declare it; the other
+    five have no record precondition and leave `build_extracted_body()` to
+    resolve `LATEST` as they always did.
 
     `claim_tail=None` selects the OTHER manifest shape this runner supports
     (issue #299): a bench that owns its own post-layout manifest instead of
@@ -341,6 +359,14 @@ def run_post_layout_experiment(
     HarnessError/PostLayoutError to 1).
     """
     args = parse_post_layout_args(argv)
+    # The injector guard for a bench that declared `requires_drawn_injector`
+    # (see the docstring) runs right after the parse, before anything else:
+    # `--help` / a bad flag never need the layout record, the refusal precedes
+    # every other precondition, and what it checked is what gets extracted
+    # (#869, #884).
+    layout_selection = (
+        require_layout_draws_injector(slug) if requires_drawn_injector else None
+    )
     batch = args.backend == "batch"
     sim_common.reject_batch_jobs(args, cr.HarnessError)
     if batch:
