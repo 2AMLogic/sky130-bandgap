@@ -10,6 +10,12 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #886**: refactor(sim): parse guarded post-layout startup arguments once
+- **PR #887**: fix(ci): import SCHEMATICS from design_netlists in attest_inventories
+- **PR #882**: fix(sim): drop the zero fallback from the chained-trim cross-check
+
 ### 2026-12-06
 
 - **Issue #432** (closed): Follow-on from PR #431: first live routed-flow run with artifact broker
