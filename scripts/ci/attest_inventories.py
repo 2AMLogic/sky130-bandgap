@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
 # sys.path[0] is not this directory and the insert above is load-bearing.
 from content_hash import sha256_file_tagged, sha256_text, tagged  # noqa: E402
+from design_netlists import SCHEMATICS  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ATTEST = REPO_ROOT / "signoff" / "attest"
@@ -52,7 +53,6 @@ PINNED_INPUTS = REPO_ROOT / "signoff" / "pinned-inputs.json"
 ROUTED_GDS = (
     "layout/bandgap-core/reports/20260923-070209-dbd57a9/bandgap_core_routed.gds"
 )
-SCHEMATICS = ("bandgap_core", "error_amp", "startup_injector")
 
 RED = "\033[31m"
 RESET = "\033[0m"
