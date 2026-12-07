@@ -338,7 +338,7 @@
         {
           "path": "sim/psrr-injector-candidates/run_psrr_injector_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:eb2faeaca01daa637f0fd1029da17e7e9f8f36edf6ed34a320c4b0df596bd859"
+          "content_hash": "sha256:45e1b9d807f4e637e0b354ce8869345fb7fe2be2612f1ef019888ae38fa30344"
         }
       ]
     },

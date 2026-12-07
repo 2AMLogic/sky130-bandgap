@@ -110,6 +110,76 @@ def good_values(group, corner):
     return {"v_vref": 1.17, "v_gdrv": 2.0, "i_vdd": -1e-5, "v_ng": 0.01, "v_ne": 0.5, "v_nc1": 1.5}
 
 
+class ProbeStockSnapshot(unittest.TestCase):
+    FLAG_INSTANCES = {"XMFL", "XMFI", "XMFP", "XMFN", "XMNF"}
+
+    @classmethod
+    def setUpClass(cls):
+        path = SIM_DIR / "psrr-injector-candidates" / "probe_itrav.py"
+        cls.probe = load_script_module(path, "probe_itrav")
+
+    def test_stock_uses_the_shipped_two_high_stack(self):
+        body = self.probe.variant("stock")
+        self.assertIn("\nXMPC2 NG NG NC1 VDD ", body)
+        instances = {line.split()[0] for line in body.splitlines() if line.startswith("X")}
+        self.assertTrue(instances.isdisjoint(self.FLAG_INSTANCES | {"XMPC3"}))
+
+    def test_flagvs_adds_each_flag_instance_once_and_retargets_mpc2(self):
+        body = self.probe.variant("flagvs")
+        self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+        self.assertIn("\nXMFL FL VSS VDD VDD ", body)
+        for name in self.FLAG_INSTANCES:
+            with self.subTest(instance=name):
+                self.assertEqual(body.count(f"\n{name} "), 1)
+
+    def test_flag_clamp_length_can_be_set_without_the_load_length(self):
+        body = self.probe.variant("flagC2p5vs")
+        cards = {line.split()[0]: line.split() for line in body.splitlines() if line.startswith("X")}
+        self.assertIn("L=20", cards["XMFL"])
+        self.assertIn("L=2.5", cards["XMNF"])
+        self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+
+    def test_vs_suffix_after_lengths_keeps_the_vsense_gate(self):
+        # (name, XMFL length, XMNF length): the trailing `vs` must still rewire XMPC2.
+        for name, l_load, l_clamp in (("flagL20vs", "20", "20"), ("flagC20vs", "20", "20"),
+                                      ("flagL20C20vs", "20", "20"), ("flagL2vs", "2", "20"),
+                                      ("flagC2vs", "20", "2")):
+            with self.subTest(name=name):
+                body = self.probe.variant(name)
+                cards = {ln.split()[0]: ln.split() for ln in body.splitlines() if ln.startswith("X")}
+                self.assertIn("\nXMPC2 NG VSENSE NC1 VDD ", body)
+                self.assertIn(f"L={l_load}", cards["XMFL"])
+                self.assertIn(f"L={l_clamp}", cards["XMNF"])
+
+    def test_without_vs_suffix_mpc2_gate_stays_on_ng(self):
+        for name in ("flag", "flagC2"):
+            with self.subTest(name=name):
+                self.assertIn("\nXMPC2 NG NG NC1 VDD ", self.probe.variant(name))
+
+    def _runner_cards(self, name):
+        """Device cards the batch runner builds for `name` (the topology the probe must match)."""
+        rpic = load_script_module(SIM_DIR / "psrr-injector-candidates" / "run_psrr_injector_candidates.py",
+                                  "run_psrr_injector_candidates_for_probe")
+        body = rpic.variant_body(rpic.load_base_body(), rpic.VARIANTS_BY_NAME[name])
+        lines = [ln for card in body for ln in card.splitlines()]
+        return {ln.split()[0]: ln for ln in lines if ln.startswith("X")}
+
+    def test_runner_names_build_the_runners_device_cards(self):
+        for name in ("flag_mng", "mpc2_vs_flag", "mpc2_vs_flaglatch"):
+            with self.subTest(name=name):
+                want = self._runner_cards(name)
+                body = self.probe.variant(name)
+                got = {ln.split()[0]: ln for ln in body.splitlines() if ln.startswith("X")}
+                for inst in self.FLAG_INSTANCES | {"XMPC2"}:
+                    self.assertEqual(got[inst], want[inst], inst)
+                self.assertNotIn("XMNG", got)
+
+    def test_latch_gates_only_the_load_and_vs_names_differ_from_flag(self):
+        latch = self.probe.variant("mpc2_vs_flaglatch")
+        self.assertIn("\nXMFL FL FH VDD VDD ", latch)
+        self.assertIn("\nXMFL FL VSS VDD VDD ", self.probe.variant("mpc2_vs_flag"))
+
+
 class PsrrManifestRequest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -177,6 +247,28 @@ class CandidatesBatchRequests(unittest.TestCase):
         self.assertEqual(base.count("\nX"), vs.count("\nX"))
         self.assertIn("XMNG ", mng)
         self.assertNotIn("XMNG ", vs)
+
+    def test_mpc2_vs_flag_adds_level_flag_clamp_on_ng_gated_by_fh_not_vsense(self):
+        base = H.batch_netlist(H.VARIANTS_BY_NAME["base"], 3.63, self.base)
+        flag = H.batch_netlist(H.VARIANTS_BY_NAME["mpc2_vs_flag"], 3.63, self.base)
+        card = lambda text, name: next(ln for ln in text.splitlines() if ln.startswith(name + " "))
+        self.assertTrue(card(flag, "XMPC2").startswith("XMPC2 NG VSENSE NC1 VDD "))
+        self.assertEqual(flag.count("\nX") - base.count("\nX"), 5)
+        # the clamp's gate is the restored flag, so VSENSE only drives the first inverter
+        self.assertTrue(card(flag, "XMNF").startswith("XMNF NG FH VSS VSS "))
+        self.assertTrue(card(flag, "XMFI").startswith("XMFI FL VSENSE VSS VSS "))
+        self.assertTrue(card(flag, "XMFL").startswith("XMFL FL VSS VDD VDD "))
+        self.assertTrue(card(flag, "XMFN").startswith("XMFN FH FL VSS VSS "))
+        self.assertTrue(card(flag, "XMFP").startswith("XMFP FH FL VDD VDD "))
+
+    def test_mpc2_vs_flaglatch_differs_from_flag_only_in_the_load_gate(self):
+        flag = H.batch_netlist(H.VARIANTS_BY_NAME["mpc2_vs_flag"], 3.63, self.base)
+        latch = H.batch_netlist(H.VARIANTS_BY_NAME["mpc2_vs_flaglatch"], 3.63, self.base)
+        card = lambda text, name: next(ln for ln in text.splitlines() if ln.startswith(name + " "))
+        self.assertTrue(card(flag, "XMFL").startswith("XMFL FL VSS VDD VDD "))
+        self.assertTrue(card(latch, "XMFL").startswith("XMFL FL FH VDD VDD "))
+        cards = lambda text: [ln for ln in text.splitlines() if ln.startswith("X")]
+        self.assertEqual([c.replace("XMFL FL VSS", "XMFL FL FH") for c in cards(flag)], cards(latch))
 
     def test_every_point_becomes_one_ac_and_one_op_request_per_variant_and_supply(self):
         points = H.matrix()
