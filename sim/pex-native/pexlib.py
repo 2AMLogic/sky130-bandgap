@@ -29,10 +29,12 @@ DESIGN_NETLIST_DIR = REPO_ROOT / "design" / "netlist"
 EXPERIMENT_JSON = REPO_ROOT / "sim" / "output-voltage-tc" / "experiment.json"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
 # Re-exported on purpose: `pexlib.sha256_text` / `pexlib.sha256_file` is how
 # `compose_reference.py` and `grade_deltas.py` already reach them.
 from content_hash import sha256_file, sha256_text  # noqa: E402, F401
+import post_layout_spice  # noqa: E402
 
 TOP = "bandgap_core_routed"
 #: The four pins the testbench instantiates `bandgap_core` through.
@@ -158,10 +160,10 @@ def compose_reference(design_dir: Path = DESIGN_NETLIST_DIR) -> str:
 
 
 def parse_ports(text: str, name: str) -> tuple[str, ...]:
-    m = re.search(rf"^\.subckt\s+{re.escape(name)}\s+(.+)$", text, re.I | re.M)
-    if not m:
-        raise PexNativeError(f"no .SUBCKT {name} header found")
-    return tuple(m.group(1).split())
+    try:
+        return post_layout_spice.parse_subckt_ports(text, name)
+    except post_layout_spice.PostLayoutError as exc:
+        raise PexNativeError(str(exc)) from exc
 
 
 def check_reference(reference_text: str, extracted_text: str) -> None:
@@ -220,9 +222,9 @@ XBG VREF GDRV VDD 0 bandgap_core
 
 
 def wrapper(core_ports: tuple[str, ...]) -> str:
-    port_map = {p: (p if p in EXPOSED else f"{p}_INT") for p in core_ports}
-    call = " ".join(port_map[p] for p in core_ports)
-    return f".subckt bandgap_core {' '.join(EXPOSED)}\nXCORE {call} {TOP}\n.ends bandgap_core\n"
+    return post_layout_spice.build_core_wrapper(
+        core_subckt=TOP, core_port_order=core_ports, exposed=EXPOSED
+    )
 
 
 def dut_body(core_block: str) -> list[str]:

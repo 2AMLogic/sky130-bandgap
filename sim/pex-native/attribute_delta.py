@@ -350,8 +350,7 @@ def probe_deck(block: str, pdk_lib: str) -> str:
     for label in PROBE_KEYS:
         control.append(f"print v({PROBE_NODES[label]})")
     control += ["quit", ".endc", ".end", ""]
-    core_ports = pexlib.parse_ports(block, pexlib.TOP)
-    return "\n".join(head + [pexlib._TB_BODY, pexlib.wrapper(core_ports), block, ""] + control)
+    return "\n".join(head + pexlib.dut_body(block) + [""] + control)
 
 
 def probe_block(block: str, pdk, workdir: Path, name: str = "probe") -> dict[str, float]:

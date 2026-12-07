@@ -39,11 +39,14 @@ So this bench now has its OWN testbench and OWN manifest:
     cell at all).
 
 The bare-core control's falsifiability job is carried by two things instead.
-Structurally, `plc.require_layout_draws_injector()` below aborts unless the
-layout record under test states the injector's six device cards in its own
-LVS reference netlist -- the mirror image of the `refuse_if_layout_draws_
-injector()` guard this bench used to call, since the dangerous direction is
-now "core-only layout silently measured as the composed cell". Numerically,
+Structurally, the shared runner's injector guard
+(`post_layout_common.require_layout_draws_injector()`, switched on by this
+script's `requires_drawn_injector=True` declaration in `run()` below) aborts
+unless the layout record under test states the injector's six device cards in
+its own LVS reference netlist -- the mirror image of the
+`refuse_if_layout_draws_injector()` guard this bench used to call, since the
+dangerous direction is now "core-only layout silently measured as the
+composed cell". Numerically,
 `imin_off_su` (>= 1e-8 A) and `i_off_su` (>= 1e-6 A) ARE the bare core's
 failure mode stated as a bound: an absent injector collapses both onto the
 leakage level `imin_off_bare`/`i_off_bare` used to report, three orders of
@@ -75,7 +78,6 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
 import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
@@ -123,11 +125,10 @@ SUBSET_REASON = (
 
 def run(argv: list[str]) -> int:
     # The DUT this bench claims to measure is the COMPOSED cell. Refuse rather
-    # than silently measure an unprotected core against these bounds (#299).
-    # Parse first so `--help` / a bad flag never needs the store-backed layout
-    # record (the guard below resolves it); the runner re-parses the same argv.
-    plr.parse_post_layout_args(argv)
-    selection = plc.require_layout_draws_injector(SLUG)
+    # than silently measure an unprotected core against these bounds (#299):
+    # `requires_drawn_injector` makes the runner run the injector guard
+    # itself, right after its single parse of `argv` and on the record it
+    # then extracts and cites (#869, #884).
     return plr.run_post_layout_experiment(
         cr,
         here=HERE,
@@ -136,7 +137,7 @@ def run(argv: list[str]) -> int:
         wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
-        layout_selection=selection,
+        requires_drawn_injector=True,
         process_override=PROCESS_SUBSET,
         temp_override=TEMP_SUBSET,
         supply_override=SUPPLY_SUBSET,

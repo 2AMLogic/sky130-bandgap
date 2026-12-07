@@ -126,6 +126,15 @@ class CommittedStateTest(AttestTestCase):
             self.assertNotIn(f"item {item}:", err)
 
 
+class SchematicsListTest(unittest.TestCase):
+    """The item-1 cell list is the netlist generator's own tuple (issue #885):
+    one object, not a hand-mirrored copy, so a cell added to design_netlists
+    cannot be left out of the item-1 inventory silently."""
+
+    def test_item_1_inventory_iterates_the_netlist_generators_tuple(self) -> None:
+        self.assertIs(attest.SCHEMATICS, netlists.SCHEMATICS)
+
+
 class UntrackedStateTest(AttestTestCase):
     """The inventory is a function of tracked files, not of local scratch dirs."""
 

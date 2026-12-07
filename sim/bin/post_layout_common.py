@@ -153,7 +153,10 @@ without re-deriving any of the above.
    quantities that are differences against a BARE-CORE control instance --
    and since issue #285 drew `design/startup_injector.sch` into the composed
    cell, no bare extracted core exists to be that control. Those two pass
-   `claim_tail=None`; see `run_post_layout_experiment`'s own docstring.
+   `claim_tail=None` and declare `requires_drawn_injector=True`, which makes
+   the runner run `require_layout_draws_injector()` for them after its one
+   parse of the arguments (issue #884); see `run_post_layout_experiment`'s
+   own docstring.
 
 5. **The parasitics extraction is shared across benches**
    (`resolve_parasitics_snapshot`): every post-layout record for a given
@@ -521,12 +524,14 @@ def require_layout_draws_injector(slug: str) -> LayoutSelection:
     core + injector as drawn -- if the layout record under test does not draw
     the injector (issue #299). Returns the selection it checked.
 
-    Pass that selection to `run_post_layout_experiment(layout_selection=...)`
-    so the extraction and the provenance use this same record, GDS and
-    reference. Resolving `LATEST` a second time for the extraction is what
-    let a pointer advanced after this check hand an unchecked record to
-    `klt extract` (issue #869): this guard and the extraction are one
-    selection, not two.
+    The shared runner calls this guard itself for a bench that declares
+    `requires_drawn_injector=True` (issue #884) -- right after its one parse
+    of the arguments, before anything else -- and hands the selection
+    returned here straight to `build_extracted_body()`, so the extraction
+    and the provenance use this same record, GDS and reference. Resolving
+    `LATEST` a second time for the extraction is what let a pointer advanced
+    after this check hand an unchecked record to `klt extract` (issue #869):
+    this guard and the extraction are one selection, not two.
 
     This is the structural precondition that replaced the bare-core CONTROL
     instances `sim/startup-stability-post-layout/` and
@@ -868,9 +873,9 @@ def build_extracted_body(
     `bandgap_core`/`error_amp` subckt definitions for the translated,
     extracted, parasitics-included routed layout. Returns (body, provenance).
 
-    `layout_selection` is an already-resolved layout record. A bench that
-    inspects the record before extracting -- the injector guard the two
-    startup benches run -- passes what it checked, and the extraction and the
+    `layout_selection` is an already-resolved layout record: the shared
+    runner passes what `require_layout_draws_injector()` checked for a bench
+    that declares `requires_drawn_injector=True`, and the extraction and the
     provenance then use exactly that record, GDS and reference (issue #869).
     Without one `LATEST` is resolved here, as the benches with no record
     precondition have always done.
