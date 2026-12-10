@@ -10,6 +10,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #897**: fix(ci): pin klayout-tools 0.10.0 in pdk-smoke workflow
+
+### 2026-12-08
+
+- **PR #895**: chore(loom): resync installed Loom to v0.20.112
+
 ### 2026-12-07
 
 - **PR #893**: chore(loom): resync installed Loom to v0.20.108
@@ -528,26 +536,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **PR #353**: Bump Repo Skills 0.19.5 -> 0.24.1
 - **PR #352**: loom: unpin verdict-staleness-guard.sh and forge-helpers test (2am#4345 Q7)
 - **PR #351**: ci(pdk-smoke): build xschem 3.4.7 from source -- apt's 3.4.4 leaves sky130 expr() attrs unevaluated (nightly red 74/74)
-
-### 2026-10-08
-
-- **PR #348**: README: complete Layout tree (#344)
-- **Issue #344** (closed): README Layout section omits signoff, CI scripts, docs, ratification and reuse lock
-- **PR #347**: sim/README: move per-bench record history out of runner-bypass table (#339)
-- **Issue #339** (closed): sim/README.md experiments table embeds per-bench current-record verdicts that go stale
-- **PR #346**: ci: widen syntax and JSON lint coverage (#343)
-- **Issue #343** (closed): Widen CI syntax and JSON lint coverage beyond hand-listed files
-- **PR #345**: reuse: record error_amp as kept in-tree via DR-014
-- **Issue #337** (closed): Resolve reuse.lock.json error_amp 'evaluate' entry now that sky130-opamp has answered
-- **PR #342**: signoff: single source of truth for klt grader pin (#338)
-- **Issue #338** (closed): Consolidate duplicated klt grader pin and identity assertion into one source of truth
-- **Issue #334** (closed): Qualify untrimmed 3-sigma accuracy separately from the Monte Carlo sanity floor
-- **PR #340**: sim: derived DR-005 3-sigma qualification of untrimmed MC, separate from sanity floor (#334)
-- **Issue #333** (closed): Grade the literal DR-005 trim range separately from DR-002 engineering checks
-- **PR #336**: Grade literal DR-005 trim range separately from DR-002 engineering checks (#333)
-- **Issue #327** (closed): Refresh trim-network evidence (trim-lsb-chained bench) against the current n_r2=51 design
-- **PR #331**: Refresh trim-lsb-chained evidence at n_r2=51 (all DR-002 criteria PASS)
-- **PR #329**: docs: compact README status scoreboard (8 spec rows)
-- **Issue #328** (closed): README status narrative is a hand-maintained changelog that contradicts itself (seven vs eight spec rows)
-- **PR #326**: sim: route startup-stability matrix through klt sim batch backend (#320; live run blocked by fleet klt pin)
 
