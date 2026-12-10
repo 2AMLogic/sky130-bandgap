@@ -110,5 +110,5 @@ jobs:
       - name: Run sim/pdk-smoke (quick PVT subset)
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          python3 sim/bin/corner-run.py sim/pdk-smoke --quick \
+          python3 sim/bin/corner-run.py sim/pdk-smoke --quick --no-record \
             --subset-reason "CI liveness check (nightly/opt-in job, not a spec claim)"
