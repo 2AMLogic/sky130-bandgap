@@ -51,23 +51,26 @@ LOOP_RECORDS = SIM_DIR / "error-amp-loop" / "records"
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 import batch_sim  # noqa: E402
+import mc_batch  # noqa: E402
 import mc_common  # noqa: E402
-from sim_common import (  # noqa: E402
+from mc_common import (  # noqa: E402
     MismatchPoint,
     build_mismatch_points,
+    mc_control_block,
+    mv,
+    per_vector_stats,
+    render_mc_controls,
+    seed_stability_checks,
+)
+from sim_common import (  # noqa: E402
     check_pdk_and_ngspice,
     corner_id,
     deck_sections,
     load_corner_run,
-    mc_control_block,
-    mv,
     new_record_id,
     pdk_record_fields,
-    per_vector_stats,
-    render_mc_controls,
     render_pdk_tools_repo_state,
     render_record_id_experiment,
-    seed_stability_checks,
     setup_record_paths,
     write_corner_log,
 )
@@ -92,7 +95,7 @@ SEED_B = 20260804
 
 #: `--timeout` default for `--backend local`, where one timeout bounds a whole
 #: point: the `.control` loop runs all N samples in one ngspice process. The
-#: batch default is `batch_sim.MC_BATCH_TIMEOUT_S`, which bounds one sample.
+#: batch default is `mc_batch.MC_BATCH_TIMEOUT_S`, which bounds one sample.
 LOCAL_TIMEOUT_S = 7200
 
 # Core parameters, read off design/bandgap_core.sch's own CHAINED-ARRAY MODEL
@@ -270,11 +273,11 @@ def batch_netlist(body: list[str]) -> str:
 def build_batch_groups(pin, body, points, spiceinit_text, out_dir, args) -> list:
     """One `klt sim` request per `MismatchPoint`; the shared contract (request
     layout, seed handling, the #528 timeout refusal) is
-    `batch_sim.build_mc_batch_groups`. This bench's netlist does not vary per
+    `mc_batch.build_mc_batch_groups`. This bench's netlist does not vary per
     point, so it is built once here and returned for every point."""
     netlist = batch_netlist(body)
     try:
-        return batch_sim.build_mc_batch_groups(
+        return mc_batch.build_mc_batch_groups(
             pin, SUPPLY_V, points, spiceinit_text, out_dir, args,
             netlist_for=lambda _p: netlist,
             measurements=[{"name": n, "expr": e} for n, e in VECTOR_EXPRS],
@@ -287,7 +290,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
     """Submit one request per point and fold the reports into
     `{corner_id: parsed samples}` plus the record's `execution` block.
 
-    The collection itself is `batch_sim.collect_mc_batch()`, shared with
+    The collection itself is `mc_batch.collect_mc_batch()`, shared with
     `sim/monte-carlo-untrimmed` so one defect in reading a klt Monte Carlo
     report -- or in deciding a batch is untrustworthy -- cannot behave
     differently between the two benches (issues #514, #522). Any submit/collect
@@ -297,7 +300,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
         pin, body, points, (SIM_DIR / "spiceinit").read_text(), BUILD_DIR / "batch", args
     )
     try:
-        return batch_sim.collect_mc_batch(
+        return mc_batch.collect_mc_batch(
             groups, points, batch_sim.sha256_file(pdk.lib_file), VECTORS, corners_dir
         )
     except batch_sim.BatchError as exc:
@@ -564,7 +567,7 @@ def render_record(r: dict) -> str:
         f"local mismatch only (section `{MM_SECTION}`). Spread is the sample standard "
         f"deviation (N−1) reported as **1 σ**, with 3 σ alongside; σ's own relative "
         f"standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. Reproducible: "
-        f"{batch_sim.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
+        f"{mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
         f"{comparable_clause}"
     )
     add(f"- **Result**: {'PASS' if r['overall_pass'] else 'FAIL'} — see the tables below.")
@@ -645,7 +648,7 @@ def render_record(r: dict) -> str:
             ctrl_vectors=("vos", "vout", "dvbe8", "rratio"),
             ctrl_unit="",
             seed_vectors=("vos", "vout", "dvbe8"),
-            seed_label=batch_sim.seed_label(r.get("execution"), SEED_B),
+            seed_label=mc_batch.seed_label(r.get("execution"), SEED_B),
         )
     )
     add(
@@ -751,8 +754,8 @@ def render_record(r: dict) -> str:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    batch_sim.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
-    return batch_sim.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
+    mc_batch.add_mc_batch_args(p, samples_default=N_SAMPLES, local_timeout_s=LOCAL_TIMEOUT_S)
+    return mc_batch.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
 
 
 def main(argv: list[str]) -> int:
@@ -790,7 +793,7 @@ def main(argv: list[str]) -> int:
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
     body = cr.netlist_body(netlist)
 
-    if mc_common.handle_mc_dry_run(
+    if mc_batch.handle_mc_dry_run(
         args,
         slug=SLUG,
         pin=pin,
@@ -863,7 +866,7 @@ def main(argv: list[str]) -> int:
             "statistical_convention": (
                 f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
                 f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
-                f"standard deviation (N-1), {batch_sim.seed_convention(execution, SEED_A)}"
+                f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
             ),
         },
         "budget_inputs": {
@@ -885,7 +888,7 @@ def main(argv: list[str]) -> int:
         },
         "statistics": {"n_samples": args.samples, "seed_a": SEED_A, "seed_b": SEED_B},
         "pdk": pdk_record_fields(pdk, pin),
-        "tools": batch_sim.record_tools(cr.tool_versions(), execution),
+        "tools": mc_batch.record_tools(cr.tool_versions(), execution),
         "git": git_info,
         "execution": execution or {"backend": "local"},
         "points": ordered,

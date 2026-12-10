@@ -8,11 +8,13 @@ on synthetic fixtures.
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
@@ -61,6 +63,13 @@ def by_name(checks):
 
 
 class SizingTests(unittest.TestCase):
+    def test_parser_rejects_explicit_n_r2_even_at_schematic_value(self) -> None:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
+            rt.parse_args(["--dry-run", "--n-r2", "51"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("unrecognized arguments: --n-r2 51", stderr.getvalue())
+
     def test_default_sizing_is_current_schematic(self) -> None:
         s = rt.read_design_sizing()
         self.assertEqual(s["n_r1"], 7)
@@ -97,7 +106,7 @@ class RequestCoverageTests(unittest.TestCase):
         job = next(j for j in rt.build_jobs() if j.config == "lumped")
         body = [".save i(v1)", ".param n_r2_trim=0", "XTB vref vdd 0 tb_core"]
         with tempfile.TemporaryDirectory() as d:
-            groups, by_dir = rt.write_groups([job], body, {}, 51, PIN, Path(d), 1800)
+            groups, by_dir = rt.write_groups([job], body, {}, PIN, Path(d), 1800)
             self.assertEqual(len(groups), 1)
             g = groups[0]
             self.assertIs(by_dir[g.dir], job)
@@ -444,6 +453,40 @@ class RenderRecordSupersessionTests(unittest.TestCase):
         res = synthetic(drop=[key])
         md = rt.render_record(synthetic_record(results=res))
         self.assertIn("INCOMPLETE -- code(s) missing/nonconvergent", md)
+
+
+class CrosscheckWorstDifferenceTests(unittest.TestCase):
+    """Issue #703: the worst lumped-vs-chained line is a maximum over compared
+    corners, never a synthetic zero when nothing was compared."""
+
+    PREFIX = "Worst lumped-vs-chained VREF(27 C) difference at the sampled codes:"
+
+    def line(self, res) -> str:
+        md = rt.render_record(synthetic_record(results=res))
+        return next(l for l in md.splitlines() if l.startswith(self.PREFIX))
+
+    def test_equal_models_report_a_measured_zero(self) -> None:
+        self.assertIn("0.0000 mV (15/15 corners compared)", self.line(synthetic()))
+
+    def test_single_complete_corner_reports_its_difference_and_coverage(self) -> None:
+        keep = ("tt", 3.30)
+        drop = [("lumped", p, v, c) for p in rt.PROCESSES for v in rt.SUPPLIES
+                for c in rt.LUMPED_CODES if (p, v) != keep]
+
+        def bump(res):
+            res[("lumped", "tt", 3.30, -8)]["vref_27"] += 0.005
+
+        res = synthetic(mutate=bump, drop=drop)
+        self.assertIn("5.0000 mV (1/15 corners compared)", self.line(res))
+
+    def test_no_lumped_data_reports_no_numeric_difference(self) -> None:
+        drop = [("lumped", p, v, c) for p in rt.PROCESSES for v in rt.SUPPLIES
+                for c in rt.LUMPED_CODES]
+        line = self.line(synthetic(drop=drop))
+        self.assertIn("not available (0/15 corners could be compared)", line)
+        self.assertNotIn("0.0000", line)
+        self.assertNotRegex(line, r"\d mV")
+
 
 class Dr005QualificationTests(unittest.TestCase):
     """Issue #333: the literal DR-005 Trim row is graded apart from DR-002."""

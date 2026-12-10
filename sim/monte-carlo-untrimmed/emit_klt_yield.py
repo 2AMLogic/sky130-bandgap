@@ -67,6 +67,12 @@ envelope's. It refuses to overwrite an existing file. So does the bare invocatio
 exists is refused rather than rewritten -- re-mint a committed record under
 `--envelope-id <new_id>`, and delete the uncommitted envelope first to regrade
 one that is not yet committed.
+
+The `all`-config constants, the sample loader and the `klt yield` path/note
+resolvers are shared with the runner and `qualify_dr005.py` through
+`klt_yield_common.py` (issue #811). `run_mc_untrimmed.py` itself is imported
+only inside `main()`'s record-completion branch, so this offline reader never
+loads the fleet request/collection code.
 """
 
 from __future__ import annotations
@@ -84,52 +90,28 @@ SIM_DIR = HERE.parent
 REPO_ROOT = SIM_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
-from sim_common import RATIFIED_VREF_WINDOW_V, parse_samples, partition_by_window  # noqa: E402
-
 sys.path.insert(0, str(HERE))
-import run_mc_untrimmed as record_mod  # noqa: E402
-
-# Mirrors run_mc_untrimmed.py's own module-level constants -- kept in sync by
-# hand (both are small, stable, and cited by the same record). The spec
-# window itself is no longer mirrored: it is imported from sim_common
-# (RATIFIED_VREF_WINDOW_V, DR-005's ratified band).
-OPERATING_VOUT_V = (0.9, 1.5)
-TEMPS_C = [-40.0, 27.0, 125.0]
-SUPPLY_V = 3.3
-MM_SECTION = "tt_mm"
+import klt_yield_common  # noqa: E402
+from klt_yield_common import (  # noqa: E402
+    TEMPS_C,
+    corner_id_for,
+    load_vout_samples,
+    measurement_name,
+)
+# Re-exported: the public surface this module has always had for the bench's
+# `all`-config contract, read off `emit_klt_yield` by its tests and by
+# `sim/tests/test_mc_untrimmed_batch.py` (issue #811).
+from klt_yield_common import (  # noqa: E402, F401  -- re-exported
+    MM_SECTION,
+    OPERATING_VOUT_V,
+    SUPPLY_V,
+)
+from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
 
 #: `<YYYYMMDD>-<HHMMSS>-<short-sha>`, this repo's record-id shape (see
 #: `sim/README.md`). Applied to `--envelope-id` too, so a re-minted envelope
 #: is named the same way every other record in this tree is.
 RECORD_ID_RE = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]+")
-
-
-def corner_id_for(temp_c: float) -> str:
-    return f"{MM_SECTION}_all_{temp_c:g}c_{SUPPLY_V:.2f}v"
-
-
-def measurement_name(temp_c: float) -> str:
-    sign = "m" if temp_c < 0 else ""
-    return f"vout_all_{sign}{abs(temp_c):g}c"
-
-
-def load_vout_samples(log_path: Path) -> list[float]:
-    """Converged `vout` draws for one point: from its local `<corner_id>.log`,
-    or -- for a `--backend batch` record, which has no ngspice log -- from the
-    `<corner_id>.samples.json` that run wrote beside it."""
-    batch_path = log_path.with_suffix(".samples.json")
-    if not log_path.is_file() and batch_path.is_file():
-        parsed = json.loads(batch_path.read_text())["samples"]
-        source = batch_path
-    elif log_path.is_file():
-        parsed = parse_samples(log_path.read_text(), ("vout", "vgdrv"))
-        source = log_path
-    else:
-        raise SystemExit(f"error: missing corner log: {log_path}")
-    if not parsed:
-        raise SystemExit(f"error: no Monte Carlo samples parsed from {source}")
-    converged, _excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
-    return [s["vout"] for s in converged]
 
 
 def build_sample_set(record_id: str) -> dict:
@@ -246,21 +228,8 @@ def render_remint_note(
 
 
 def latest_prior_envelope(record_id: str) -> Path | None:
-    """The newest envelope on file derived from ``record_id``.
-
-    Candidates are the source record's own ``<record_id>-klt-yield.json`` and
-    every ``--envelope-id`` re-mint whose note names ``record_id`` as its
-    source record. Newest by record id wins -- its ``<YYYYMMDD>-<HHMMSS>-``
-    prefix is chronological -- so a second re-mint supersedes the first rather
-    than the original. ``None`` when no envelope for that source record exists.
-    """
-    records_dir = HERE / "records"
-    envelopes = (
-        path
-        for path in records_dir.glob("*-klt-yield.json")
-        if path.is_file() and record_mod.klt_yield_source(path) == record_id
-    )
-    return max(envelopes, key=lambda path: path.name, default=None)
+    """`klt_yield_common.latest_prior_envelope()` under this script's `records/`."""
+    return klt_yield_common.latest_prior_envelope(HERE / "records", record_id)
 
 
 def main(argv: list[str]) -> int:
@@ -309,9 +278,7 @@ def main(argv: list[str]) -> int:
         print(f"error: no such record: {record_json}", file=sys.stderr)
         return 1
 
-    sample_set_path = records_dir / f"{envelope_id}-klt-yield-input.json"
-    out_path = records_dir / f"{envelope_id}-klt-yield.json"
-    note_path = records_dir / f"{envelope_id}-klt-yield.md"
+    sample_set_path, out_path, note_path = klt_yield_common.klt_yield_paths(records_dir, envelope_id)
     # Append-only: a re-mint adds a record, it never overwrites one -- and a
     # bare emission is no different (issue #713). An envelope (or note) already
     # on disk under this ID means rewriting it in place, which `sim/README.md`
@@ -385,12 +352,20 @@ def main(argv: list[str]) -> int:
         # published one (see sim/README.md's append-only rule, which governs
         # already-committed records). A `--envelope-id` re-mint deliberately
         # skips this step: by then the source record IS published.
+        #
+        # The runner is imported here and only here: `render_record` and the
+        # `HERE`-bound `klt_yield_links` are the two things this offline
+        # reader needs from it, and a module-level import made every
+        # `emit_klt_yield` consumer load the fleet request/collection code
+        # (issue #811).
+        import run_mc_untrimmed  # noqa: E402  (HERE is on sys.path)
+
         record = json.loads(record_json.read_text())
-        for key, value in record_mod.klt_yield_links(record_id):
+        for key, value in run_mc_untrimmed.klt_yield_links(record_id):
             record["links"][key] = value
         record_json.write_text(json.dumps(record, indent=2) + "\n")
         record_md = HERE / "records" / f"{record_id}.md"
-        record_md.write_text(record_mod.render_record(record))
+        record_md.write_text(run_mc_untrimmed.render_record(record))
         print(f"record updated:             {rel_to_repo(record_md)}")
 
     print(f"klt yield envelope written: {rel_to_repo(out_path)}")

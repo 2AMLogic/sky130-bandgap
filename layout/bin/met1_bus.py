@@ -104,11 +104,10 @@ Standard library only, matching every other script under `layout/bin/`.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
-from layout_common import run_klt_json
+from layout_common import klt_draw_overlay
 
 # --- sky130 layers, all read from the tool's own published contract --------
 #: `klayout_tools.decks.sky130.EXTRACTION_DECK.metals[0]` -- local interconnect,
@@ -683,50 +682,24 @@ class Met1Bus:
         geometry is still copied into the composed cell in full -- the bbox is
         only consulted by the router's obstacle test. (The same technique the
         retired PNP-recognition overlay used before upstream
-        klayout-tools#440 made it unnecessary.)
+        klayout-tools#440 made it unnecessary.) The `klt draw` call and the
+        report envelope are `layout_common.klt_draw_overlay`'s (issue #804).
         """
-        params = {"shapes": self.shapes, "labels": self.labels}
-        params_path = out_dir / f"{cell_name}.draw.json"
-        params_path.write_text(json.dumps(params, indent=2) + "\n")
-        gds_path = out_dir / f"{cell_name}.gds"
-        draw_report = run_klt_json(
+        return klt_draw_overlay(
             klt,
-            "draw",
-            "--params",
-            str(params_path),
-            "--cell-name",
-            cell_name,
-            "-o",
-            str(gds_path),
-        )
-        (out_dir / f"{cell_name}.draw.report.json").write_text(
-            json.dumps(draw_report, indent=2) + "\n"
-        )
-
-        gen_report = {
-            "schema_version": 1,
-            "generator": "draw",
-            "cell_name": cell_name,
-            "gds_path": str(gds_path.resolve()),
-            "pdk": pdk,
-            "bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0},
-            "device_count": 0,
-            "ports": [],
-            "drc_hints": {
-                "min_spacing_um": None,
-                "matched_group_id": None,
-                "snapped_to_grid": False,
-                "notes": [note],
+            out_dir,
+            cell_name=cell_name,
+            pdk=pdk,
+            shapes=self.shapes,
+            labels=self.labels,
+            note=note,
+            extra={
+                "met1_via_count": self.via_count,
+                "met1_wire_count": self.wire_count,
+                "met1_label_count": len(self.labels),
+                "via1_count": self.via1_count,
+                "met2_rect_count": len(self.met2_rects),
+                "met2_wire_count": self.met2_wire_count,
             },
-            "warnings": [],
-            "met1_via_count": self.via_count,
-            "met1_wire_count": self.wire_count,
-            "met1_label_count": len(self.labels),
-            "via1_count": self.via1_count,
-            "met2_rect_count": len(self.met2_rects),
-            "met2_wire_count": self.met2_wire_count,
-        }
-        (out_dir / f"{cell_name}.gen.json").write_text(
-            json.dumps(gen_report, indent=2) + "\n"
+            save_draw_report=True,
         )
-        return gen_report

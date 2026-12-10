@@ -40,10 +40,16 @@ Plus a standing check on the committed evidence itself: every `*-klt-yield.json`
 in the records tree must name a repo-relative `samples` document that actually
 exists -- except the one pre-fix envelope, which is named explicitly here so
 that a *new* leak cannot hide behind the grandfathered one.
+
+And an import boundary (issue #811): `emit_klt_yield.py` and
+`qualify_dr005.py` are offline readers, so importing either must load neither
+the fleet request/collection modules nor the runner -- `LocalOnlyImportBoundary`
+probes each in a fresh interpreter.
 """
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -56,11 +62,16 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SIM_BIN_DIR = REPO_ROOT / "sim" / "bin"
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
 RECORDS_DIR = HARNESS_DIR / "records"
 
 sys.path.insert(0, str(HARNESS_DIR))
 import emit_klt_yield  # noqa: E402
+# The runner is the subject of `RenderKltYieldSection` below. It is imported
+# here rather than reached through `emit_klt_yield`, which since issue #811
+# loads it lazily inside `main()`'s record-completion branch only.
+import run_mc_untrimmed  # noqa: E402
 
 #: The one envelope minted before issue #288's fix. Its `samples` field
 #: records an absolute path from the machine that produced it. It is
@@ -461,8 +472,8 @@ class RenderKltYieldSection(unittest.TestCase):
     """`run_mc_untrimmed.render_klt_yield_section` must not diagnose from absent files."""
 
     def _render(self, scratch: Path, record_id: str) -> str:
-        with mock.patch.object(emit_klt_yield.record_mod, "HERE", scratch):
-            return "\n".join(emit_klt_yield.record_mod.render_klt_yield_section(record_id))
+        with mock.patch.object(run_mc_untrimmed, "HERE", scratch):
+            return "\n".join(run_mc_untrimmed.render_klt_yield_section(record_id))
 
     def test_no_envelope_states_what_is_missing_and_nothing_more(self):
         section = self._render(_scratch_harness(self), SOURCE_RECORD)
@@ -511,8 +522,8 @@ class RenderKltYieldSection(unittest.TestCase):
         section = self._render(scratch, OTHER_RECORD)
         self.assertIn(SOURCE_RECORD, section)
         self.assertNotIn("vout_all_27c", section)
-        with mock.patch.object(emit_klt_yield.record_mod, "HERE", scratch):
-            self.assertEqual(emit_klt_yield.record_mod.klt_yield_links(OTHER_RECORD), [])
+        with mock.patch.object(run_mc_untrimmed, "HERE", scratch):
+            self.assertEqual(run_mc_untrimmed.klt_yield_links(OTHER_RECORD), [])
 
 
 class RenderRemintNote(unittest.TestCase):
@@ -764,6 +775,44 @@ class RemintMainWiring(unittest.TestCase):
                 emit_klt_yield.main([SOURCE_RECORD, "--reason", "klt bumped"])
         self.assertEqual(cm.exception.code, 2)
         self.assertIn("--reason", err.getvalue())
+
+
+class LocalOnlyImportBoundary(unittest.TestCase):
+    """`emit_klt_yield` and `qualify_dr005` are offline readers: importing
+    either must load neither the fleet request/collection modules nor the
+    runner.
+
+    `qualify_dr005.py`'s docstring promises stdlib + the sibling sample loader
+    + `content_hash` + `RATIFIED_VREF_WINDOW_V` only, and `mc_batch.py`'s that
+    its separation from `mc_common.py` keeps the local-only consumers free of
+    the fleet code. Until issue #811 two top-level edges defeated both:
+    `emit_klt_yield` imported `run_mc_untrimmed` (for `render_record`, which
+    one branch of `main()` needs) and `mc_common` imported `mc_batch` (for
+    `handle_mc_dry_run`), so either reader loaded all seven harness modules.
+    Each probe runs in a FRESH interpreter: this process has the runner
+    loaded for `RenderKltYieldSection`."""
+
+    #: The modules an offline reader must never pull in: the Spot-batch
+    #: request/collection layer and the runner that drives it.
+    FLEET = ("mc_batch", "batch_sim", "corner_run", "run_mc_untrimmed")
+
+    def _fleet_loaded_by(self, module: str) -> list[str]:
+        probe = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(SIM_BIN_DIR)!r})\n"
+            f"sys.path.insert(0, {str(HARNESS_DIR)!r})\n"
+            f"import {module}\n"
+            f"print(sorted(n for n in sys.modules if n in {self.FLEET!r}))\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+        )
+        return ast.literal_eval(out.stdout)
+
+    def test_importing_either_offline_reader_loads_no_fleet_module(self):
+        for module in ("emit_klt_yield", "qualify_dr005"):
+            with self.subTest(module=module):
+                self.assertEqual(self._fleet_loaded_by(module), [])
 
 
 if __name__ == "__main__":

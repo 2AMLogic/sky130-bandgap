@@ -28,8 +28,9 @@ Statistical convention (stated in every record it mints)
   process-plus-mismatch coverage; the committed corner matrix (process corners,
   no mismatch) is deterministic and its extrema are NOT combined with the MC
   spread, because adding unrelated extrema is not a statistically supported claim.
-  No joint process x mismatch evidence exists, so a spec PASS is unreachable and
-  the best attainable spec verdict on this evidence is INSUFFICIENT_EVIDENCE;
+  When joint process x mismatch coverage is unavailable
+  (``joint_process_mismatch_available`` False), a spec PASS is unreachable and
+  the best attainable spec verdict on that evidence is INSUFFICIENT_EVIDENCE;
 * N: DR-005 requires N >= 300. The requirement is applied to *converged* draws
   (issue #10 startup non-convergences are not mismatch data). A temperature below
   300 converged draws can still FAIL (a violation is a violation) but can never
@@ -52,10 +53,14 @@ citation and ``evidence_existence`` is ``INCOMPLETE``.
 
 Usage
 -----
-    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id>
+    sim/monte-carlo-untrimmed/qualify_dr005.py <record_id> [--supersedes ID]
 
 Writes ``records/<record_id>-dr005-qualification.{json,md}`` (append-only: refuses
-to overwrite). Stdlib + the sibling ``emit_klt_yield`` sample loader,
+to overwrite). ``--supersedes ID`` names the prior DR-005 qualification record
+this one corrects or re-runs and is written to the record's ``supersedes`` field
+and its **Supersedes** line; omitted, both leave the predecessor unspecified.
+Stdlib + the sibling ``klt_yield_common`` sample loader and ``klt yield`` pair
+resolver (shared with the runner and ``emit_klt_yield.py``, issue #811),
 ``scripts/ci/content_hash``, and ``sim/bin/sim_common``'s RATIFIED_VREF_WINDOW_V
 only.
 """
@@ -65,7 +70,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import re
 import statistics
 import subprocess
 import sys
@@ -78,9 +82,15 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-import emit_klt_yield as eky  # noqa: E402
+import klt_yield_common  # noqa: E402
+from klt_yield_common import (  # noqa: E402
+    TEMPS_C,
+    corner_id_for,
+    load_vout_samples,
+    resolve_sample_file,
+)
 from content_hash import sha256_file  # noqa: E402
-from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
+from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
 N_REQUIRED = 300
 SANITY_FLOOR = 0.50
@@ -164,7 +174,7 @@ def grade_temperature(temp_c: float, requested: int | None, samples: list[float]
 
 
 def qualify(per_temp: list[dict], *, joint_process_mismatch_available: bool = False,
-            klt_yield_pair_available: bool = True, expected_temps=tuple(eky.TEMPS_C),
+            klt_yield_pair_available: bool = True, expected_temps=tuple(TEMPS_C),
             window=RATIFIED_VREF_WINDOW_V, n_required: int = N_REQUIRED) -> dict:
     """``per_temp``: dicts with ``temperature_c``, ``requested_n``, ``samples``.
 
@@ -216,49 +226,12 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
-def _sample_file(log: Path) -> Path:
-    """The file ``eky.load_vout_samples(log)`` reads: the log when it exists, else the
-    ``.samples.json`` a batch run wrote beside it. Same rule as the loader -- kept in
-    sync by hand -- so the digest names the file the draws came from (issue #738)."""
-    return log if log.is_file() else log.with_suffix(".samples.json")
-
-
-def _complete_pair(records: Path, envelope_id: str) -> tuple[Path, Path] | None:
-    inp = records / f"{envelope_id}-klt-yield-input.json"
-    env = records / f"{envelope_id}-klt-yield.json"
-    return (inp, env) if inp.is_file() and env.is_file() else None
-
-
-SOURCE_RECORD_RE = re.compile(r"^- \*\*Source record\*\*: \[`([^`]+)`\]", re.MULTILINE)
-
-
 def klt_yield_pair(record_id: str) -> tuple[Path, Path] | None:
-    """The ``klt yield`` sample-set input and envelope on file for ``record_id``.
-
-    A re-mint (``emit_klt_yield.py --envelope-id``) outranks the record's own
-    pair: the newest complete ``<id>-klt-yield-input.json`` /
-    ``<id>-klt-yield.json`` pair whose sibling ``<id>-klt-yield.md`` note (the
-    producer's ``render_remint_note``) names ``record_id`` exactly as its
-    **Source record**. Newest by record id: its ``<YYYYMMDD>-<HHMMSS>-`` prefix
-    is chronological and the rest breaks ties. Failing that, the complete pair
-    named for ``record_id`` itself. Both files always come from one id, and an
-    incomplete pair is no pair. ``None`` when neither rule finds one.
-    """
-    records = HERE / "records"
-    remints = []
-    for note in records.glob("*-klt-yield.md"):
-        if not note.is_file():
-            continue
-        match = SOURCE_RECORD_RE.search(note.read_text())
-        if match is None or match.group(1) != record_id:
-            continue
-        envelope_id = note.name.removesuffix("-klt-yield.md")
-        pair = _complete_pair(records, envelope_id)
-        if pair is not None:
-            remints.append((envelope_id, pair))
-    if remints:
-        return max(remints, key=lambda item: item[0])[1]
-    return _complete_pair(records, record_id)
+    """The ``klt yield`` sample-set input and envelope on file for ``record_id``
+    under this script's ``records/`` -- the re-mint-outranks-the-own-pair rule
+    spelled out in the module docstring and implemented once in
+    ``klt_yield_common.klt_yield_pair`` (issue #739)."""
+    return klt_yield_common.klt_yield_pair(HERE / "records", record_id)
 
 
 def collect(record_id: str) -> tuple[list[dict], dict]:
@@ -273,12 +246,13 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
             reqs[float(pt["temperature_c"])] = pt.get("requested_samples")
     per_temp = []
     logs = {}
-    for t in eky.TEMPS_C:
-        log = HERE / "corners" / record_id / f"{eky.corner_id_for(t)}.log"
-        samples = eky.load_vout_samples(log)
+    for t in TEMPS_C:
+        # One resolution, used for both the draws and their digest: the
+        # digest names the very file the loader read (issue #738).
+        source = resolve_sample_file(HERE / "corners" / record_id / f"{corner_id_for(t)}.log")
+        samples = load_vout_samples(source)
         per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
-        source = _sample_file(log)
-        logs[eky.corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
+        logs[corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
 
 
@@ -314,7 +288,7 @@ def render_md(rec: dict) -> str:
          f"- **Source**: `{rec['source']['source_record']}` (sha256 `{rec['source']['source_sha256']}`)",
          f"- **Repo state**: `{rec['git_sha']}`",
          f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
-         "- **Supersedes**: (none -- first DR-005 3-sigma qualification of the untrimmed output)", "",
+         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
          "## Three separate verdicts", "",
          "| verdict | value | meaning |", "|---|---|---|",
          f"| evidence existence | **{v['evidence_existence']}** | {evidence} (T1 item 6; says nothing about conformance) |",
@@ -337,8 +311,7 @@ def render_md(rec: dict) -> str:
     L += ["", "## Statistical convention and coverage disclosure", ""]
     L += [f"- {s}" for s in rec["conventions"]]
     L += ["", "## Determination", "", rec["determination"], "",
-          "Written by `sim/monte-carlo-untrimmed/qualify_dr005.py`. Append-only: never edit this file -- a correction "
-          "is a new record with a `Supersedes` field (see `sim/README.md`).", ""]
+          append_only_notice("sim/monte-carlo-untrimmed/qualify_dr005.py"), ""]
     return "\n".join(L)
 
 
@@ -380,8 +353,13 @@ def determination(q: dict) -> str:
     if v == "INSUFFICIENT_EVIDENCE" and not bad and not short and not q["joint_process_mismatch_available"]:
         s += ("Joint process x mismatch coverage is UNAVAILABLE in the committed evidence; a spec PASS is "
               "therefore unreachable on it even though every temperature's 3-sigma bounds fit. ")
-    s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
-          "imply spec conformance.")
+    sanity, evidence = q["verdicts"]["harness_sanity"], q["verdicts"]["evidence_existence"]
+    if sanity == "PASS" and evidence == "PRESENT":
+        s += ("The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not "
+              "imply spec conformance.")
+    else:
+        s += (f"The >=50 % harness sanity floor verdict ({sanity}) and the T1 item 6 evidence-existence verdict "
+              f"({evidence}) do not imply spec conformance.")
     if v != "PASS":
         s += (" Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is "
               "separate follow-up work;")
@@ -389,7 +367,8 @@ def determination(q: dict) -> str:
     return s
 
 
-def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Path, Path]:
+def mint(record_id: str, author: str = "loom-builder (issue #334)",
+         supersedes: str | None = None) -> tuple[Path, Path]:
     out_json = HERE / "records" / f"{record_id}-{SUFFIX}.json"
     out_md = out_json.with_suffix(".md")
     for p in (out_json, out_md):
@@ -407,7 +386,7 @@ def mint(record_id: str, author: str = "loom-builder (issue #334)") -> tuple[Pat
                          cwd=REPO_ROOT).stdout.strip()
     rec = {"record_id": f"{record_id}-{SUFFIX}", "kind": "derived-qualification", "author": author,
            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "git_sha": sha,
-           "supersedes": None, "source": src, "qualification": q,
+           "supersedes": supersedes or None, "source": src, "qualification": q,
            "conventions": conventions(q), "determination": determination(q)}
     out_json.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
     out_md.write_text(render_md(rec))
@@ -418,8 +397,10 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("record_id")
     ap.add_argument("--author", default="loom-builder (issue #334)")
+    ap.add_argument("--supersedes", default="", metavar="ID",
+                    help="prior DR-005 qualification record id this one corrects or re-runs")
     a = ap.parse_args(argv)
-    md, js = mint(a.record_id, a.author)
+    md, js = mint(a.record_id, a.author, a.supersedes)
     print(f"wrote {_rel(md)}\nwrote {_rel(js)}")
     return 0
 

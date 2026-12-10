@@ -32,11 +32,14 @@ So this bench now has its OWN testbench and OWN manifest:
     same degenerate start).
 
 The control's falsifiability job is carried by two things instead.
-Structurally, `plc.require_layout_draws_injector()` below aborts unless the
-layout record under test states the injector's six device cards in its own LVS
-reference netlist -- the mirror image of the `refuse_if_layout_draws_
-injector()` guard this bench used to call, since the dangerous direction is
-now "core-only layout silently measured as the composed cell". Numerically,
+Structurally, the shared runner's injector guard
+(`post_layout_common.require_layout_draws_injector()`, switched on by this
+script's `requires_drawn_injector=True` declaration in `run()` below) aborts
+unless the layout record under test states the injector's six device cards in
+its own LVS reference netlist -- the mirror image of the
+`refuse_if_layout_draws_injector()` guard this bench used to call, since the
+dangerous direction is now "core-only layout silently measured as the
+composed cell". Numerically,
 `t_start_g` IS the control inverted into a bound: the degenerate-start copy
 begins at full supply with its mirror gate at the rail, and a DUT with no
 working injector never produces the `v(VREFG) = 1.05 V` crossing that
@@ -53,7 +56,7 @@ arm64 machine `20260910-004925-e8e2e46` was minted on took well over half an
 hour on the shared Linux x86_64 fleet host, where a 45-point serial re-run is
 not practical. Nothing below pins an axis, so the DEFAULT is still the full
 matrix -- but the shared runner accepts `--process/--temp/--supply/
---subset-reason` (issue #284, `sim/bin/post_layout_common.parse_post_layout_args`)
+--subset-reason` (issue #284, `sim/bin/post_layout_runner.parse_post_layout_args`)
 so a capacity-limited re-run states its reason in the record instead of being
 done by editing this file. `sim/startup-ramp-post-layout/README.md` indexes
 which records are subsets and why.
@@ -81,7 +84,7 @@ SIM_DIR = HERE.parent
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 cr = load_corner_run()
 
@@ -96,12 +99,11 @@ SCHEMATIC = "sim/startup-ramp-post-layout/testbench/tb_startup_ramp_pl.sch"
 
 def run(argv: list[str]) -> int:
     # The DUT this bench claims to measure is the COMPOSED cell. Refuse rather
-    # than silently measure an unprotected core against these bounds (#299).
-    # Parse first so `--help` / a bad flag never needs the store-backed layout
-    # record (the guard below resolves it); the runner re-parses the same argv.
-    plc.parse_post_layout_args(argv)
-    plc.require_layout_draws_injector(SLUG)
-    return plc.run_post_layout_experiment(
+    # than silently measure an unprotected core against these bounds (#299):
+    # `requires_drawn_injector` makes the runner run the injector guard
+    # itself, right after its single parse of `argv` and on the record it
+    # then extracts and cites (#869, #884).
+    return plr.run_post_layout_experiment(
         cr,
         here=HERE,
         slug=SLUG,
@@ -109,8 +111,9 @@ def run(argv: list[str]) -> int:
         wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
+        requires_drawn_injector=True,
     )
 
 
 if __name__ == "__main__":
-    plc.main_wrapper(cr, run)
+    plr.main_wrapper(cr, run)

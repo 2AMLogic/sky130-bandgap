@@ -36,7 +36,7 @@
     {
       "path": "design/netlist/bandgap_core.spice",
       "role": "derived-netlist",
-      "content_hash": "sha256:f95027d282d4cca9b3bb603421f469992bdccad0298fe1aa05cc7cd9d7af63da"
+      "content_hash": "sha256:46027e47c2aee71d0b0969620b1743dfa01dbc3e06238179c401658e75f74435"
     },
     {
       "path": "design/netlist/error_amp.spice",
@@ -51,12 +51,12 @@
     {
       "path": "design/netlist/netlist.lock.json",
       "role": "netlist-freshness-lock",
-      "content_hash": "sha256:448bdebdb381198f20e11d5edd7b61d0c08ef6c70bad6990d7a95683a83cd137"
+      "content_hash": "sha256:99db8b294991072052d48527ab1f16822765eafbc76119d81adc7bc8195c552d"
     },
     {
       "path": "scripts/ci/design_netlists.py",
       "role": "netlist-generator-and-checker",
-      "content_hash": "sha256:0ffddd57f1d5a9d17a1043170440f955074e4d6588396ff0e52adb60b0ef9e33"
+      "content_hash": "sha256:b0f2483693a5b8bbabe87678f0853a47265fc85abab2e112817903b4f6ede6ef"
     }
   ],
   "checks": [

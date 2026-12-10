@@ -552,7 +552,7 @@ exists to unblock).
 ### The flow's own gates, and their unit tests
 
 `run-bandgap-routed-flow.sh`'s exit status is not `klt`'s verdict — it is
-`gen_bandgap_routed.flow_gate()`, ten named conditions that must all hold
+`routed_gates.flow_gate()`, ten named conditions that must all hold
 (DRC clean, met2 DRC clean, area within budget, ladder at full scale, **the
 drawn R2 leg length equal to the schematic's**, every device class extracted,
 pins promoted, **no drawn shorts**, **no merged pin names**, **no split
@@ -572,7 +572,7 @@ failure mode that must never pass silently:
   `mcon.space.1` thresholds — is detectable here rather than showing up as a
   mystery LVS merge.
 - **Label-collision check**
-  (`gen_bandgap_routed.assert_no_merged_pin_names()`). A pin label landing on
+  (`routed_gates.assert_no_merged_pin_names()`). A pin label landing on
   a pad another node's metal already contacts renames *that* node, and
   `klt extract` emits the result as a single `A|B` net with no diagnostic
   ([2AMLogic/klayout-tools#470](https://github.com/2AMLogic/klayout-tools/issues/470)).
@@ -597,7 +597,7 @@ failure mode that must never pass silently:
   one side (`via.4a_a`/`m2.4_a`; upstream
   [klayout-tools#5737](https://github.com/2AMLogic/klayout-tools/issues/5737)
   closed that gap after 0.8.0).
-- **R2 leg-length check** (`gen_bandgap_routed.r2_leg_length()`). The drawn
+- **R2 leg-length check** (`layout_common.r2_leg_length()`). The drawn
   divider leg's length against `design/bandgap_core.sch`'s own
   `L = r_lseg*n_r2 + r_lseg_trim*n_r2_trim`. `klt lvs` can only report a
   resistor's *value*, and only once both sides pair; `klt drc` has no opinion
@@ -607,7 +607,7 @@ failure mode that must never pass silently:
   direction DR-002 forbids (issue #91). The check itself already existed and
   reported the defect — into `record.md` only. It is a gate row now.
 - **Split-node check** (`met1_bus.Met1Bus.components()` scored by
-  `gen_bandgap_routed.split_routed_nets()`). The inverse of the drawn-short
+  `routed_gates.split_routed_nets()`). The inverse of the drawn-short
   check: a node this router reports as routed whose own metal is still in
   two pieces. It spans both routing planes — a met1 piece counts as joined
   to a met2 piece only where a via1 cut of the same net sits inside both —

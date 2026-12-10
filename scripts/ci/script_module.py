@@ -6,7 +6,10 @@ Fifteen hand-rolled copies of the same four-call sequence --
 `spec_from_file_location` -> `module_from_spec` -> (`sys.modules[name] = mod`)
 -> `exec_module` -- lived across `sim/`, `layout/` and `scripts/ci/` under six
 names (`load_corner_run`, `_tracked_hashes`, `_load_runner`, `_load_harness`,
-`load_runner`, `load`) plus bare module-level blocks. No copy failed, but
+`load_runner`, `load`) plus bare module-level blocks (the `_tracked_hashes`
+copy is gone altogether since #848: rule 4's hashing lives beside the
+publisher in `artifact_store.py` and is imported, not loaded). No copy
+failed, but
 their guarantees had drifted into two opposite camps: six registered the
 module in `sys.modules` before `exec_module`, five of them without a spec
 guard; eight guarded the spec yet never registered; one did neither. Exactly
@@ -72,7 +75,7 @@ def load_script_module(path: Path | str, name: str, *, cached: bool = True) -> M
     need a fresh module object each call. Raises `RuntimeError` naming
     `path` when importlib cannot build a spec or loader for it; callers that
     must fail closed with their own error type wrap this call rather than
-    letting the `RuntimeError` escape (see `sim_common._tracked_hashes`).
+    letting the `RuntimeError` escape.
 
     Whenever a call finds an entry already registered under `name` -- whether
     or not it would be returned from the cache -- that entry's resolved

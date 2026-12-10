@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""`post_layout_common.resolve_record_claim_and_title()` -- the rule deciding
-what `claim`/`title` an `extracted`-provenance record carries (issue #299).
+"""`post_layout_runner.resolve_record_claim_and_title()` -- the rule deciding
+what `claim`/`title` an `extracted`-provenance record carries (issue #299) --
+plus the two other mislabeling guards that sit beside it in the per-bench
+runner (issue #803 split the runner out of `post_layout_common.py`):
+`check_claim_matches_lvs_verdict()` (issue #621) and the `__main__` dispatch
+`main_wrapper()`.
 
-Every branch of that function is a MISLABELING guard, and mislabeling is the
-exact failure issue #16's own history warns against: a "post-layout" record
-that is really a relabeled schematic run. The guards therefore have to be
-exercisable without a PDK, ngspice or `klt` on PATH -- not first met at the
-moment a record is being written into `sim/`'s append-only evidence.
+Every branch of `resolve_record_claim_and_title` is a MISLABELING guard, and
+mislabeling is the exact failure issue #16's own history warns against: a
+"post-layout" record that is really a relabeled schematic run. The guards
+therefore have to be exercisable without a PDK, ngspice or `klt` on PATH --
+not first met at the moment a record is being written into `sim/`'s
+append-only evidence.
 
 Two manifest shapes exist:
 
@@ -21,19 +26,30 @@ Two manifest shapes exist:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 
 
 class _Boom(RuntimeError):
     """Stand-in for `cr.HarnessError`, which needs `corner-run.py` loaded."""
+
+
+#: The `cr` `main_wrapper()` reads its `HarnessError` from; a stand-in, since
+#: `main_wrapper` takes the class from whatever `cr` it is handed.
+CR = SimpleNamespace(HarnessError=_Boom)
+
+RECORD_ID = "20260101-000000-abcdefg"
 
 
 WRAPPED_RAW = {
@@ -63,7 +79,7 @@ def resolve(**kwargs):
         error=_Boom,
     )
     base.update(kwargs)
-    return plc.resolve_record_claim_and_title(**base)
+    return plr.resolve_record_claim_and_title(**base)
 
 
 class TestWrappingShape(unittest.TestCase):
@@ -122,6 +138,121 @@ class TestOwnManifestShape(unittest.TestCase):
         with self.assertRaises(_Boom) as caught:
             resolve(claim_split="Measures ")
         self.assertIn("meaningless", str(caught.exception))
+
+
+class TestClaimMatchesLvsVerdict(unittest.TestCase):
+    """Moved here from `test_post_layout_input_resolution.py` when #803
+    moved the guard itself: it sits beside `resolve_record_claim_and_title`
+    in the runner, and reads the `layout_lvs` block
+    `layout_record_lvs_status()` (still in `post_layout_common.py`) wrote."""
+
+    def _provenance(self, mismatch_count):
+        return {
+            "layout_record_id": RECORD_ID,
+            "layout_lvs": {"status": "mismatch", "mismatch_count": mismatch_count},
+        }
+
+    def test_an_lvs_clean_claim_against_a_mismatching_record_is_refused(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            plr.check_claim_matches_lvs_verdict(
+                "a-bench",
+                "Measures the ROUTED, LVS-clean bandgap-core layout (issue #62) ...",
+                self._provenance(5),
+                ValueError,
+            )
+        self.assertIn("a-bench", str(caught.exception))
+        self.assertIn(RECORD_ID, str(caught.exception))
+        self.assertIn("mismatch_count=5", str(caught.exception))
+
+    def test_a_claim_without_the_assertion_passes_on_the_same_record(self) -> None:
+        plr.check_claim_matches_lvs_verdict(
+            "a-bench",
+            "Measures the ROUTED bandgap-core layout (LVS verdict cited under "
+            "'Netlist provenance') ...",
+            self._provenance(5),
+            ValueError,
+        )
+
+    def test_the_assertion_passes_only_on_a_clean_verdict(self) -> None:
+        plr.check_claim_matches_lvs_verdict(
+            "a-bench",
+            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
+            self._provenance(0),
+            ValueError,
+        )
+
+    def test_a_record_with_no_verdict_has_nothing_to_contradict(self) -> None:
+        plr.check_claim_matches_lvs_verdict(
+            "a-bench",
+            "Measures the ROUTED, LVS-clean bandgap-core layout ...",
+            {"layout_record_id": RECORD_ID, "layout_lvs": None},
+            ValueError,
+        )
+
+
+class TestMainWrapper(unittest.TestCase):
+    """`main_wrapper()` is the `if __name__ == "__main__":` body every
+    `sim/*-post-layout/run_*.py` shares. It hands `run` to
+    `sim_common.run_cli()` (issue #753; #803 replaced the hand-rolled copy)
+    with BOTH harness exception classes this family raises -- the caller's
+    `cr.HarnessError` and `PostLayoutError` -- so either becomes
+    `<prog>: error: <msg>` on stderr and exit status 1, the runner's own
+    return value is the exit status, and anything else is a bug that
+    surfaces as a traceback."""
+
+    ARGV = ["/fixture/sim/a-post-layout/run_post_layout_a.py", "--dry-run"]
+
+    def main(self, run) -> tuple:
+        """Run `plr.main_wrapper(CR, run)` with `sys.argv` and the streams
+        captured; returns (exit status, stderr). Anything that is not a
+        `SystemExit` propagates untouched."""
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "argv", self.ARGV), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                plr.main_wrapper(CR, run)
+        self.assertEqual(out.getvalue(), "")
+        return caught.exception.code, err.getvalue()
+
+    def test_a_harness_error_exits_1_naming_the_script(self) -> None:
+        def run(argv: list[str]) -> int:
+            raise CR.HarnessError("klt (klayout-tools) not found on PATH")
+
+        code, err = self.main(run)
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            err, "run_post_layout_a.py: error: klt (klayout-tools) not found on PATH\n"
+        )
+
+    def test_a_post_layout_error_is_reported_the_same_way(self) -> None:
+        def run(argv: list[str]) -> int:
+            raise plr.PostLayoutError("no LATEST pointer at layout/bandgap-core/reports/LATEST")
+
+        code, err = self.main(run)
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            err,
+            "run_post_layout_a.py: error: no LATEST pointer at "
+            "layout/bandgap-core/reports/LATEST\n",
+        )
+
+    def test_the_runners_exit_status_is_passed_through(self) -> None:
+        seen = {}
+
+        def run(argv: list[str]) -> int:
+            seen["argv"] = argv
+            return 2
+
+        code, _err = self.main(run)
+        self.assertEqual(code, 2)
+        self.assertEqual(seen["argv"], ["--dry-run"])
+
+    def test_anything_else_propagates_as_a_bug(self) -> None:
+        def run(argv: list[str]) -> int:
+            raise ValueError("a genuine bug")
+
+        with self.assertRaises(ValueError):
+            plr.main_wrapper(CR, run)
 
 
 class TestTheTwoRestructuredBenchesUseTheOwnManifestShape(unittest.TestCase):

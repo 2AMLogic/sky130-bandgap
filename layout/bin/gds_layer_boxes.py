@@ -7,11 +7,12 @@ flow's supply-ERC step (issue #620): the committed `erc-supply-spec.json`
 ties carry *absolute* well boxes of an older GDS, so the flow re-derives
 them from the composed GDS's merged 64/20 region every run and classifies
 each box by the block whose centre sits inside it
-(`gen_bandgap_routed.classify_well_boxes`).
+(`hv_legality.classify_well_boxes`).
 
-Shelled out from `gen_bandgap_routed.py` with the layout venv's interpreter
-for the same reason `met2_drc.py` is: the flow scripts are stdlib-only by
-convention and only the venv has `klayout.db`. Not a `klt` verb because
+Shelled out from `hv_legality.py` via `layout_common.run_venv_script` with
+the layout venv's interpreter for the same reason `met2_drc.py` is: the flow
+scripts are stdlib-only by convention and only the venv has `klayout.db`.
+Not a `klt` verb because
 `klt layers` reports whole-layer bboxes, not per-shape -- and the tie
 declaration needs one box per well or the negative-control count is wrong.
 

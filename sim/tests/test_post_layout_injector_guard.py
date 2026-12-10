@@ -107,14 +107,16 @@ INJECTOR_INCLUSIVE = CORE_ONLY.replace(
 class TestRequireLayoutDrawsInjector(unittest.TestCase):
     """The refusal itself, driven through a synthetic `reports/LATEST` tree."""
 
+    RECORD = "20260101-000000-abcdefg"
+
     def _layout_dir(self, reference_text: str) -> Path:
-        root = Path(tempfile.mkdtemp())
-        record = root / "reports" / "20260101-000000-abcdefg"
+        self.root = Path(tempfile.mkdtemp())
+        record = self.root / "reports" / self.RECORD
         record.mkdir(parents=True)
         (record / "reference.spice").write_text(reference_text)
         (record / "bandgap_core_routed.gds").write_bytes(b"")
-        (root / "reports" / "LATEST").write_text("20260101-000000-abcdefg\n")
-        return root
+        (self.root / "reports" / "LATEST").write_text(self.RECORD + "\n")
+        return self.root
 
     def _run_against(self, reference_text: str):
         saved = plc.LAYOUT_BANDGAP_CORE_DIR
@@ -125,7 +127,16 @@ class TestRequireLayoutDrawsInjector(unittest.TestCase):
             plc.LAYOUT_BANDGAP_CORE_DIR = saved
 
     def test_injector_inclusive_layout_is_allowed_through(self) -> None:
-        self.assertIsNone(self._run_against(INJECTOR_INCLUSIVE))
+        """The pass returns the selection it checked: the record, its GDS and
+        the reference the six cards were found in, for the runner to extract
+        from and cite (issue #869)."""
+        selection = self._run_against(INJECTOR_INCLUSIVE)
+        record_dir = self.root / "reports" / self.RECORD
+        self.assertEqual(selection.record_id, self.RECORD)
+        self.assertEqual(selection.record_dir, record_dir)
+        self.assertEqual(selection.gds, record_dir / "bandgap_core_routed.gds")
+        self.assertEqual(selection.reference, record_dir / "reference.spice")
+        self.assertEqual(selection.reference_source, {"kind": "in-tree"})
 
     def test_core_only_layout_is_refused(self) -> None:
         """The post-#299 hazard: these benches instantiate the core symbol
@@ -137,7 +148,7 @@ class TestRequireLayoutDrawsInjector(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("a-startup-bench", message)
         self.assertIn("#299", message)
-        self.assertIn("20260101-000000-abcdefg", message)
+        self.assertIn(self.RECORD, message)
 
     def test_the_pre_299_guard_is_gone(self) -> None:
         """The two guards are mutually exclusive by construction -- one refuses

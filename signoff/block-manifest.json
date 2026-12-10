@@ -4,7 +4,7 @@
   "evidence": {
     "1": {
       "file": "signoff/attest/item-1.evidence.json",
-      "content_hash": "sha256:350f918aea145833fca70d6aa0bd1bf502f241de69d4ccaf1b0e43c3aa56ecce"
+      "content_hash": "sha256:b2fad7690e45f32dd2919d484e20821cac186a62ceb679836b0c2a014928f1db"
     },
     "2": {
       "file": "signoff/attest/item-2.evidence.json",
@@ -132,11 +132,11 @@
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",
-      "content_hash": "sha256:e9348a570952a5e32cb0cd78231dae43b2c0abeab8a4ffe94f771eeed2e4b53c"
+      "content_hash": "sha256:0bb95ed07f5f18756d34f5a5aa01b694e3dee757bc77093c3b9eadb7bcbc7c6d"
     },
     "10": {
       "file": "signoff/attest/item-10.evidence.json",
-      "content_hash": "sha256:06b45c797cfcf894d8c4f1b83aaa22432c46dbb9ef655010e3edc441e3f85b72"
+      "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c"
     },
     "11": [
       {

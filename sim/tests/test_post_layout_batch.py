@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Coverage for the post-layout benches' `--backend batch` path (issue #396):
 `batch_sim.build_groups(..., gate_slug=<post-layout slug>)` and the
-`post_layout_common` flag set. Needs no PDK, ngspice, klt or network: the
+`post_layout_runner` flag set. Needs no PDK, ngspice, klt or network: the
 requests are built from each bench's manifest and a stand-in extracted body.
 """
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,7 +26,7 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 
 import batch_sim  # noqa: E402
-import post_layout_common as plc  # noqa: E402
+import post_layout_runner as plr  # noqa: E402
 import sim_common  # noqa: E402
 
 cr = sim_common.load_corner_run()
@@ -214,7 +216,7 @@ class PostLayoutBatchRequests(unittest.TestCase):
 
 class PostLayoutArgs(unittest.TestCase):
     def test_default_backend_is_local_with_300s_timeout(self):
-        a = plc.parse_post_layout_args([])
+        a = plr.parse_post_layout_args([])
         self.assertEqual((a.backend, a.timeout), ("local", 300))
 
     def test_batch_backend_defaults_to_the_post_layout_fleet_timeout(self):
@@ -222,7 +224,7 @@ class PostLayoutArgs(unittest.TestCase):
         pre-layout `DEFAULT_BATCH_TIMEOUT_S` (10 800 s, sized for a ~6.4 ks
         homotopy DC corner in #320) cannot fit the fleet's whole-job ceiling at
         any shard count, so it is not the default here."""
-        a = plc.parse_post_layout_args(["--backend", "batch"])
+        a = plr.parse_post_layout_args(["--backend", "batch"])
         self.assertEqual(a.timeout, batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S)
         self.assertLess(a.timeout, batch_sim.DEFAULT_BATCH_TIMEOUT_S)
         self.assertLessEqual(
@@ -230,7 +232,7 @@ class PostLayoutArgs(unittest.TestCase):
         )
 
     def test_explicit_timeout_wins(self):
-        a = plc.parse_post_layout_args(["--backend", "batch", "--timeout", "90"])
+        a = plr.parse_post_layout_args(["--backend", "batch", "--timeout", "90"])
         self.assertEqual(a.timeout, 90)
 
 
@@ -370,12 +372,12 @@ class PostLayoutBatchWiring(unittest.TestCase):
             return ([], [], {})
 
         for patcher in (
-            mock.patch.object(plc, "SIM_DIR", self.sim),
-            mock.patch.object(plc, "REPO_ROOT", self.tmp),
-            mock.patch.object(plc, "shutil", SimpleNamespace(
+            mock.patch.object(plr, "SIM_DIR", self.sim),
+            mock.patch.object(plr, "REPO_ROOT", self.tmp),
+            mock.patch.object(plr, "shutil", SimpleNamespace(
                 which=lambda name: f"/fixture/bin/{name}", copyfile=shutil.copyfile,
             )),
-            mock.patch.object(plc, "build_extracted_body", lambda *a, **k: (BODY, self.LAYOUT_PROVENANCE)),
+            mock.patch.object(plr, "build_extracted_body", lambda *a, **k: (BODY, self.LAYOUT_PROVENANCE)),
             mock.patch.object(cr, "resolve_pdk", lambda pin: self.pdk),
             mock.patch.object(cr, "git_state", lambda: {"sha": "abc1234", "branch": "t", "dirty": False}),
             mock.patch.object(cr, "tool_versions", lambda: {"ngspice": "fixture"}),
@@ -388,7 +390,7 @@ class PostLayoutBatchWiring(unittest.TestCase):
 
     def run_bench(self, argv):
         with contextlib.redirect_stdout(self.out):
-            return plc.run_post_layout_experiment(
+            return plr.run_post_layout_experiment(
                 cr, here=self.here, slug=self.SLUG, wrapped_experiment=self.WRAPPED,
                 wrapped_schematic=self.WRAPPED_SCHEMATIC, claim_tail=self.CLAIM_TAIL,
                 argv=argv, temp_override=None, subset_reason="",
@@ -447,6 +449,190 @@ class PostLayoutBatchWiring(unittest.TestCase):
         # the record still names the variant-resolved pin's unresolved twin
         self.assertEqual(self.captured["kwargs"]["pin"], PIN)
         self.assertEqual(self.captured["kwargs"]["args"].timeout, batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S)
+
+    def test_a_pdk_mismatch_is_refused_through_sim_common_with_the_short_hint(self) -> None:
+        """Issue #803: the PDK-pin / ngspice precondition is
+        `sim_common.check_pdk_and_ngspice()`, not a private copy -- the
+        one-line `verbose=False` form this path always printed -- and it
+        fires before the layout inputs or the wrapped manifest are read."""
+        self.pdk.matches_pin = False
+        self.pdk.installed_commit = "f" * 40
+        with self.assertRaises(cr.HarnessError) as caught:
+            self.run_bench(["--backend", "batch", "--dry-run"])
+        self.assertEqual(
+            str(caught.exception),
+            f"installed PDK sky130A is open_pdks {'f' * 40}, but sim/pdk.json pins "
+            f"{PIN['open_pdks_commit']} (use --allow-pdk-mismatch to override)",
+        )
+        self.assertEqual(self.captured, {})
+        self.assertEqual(self.calls, [])
+
+    def test_allow_pdk_mismatch_lets_the_same_run_proceed(self) -> None:
+        self.pdk.matches_pin = False
+        self.assertEqual(
+            self.run_bench(["--backend", "batch", "--dry-run", "--allow-pdk-mismatch"]), 0
+        )
+        self.assertNotIn("execute_matrix", self.captured)
+
+    def test_the_preconditions_and_the_main_dispatch_are_sim_commons(self) -> None:
+        """`co_names` is the attribute names a function body references, so
+        this fails the day the PDK/ngspice block or the `__main__` dispatch is
+        spelled out again in the runner (same technique as
+        `test_batch_cli_flags.MatrixRunnerDelegationTests`)."""
+        self.assertIn(
+            "check_pdk_and_ngspice", plr.run_post_layout_experiment.__code__.co_names
+        )
+        self.assertIn("run_cli", plr.main_wrapper.__code__.co_names)
+
+
+class ModuleBoundaryTest(unittest.TestCase):
+    """Issue #803: the runner and its two runner-only imports left
+    `post_layout_common.py`, so the extraction/translation layer's other
+    consumers (`sim/pex-native/`, `scripts/ci/tests/test_mos_flavour.py`)
+    no longer pull in `argparse` or `batch_sim` to reach it. Issue #816 put a
+    leaf under it and made the layering one-way end to end:
+
+        post_layout_spice  <-  post_layout_common  <-  post_layout_runner
+
+    The AST checks see a module's own import statements only; the
+    fresh-interpreter probes see what a sibling pulls in transitively."""
+
+    @staticmethod
+    def _imports(path: Path) -> set[str]:
+        """Top-level names a module imports, from its own import statements."""
+        imported = set()
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                imported |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module.split(".")[0])
+        return imported
+
+    @staticmethod
+    def _fresh_import_loads(module: str, *path_dirs: Path) -> set[str]:
+        """Modules a FRESH interpreter has loaded after `import module` (with
+        `path_dirs` prepended to `sys.path`): every `.py` stem under `sim/bin`,
+        `sim/pex-native` and `scripts/ci` found in `sys.modules`."""
+        roots = [str(SIM_DIR / "bin"), str(SIM_DIR / "pex-native"), str(SIM_DIR.parent / "scripts" / "ci")]
+        probe = (
+            "import sys\n"
+            + "".join(f"sys.path.insert(0, {str(d)!r})\n" for d in path_dirs)
+            + f"import {module}\n"
+            "import pathlib\n"
+            "names = {p.stem for r in %r for p in pathlib.Path(r).glob('*.py')}\n"
+            "print(sorted(n for n in sys.modules if n in names))\n" % roots
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+        )
+        return set(ast.literal_eval(out.stdout))
+
+    def test_the_extraction_layer_imports_neither_argparse_nor_batch_sim(self) -> None:
+        imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
+        self.assertNotIn("argparse", imported)
+        self.assertNotIn("batch_sim", imported)
+        self.assertNotIn("post_layout_runner", imported)
+
+    def test_the_extraction_layer_no_longer_imports_mos_flavour_directly(self) -> None:
+        """Issue #816: the gate's delegates moved to `post_layout_spice`, so
+        the layout-record layer has no reason to import the shared gate."""
+        imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
+        self.assertNotIn("mos_flavour", imported)
+
+    def test_the_extraction_layer_takes_exactly_the_spice_layers_seam(self) -> None:
+        tree = ast.parse((SIM_DIR / "bin" / "post_layout_common.py").read_text())
+        (seam,) = [
+            node for node in tree.body if isinstance(node, ast.ImportFrom)
+            and node.module == "post_layout_spice"
+        ]
+        self.assertEqual(
+            sorted(alias.name for alias in seam.names),
+            [
+                "PostLayoutError",
+                "bound_mos_wrapper_census",
+                "build_core_wrapper",
+                "check_parasitics_mos_flavour",
+                "extract_subckt_block",
+                "parse_subckt_ports",
+                "strip_schematic_subckts",
+                "translate_extracted_netlist",
+            ],
+        )
+
+    def test_the_spice_leaf_imports_only_stdlib_and_the_shared_flavour_gate(self) -> None:
+        self.assertEqual(
+            self._imports(SIM_DIR / "bin" / "post_layout_spice.py"),
+            {"__future__", "re", "sys", "pathlib", "mos_flavour"},
+        )
+
+    def test_the_runner_takes_exactly_the_extraction_layers_seam(self) -> None:
+        tree = ast.parse((SIM_DIR / "bin" / "post_layout_runner.py").read_text())
+        (seam,) = [
+            node for node in tree.body if isinstance(node, ast.ImportFrom)
+            and node.module == "post_layout_common"
+        ]
+        self.assertEqual(
+            sorted(alias.name for alias in seam.names),
+            [
+                "PostLayoutError",
+                "REPO_ROOT",
+                "SIM_DIR",
+                "build_extracted_body",
+                "require_layout_draws_injector",
+            ],
+        )
+        for name in ("parse_post_layout_args", "resolve_record_claim_and_title",
+                     "check_claim_matches_lvs_verdict", "run_post_layout_experiment",
+                     "main_wrapper"):
+            self.assertIn(
+                name, {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}, name
+            )
+
+    def test_importing_the_spice_leaf_loads_no_layout_or_runner_module(self) -> None:
+        """`import post_layout_spice` must load neither `post_layout_common`
+        (layout records, artifact store, `klt extract --parasitics` snapshots)
+        nor `post_layout_runner`, `sim_common`, `batch_sim` or
+        `content_hash` -- only the shared flavour gate beside itself."""
+        loaded = self._fresh_import_loads("post_layout_spice", SIM_DIR / "bin")
+        self.assertEqual(loaded, {"post_layout_spice", "mos_flavour"})
+
+    def test_importing_measure_command_loads_neither_post_layout_module(self) -> None:
+        """`sim/pex-native/measure_command.py` reaches the translator through
+        `post_layout_spice` and the harness through `sim_common` directly, so
+        the `klt pex --measure-command` hook no longer loads
+        `post_layout_common` (or the runner) to translate a netlist."""
+        loaded = self._fresh_import_loads(
+            "measure_command", SIM_DIR / "bin", SIM_DIR / "pex-native"
+        )
+        self.assertNotIn("post_layout_common", loaded)
+        self.assertNotIn("post_layout_runner", loaded)
+        self.assertLessEqual(
+            {"measure_command", "pexlib", "post_layout_spice", "mos_flavour",
+             "sim_common", "batch_sim", "content_hash"},
+            loaded,
+        )
+
+    def test_the_spice_leaf_owns_the_translator_and_nothing_layout_facing(self) -> None:
+        import post_layout_spice
+
+        for name in ("translate_extracted_netlist", "bound_mos_wrapper_census",
+                     "check_parasitics_mos_flavour", "extract_subckt_block",
+                     "parse_subckt_ports", "build_core_wrapper", "strip_schematic_subckts"):
+            self.assertTrue(callable(getattr(post_layout_spice, name, None)), name)
+        for name in ("resolve_latest_layout", "layout_record_lvs_status",
+                     "resolve_parasitics_snapshot", "build_extracted_body",
+                     "run_klt_extract_parasitics"):
+            self.assertFalse(hasattr(post_layout_spice, name), name)
+
+    def test_the_error_class_is_one_object_across_the_three_modules(self) -> None:
+        """`post_layout_common` re-exports `post_layout_spice.PostLayoutError`
+        and the runner re-exports it again, so an `except PostLayoutError`
+        written against any of the three catches what the others raise."""
+        import post_layout_common
+        import post_layout_spice
+
+        self.assertIs(post_layout_spice.PostLayoutError, post_layout_common.PostLayoutError)
+        self.assertIs(post_layout_spice.PostLayoutError, plr.PostLayoutError)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,16 @@
 """Shared helpers for post-layout (extracted-netlist) `sim/*-post-layout/`
 experiment scripts (issue #16).
 
+Three `sim/bin` modules since issue #816, each importing only the layer
+below: `post_layout_spice.py` (the pure SPICE-text layer -- device-class
+translation, the MOS-flavour wrapper gate, `.subckt` slicing/wrapping) <-
+`post_layout_common.py` (this module: layout-record resolution, `klt
+extract --parasitics`, the cross-bench snapshot lookup, `build_extracted_body`)
+<- `post_layout_runner.py` (the per-bench runner, issue #803). This module
+takes `PostLayoutError` and the SPICE helpers from `post_layout_spice` and
+re-exports them, so existing callers keep the same names and the same
+exception class.
+
 Post-layout re-verification needs a `bandgap_core` netlist body that is
 genuinely derived from the routed layout (`layout/bandgap-core/`,
 issue #62) rather than `design/bandgap_core.sch` -- otherwise a "post-layout"
@@ -13,7 +23,9 @@ record's artifact manifest when the record is store-backed -- see
 flavour gate and input digests are carried in every record's
 `layout_provenance` instead of an "LVS-clean" assertion in the claim.)
 Building that netlist takes three steps, each with its own
-non-obvious wrinkle this module documents and handles once:
+non-obvious wrinkle documented below and handled once -- step 2's
+translation, with its wrinkle, in the leaf sibling
+`sim/bin/post_layout_spice.py` since issue #816:
 
 1. **Extract parasitics from the composed GDS**
    (`run_klt_extract_parasitics`): `klt extract --parasitics` writes a
@@ -25,16 +37,19 @@ non-obvious wrinkle this module documents and handles once:
    model, not a single lumped R+C per net.
 
 2. **Translate the device classes to simulatable vendor models**
-   (`translate_extracted_netlist`): `klt extract`'s own SPICE output uses
-   generic LVS device-class placeholder model names (`nfet`, `pfet`, `pnp`,
-   `res_high_po`) that are NOT names ngspice's sky130 model library
-   recognizes -- they exist purely for `klt lvs`'s own comparator. There is
-   no `klt` flag or documented path to a directly ngspice-simulatable
-   extracted netlist. This is exactly the kind of tool gap CLAUDE.md's
-   friction protocol asks to surface -- see the PR this module ships with
-   for the filed issue.
+   (`post_layout_spice.translate_extracted_netlist`, in the leaf sibling
+   module `sim/bin/post_layout_spice.py` since issue #816 together with
+   the MOS-flavour wrapper gate and the `.subckt` slicing/wrapping; the
+   rationale stays here with the rest of the recipe): `klt extract`'s own
+   SPICE output uses generic LVS device-class placeholder model names
+   (`nfet`, `pfet`, `pnp`, `res_high_po`) that are NOT names ngspice's
+   sky130 model library recognizes -- they exist purely for `klt lvs`'s own
+   comparator. There is no `klt` flag or documented path to a directly
+   ngspice-simulatable extracted netlist. This is exactly the kind of tool
+   gap CLAUDE.md's friction protocol asks to surface -- see the PR this
+   module ships with for the filed issue.
 
-   The translation this module performs is deliberately narrow, scoped to
+   The translation is deliberately narrow, scoped to
    what THIS design's own extracted device set actually contains (verified
    empirically against `layout/bandgap-core/reports/LATEST`, not assumed):
 
@@ -88,11 +103,13 @@ non-obvious wrinkle this module documents and handles once:
   bound MOS cards, because the binding keys the MOS flavour off the drawn
   `hvi` marker and this layout draws none, so klt binds `_01v8` while the
   design instantiates `g5v0d10v5` -- see `_X_BOUND_RES_RE`'s block comment
-  for the full story and the filed issues. The generic-card translation
-  above stays live for the committed klt-0.5.0 snapshot
-  `sim/startup-time-post-layout/` pins for layout record 20260923-070209-dbd57a9.
+  (in `post_layout_spice.py`) for the full story and the filed issues.
+  The generic-card translation above stays live for the committed klt-0.5.0
+  snapshot `sim/startup-time-post-layout/` pins for layout record
+  20260923-070209-dbd57a9.
 
-3. **A discovered ngspice/sky130-model quirk this module works around**:
+3. **A discovered ngspice/sky130-model quirk the translation works around**
+   (`post_layout_spice.translate_extracted_netlist`):
    sky130's `g5v0d10v5` MOS models are BSIM4 BINNED models
    (`nhv_model.1..N` / `phv_model.1..N`, selected by `L`/`W` range). Giving
    an INSTANCE's `L=`/`W=`/`AS=`/`AD=`/`PS=`/`PD=` an explicit unit suffix
@@ -115,12 +132,15 @@ of issue #16 reuse this module for `psrr-dc`, `line-regulation`,
 `quiescent-current`, `startup-time`, `startup-stability`, `startup-ramp`
 without re-deriving any of the above.
 
-4. **One generic per-bench runner** (`run_post_layout_experiment`): the
-   chaining itself, the record minting, the append-only refusal, the corner
-   loop and the `provenance: extracted` record schema are IDENTICAL for
-   every bench -- the only per-bench variables are the experiment slug, its
-   testbench, the claim sentence and whether that bench's own manifest matrix
-   is collapsed on an axis the deck sweeps internally. So each
+4. **One generic per-bench runner**
+   (`post_layout_runner.run_post_layout_experiment`, in the sibling module
+   `sim/bin/post_layout_runner.py` since issue #803 together with the
+   per-bench CLI, the claim/LVS-verdict guards and the `__main__` dispatch):
+   the chaining itself, the record minting, the append-only refusal, the
+   corner loop and the `provenance: extracted` record schema are IDENTICAL
+   for every bench -- the only per-bench variables are the experiment slug,
+   its testbench, the claim sentence and whether that bench's own manifest
+   matrix is collapsed on an axis the deck sweeps internally. So each
    `sim/<slug>-post-layout/run_*.py` is a ~40-line declaration of those
    variables, not a copy of the runner (`sim/README.md`'s "copy this script"
    note predates this distillation; copying is no longer the pattern).
@@ -133,7 +153,10 @@ without re-deriving any of the above.
    quantities that are differences against a BARE-CORE control instance --
    and since issue #285 drew `design/startup_injector.sch` into the composed
    cell, no bare extracted core exists to be that control. Those two pass
-   `claim_tail=None`; see `run_post_layout_experiment`'s own docstring.
+   `claim_tail=None` and declare `requires_drawn_injector=True`, which makes
+   the runner run `require_layout_draws_injector()` for them after its one
+   parse of the arguments (issue #884); see `run_post_layout_experiment`'s
+   own docstring.
 
 5. **The parasitics extraction is shared across benches**
    (`resolve_parasitics_snapshot`): every post-layout record for a given
@@ -147,7 +170,6 @@ without re-deriving any of the above.
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 import shutil
@@ -155,16 +177,22 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 from content_hash import sha256_file  # noqa: E402
 
-import batch_sim
 import sim_common
-
-
-class PostLayoutError(RuntimeError):
-    """A problem the operator has to fix; never produces a record."""
+from post_layout_spice import (  # noqa: E402  (importers put sim/bin on sys.path first)
+    PostLayoutError,
+    bound_mos_wrapper_census,
+    build_core_wrapper,
+    check_parasitics_mos_flavour,
+    extract_subckt_block,
+    parse_subckt_ports,
+    strip_schematic_subckts,
+    translate_extracted_netlist,
+)
 
 
 # --------------------------------------------------------------------------
@@ -206,13 +234,6 @@ def resolve_latest_layout(
         bandgap_core_dir, record_id, record_dir, cache_root=cache_root
     )
     return record_id, record_dir, gds, gds_source
-
-
-def _sha256_of(path: Path) -> str:
-    """Bare-hex SHA-256 of a file, via the repo's one implementation
-    (`scripts/ci/content_hash.py`, issue #538) -- the form manifest `sha256`
-    fields and the `*_sha256` provenance keys carry."""
-    return sha256_file(path)
 
 
 def layout_artifact_manifest_relpath(record_id: str) -> str:
@@ -270,7 +291,7 @@ def fetch_record_gds_from_store(
     name = str(entry.get("name", ""))
     expected_sha = entry.get("sha256")
     cache = cache_root / record_id / "bandgap_core_routed.gds"
-    if cache.is_file() and (expected_sha is None or _sha256_of(cache) == expected_sha):
+    if cache.is_file() and (expected_sha is None or sha256_file(cache) == expected_sha):
         return cache
     cache.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["klt", "artifact", "get", f"{layout_artifact_manifest_relpath(record_id)}#{name}"]
@@ -294,7 +315,7 @@ def fetch_record_gds_from_store(
             f"'{name}' but no file landed at {cache}"
         )
     if expected_sha is not None:
-        got = _sha256_of(cache)
+        got = sha256_file(cache)
         if got != expected_sha:
             raise PostLayoutError(
                 f"layout record {record_id}: fetched GDS digest {got} does not match "
@@ -319,7 +340,7 @@ def resolve_record_gds(
     """
     in_tree = record_dir / "bandgap_core_routed.gds"
     if in_tree.is_file():
-        return in_tree, {"kind": "in-tree", "sha256": _sha256_of(in_tree)}
+        return in_tree, {"kind": "in-tree", "sha256": sha256_file(in_tree)}
     repo_root = bandgap_core_dir.parent.parent
     if cache_root is None:
         cache_root = SIM_DIR / "build" / "layout-artifacts"
@@ -407,7 +428,7 @@ def resolve_record_reference(
             f"layout record {record_id}: tracked reference netlist {tracked} (named by "
             f"{summary_rel}) is not a file in this checkout"
         )
-    got = _sha256_of(tracked_path)
+    got = sha256_file(tracked_path)
     if got != sha_hex:
         raise PostLayoutError(
             f"layout record {record_id}: tracked reference {tracked} hashes to {got}, "
@@ -417,11 +438,67 @@ def resolve_record_reference(
     return tracked_path, {"kind": "tracked", "path": tracked, "sha256": sha_hex}
 
 
+class LayoutSelection(NamedTuple):
+    """One resolved read of `layout/bandgap-core/reports/LATEST`: everything a
+    post-layout run learns about the selected record, resolved together so the
+    record a guard checks is the record the extraction and the provenance use
+    (issue #869).
+
+    `LATEST` is a mutable pointer the layout flow advances. A run that read it
+    twice -- once for a precondition, once for the extraction -- could accept
+    record A and then extract and cite record B, so a run selects once and
+    carries the selection through.
+    """
+
+    record_id: str
+    record_dir: Path
+    gds: Path
+    gds_source: dict
+    reference: Path
+    reference_source: dict
+
+
+def select_latest_layout(
+    bandgap_core_dir: Path, cache_root: Path | None = None
+) -> LayoutSelection:
+    """Resolve `reports/LATEST` once into the record, its routed GDS and its
+    reference netlist -- the selection every later step of a run uses.
+
+    Both halves resolve in one call, in either form the record ships (in-tree
+    or store-backed), so a caller that checks the reference and then extracts
+    from the GDS is talking about one record however far the pointer moves in
+    between (issue #869).
+    """
+    record_id, record_dir, gds, gds_source = resolve_latest_layout(
+        bandgap_core_dir, cache_root=cache_root
+    )
+    reference, reference_source = resolve_record_reference(
+        bandgap_core_dir, record_id, record_dir
+    )
+    return LayoutSelection(
+        record_id, record_dir, gds, gds_source, reference, reference_source
+    )
+
+
 #: Device cards `layout/bandgap-core/reference.spice` states for the startup
 #: injector (issue #285). The layout flow copies its reference netlist into
 #: every record directory, so the record itself says whether the cell it
 #: describes draws the injector -- no GDS parsing needed.
 _INJECTOR_REFERENCE_CARDS = ("MMPC1", "MMPC2", "MMNS", "MMNI", "MMNC", "QQS")
+
+
+def reference_states_injector(reference: Path) -> bool:
+    """True if a resolved reference netlist states all six device cards the
+    startup injector is drawn with (issue #285).
+
+    All six or none: a reference carrying only some of them is a transcription
+    in progress, and answering "yes, drawn" on it would let the guard pass a
+    cell whose injector is not actually complete. Each card must start its own
+    line and be followed by whitespace, so `MMNC` does not match inside
+    `MMNCX` and a mention inside a comment does not count.
+    """
+    text = reference.read_text()
+    return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
 
 
 def layout_record_draws_injector(
@@ -439,14 +516,22 @@ def layout_record_draws_injector(
     reference, _source = resolve_record_reference(
         bandgap_core_dir, record_dir.name, record_dir
     )
-    text = reference.read_text()
-    return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
+    return reference_states_injector(reference)
 
 
-def require_layout_draws_injector(slug: str) -> None:
+def require_layout_draws_injector(slug: str) -> LayoutSelection:
     """Abort a startup bench whose whole claim is about the COMPOSED cell --
     core + injector as drawn -- if the layout record under test does not draw
-    the injector (issue #299).
+    the injector (issue #299). Returns the selection it checked.
+
+    The shared runner calls this guard itself for a bench that declares
+    `requires_drawn_injector=True` (issue #884) -- right after its one parse
+    of the arguments, before anything else -- and hands the selection
+    returned here straight to `build_extracted_body()`, so the extraction
+    and the provenance use this same record, GDS and reference. Resolving
+    `LATEST` a second time for the extraction is what let a pointer advanced
+    after this check hand an unchecked record to `klt extract` (issue #869):
+    this guard and the extraction are one selection, not two.
 
     This is the structural precondition that replaced the bare-core CONTROL
     instances `sim/startup-stability-post-layout/` and
@@ -473,11 +558,11 @@ def require_layout_draws_injector(slug: str) -> None:
     corner matrix full of unexplained FAILs, and it fires before any ngspice
     time is spent.
     """
-    record_id, record_dir, _gds, _gds_source = resolve_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
-    if layout_record_draws_injector(record_dir, LAYOUT_BANDGAP_CORE_DIR):
-        return
+    selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
+    if reference_states_injector(selection.reference):
+        return selection
     raise PostLayoutError(
-        f"{slug}: refusing to run against layout record {record_id}, whose own "
+        f"{slug}: refusing to run against layout record {selection.record_id}, whose own "
         "reference netlist does NOT state the startup injector's six device "
         "cards (MPC1, MPC2, MNS, MNI, MNC, QS). This bench's DUT is the "
         "COMPOSED cell: its testbench instantiates design/bandgap_core.sym "
@@ -487,6 +572,32 @@ def require_layout_draws_injector(slug: str) -> None:
         "Re-run against a layout record that draws the injector (issue #285), "
         "or use the schematic-level bench for a bare-core claim."
     )
+
+
+def layout_record_lvs_status(record_dir: Path, record_id: str) -> dict | None:
+    """Read a record's committed combined LVS verdict, for provenance and
+    the claim guard. Returns None when the record predates
+    `lvs.combined.json` (the field stays null, as before); a present but
+    unparseable verdict is an error naming the record, not a silent null.
+    """
+    path = record_dir / "lvs.combined.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise PostLayoutError(
+            f"layout record {record_id}: lvs.combined.json is not valid JSON: {exc}"
+        ) from exc
+    if not isinstance(data, dict):
+        raise PostLayoutError(
+            f"layout record {record_id}: lvs.combined.json is not a JSON object"
+        )
+    return {
+        "status": data.get("status"),
+        "mismatch_count": data.get("mismatch_count"),
+        "report": f"layout/bandgap-core/reports/{record_id}/lvs.combined.json",
+    }
 
 
 # --------------------------------------------------------------------------
@@ -622,487 +733,6 @@ def run_klt_extract_parasitics(
         raise
     return spice_out, summary
 
-
-# --------------------------------------------------------------------------
-# device-class translation (generic LVS placeholders -> simulatable vendor models)
-# --------------------------------------------------------------------------
-
-_MOS_GEOMETRY_UNIT_RE = re.compile(
-    r"(?<!\S)((?:L|W|AS|AD|PS|PD)\s*=\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)[UP]\b",
-    re.I,
-)
-_M_RE = re.compile(r"^(M\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(nfet|pfet)\s+(.*)$")
-_Q_RE = re.compile(r"^(Q\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+pnp\s+AE=([0-9.]+)P.*$")
-# Trailing device parameters after the model name are OPTIONAL and ignored.
-# They have to be: KLayout 0.30.10 wrote `R$n <a> <b> <bulk> <value>
-# res_high_po` and 0.30.12 writes `... res_high_po L=5U W=1U`, and this
-# pattern was anchored on `res_high_po$`. Against the newer writer it matched
-# nothing at all, so every resistor fell through untranslated and
-# `run_post_layout_experiment`'s own translation-coverage guard aborted the
-# run (`translated ... res=0, extraction reports ... res_high_po=145`) --
-# which is the guard doing its job, but it stopped every post-layout bench in
-# the suite from running at all. The geometry is not needed either way: the
-# translated card is a plain ngspice resistor stated at the extracted
-# `<value>` in ohms, so L/W carry no information the value does not already
-# carry. Reproduced on the unmodified pre-issue-#285 layout record, i.e. this
-# is an environment/KLayout-version brittleness, not a layout change.
-_R_RE = re.compile(
-    r"^(R\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+([0-9.]+)\s+res_high_po\b.*$"
-)
-
-# klt 0.8.0 (issue #540) emits the SAME resistor as a subcircuit-style card
-# with an `X` prefix and the value moved into a NAMED parameter, after the
-# device-class name rather than before it:
-#
-#   klt 0.5.0:  R$98 <a> <b> <bulk> 2003.841367 res_high_po L=5U W=1U
-#   klt 0.8.0:  X$98 <a> <b> <bulk> res_high_po r=2003.841367 L=5U W=1U
-#
-# `_R_RE` matches neither prefix nor parameter shape there, so against a
-# 0.8.0 extraction all 145 resistors fell through untranslated and
-# `build_extracted_body`'s coverage guard aborted the run (`translated ...
-# res=0, extraction reports ... res_high_po=145`) -- the guard working, but
-# it blocks the bench entirely. This is the THIRD resistor card shape this
-# translator has had to absorb (see `_R_RE`'s own 0.30.10-vs-0.30.12 note):
-# the extracted netlist's per-device card syntax is not a stable contract
-# across klt releases, filed generically as the tool gap
-# 2AMLogic/klayout-tools#5741.
-#
-# `sim/pex-native/pexlib.normalize_klt_resistors` (issue #335) already
-# absorbs this same 0.8.0 dialect by pre-normalising the card back to the
-# `R$` form, deliberately "instead of editing the shared translator" --
-# correct while that pilot was the only consumer of a 0.8.0 extraction.
-# Issue #540 brings a 0.8.0 extraction onto the SHARED post-layout path, so
-# the shared translator now has to recognise the dialect natively; the
-# pilot's local normaliser is left exactly as it is (it feeds its own flow,
-# and `sim/pex-native/` is #335's and #541's area, not this issue's). The
-# value character class is copied from that normaliser's `_X_RES_RE` rather
-# than from `_R_RE`, so an exponent-form value parses on this path too.
-#
-# Matched ADDITIVELY, as a second pattern rather than a rewrite of `_R_RE`:
-# `sim/startup-time-post-layout/` still reads its committed klt 0.5.0
-# snapshot (it resolves its own local snapshot at step 1, before the
-# sibling glob; issue #560 moved the other five and disclosed it there), so
-# the old shape has to keep translating byte-identically. A 0.5.0 snapshot
-# contains no `X$` cards at all and a 0.8.0 snapshot no `R$` cards, so the
-# two patterns are mutually exclusive by construction.
-# Device-instance numbers are unique across classes, so renaming `X$98` to
-# `R$98` cannot collide with the `X$`-prefixed MOS/PNP cards this function
-# emits. The dropped bulk terminal and the discarded L/W are the same
-# deliberate simplifications `_R_RE` documents, for the same reason.
-_R_SUBCKT_RE = re.compile(
-    r"^X(\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+res_high_po\s+r=([0-9.eE+-]+)\b.*$"
-)
-
-# --------------------------------------------------------------------------
-# PDK-BOUND cards (issue #614): `klt extract --parasitics --pdk <variant>`
-# binds each device to its PDK subcircuit instead of a generic class card,
-# so the resistor rewrite above is retired for these netlists -- the bound
-# card IS the vendor model, with its bulk terminal and drawn geometry, and
-# it carries the model's own temperature behaviour (the fixed `R` card the
-# legacy translation emits is temperature-flat, which made the extracted
-# side's vref_min/vref_max/box-TC observables not like-for-like against the
-# schematic side; sim/pex-native/README.md's "Resistor value and temperature
-# behaviour" table measured the split: the model moves +5.2 % / -2.4 % over
-# -40..125 C while the card stayed flat). Bound dialects (klt 0.8.0):
-#
-#   X$98 <a> <b> <bulk> sky130_fd_pr__res_high_po l=5 w=1
-#   X$74 <c> <b> <e> sky130_fd_pr__pnp_05v5_W0p68L0p68 | ..._W3p40L3p40
-#   X$1  <d> <g> <s> <b> sky130_fd_pr__nfet_01v8 L=20 W=8 AS=3.36 ...
-#
-# Resistors and PNPs pass through UNCHANGED (counted, so the coverage guard
-# still holds). MOS cards are the one class still rewritten: the binding
-# keys the MOS flavour off the drawn `hvi` marker layer (75/20), and this
-# design's routed GDS draws none, so klt binds every MOS to the thin-oxide
-# `_01v8` pair while the design's own schematics instantiate the 5 V
-# `g5v0d10v5` pair for all 73 devices (the layout-record finding is filed as
-# its own issue; the binding has no flavour override, filed generically at
-# 2AMLogic/klayout-tools). Simulating the bound `_01v8` cards as-is would
-# swap the extracted side's transistors to a different oxide flavour than
-# the schematic side's, a far larger like-for-like artefact than the one
-# this issue removes -- so per the issue's step 4 the MOS class keeps the
-# local translation. A marked device already has the intended model. Both
-# dialects preserve geometry and explicit parameters. Missing nrd/nrs take
-# this design's `0.29/w` convention (the PDK wrapper defaults to `0.14/w`).
-#
-# The `l=`/`w=` parameter names (lowercase, no unit suffix) are the
-# convention `sky130_fd_pr__res_high_po`'s own `.subckt` declares; the
-# PDK's model library sets `.option scale=1.0u` globally
-# (continuous/models_global.spice), so the bare micrometre numbers resolve
-# exactly as the schematic's `W=1 L=5` calls do -- verified by probe at the
-# 0.8.0 pin: 1955.24 / 2003.84 / 2108.60 ohm at -40 / 27 / 125 C, tt,
-# against 2003.843 ohm extracted at 27 C.
-_X_BOUND_RES_RE = re.compile(
-    r"^(X\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+sky130_fd_pr__res_high_po\s+"
-    r"l=([0-9.]+)\s+w=([0-9.]+)\s*$"
-)
-#: The two fixed PNP macros are whitelisted by name: a bound netlist whose
-#: PNP picked any other macro must fail the coverage guard, not pass an
-#: unknown subckt silently on to ngspice.
-_X_BOUND_PNP_RE = re.compile(
-    r"^(X\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+"
-    r"sky130_fd_pr__pnp_05v5_W(?:0p68L0p68|3p40L3p40)\s*$"
-)
-_X_BOUND_M_RE = re.compile(
-    r"^(X\$\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+"
-    r"sky130_fd_pr__(nfet|pfet)_(?:01v8|g5v0d10v5)\s+(.*)$"
-)
-
-# Boundary between the two PNP unit sizes this design draws (0.4624 um^2
-# small/CTAT vs 11.56 um^2 large/PTAT) -- see module docstring point 2.
-_PNP_AE_SMALL_LARGE_BOUNDARY_UM2 = 1.0
-
-# design/bandgap_core.sch's / design/error_amp.sch's own nrd=nrs=0.29/W_um
-# diffusion-series-resistance convention (reproduced by inspection of every
-# XM* line in both schematics: 0.03625 @ W=8, 0.0145 @ W=20, 0.048333 @ W=6,
-# 0.0096667 @ W=30 all solve k=0.29 exactly).
-_NRD_NRS_K = 0.29
-
-
-def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
-    """Translate `klt extract --parasitics`'s generic device-class SPICE
-    into a directly ngspice-simulatable netlist against the pinned sky130
-    PDK. See the module docstring for the full rationale per device class.
-
-    Returns (translated_text, counts) where counts tallies how many of each
-    device class were translated (a bound card that passes through unchanged
-    counts the same as a legacy card that is rewritten) -- callers should
-    assert this against the layout record's own documented device_counts as
-    a translation-coverage guard (a class this function doesn't recognize is
-    left untouched and will fail loudly at ngspice load time, but a SILENT
-    undercount would not).
-    """
-    lines = text.splitlines()
-    joined: list[str] = []
-    for ln in lines:
-        if ln.startswith("+") and joined:
-            joined[-1] += " " + ln[1:].strip()
-        else:
-            joined.append(ln)
-
-    out: list[str] = []
-    counts = {"mos": 0, "pnp": 0, "res": 0}
-    for ln in joined:
-        s = ln.strip()
-
-        m = _M_RE.match(s) or _X_BOUND_M_RE.match(s)
-        if m:
-            name, d, g, src, b, cls, rest = m.groups()
-            model = f"sky130_fd_pr__{cls}_g5v0d10v5"
-            geometry = _MOS_GEOMETRY_UNIT_RE.sub(r"\1", rest)
-            supplied = dict(re.findall(r"(?<!\S)(\w+)\s*=\s*(\S+)", geometry.lower()))
-            defaults = {}
-            if "nrd" not in supplied or "nrs" not in supplied:
-                squares = _NRD_NRS_K / float(supplied.get("w", "1"))
-                defaults.update(nrd=f"{squares:.6f}", nrs=f"{squares:.6f}")
-            defaults.update(nf=1, mult=1, sa=0, sb=0, sd=0)
-            missing = [f"{key}={value}" for key, value in defaults.items() if key not in supplied]
-            out.append(" ".join([f"X{name[1:]} {d} {g} {src} {b} {model}", geometry, *missing]))
-            counts["mos"] += 1
-            continue
-
-        m = _Q_RE.match(s)
-        if m:
-            name, c, b, e, ae = m.groups()
-            ae_um2 = float(ae)
-            model = (
-                "sky130_fd_pr__pnp_05v5_W0p68L0p68"
-                if ae_um2 < _PNP_AE_SMALL_LARGE_BOUNDARY_UM2
-                else "sky130_fd_pr__pnp_05v5_W3p40L3p40"
-            )
-            out.append(f"X{name[1:]} {c} {b} {e} {model} m=1")
-            counts["pnp"] += 1
-            continue
-
-        m = _X_BOUND_PNP_RE.match(s)
-        if m:
-            out.append(s)
-            counts["pnp"] += 1
-            continue
-
-        m = _R_RE.match(s)
-        if m:
-            name, a, b, _bulk, val = m.groups()
-            out.append(f"{name} {a} {b} {val}")
-            counts["res"] += 1
-            continue
-
-        m = _R_SUBCKT_RE.match(s)
-        if m:
-            name, a, b, _bulk, val = m.groups()
-            out.append(f"R{name} {a} {b} {val}")
-            counts["res"] += 1
-            continue
-
-        m = _X_BOUND_RES_RE.match(s)
-        if m:
-            out.append(s)
-            counts["res"] += 1
-            continue
-
-        out.append(ln)
-
-    result = "\n".join(out)
-    result = re.sub(r"\bvsubs\b", "VSS", result)
-    return result, counts
-
-
-# --------------------------------------------------------------------------
-# MOS flavour gate (issue #621): the PDK-bound extraction itself must bind
-# the thick-oxide wrappers, BEFORE any local translation runs
-# --------------------------------------------------------------------------
-
-#: The wrapper cards a PDK-bound `klt extract --pdk sky130A` must emit for
-#: every MOS finger once the geometry is thick-oxide, by polarity -- the
-#: same mapping `layout/bin/gen_bandgap_routed.py`'s flavour gate (issue
-#: #620) scores the layout flow's own raw extraction against.
-_HVI_MOS_WRAPPER_MODELS = {
-    "nfet": "sky130_fd_pr__nfet_g5v0d10v5",
-    "pfet": "sky130_fd_pr__pfet_g5v0d10v5",
-}
-
-#: 0-based token index of a bound subckt-wrapper card's model name
-#: (`X<name> d g s b <model> ...`) -- the same field
-#: `layout/bin/gen_bandgap_routed.py`'s `X_CARD_MODEL_FIELD` reads.
-_X_CARD_MODEL_FIELD = 5
-
-
-def bound_mos_wrapper_census(netlist_text: str) -> dict[str, int]:
-    """Count subckt-wrapper `X` cards per `sky130_fd_pr__*fet*` model name.
-
-    The same census `layout/bin/gen_bandgap_routed.py`'s
-    `raw_mos_card_counts()` performs on the layout flow's raw PDK-bound
-    extraction, applied here to the parasitics snapshot the benches
-    simulate: resistors (`res_high_po`) and PNPs never contain `fet`, so
-    the count is a MOS-only census by construction.
-    """
-    counts: dict[str, int] = {}
-    for line in netlist_text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped[0] not in "Xx":
-            continue  # '+' continuation lines never carry another card
-        tokens = stripped.split()
-        if len(tokens) <= _X_CARD_MODEL_FIELD:
-            continue
-        model = tokens[_X_CARD_MODEL_FIELD]
-        if "sky130_fd_pr__" in model and "fet" in model:
-            counts[model] = counts.get(model, 0) + 1
-    return counts
-
-
-def check_parasitics_mos_flavour(
-    pex_text: str, expected: dict[str, int], record_id: str
-) -> dict:
-    """Gate the snapshot's raw MOS wrapper binding against the record's
-    geometry-derived flavour counts, before `translate_extracted_netlist`
-    rewrites a single MOS card (issue #621).
-
-    `expected` is the record's own `flavour.json` `expected` block -- the
-    finger counts #620 derived from `reference.spice`'s `m=` per polarity
-    and confirmed on the raw PDK-bound extraction of this very GDS. The
-    parasitics snapshot is extracted from the same GDS with the same
-    `--pdk` binding, so its census must agree. Both halves of the check
-    catch a SINGLE wrong card: one thin-oxide card among otherwise-correct
-    devices leaves its polarity one short (caught by the exact-count
-    comparison) even when the total MOS count still agrees, and adds one
-    unexpected model to the census. A simulation-only model substitution
-    cannot establish the oxide flavour -- the extraction must.
-    """
-    census = bound_mos_wrapper_census(pex_text)
-    observed = {
-        polarity: census.get(model, 0)
-        for polarity, model in _HVI_MOS_WRAPPER_MODELS.items()
-    }
-    unexpected = {
-        model: n
-        for model, n in sorted(census.items())
-        if model not in _HVI_MOS_WRAPPER_MODELS.values()
-    }
-    mismatches = {
-        polarity: {"expected": expected[polarity], "observed": observed[polarity]}
-        for polarity in _HVI_MOS_WRAPPER_MODELS
-        if observed[polarity] != expected[polarity]
-    }
-    result = {
-        "clean": not mismatches and not unexpected,
-        "expected": dict(expected),
-        "observed": observed,
-        "unexpected_mos_models": unexpected,
-        "mismatches": mismatches,
-    }
-    if not result["clean"]:
-        detail = f"expected {expected}, observed {observed}"
-        if unexpected:
-            detail += f", unexpected wrapper models {unexpected}"
-        raise PostLayoutError(
-            f"layout record {record_id}: the PDK-bound parasitics snapshot's MOS "
-            f"wrapper binding does not agree with the record's geometry-derived "
-            f"flavour counts (flavour.json): {detail}. A single wrong-flavour card "
-            "fails even when the total MOS count agrees, and a simulation-only "
-            "model substitution cannot establish the oxide flavour (issue #621) -- "
-            "the extraction itself must bind the thick-oxide wrappers"
-        )
-    return result
-
-
-def layout_record_lvs_status(record_dir: Path, record_id: str) -> dict | None:
-    """Read a record's committed combined LVS verdict, for provenance and
-    the claim guard. Returns None when the record predates
-    `lvs.combined.json` (the field stays null, as before); a present but
-    unparseable verdict is an error naming the record, not a silent null.
-    """
-    path = record_dir / "lvs.combined.json"
-    if not path.is_file():
-        return None
-    try:
-        data = json.loads(path.read_text())
-    except json.JSONDecodeError as exc:
-        raise PostLayoutError(
-            f"layout record {record_id}: lvs.combined.json is not valid JSON: {exc}"
-        ) from exc
-    if not isinstance(data, dict):
-        raise PostLayoutError(
-            f"layout record {record_id}: lvs.combined.json is not a JSON object"
-        )
-    return {
-        "status": data.get("status"),
-        "mismatch_count": data.get("mismatch_count"),
-        "report": f"layout/bandgap-core/reports/{record_id}/lvs.combined.json",
-    }
-
-
-def extract_subckt_block(text: str, name: str) -> str:
-    """Pull out one `.SUBCKT <name> ... .ENDS <name>` block (case-insensitive)."""
-    m = re.search(
-        rf"(\.SUBCKT\s+{re.escape(name)}\b.*?\.ENDS\s+{re.escape(name)})",
-        text,
-        re.S | re.I,
-    )
-    if not m:
-        raise PostLayoutError(f"no .SUBCKT {name} ... .ENDS block found")
-    return m.group(1)
-
-
-def parse_subckt_ports(text: str, name: str) -> tuple[str, ...]:
-    """Parse the actual, as-extracted `.SUBCKT <name> <port> <port> ...`
-    header's port list, in declaration order.
-
-    `klt extract --parasitics` does not always promote the same top-level
-    pin set `klt extract`'s plain (non-parasitics) pass does: a wider
-    `ROUTE_WIDTH_UM` layout has been observed to additionally promote the
-    synthesized substrate net (`vsubs`) to an explicit 12th `.SUBCKT` port
-    that the plain-extraction 11-pin set (`D1 D2 GDRV PN TAIL VA VB VBQ VDD
-    VOUT VSS`) does not carry -- see
-    `spec/decision-records/DR-008-psrr-post-layout-margin-proposal.md`'s
-    harness-fragility side finding. A caller that hardcodes the 11-pin order
-    (`build_core_wrapper`'s previous default) silently mis-binds `XCORE`'s
-    positional node list against a 12-port header in that case (ngspice then
-    fails to resolve the call, reporting an "unknown subckt" style error
-    instead of the real PSRR numbers) -- parsing the header actually written
-    by this run's own extraction avoids assuming a fixed pin count.
-
-    Ports may repeat (e.g. the promoted `vsubs` port, after
-    `translate_extracted_netlist`'s blanket `vsubs` -> `VSS` text
-    substitution, becomes a second literal `VSS` entry) -- this returns the
-    header exactly as declared, duplicates included: `X<inst> <nodes...>
-    <subckt>` binds a call to a `.SUBCKT` by POSITION, so a caller must
-    supply as many actual nodes as the header lists, in the same positions,
-    not a de-duplicated set.
-    """
-    m = re.search(
-        rf"^\.subckt\s+{re.escape(name)}\s+(.+)$",
-        text,
-        re.I | re.M,
-    )
-    if not m:
-        raise PostLayoutError(f"no .SUBCKT {name} header line found to parse ports from")
-    return tuple(m.group(1).split())
-
-
-def build_core_wrapper(
-    core_subckt: str = "bandgap_core_routed",
-    core_port_order: tuple[str, ...] = (
-        "D1", "D2", "GDRV", "PN", "TAIL", "VA", "VB", "VBQ", "VDD", "VOUT", "VSS",
-    ),
-    exposed: tuple[str, ...] = ("VOUT", "GDRV", "VDD", "VSS"),
-) -> str:
-    """`.subckt bandgap_core VOUT GDRV VDD VSS ... .ends` wrapping the
-    extracted, translated `bandgap_core_routed` netlist.
-
-    `design/bandgap_core.sym` (and therefore every existing
-    `sim/*/testbench/*.sch` that instantiates it) exposes exactly 4 pins:
-    VOUT, GDRV, VDD, VSS (see `design/bandgap_core.sym`'s own header
-    comment: "Pin order below is the order xschem emits into @pinlist").
-    The routed layout promotes 11 top-level pins -- the same 4 plus 7
-    amp-internal nodes (D1, D2, PN, TAIL, VA, VB, VBQ) the layout labels
-    for LVS visibility (INTERNAL_NODE_LABEL_NOTE,
-    `layout/bandgap-core/reports/LATEST/record.md`) but that
-    `design/error_amp.sch` never exposes past `design/bandgap_core.sch`'s
-    own boundary either. This wrapper maps the 4 real external pins through
-    and gives the other 7 fresh, wrapper-local internal net names -- SPICE
-    subckt scoping makes them genuinely internal to this one instance, byte
-    for byte the same electrical topology `design/bandgap_core.sch` already
-    keeps internal to its own `XAMP` call.
-
-    `core_port_order` defaults to the usual 11-pin set but callers should
-    pass the header actually parsed from this run's own extraction
-    (`parse_subckt_ports`) rather than rely on the default -- see that
-    function's docstring for why the promoted pin set is not always the
-    same 11 (e.g. a wider `ROUTE_WIDTH_UM` layout promoting `vsubs` as a
-    12th port). This function itself is agnostic to the exact count/order:
-    it maps every port not in `exposed` to a fresh wrapper-local internal
-    name and calls `XCORE` positionally against however many (and whichever)
-    ports `core_port_order` actually lists, duplicates included.
-    """
-    unexposed = [p for p in core_port_order if p not in exposed]
-    port_map = {p: p for p in exposed}
-    port_map.update({p: f"{p}_INT" for p in unexposed})
-    call_ports = " ".join(port_map[p] for p in core_port_order)
-    exposed_ordered = [p for p in ("VOUT", "GDRV", "VDD", "VSS") if p in exposed]
-    return (
-        f".subckt bandgap_core {' '.join(exposed_ordered)}\n"
-        f"XCORE {call_ports} {core_subckt}\n"
-        f".ends bandgap_core\n"
-    )
-
-
-def strip_schematic_subckts(body_text: str, names: tuple[str, ...]) -> str:
-    """Remove xschem-emitted `.subckt <name> ... .ends` blocks (with their
-    `* expanding ... symbol: design/<name>.sym` header) from a netlisted
-    testbench body, so a translated-layout replacement can be appended
-    instead.
-
-    The header's `.*?` gap between `expanding` and `symbol:` MUST stay tight
-    (whitespace only, not DOTALL-wildcard) -- a testbench that netlists a
-    THIRD schematic-level `.sym` whose own `* expanding ... symbol: ...`
-    header sits between two names being stripped (e.g. the mixed-provenance
-    startup benches, which also netlist `design/startup_injector.sym`
-    unmodified alongside `bandgap_core`/`error_amp`) would otherwise let a
-    lazy wildcard gap match starting at that THIRD header and swallow every-
-    thing up to the target name's real header, deleting the third subckt's
-    block as collateral damage. Reproduced and root-caused while wiring
-    `sim/startup-stability-post-layout/`, issue #16: after stripping
-    `bandgap_core` alone, the leftmost remaining `* expanding` line in the
-    text was `design/startup_injector.sym`'s, and the old
-    `\\* expanding.*?symbol:...design/error_amp\\.sym` pattern happily bound
-    its start there instead of at `error_amp`'s own header, deleting the
-    entire `startup_injector` block in the process. Anchoring the gap to
-    `\\s+` (the fixed `* expanding   symbol:  design/<name>.sym` spacing
-    xschem actually emits) makes the header match name-specific instead of
-    "the nearest earlier expanding-header, whichever symbol it names".
-    """
-    text = body_text
-    for name in names:
-        pattern = (
-            rf"\n\* expanding\s+symbol:\s*design/{re.escape(name)}\.sym\b.*?"
-            rf"\n\.subckt\s+{re.escape(name)}\b.*?\n\.ends\n"
-        )
-        new_text, n = re.subn(pattern, "\n", text, flags=re.S | re.I)
-        if n == 0:
-            raise PostLayoutError(f"no .subckt {name} ... .ends block found to strip")
-        text = new_text
-    return text
-
-
 # --------------------------------------------------------------------------
 # generic per-bench post-layout runner (module docstring points 4 and 5)
 # --------------------------------------------------------------------------
@@ -1237,17 +867,26 @@ def build_extracted_body(
     local_snapshot_root: Path,
     wrapped_schematic: str,
     legacy_layout_record_id: str | None = None,
+    layout_selection: LayoutSelection | None = None,
 ) -> tuple[list[str], dict]:
     """Netlist the (unmodified) schematic testbench, then swap its
     `bandgap_core`/`error_amp` subckt definitions for the translated,
     extracted, parasitics-included routed layout. Returns (body, provenance).
+
+    `layout_selection` is an already-resolved layout record: the shared
+    runner passes what `require_layout_draws_injector()` checked for a bench
+    that declares `requires_drawn_injector=True`, and the extraction and the
+    provenance then use exactly that record, GDS and reference (issue #869).
+    Without one `LATEST` is resolved here, as the benches with no record
+    precondition have always done.
     """
-    layout_record_id, layout_record_dir, gds, gds_source = resolve_latest_layout(
-        LAYOUT_BANDGAP_CORE_DIR
-    )
-    _reference, reference_source = resolve_record_reference(
-        LAYOUT_BANDGAP_CORE_DIR, layout_record_id, layout_record_dir
-    )
+    if layout_selection is None:
+        layout_selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
+    layout_record_id = layout_selection.record_id
+    layout_record_dir = layout_selection.record_dir
+    gds = layout_selection.gds
+    gds_source = layout_selection.gds_source
+    reference_source = layout_selection.reference_source
     pex_dir, pex_summary, pex_source = resolve_parasitics_snapshot(
         local_snapshot_root,
         gds,
@@ -1335,7 +974,7 @@ def build_extracted_body(
             "spice": str(spice_path.relative_to(REPO_ROOT)),
             "json": str((pex_dir / PEX_JSON_NAME).relative_to(REPO_ROOT)),
             "source": pex_source,
-            "pex_spice_sha256": _sha256_of(spice_path),
+            "pex_spice_sha256": sha256_file(spice_path),
             "r_count": pex_summary.get("parasitics", {}).get("r_count"),
             "c_count": pex_summary.get("parasitics", {}).get("c_count"),
             "total_resistance_ohm": pex_summary.get("parasitics", {}).get("total_resistance_ohm"),
@@ -1349,517 +988,3 @@ def build_extracted_body(
         "core_port_order": list(core_port_order),  # as actually parsed from this run's own extraction header
     }
     return body, provenance
-
-
-def parse_post_layout_args(argv: list[str], doc: str = "") -> argparse.Namespace:
-    """The flag set every `sim/*-post-layout/run_*.py` accepts (the subset of
-    `corner-run.py`'s flags that is meaningful when the matrix, measurements
-    and deck all come from the wrapped experiment's own manifest).
-
-    `--process` / `--temp` / `--supply` / `--subset-reason` mirror
-    `corner-run.py`'s flags of the same names and exist for the same reason
-    (issue #284): a post-layout bench that declares a full matrix in its own
-    runner script previously had NO way to be re-run over fewer points without
-    editing that script, so a host too slow to carry the full matrix serially
-    left the bench un-re-runnable rather than re-runnable-with-a-stated-reason.
-    They are opt-in and change no default: omit them and the bench resolves
-    exactly the matrix it always did. `sim/README.md`'s subset rule is enforced
-    on this path the same way it is on `corner-run.py`'s -- `--subset-reason` is
-    REQUIRED as soon as the resolved matrix is a subset, and the reason is
-    written into the record body.
-
-    Note the argparse gotcha these flags inherit from `corner-run.py`: a
-    negative temperature must be passed as `--temp=-40` (with the `=`), because
-    a bare `--temp -40` is read as a missing argument followed by an unknown
-    option.
-
-    `-j`/`--jobs` is `corner-run.py`'s flag of the same name, declared by the
-    shared `sim_common.add_jobs_arg()` (issues #308, #720): default `1` runs
-    the matrix serially (today's unchanged behavior), `> 1` runs that many
-    corners concurrently via `run_matrix_and_write_record()`'s shared
-    implementation, and `--backend batch` refuses `> 1` through
-    `sim_common.reject_batch_jobs()`.
-    """
-    p = argparse.ArgumentParser(description=doc)
-    p.add_argument("--supersedes", default="")
-    p.add_argument("--author", default="")
-    p.add_argument(
-        "--timeout",
-        type=int,
-        default=None,
-        help=(
-            "per-corner ngspice timeout in seconds (default: 300 locally, "
-            f"{batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S} with --backend batch). With "
-            "--backend batch a value whose per-shard job bound cannot fit the fleet's "
-            f"whole-job ceiling ({batch_sim.FLEET_JOB_CEILING_S} s, i.e. more than "
-            f"{batch_sim.FLEET_JOB_CEILING_S - batch_sim.FLEET_JOB_OVERHEAD_S} s per corner) "
-            "is an error, not a warning"
-        ),
-    )
-    sim_common.add_batch_args(
-        p,
-        backend_help=(
-            "where corners run (default: local). 'batch' sends the matrix to the Spot batch "
-            "fleet through `klt sim --backend batch`; available for "
-            f"{sorted(batch_sim.POST_LAYOUT_BATCH_ENABLED_SLUGS)} only (see sim/README.md). "
-            "A failed batch submission is an error -- it never falls back to a local run"
-        ),
-    )
-    sim_common.add_jobs_arg(p)
-    p.add_argument("--allow-pdk-mismatch", action="store_true")
-    p.add_argument("--dry-run", action="store_true")
-    p.add_argument(
-        "--process",
-        type=sim_common.csv_list,
-        default=None,
-        help="process corners (default: the wrapped manifest's, or this bench's own pin)",
-    )
-    p.add_argument(
-        "--temp",
-        type=sim_common.csv_floats,
-        default=None,
-        help="temperatures in C, e.g. --temp=-40,125 (default: as above)",
-    )
-    p.add_argument(
-        "--supply",
-        type=sim_common.csv_floats,
-        default=None,
-        help="supply voltages (default: as above)",
-    )
-    p.add_argument(
-        "--subset-reason",
-        default="",
-        help="why a subset of the full PVT matrix is acceptable (required for subsets)",
-    )
-    args = p.parse_args(argv)
-    if args.timeout is None:
-        args.timeout = (
-            batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S if args.backend == "batch" else 300
-        )
-    return args
-
-
-def resolve_record_claim_and_title(
-    *,
-    slug: str,
-    wrapped_experiment: str,
-    raw: dict,
-    fallback_title: str,
-    claim_tail: str | None,
-    claim_split: str | None,
-    error,
-) -> tuple[str, str, bool]:
-    """Decide the `claim` and `title` an `extracted`-provenance record carries,
-    for either of the two manifest shapes `run_post_layout_experiment` supports.
-
-    Extracted from that function so the rule is testable without a PDK, ngspice
-    or `klt` on PATH -- every branch below is a mislabeling guard, which is
-    exactly the kind of thing that should not first be exercised at the moment
-    a record is being written. `error` is the exception class to raise (the
-    caller passes `cr.HarnessError`; a test can pass anything).
-
-    Returns `(claim_text, title, owns_its_manifest)`.
-
-    - **Wrapping shape** (`claim_tail` is a string): the manifest belongs to
-      the SCHEMATIC-level bench and its claim's trailing sentence describes
-      that DUT ("Measures design/bandgap_core.sch ..."), which is accurate for
-      that manifest's own records and misleading for this one. Keep the
-      spec-line identification up to `claim_split` (default `"Measures "`),
-      replace the provenance tail with `claim_tail`, and mark the title
-      `-- POST-LAYOUT (extracted netlist)`. Passing `claim_split` explicitly
-      makes its presence mandatory, so a manifest that does not contain the
-      marker fails loudly instead of silently keeping its schematic-level
-      sentence.
-    - **Own-manifest shape** (`claim_tail is None`, issue #299): the manifest
-      is the post-layout bench's own, already written for the extracted DUT.
-      Claim and title are used verbatim. Legal only when the manifest IS this
-      bench's own -- otherwise the result would be another bench's
-      schematic-level claim copied verbatim into an extracted-provenance
-      record, the same mislabeling the `claim_split` guard prevents.
-    """
-    if claim_tail is not None:
-        marker = claim_split if claim_split is not None else "Measures "
-        if claim_split is not None and claim_split not in raw["claim"]:
-            raise error(
-                f"{slug}: claim_split {claim_split!r} does not occur in "
-                f"{wrapped_experiment}'s own claim -- the post-layout record would keep "
-                "that manifest's schematic-level provenance sentence verbatim"
-            )
-        claim_head = raw["claim"].split(marker)[0].rstrip()
-        title = raw.get("title", fallback_title) + " -- POST-LAYOUT (extracted netlist)"
-        return claim_head + " " + claim_tail, title, False
-
-    if wrapped_experiment != slug:
-        raise error(
-            f"{slug}: claim_tail=None means 'this manifest is already written for "
-            f"the post-layout DUT', but this bench wraps {wrapped_experiment}'s "
-            "manifest -- using another bench's claim verbatim in an "
-            "extracted-provenance record is exactly the mislabeling the "
-            "claim_split guard exists to prevent; supply a claim_tail instead"
-        )
-    if claim_split is not None:
-        raise error(
-            f"{slug}: claim_split is meaningless with claim_tail=None (nothing is "
-            "being replaced) -- pass one or the other, not both"
-        )
-    if raw.get("provenance") != "extracted":
-        raise error(
-            f"{slug}: claim_tail=None uses this manifest's claim verbatim in an "
-            "extracted-provenance record, so the manifest must declare "
-            f"\"provenance\": \"extracted\" itself -- it declares "
-            f"{raw.get('provenance')!r}"
-        )
-    return raw["claim"], raw.get("title", fallback_title), True
-
-
-def check_claim_matches_lvs_verdict(
-    slug: str,
-    claim_text: str,
-    layout_provenance: dict,
-    error,
-) -> None:
-    """Refuse a claim that asserts an "LVS-clean" layout while the selected
-    record's own combined LVS report disagrees (issue #621).
-
-    Extracted from `run_post_layout_experiment` so the rule is testable
-    without a PDK, ngspice or `klt` on PATH -- the same reason
-    `resolve_record_claim_and_title` exists. `error` is the exception class
-    to raise (callers pass `cr.HarnessError`; a test can pass anything).
-
-    The historical claims this guard retired said "the ROUTED, LVS-clean
-    bandgap-core layout" at a time when the graded record's LVS verdict was
-    `mismatch_count: 0`. The thick-oxide record's verdict is 5 disclosed
-    mismatches, and a claim is a sentence about the DUT -- it must not
-    assert a verdict the record's own evidence contradicts. Records carry
-    the actual verdict in `layout_provenance["layout_lvs"]` and cite it
-    under 'Netlist provenance' instead. A record with no `lvs.combined.json`
-    (predating it) has no verdict to contradict, so the guard passes.
-    """
-    lvs = layout_provenance.get("layout_lvs") or {}
-    if "lvs-clean" in claim_text.lower() and lvs.get("mismatch_count"):
-        raise error(
-            f"{slug}: the claim text asserts an 'LVS-clean' layout, but layout record "
-            f"{layout_provenance.get('layout_record_id')}'s combined LVS report carries "
-            f"mismatch_count={lvs.get('mismatch_count')} (status {lvs.get('status')!r}). "
-            "Cite the record's actual LVS verdict under 'Netlist provenance' instead of "
-            "asserting cleanliness (issue #621)"
-        )
-
-
-def run_post_layout_experiment(
-    cr,
-    here: Path,
-    slug: str,
-    wrapped_experiment: str,
-    wrapped_schematic: str,
-    claim_tail: str | None,
-    argv: list[str],
-    temp_override: list[float] | None = None,
-    supply_override: list[float] | None = None,
-    process_override: list[str] | None = None,
-    subset_reason: str = "",
-    claim_split: str | None = None,
-    legacy_layout_record_id: str | None = None,
-) -> int:
-    """Run one bench's whole post-layout re-verification and write its record.
-
-    `here` is the `sim/<slug>/` directory of the POST-LAYOUT experiment (the
-    caller's own `Path(__file__).parent`); `wrapped_experiment` is the slug
-    under `sim/` whose `experiment.json` supplies the corner matrix, deck
-    options and measurement limits, and `wrapped_schematic` is the testbench
-    netlisted to carry them.
-
-    Two shapes, both supported here:
-
-    - **Wrapping** (the usual one, and what "wrapped" in these parameter names
-      means): `wrapped_experiment` is the SCHEMATIC-level bench whose manifest
-      and testbench are reused UNCHANGED -- never edited, so the only variable
-      between its records and this one is the DUT body. Pass a `claim_tail`
-      (and, where the manifest's claim needs it, a `claim_split`).
-    - **Own-manifest** (issue #299): `wrapped_experiment == slug` and the
-      post-layout bench carries its own `experiment.json` + `testbench/`
-      because the schematic-level bench's measurements cannot be reused at
-      all. Pass `claim_tail=None`; see below.
-
-    `temp_override`/`supply_override`/`process_override` restrict the runner's
-    outer temperature/supply/process axis. Two distinct reasons a bench does
-    this, both ending in the same `is_subset` bookkeeping:
-
-    - the deck sweeps that axis INTERNALLY, so outer points would be identical
-      reruns (`output-voltage-tc`'s box TC collapses temperature;
-      `line-regulation`'s in-deck `dc v1 2.97 3.63 ...` sweep collapses supply,
-      since ngspice's `.dc <source>` sweep overrides the outer `vsup` value for
-      that source regardless of the corner loop);
-    - issue #16's Acceptance Criteria ask for a bench "at worst corners"
-      rather than over the full matrix -- which is what `process_override`
-      (added by the startup increment) exists for, alongside the temperature
-      and supply extremes.
-
-    Any of the three makes the run a subset, so `subset_reason` is then
-    REQUIRED -- there is no `--subset-reason` flag on this path, and
-    `sim/README.md` makes the justification a prose obligation for bespoke
-    scripts.
-
-    `claim_split` names the phrase in the wrapped manifest's own `claim` at
-    which its schematic-level provenance description begins; everything from
-    there is dropped and `claim_tail` is appended instead. It defaults to
-    `"Measures "` (what the first three post-layout benches' manifests all
-    use). Passing it EXPLICITLY also makes its presence mandatory: a manifest
-    whose claim does not contain the marker would otherwise silently keep its
-    "... design/bandgap_core.sch ..." sentence in an `extracted`-provenance
-    record, which is exactly the mislabeling issue #16 is guarding against.
-
-    `legacy_layout_record_id` allows the startup-time bench to reuse its
-    committed klt-0.5.0 snapshot for that layout. Other layouts use the
-    PDK-bound snapshot key `<layout-record-id>-pdk`.
-
-    `claim_tail=None` selects the OTHER manifest shape this runner supports
-    (issue #299): a bench that owns its own post-layout manifest instead of
-    wrapping a schematic-level one. There is then no schematic-level
-    provenance sentence to split off -- the manifest's `claim` is already
-    written for the extracted DUT -- so it is used verbatim and the title is
-    taken verbatim too (no `-- POST-LAYOUT (extracted netlist)` suffix, since
-    the manifest says it itself). This is only legal when the manifest IS this
-    bench's own (`wrapped_experiment == slug`); passing `claim_tail=None`
-    while wrapping somebody else's manifest would copy that bench's
-    schematic-level claim into an `extracted`-provenance record verbatim,
-    which is the same mislabeling the `claim_split` guard above exists to
-    prevent, so it raises instead.
-
-    Two benches need that shape rather than the wrapping one:
-    `sim/startup-stability-post-layout/` and `sim/startup-ramp-post-layout/`.
-    Their schematic-level manifests measure control-dependent quantities
-    (`imin_off_bare`, `i_off_bare`, `ncross_bare`, `dvref`, `i_standing`,
-    `i_su_standing`, `vref_n`, `gn_n`) against a bare-core control instance
-    the drawn cell cannot express since issue #285 drew the injector into it,
-    so reusing those manifests unchanged is not possible at all -- see either
-    manifest's own "WHY THIS MANIFEST EXISTS" note.
-
-    Exit status matches `corner-run.py`: 0 all checks passed, 2 a record was
-    written but something failed (raises otherwise, so the caller maps
-    HarnessError/PostLayoutError to 1).
-    """
-    args = parse_post_layout_args(argv)
-    batch = args.backend == "batch"
-    sim_common.reject_batch_jobs(args, cr.HarnessError)
-    if batch:
-        try:
-            batch_sim.require_batch_enabled(
-                slug, batch_sim.POST_LAYOUT_BATCH_ENABLED_SLUGS, dry_run=args.dry_run
-            )
-            # Refuse an unenforceable per-corner budget here, before any work:
-            # a `--timeout` whose single-unit job bound already exceeds the
-            # fleet ceiling cannot be fixed by any `remote.hosts` split, so
-            # klt would warn and submit a job that is killed at the ceiling
-            # with every unit reported `batch_job_timeout` (issue #510).
-            # `build_groups()` re-checks each request's real unit count.
-            batch_sim.require_job_bound_fits(1, args.timeout, what=f"{slug} --timeout")
-        except batch_sim.BatchError as err:
-            raise cr.HarnessError(str(err)) from err
-
-    # CLI axis overrides (issue #284) may only fill in an axis this bench's own
-    # runner script leaves open. An axis the script pins deliberately -- because
-    # the deck sweeps it INTERNALLY, or because the bench's acceptance criteria
-    # scope it to worst corners -- is not negotiable from the command line: a
-    # caller who "restored" line-regulation's supply axis here would silently be
-    # re-running ngspice's own .dc sweep 3 times, and the record would not say so.
-    for axis, caller_value, cli_value in (
-        ("process", process_override, args.process),
-        ("temp", temp_override, args.temp),
-        ("supply", supply_override, args.supply),
-    ):
-        if cli_value is not None and caller_value is not None:
-            raise cr.HarnessError(
-                f"{slug}: --{axis} given on the command line, but this bench's own "
-                f"runner script already pins its {axis} axis to {caller_value!r} for a "
-                "reason stated in that script; edit the script (and its stated reason) "
-                "rather than overriding it per-invocation"
-            )
-    process_override = args.process if process_override is None else process_override
-    temp_override = args.temp if temp_override is None else temp_override
-    supply_override = args.supply if supply_override is None else supply_override
-    if args.subset_reason:
-        subset_reason = (
-            f"{subset_reason.rstrip()} {args.subset_reason}".strip()
-            if subset_reason
-            else args.subset_reason
-        )
-
-    pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
-    # Batch requests name `models.pdk` from the pin dict: hand them the RESOLVED
-    # variant so a `PDK=` override reaches the fleet, same as extraction.
-    batch_pin = {**pin, "variant": pdk.variant}
-    if not pdk.matches_pin and not args.allow_pdk_mismatch:
-        raise cr.HarnessError(
-            f"installed PDK {pdk.variant} is open_pdks {pdk.installed_commit}, but "
-            f"sim/pdk.json pins {pin['open_pdks_commit']} (use --allow-pdk-mismatch to override)"
-        )
-    if not batch and not shutil.which("ngspice"):
-        raise cr.HarnessError("ngspice not found on PATH")
-    if not shutil.which("klt"):
-        raise cr.HarnessError("klt (klayout-tools) not found on PATH")
-
-    exp = cr.load_experiment(SIM_DIR / wrapped_experiment)
-    claim_text, title, owns_its_manifest = resolve_record_claim_and_title(
-        slug=slug,
-        wrapped_experiment=wrapped_experiment,
-        raw=exp.raw,
-        fallback_title=exp.slug,
-        claim_tail=claim_tail,
-        claim_split=claim_split,
-        error=cr.HarnessError,
-    )
-
-    class _Args:
-        quick = False
-        process = process_override
-        temp = temp_override
-        supply = supply_override
-
-    matrix, is_subset = cr.build_matrix(exp, _Args(), pin)
-    if is_subset and not subset_reason:
-        raise cr.HarnessError(
-            f"{slug}: the resolved matrix is a subset of {wrapped_experiment}'s own "
-            "corners but no subset_reason was supplied -- sim/README.md requires the "
-            "justification in the record body"
-        )
-    reason = subset_reason if is_subset else ""
-
-    record_id, git_info, now = sim_common.new_record_id()
-
-    records_dir = here / "records"
-    snapshots_dir = here / "netlist-snapshots"
-    corners_dir = here / "corners" / record_id
-    record_md = records_dir / f"{record_id}.md"
-    record_json = records_dir / f"{record_id}.json"
-    snapshot = snapshots_dir / f"{record_id}.spice"
-    for path in (record_md, record_json, snapshot, corners_dir):
-        if path.exists():
-            raise cr.HarnessError(f"{path} already exists — sim/ is append-only, refusing to overwrite")
-
-    run_dir = SIM_DIR / "build" / slug / record_id
-    run_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(SIM_DIR / "spiceinit", run_dir / ".spiceinit")
-
-    body, layout_provenance = build_extracted_body(
-        cr, pdk, run_dir, here / "parasitics-snapshot", wrapped_schematic,
-        legacy_layout_record_id=legacy_layout_record_id,
-    )
-
-    # Claim-vs-verdict guard (issue #621): see
-    # `check_claim_matches_lvs_verdict` -- the record's actual verdict is
-    # carried in layout_provenance (layout_lvs) and cited under 'Netlist
-    # provenance'; the claim text has to say that instead.
-    check_claim_matches_lvs_verdict(slug, claim_text, layout_provenance, cr.HarnessError)
-
-    print(f"experiment      : {slug}")
-    print(f"record id       : {record_id}")
-    print(f"layout record   : {layout_provenance['layout_record_id']}")
-    print(f"layout gds      : {layout_provenance['layout_gds_source']['kind']}")
-    print(f"parasitics      : {layout_provenance['parasitics_snapshot']['source']}")
-    print(f"corner points   : {len(matrix)}" + (" (SUBSET)" if is_subset else " (full matrix)"))
-
-    spiceinit_text = (SIM_DIR / "spiceinit").read_text()
-
-    if args.dry_run and batch:
-        try:
-            groups = batch_sim.build_groups(
-                exp, batch_pin, matrix, body, spiceinit_text, run_dir / "batch", args.timeout,
-                capacity_wait_s=args.batch_capacity_wait_s,
-                runner_version_check=args.batch_runner_version_check,
-                poll_interval_s=30.0, gate_slug=slug, allow_step_requests=True,
-                enforce_job_ceiling=True,
-            )
-        except batch_sim.BatchError as err:
-            raise cr.HarnessError(str(err)) from err
-        batch_sim.print_batch_dry_run(groups)
-        return 0
-
-    if args.dry_run:
-        print("\n-- corner list --")
-        for corner in matrix:
-            print(f"  {corner.id}")
-        print(f"\n-- deck for {matrix[0].id} --")
-        print(cr.build_deck(exp, pdk, matrix[0], body))
-        print("\n(dry run: nothing written under sim/)")
-        return 0
-
-    gds_source = layout_provenance["layout_gds_source"]
-    if gds_source["kind"] == "artifact-store":
-        gds_citation = (
-            f"{gds_source['manifest']}#{gds_source['entry']} "
-            f"(sha256 {str(gds_source.get('sha256'))[:16]}..., fetched via `klt artifact get` "
-            f"to {layout_provenance['layout_gds']})"
-        )
-    else:
-        gds_citation = layout_provenance["layout_gds"]
-    experiment_fields = {
-        "slug": slug,
-        "title": title,
-        "claim": claim_text,
-        "provenance": "extracted",
-        "provenance_source": (
-            f"{gds_citation} via `klt extract --parasitics` "
-            f"(layout record {layout_provenance['layout_record_id']}), translated by "
-            "sim/bin/post_layout_common.py, "
-            + ("over this bench's own " if owns_its_manifest else "wrapped over the unmodified ")
-            + f"{wrapped_schematic}"
-        ),
-        "statistical_convention": exp.raw.get("statistical_convention", "N/A"),
-    }
-    execute_matrix = None
-    if batch:
-        execute_matrix = batch_sim.make_matrix_executor(
-            cr,
-            exp=exp,
-            pin=batch_pin,
-            pdk=pdk,
-            body=body,
-            spiceinit_text=spiceinit_text,
-            work_dir=run_dir / "batch",
-            repo_root=REPO_ROOT,
-            args=args,
-            gate_slug=slug,
-            enforce_job_ceiling=True,
-        )
-
-    _record, overall = sim_common.run_matrix_and_write_record(
-        cr,
-        exp=exp,
-        matrix=matrix,
-        is_subset=is_subset,
-        subset_reason=reason,
-        pdk=pdk,
-        pin=pin,
-        body=body,
-        run_dir=run_dir,
-        corners_dir=corners_dir,
-        records_dir=records_dir,
-        record_md=record_md,
-        record_json=record_json,
-        snapshot=snapshot,
-        record_id=record_id,
-        git_info=git_info,
-        now=now,
-        args=args,
-        experiment_fields=experiment_fields,
-        links={
-            "testbench": wrapped_schematic,
-            "manifest": str((SIM_DIR / wrapped_experiment / "experiment.json").relative_to(REPO_ROOT)),
-        },
-        record_extra={"layout_provenance": layout_provenance},
-        execute_matrix=execute_matrix,
-    )
-    return 0 if overall else 2
-
-
-def main_wrapper(cr, run) -> None:
-    """`if __name__ == "__main__":` body shared by the per-bench scripts --
-    maps the two harness exception types to exit status 1 (no record written),
-    the same convention `corner-run.py` uses."""
-    try:
-        sys.exit(run(sys.argv[1:]))
-    except (cr.HarnessError, PostLayoutError) as err:
-        print(f"{Path(sys.argv[0]).name}: error: {err}", file=sys.stderr)
-        sys.exit(1)
