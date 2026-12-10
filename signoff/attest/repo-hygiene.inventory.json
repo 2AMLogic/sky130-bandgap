@@ -21,7 +21,7 @@
     {
       "path": ".github/workflows/pdk-smoke.yml",
       "role": "pdk-smoke-workflow",
-      "content_hash": "sha256:5fb3cad9ee1b6d2d3578846e469a071a87ce73e89cc70f5a218933038da21a97"
+      "content_hash": "sha256:e430c859ee37d4c8de0d0cdd143c7c89b29097e8a0484b8604c3e84471c4816a"
     },
     {
       "path": "package.json",

@@ -863,6 +863,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="netlist and print the corner list and one deck, write nothing under sim/",
     )
+    p.add_argument(
+        "--no-record",
+        action="store_true",
+        help=(
+            "CI liveness check: run the corners and enforce the measurement and spread "
+            "checks (exit 0 on PASS, 2 on FAIL) but publish no evidence and write no "
+            "record, so no artifact broker is needed. Requires --subset-reason and is "
+            "never a spec claim"
+        ),
+    )
     return p.parse_args(argv)
 
 
@@ -893,6 +903,8 @@ def main(argv: list[str]) -> int:
     matrix, is_subset = build_matrix(exp, args, pin)
     if not matrix:
         raise HarnessError("empty corner matrix")
+    if args.no_record and not args.subset_reason:
+        raise HarnessError("--no-record needs --subset-reason stating it is a liveness check")
     if is_subset and not args.subset_reason:
         raise HarnessError(
             "this run is a subset of the full PVT matrix; pass --subset-reason "

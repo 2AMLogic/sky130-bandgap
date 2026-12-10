@@ -378,6 +378,18 @@ class NetlistNormalizeTest(unittest.TestCase):
                             os.path.isabs(line[len(prefix):]), f"{path.name}:{number}: {line}"
                         )
 
+    def test_strips_leading_klt_netlist_inputs_comment(self) -> None:
+        root = Path("/checkout-a/sky130-bandgap")
+        without_inputs = self.HIERARCHICAL.format(root=root)
+        with_inputs = (
+            '** klt-netlist-inputs: {"pdk_variant": "sky130A", "rcfile": "xschemrc", "xschem_version": "3.4.7"}\n'
+            + without_inputs
+        )
+        self.assertEqual(
+            netlists.normalize(with_inputs, "bandgap_core", repo_root=root),
+            netlists.normalize(without_inputs, "bandgap_core", repo_root=root),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

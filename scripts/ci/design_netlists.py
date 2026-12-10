@@ -62,16 +62,20 @@ PATH_COMMENT_PREFIXES = ("** sch_path: ", "** sym_path: ")
 def normalize(text: str, name: str, repo_root: Path | None = None) -> str:
     """Rewrite every `** sch_path:` / `** sym_path:` line to a repo-relative path.
 
-    Line 0 becomes `** sch_path: design/{name}.sch`. Every other such line
-    (xschem emits a `** sym_path:` / `** sch_path:` pair for each subcircuit
-    it expands through a symbol) has the checkout-root prefix stripped, so the
-    netlist reads the same from every checkout. A path that is still absolute
-    after that belongs to no checkout and raises ValueError rather than
-    committing a machine-local path.
+    Strips any leading `** klt-netlist-inputs:` provenance comment emitted by
+    klayout-tools >= 0.9.1 so regeneration stays byte-identical across klt
+    versions. Line 0 becomes `** sch_path: design/{name}.sch`. Every other such
+    line (xschem emits a `** sym_path:` / `** sch_path:` pair for each
+    subcircuit it expands through a symbol) has the checkout-root prefix
+    stripped, so the netlist reads the same from every checkout. A path that is
+    still absolute after that belongs to no checkout and raises ValueError
+    rather than committing a machine-local path.
     """
     root = REPO_ROOT if repo_root is None else repo_root
     roots = tuple(sorted({root.resolve().as_posix(), root.as_posix()}))
     lines = text.splitlines(keepends=True)
+    if lines and lines[0].startswith("** klt-netlist-inputs:"):
+        lines = lines[1:]
     if not lines or not lines[0].startswith("** sch_path:"):
         raise ValueError(f"{name}: netlist does not start with a `** sch_path:` line")
     lines[0] = f"** sch_path: design/{name}.sch\n"
