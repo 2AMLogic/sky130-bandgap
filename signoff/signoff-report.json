@@ -33,7 +33,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:829efcfde73ad8aef615e2bbf5b31b46a4339eed3f371652d1464fadfed2f59c",
+        "content_hash": "sha256:b2fad7690e45f32dd2919d484e20821cac186a62ceb679836b0c2a014928f1db",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -42,7 +42,7 @@
             "path": "signoff/attest/design-sources.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:829efcfde73ad8aef615e2bbf5b31b46a4339eed3f371652d1464fadfed2f59c",
+          "content_hash": "sha256:b2fad7690e45f32dd2919d484e20821cac186a62ceb679836b0c2a014928f1db",
           "input_verified": true,
           "summary": "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
           "source": "signoff/attest/design-sources.inventory.json"
@@ -391,7 +391,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:b0c255f0c9053b83592f84d02e22673d5a417fad8827a3424df6eebb509b819a",
+        "content_hash": "sha256:c99732d0a7e1f53a1e84dc60cc8a971b2f56c4ea437b5320934228b669ad5c72",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -400,7 +400,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:b0c255f0c9053b83592f84d02e22673d5a417fad8827a3424df6eebb509b819a",
+          "content_hash": "sha256:c99732d0a7e1f53a1e84dc60cc8a971b2f56c4ea437b5320934228b669ad5c72",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
@@ -422,7 +422,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:873b9d1b8b012bf339b72f751ae6c171a3ffb9b0469e05f14b929dabe6422f5e",
+        "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -431,7 +431,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:873b9d1b8b012bf339b72f751ae6c171a3ffb9b0469e05f14b929dabe6422f5e",
+          "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"

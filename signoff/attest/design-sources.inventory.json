@@ -56,7 +56,7 @@
     {
       "path": "scripts/ci/design_netlists.py",
       "role": "netlist-generator-and-checker",
-      "content_hash": "sha256:a20c520c69e82141a32b626153ddfc15cbbf8bd8ef041ec5d0d0c20c8bdfae62"
+      "content_hash": "sha256:b0f2483693a5b8bbabe87678f0853a47265fc85abab2e112817903b4f6ede6ef"
     }
   ],
   "checks": [

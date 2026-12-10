@@ -170,13 +170,15 @@ class _Harness:
         t.start()
         return t
 
-    def run(self, *, jobs: int, timeout: int = 5) -> tuple[dict, bool]:
+    def run(self, *, jobs: int, timeout: int = 5, no_record: bool = False) -> tuple[dict, bool]:
         """Synchronous convenience wrapper for `synchronize=False` runs."""
-        return self._run(jobs=jobs, timeout=timeout)
+        return self._run(jobs=jobs, timeout=timeout, no_record=no_record)
 
-    def _run(self, *, jobs: int, timeout: int) -> tuple[dict, bool]:
+    def _run(self, *, jobs: int, timeout: int, no_record: bool = False) -> tuple[dict, bool]:
         exp_dir = self.tmp / "sim" / "dummy"
-        args = SimpleNamespace(timeout=timeout, author="", supersedes="", jobs=jobs)
+        args = SimpleNamespace(
+            timeout=timeout, author="", supersedes="", jobs=jobs, no_record=no_record
+        )
         return sim_common.run_matrix_and_write_record(
             self.cr,
             exp=SimpleNamespace(raw={}),
@@ -212,6 +214,17 @@ class _Harness:
             },
             links={"testbench": "design/dummy.sch", "manifest": "sim/dummy/experiment.json"},
         )
+
+
+class TestRunMatrixNoRecord(unittest.TestCase):
+    def test_no_record_publishes_nothing_and_needs_no_broker(self) -> None:
+        h = _Harness()
+        with mock.patch.dict("os.environ", {}, clear=False) as env:
+            env.pop("KLT_ARTIFACT_BROKER", None)
+            _record, overall = h.run(jobs=1, no_record=True)
+        self.assertTrue(overall)
+        self.assertFalse((h.tmp / "sim" / "dummy" / "records").exists())
+        self.assertFalse((h.tmp / "sim" / "dummy" / "netlist-snapshots").exists())
 
 
 class TestRunMatrixAndWriteRecordConcurrency(unittest.TestCase):

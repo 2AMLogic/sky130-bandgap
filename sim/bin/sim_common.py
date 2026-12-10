@@ -646,6 +646,15 @@ def run_matrix_and_write_record(
         and not blockers
     )
 
+    # `--no-record` (CI liveness check): the measurement and spread checks above
+    # have run and `overall` is final; leave no permanent evidence behind.
+    no_record = bool(getattr(args, "no_record", False))
+    if no_record:
+        print()
+        print("no-record: liveness check only -- nothing published, no record written")
+        print(f"overall : {'PASS' if overall else 'FAIL'}")
+        return {}, overall
+
     snapshot.parent.mkdir(parents=True, exist_ok=True)
     snapshot.write_text("\n".join(body) + "\n.end\n")
 

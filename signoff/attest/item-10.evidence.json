@@ -11,7 +11,7 @@
         "path": "signoff/attest/repo-hygiene.inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:873b9d1b8b012bf339b72f751ae6c171a3ffb9b0469e05f14b929dabe6422f5e"
+      "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c"
     }
   },
   "note": "Produced by scripts/ci/attest_inventories.py in the artifact-anchored generic form klt 0.7.0 grades; replace with `klt signoff --attest` once a klayout-tools release carries it (klayout-tools#2844)."
