@@ -132,11 +132,11 @@
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",
-      "content_hash": "sha256:b0c255f0c9053b83592f84d02e22673d5a417fad8827a3424df6eebb509b819a"
+      "content_hash": "sha256:c99732d0a7e1f53a1e84dc60cc8a971b2f56c4ea437b5320934228b669ad5c72"
     },
     "10": {
       "file": "signoff/attest/item-10.evidence.json",
-      "content_hash": "sha256:fc595136b299dc4e58c75d644f2674345f3f3b3ad0e6c057617c78b1e3388737"
+      "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c"
     },
     "11": [
       {
