@@ -97,10 +97,13 @@ jobs:
       # `klt netlist` of design/*.sch. The PDK-free half (schematic hash vs the
       # netlist lock) runs in the `checks` job; this is the regeneration half,
       # which needs the xschem 3.4.7 and pinned PDK built above.
+      # Pin klayout-tools 0.10.0 explicitly here (independent of ci.yml's
+      # signoff-grader pin in check_signoff_freshness.py): sim/bin/corner-run.py
+      # passes `klt netlist --allow-unevaluated-expr`, added in klayout-tools 0.9.0.
       - name: Design netlists match their schematics (klt netlist)
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          pip install "klayout-tools==$(python3 scripts/ci/check_signoff_freshness.py --print-version)"
+          pip install "klayout-tools==0.10.0"
           eval "$(python3 sim/bin/corner-run.py --print-env)"
           python3 scripts/ci/design_netlists.py --check-regen
 
