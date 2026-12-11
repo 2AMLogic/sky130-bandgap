@@ -4,11 +4,21 @@ A bandgap voltage reference on the sky130 open PDK, designed and verified by AI
 agents with xschem, ngspice and klayout-tools (`klt`); this file says where the
 block stands and what work comes next.
 
-Status as of 2026-11-15, `main` @ `eb787fc8`. The verdict of record is
-[`signoff/signoff-report.json`](../signoff/signoff-report.json), not this file;
-the tracking issue is #436.
+## Graph-resistance preflight (2026-12-11)
+
+The klt 0.10.0 grader scores 8 of 11 T1 items met. Item 5 fails rows 1b, 3a,
+3b, 4b and 8d. Item 7 still cites the 15-corner PDK-bound record from
+2026-11-20. On the active routed GDS, klt wrote a graph network for VBQ but
+fell back to a star on VB, VA and VOUT. The upstream `v0.10.1` tag wrote
+reduced networks on all four resistor-leg nets on the same GDS. Issue #613
+awaits publication of the corrected extractor and fleet measurements for both
+items. [Release tracker](https://github.com/2AMLogic/klayout-tools/issues/9388),
+[extraction record](../sim/pex-native/records/20261211-resistance-network/extract-only.json)
+and [signoff report](../signoff/signoff-report.json).
 
 ## Where it stands
+
+The following baseline describes `main` @ `eb787fc8` on 2026-11-15 (#436).
 
 Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools 0.8.0)
 grades **8 of 11 T1 items `met`**:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Native `klt pex` pilot on the pinned klt (issue #335). From a clean checkout:
 #
-#   sim/pex-native/run.sh [STAMP] [--critical-net NET]... [--distributed-rc] [--allow-pdk-mismatch]
+#   sim/pex-native/run.sh [STAMP] [--critical-net NET]... [--distributed-rc] [--resistance-graph [--resistance-network]] [--allow-pdk-mismatch]
 #
 # Extracts the routed cell with the PINNED klt (uvx, never the host tool),
 # refuses mismatched inputs, then runs `klt pex --measure-command`. The 15-corner
@@ -11,8 +11,10 @@
 # Optional extraction-model flags (issue #541): --critical-net takes ONE net per
 # flag (repeat the flag; klt never splits on commas, so `VB,VBQ` is one literal
 # net name that matches nothing -- refused here) and --distributed-rc swaps the
-# star parasitic model for a distributed ladder on the named nets. They are
-# threaded into BOTH klt pex steps so the graded and comparable netlists come
+# star parasitic model for a distributed ladder on the named nets. For graph
+# resistance use --resistance-graph; add --resistance-network to write the
+# reduced multi-terminal networks. Both klt pex steps receive the same flags
+# so the graded and comparable netlists come
 # from the same extraction, and are recorded in the record's inputs.json. With
 # no flags the klt pex argv is exactly what it always was, plus the pinned PDK
 # binding flags (issue #614): --pdk/--pdk-root resolve the same variant and
@@ -50,7 +52,7 @@ if not requirements.is_file():
 pin = layout_common.klt_requirements_pin(root)
 if not pin:
     print(f"refusing: no active klayout-tools requirement in {requirements} -- expected a "
-          "non-comment line such as klayout-tools==0.8.0", file=sys.stderr)
+          "non-comment line such as klayout-tools==0.10.0", file=sys.stderr)
     sys.exit(1)
 print(pin)
 PY
@@ -59,6 +61,8 @@ if [[ $# -gt 0 && "$1" != --* ]]; then STAMP="$1"; shift; else
   STAMP="$(date -u +%Y%m%d-%H%M%S)-$(git -C "$ROOT" rev-parse --short HEAD)"; fi
 CRITICAL_NETS=()
 DISTRIBUTED_RC=0
+RESISTANCE_GRAPH=0
+RESISTANCE_NETWORK=0
 ALLOW_PDK_MISMATCH=0
 case "${PEX_NATIVE_ALLOW_PDK_MISMATCH:-}" in
   1|true|TRUE|yes|YES) ALLOW_PDK_MISMATCH=1 ;;
@@ -73,17 +77,25 @@ commas; pass --critical-net VB --critical-net VBQ)" >&2; exit 1 ;;
       esac
       CRITICAL_NETS+=("$2"); shift 2 ;;
     --distributed-rc) DISTRIBUTED_RC=1; shift ;;
+    --resistance-graph) RESISTANCE_GRAPH=1; shift ;;
+    --resistance-network) RESISTANCE_NETWORK=1; shift ;;
     --allow-pdk-mismatch) ALLOW_PDK_MISMATCH=1; shift ;;
-    *) echo "refusing: unknown argument '$1' (usage: run.sh [STAMP] [--critical-net NET]... [--distributed-rc] [--allow-pdk-mismatch])" >&2; exit 1 ;;
+    *) echo "refusing: unknown argument '$1' (usage: run.sh [STAMP] [--critical-net NET]... [--distributed-rc] [--resistance-graph [--resistance-network]] [--allow-pdk-mismatch])" >&2; exit 1 ;;
   esac
 done
 [[ $DISTRIBUTED_RC -eq 1 && ${#CRITICAL_NETS[@]} -eq 0 ]] && \
   { echo "refusing: --distributed-rc requires at least one --critical-net NET" >&2; exit 1; }
+if (( RESISTANCE_NETWORK && ! RESISTANCE_GRAPH )); then
+  echo "refusing: --resistance-network requires --resistance-graph" >&2; exit 1
+fi
+if (( DISTRIBUTED_RC && RESISTANCE_GRAPH )); then
+  echo "refusing: --distributed-rc is incompatible with --resistance-graph" >&2; exit 1
+fi
 EXTRACT_FLAGS=()
 for net in "${CRITICAL_NETS[@]}"; do EXTRACT_FLAGS+=(--critical-net "$net"); done
 [[ $DISTRIBUTED_RC -eq 1 ]] && EXTRACT_FLAGS+=(--distributed-rc)
-LAYOUT_ID="$(cat "$ROOT/layout/bandgap-core/reports/LATEST")"
-GDS="$ROOT/layout/bandgap-core/reports/$LAYOUT_ID/bandgap_core_routed.gds"
+(( RESISTANCE_GRAPH )) && EXTRACT_FLAGS+=(--resistance-graph)
+(( RESISTANCE_NETWORK )) && EXTRACT_FLAGS+=(--resistance-network)
 OUT="$ROOT/sim/pex-native/records/$STAMP"
 REF="$ROOT/sim/pex-native/reference/bandgap_core_composed.spice"
 
@@ -117,13 +129,64 @@ EXTRACT_FLAGS+=(--pdk "$PDK_VARIANT" --pdk-root "$PDK_ROOT_PATH")
 python3 -I "$ROOT/sim/pex-native/compose_reference.py" --check \
   || { echo "reference is stale: run sim/pex-native/compose_reference.py" >&2; exit 1; }
 
-mkdir -p "$OUT"
+# Use the same manifest entry and digest check as the post-layout benches.
+LAYOUT_OUT="$(python3 -I - "$ROOT/sim/bin" <<'PYTHON'
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import post_layout_common as plc
+
+try:
+    layout_id, _, gds, source = plc.resolve_latest_layout(plc.LAYOUT_BANDGAP_CORE_DIR)
+except plc.PostLayoutError as exc:
+    sys.exit(str(exc))
+print(layout_id)
+print(gds)
+print(json.dumps(source))
+PYTHON
+)"
+readarray -t LAYOUT_LINES <<< "$LAYOUT_OUT"
+LAYOUT_ID="${LAYOUT_LINES[0]}"
+GDS="${LAYOUT_LINES[1]}"
+mkdir -p "$(dirname "$OUT")"
+mkdir "$OUT"
 
 # 1. extract with the pin, then check reference/extracted comparability.
 uvx --from "$KLT_PIN" klt pex --extract-only --deck sky130 --top bandgap_core_routed \
   --outdir "$OUT/extract" -o "$OUT/extracted.spice" --format json "${EXTRACT_FLAGS[@]}" "$GDS" \
   > "$OUT/extract-only.json" || [[ $? -eq 4 ]]
-python3 -I "$ROOT/sim/pex-native/check_inputs.py" inputs --reference "$REF" --extracted "$OUT/extracted.spice"
+CHECK_INPUTS=(python3 -I "$ROOT/sim/pex-native/check_inputs.py" inputs --reference "$REF" --extracted "$OUT/extracted.spice")
+FLAVOUR="$ROOT/layout/bandgap-core/reports/$LAYOUT_ID/flavour.json"
+if (( RESISTANCE_GRAPH )) && [[ -f "$FLAVOUR" ]]; then
+  "${CHECK_INPUTS[@]}" --flavour "$FLAVOUR" > "$OUT/mos-flavour.json"
+else
+  "${CHECK_INPUTS[@]}"
+fi
+
+# Save the input hashes before deciding whether this extraction can be measured.
+python3 -I - "$OUT" "$GDS" "$REF" "$KLT_PIN" "$LAYOUT_ID" "$DISTRIBUTED_RC" "$RESISTANCE_GRAPH" "$RESISTANCE_NETWORK" "$ALLOW_PDK_MISMATCH" "${LAYOUT_LINES[2]}" "${CRITICAL_NETS[@]}" <<'PY'
+import hashlib, json, sys
+out, gds, ref, pin, layout, dist, graph, network, allow_mismatch, source_json, *nets = sys.argv[1:]
+h = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
+record = {"klt_pin": pin, "layout_record": layout, "gds_sha256": h(gds), "reference_sha256": h(ref),
+          "extracted_sha256": h(out + "/extracted.spice"),
+          "delta_limits_sha256": h(out + "/../../delta-limits.json")}
+source = json.loads(source_json)
+if source["kind"] == "artifact-store":
+    record["gds_source"] = {key: source[key] for key in ("manifest", "entry", "sha256")}
+if nets or dist == "1" or graph == "1":
+    record["extraction_flags"] = {"critical_nets": nets, "distributed_rc": dist == "1"}
+if graph == "1":
+    record["extraction_flags"]["resistance_graph"] = True
+if network == "1":
+    record["extraction_flags"]["resistance_network"] = True
+if allow_mismatch == "1":
+    record["allow_pdk_mismatch"] = True
+json.dump(record, open(out + "/inputs.json", "w"), indent=2, sort_keys=True)
+PY
+
+if (( RESISTANCE_NETWORK )); then
+  python3 -I "$ROOT/sim/pex-native/check_inputs.py" network --report "$OUT/extract-only.json"
+fi
 
 # 2. native pex, command-measured. rc 0/3/4 all carry a report (3 = failed deltas).
 export PEX_NATIVE_BACKEND=batch PEX_NATIVE_CAPACITY_WAIT_S=600
@@ -142,21 +205,4 @@ rc=$?
 set -e
 echo "$rc" > "$OUT/pex.rc"
 
-# 3. provenance: hashes + versions. `extraction_flags` is written only when the
-# run is not a default one, so a default record's inputs.json is byte-identical
-# to the pilot's schema while a flagged record is distinguishable without
-# parsing the klt report.
-python3 -I - "$OUT" "$GDS" "$REF" "$KLT_PIN" "$LAYOUT_ID" "$DISTRIBUTED_RC" "$ALLOW_PDK_MISMATCH" "${CRITICAL_NETS[@]}" <<'PY'
-import hashlib, json, sys
-out, gds, ref, pin, layout, dist, allow_mismatch, *nets = sys.argv[1:]
-h = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
-record = {"klt_pin": pin, "layout_record": layout, "gds_sha256": h(gds), "reference_sha256": h(ref),
-          "extracted_sha256": h(out + "/extracted.spice"),
-          "delta_limits_sha256": h(out + "/../../delta-limits.json")}
-if nets or dist == "1":
-    record["extraction_flags"] = {"critical_nets": nets, "distributed_rc": dist == "1"}
-if allow_mismatch == "1":
-    record["allow_pdk_mismatch"] = True
-json.dump(record, open(out + "/inputs.json", "w"), indent=2, sort_keys=True)
-PY
 [[ $rc -eq 0 || $rc -eq 3 ]] || { echo "klt pex exited $rc; see $OUT/pex-stderr.txt" >&2; exit "$rc"; }

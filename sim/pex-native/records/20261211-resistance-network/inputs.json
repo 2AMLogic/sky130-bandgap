@@ -1,0 +1,19 @@
+{
+  "delta_limits_sha256": "31837ef030826b03501679a42b83cead52b761440c0e978a8b3d84d57d575122",
+  "extracted_sha256": "98a02d19cf4c6af2eee68d6cce509d9df36a810fef87b6eccc2eacb7967d943e",
+  "extraction_flags": {
+    "critical_nets": [],
+    "distributed_rc": false,
+    "resistance_graph": true,
+    "resistance_network": true
+  },
+  "gds_sha256": "407a2c17d649345689f7a8f8e974b9f089807f0f8467982b8a000931eb0157dd",
+  "gds_source": {
+    "entry": "layout/bandgap-core/staging/20261124-181030-d436ab4c/bandgap_core_routed.gds",
+    "manifest": "manifests/artifacts/layout-bandgap-core-20261124-181030-d436ab4c.manifest.json",
+    "sha256": "407a2c17d649345689f7a8f8e974b9f089807f0f8467982b8a000931eb0157dd"
+  },
+  "klt_pin": "klayout-tools==0.10.0",
+  "layout_record": "20261124-181030-d436ab4c",
+  "reference_sha256": "0251b22a9ce102cb398263c2f4069783af3c07ac138c309ce71ca6e3f6b92403"
+}

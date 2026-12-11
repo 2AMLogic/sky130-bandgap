@@ -34,7 +34,7 @@ import post_layout_spice  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261106-pilot"
 REFERENCE_SPICE = HERE / "reference" / "bandgap_core_composed.spice"
-PINS = ("VOUT", "VA", "VB", "VBQ")
+PINS = pexlib.RESISTOR_LEG_PINS
 #: leg name -> (start pin, end pin) of the resistor-only network
 LEGS = {"R1": ("VB", "VBQ"), "R2A": ("VOUT", "VA"), "R2B": ("VOUT", "VB")}
 _TERM_RE = re.compile(r"__t\d+$")
