@@ -286,6 +286,26 @@ def _channel_paths(
     return paths
 
 
+def _met1_signature(
+    points: list[tuple[float, float]],
+) -> tuple[Any, ...]:
+    """The ordered, grid-snapped met1 rectangles `_draw_guarded` would emit
+    for `points`, plus the wire count -- mirrors `Met1Bus.hseg`/`vseg`, so two
+    paths share a signature only if drawing them is indistinguishable."""
+    h = met1_bus.WIRE_WIDTH_UM / 2.0
+    snap = met1_bus.snap_to_grid
+    rects: list[tuple[float, float, float, float]] = []
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x0 == x1:
+            if y0 == y1:
+                continue
+            raw = (x0 - h, min(y0, y1), x0 + h, max(y0, y1))
+        else:
+            raw = (min(x0, x1), y0 - h, max(x0, x1), y0 + h)
+        rects.append(tuple(snap(v) for v in raw))  # type: ignore[arg-type]
+    return (tuple(rects), len(rects))
+
+
 def _connect(
     bus: "met1_bus.Met1Bus",
     net: str,
@@ -316,6 +336,10 @@ def _connect(
                 "via_channel": True,
                 "points": [[round(x, 3), round(y, 3)] for x, y in points],
             }
+    # Z-detour candidates already rejected on this hop, keyed by orientation and
+    # emitted geometry (see `_met1_signature`). Rows 1/3 and columns 2/4 can
+    # describe the same wire; a rejected twin cannot clear on a second try.
+    rejected_z: set[tuple[Any, ...]] = set()
     for offset in DETOUR_OFFSETS_UM:
         # Z-detours on both an intermediate row (mid_y) and an
         # intermediate column (mid_x), taken from either end -- a lane
@@ -349,12 +373,22 @@ def _connect(
                     (bx, by),
                 ],
             ] + candidates
+        z_orientation = {id(candidates[-4]): "row", id(candidates[-3]): "col",
+                         id(candidates[-2]): "row", id(candidates[-1]): "col"}
         for points in candidates:
+            key = None
+            orientation = z_orientation.get(id(points))
+            if orientation is not None:
+                key = (orientation, *_met1_signature(points))
+                if key in rejected_z:
+                    continue
             if _draw_guarded(bus, net, points):
                 return {
                     "detour_um": offset,
                     "points": [[round(x, 3), round(y, 3)] for x, y in points],
                 }
+            if key is not None:
+                rejected_z.add(key)
     _LAST_BLOCKER[0] = vertical_elbow_blocker
     # Last resort: lift the hop onto the met2 escape plane. Deliberately last,
     # not first -- see layout/generator-notes.md#met2-escape-note.

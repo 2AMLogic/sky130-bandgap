@@ -468,7 +468,7 @@ class TestConnectRouter(unittest.TestCase):
         shapes_before = list(bus.shapes)
         wires_before = bus.wire_count
         # A failed met2 drop tries twelve additional guarded met1 stubs.
-        for escape, attempts in ((False, 3842), (True, 3854)):
+        for escape, attempts in ((False, 3414), (True, 3426)):
             with (
                 self.subTest(met2=escape),
                 patch.object(bus_routing, "MET2_ESCAPE_ENABLED", escape),
@@ -487,6 +487,24 @@ class TestConnectRouter(unittest.TestCase):
                 self.assertEqual(bus.met1_rects, rects_before)
                 self.assertEqual(bus.shapes, shapes_before)
                 self.assertEqual(bus.wire_count, wires_before)
+
+    def test_z_detour_signature_matches_only_identical_emitted_geometry(self) -> None:
+        sig = bus_routing._met1_signature
+        # Rows 1 and 3 of the ladder coincide when ay + o1 == by + o2.
+        row_a = [(0.0, 0.0), (0.0, 10.4), (10.0, 10.4), (10.0, 10.0)]
+        row_b = [(0.0, 0.0), (0.0, 10.4), (10.0, 10.4), (10.0, 10.0)]
+        self.assertEqual(sig(row_a), sig(row_b))
+        # Floating-point drift that snaps to the same 5 nm grid is a duplicate.
+        drift = [(0.0, 0.0), (0.0, 10.4 + 1e-12), (10.0, 10.4 + 1e-12), (10.0, 10.0)]
+        self.assertEqual(sig(row_a), sig(drift))
+        # A lane one grid step away emits different geometry.
+        near = [(0.0, 0.0), (0.0, 10.405), (10.0, 10.405), (10.0, 10.0)]
+        self.assertNotEqual(sig(row_a), sig(near))
+        # A zero-length segment emits nothing, so the wire count differs.
+        flat = [(0.0, 0.0), (0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
+        elbow = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
+        self.assertEqual(sig(flat), sig(elbow))
+        self.assertNotEqual(sig(row_a)[1], sig(elbow)[1])
 
     def test_blocker_counts_tally_every_distinct_veto_not_just_the_last(
         self,

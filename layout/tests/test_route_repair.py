@@ -306,7 +306,7 @@ class TestRepairUnroutedHops(unittest.TestCase):
                 hops, routed = bus_routing._draw_chain(bus, "N1", plan)
                 self.assertFalse(routed)
                 self.assertEqual(hops[0]["blocked_by"], target)
-                counts = [("WALL_A", 2934), ("WALL_B", 908)]
+                counts = [("WALL_A", 2616), ("WALL_B", 798)]
                 if escape:
                     counts.append(("met2:WALL_A", 14))
                 self.assertEqual(list(hops[0]["blocked_by_counts"].items()), counts)
