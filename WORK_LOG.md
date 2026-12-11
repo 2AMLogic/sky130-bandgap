@@ -12,6 +12,9 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-11
 
+- **PR #904**: fix(pex): refuse resistance-graph runs without flavour.json
+- **Issue #903** (closed): sim/pex-native/run.sh: a missing flavour.json silently skips the MOS wrapper census
+- **PR #902**: feat(pex): qualify graph resistance before fleet measurement
 - **PR #899**: perf(layout): try each direct met1 elbow once per hop
 - **Issue #645** (closed): Remove repeated direct-elbow attempts from the met1 detour search
 
