@@ -1,18 +1,40 @@
 #!/usr/bin/env python3
 """Refuse a native-pex pilot whose inputs or result cannot be compared (issue #335).
 
-    check_inputs.py inputs  --reference REF.spice --extracted X.spice
+    check_inputs.py inputs  --reference REF.spice --extracted X.spice [--flavour flavour.json]
+    check_inputs.py network --report extract-only.json
     check_inputs.py matrix  --measurements measurement-doc.json
 
 Exit 0 ok; 1 refused (reason on stderr).
 """
+
 import argparse
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import pexlib  # noqa: E402
+import pexlib
+from post_layout_spice import PostLayoutError, check_parasitics_mos_flavour
+
+
+def check_leg_networks(report):
+    """Gate the fleet run on the resistance model actually written to SPICE."""
+    graph = report["extraction"].get("resistance_graph", {})
+    networks = {
+        entry["net"]: entry.get("network", {}) for entry in graph.get("nets", [])
+    }
+    failures = []
+    for pin in pexlib.RESISTOR_LEG_PINS:
+        network = networks.get(pin) or {}
+        if network.get("written") not in ("reduced", "scalar"):
+            failures.append(
+                f"{pin}: {network.get('fallback_reason') or 'no graph network reported'}"
+            )
+    if failures:
+        raise pexlib.PexNativeError(
+            "resistor-leg nets lack graph-derived resistance: " + ", ".join(failures)
+        )
 
 
 def main(argv):
@@ -21,15 +43,32 @@ def main(argv):
     a = sub.add_parser("inputs")
     a.add_argument("--reference", type=Path, required=True)
     a.add_argument("--extracted", type=Path, required=True)
+    a.add_argument(
+        "--flavour",
+        type=Path,
+        help="check raw MOS wrappers against the layout record and print the census",
+    )
+    n = sub.add_parser("network")
+    n.add_argument("--report", type=Path, required=True)
     b = sub.add_parser("matrix")
     b.add_argument("--measurements", type=Path, required=True)
     args = ap.parse_args(argv)
     try:
         if args.cmd == "inputs":
-            pexlib.check_reference(args.reference.read_text(), args.extracted.read_text())
+            raw = args.extracted.read_text()
+            pexlib.check_reference(args.reference.read_text(), raw)
+            if args.flavour:
+                expected = json.loads(args.flavour.read_text())["expected"]
+                census = check_parasitics_mos_flavour(
+                    raw, expected, args.flavour.parent.name
+                )
+                print(json.dumps(census, indent=2))
+                return 0
+        elif args.cmd == "network":
+            check_leg_networks(json.loads(args.report.read_text()))
         else:
             pexlib.check_matrix(json.loads(args.measurements.read_text()))
-    except pexlib.PexNativeError as exc:
+    except (pexlib.PexNativeError, PostLayoutError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
     print("ok")

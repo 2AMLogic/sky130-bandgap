@@ -212,7 +212,16 @@ class PexNative(unittest.TestCase):
         finally:
             shutil.rmtree(out_dir, ignore_errors=True)
 
-    def _run_sh_in_fixture(self, tmp_path: Path, requirements: str | None):
+    def _run_sh_in_fixture(
+        self,
+        tmp_path: Path,
+        requirements: str | None,
+        *flags,
+        in_tree=True,
+        flavour_expected=None,
+        raw_netlist=None,
+        legacy_net=None,
+    ):
         """Run run.sh from `tmp_path/outside` against a stand-in checkout at
         `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
         sim/pex-native (records/ empty), scripts/ci, design/netlist, layout/bin,
@@ -234,7 +243,10 @@ class PexNative(unittest.TestCase):
         gds = fixture / "layout" / "bandgap-core" / "reports" / "fixture-layout" / "bandgap_core_routed.gds"
         gds.parent.mkdir(parents=True)
         (gds.parent.parent / "LATEST").write_text("fixture-layout")
-        gds.write_bytes(b"placeholder routed gds")
+        if flavour_expected is not None:
+            (gds.parent / "flavour.json").write_text(json.dumps({"expected": flavour_expected}))
+        if in_tree:
+            gds.write_bytes(b"placeholder routed gds")
 
         pin = json.loads((fixture / "sim" / "pdk.json").read_text())
         pdk_root = tmp_path / "pdk-root"
@@ -245,7 +257,22 @@ class PexNative(unittest.TestCase):
         log_dir.mkdir()
         bin_dir.mkdir()
         netlist = tmp_path / "extracted.spice"
-        netlist.write_text(extracted())
+        netlist.write_text(raw_netlist if raw_netlist is not None else extracted())
+        graph_report = tmp_path / "extract-only.json"
+        nets = [
+            {
+                "net": "VSS",
+                "network": {"written": "legacy", "fallback_reason": "graph_too_large"},
+            }
+        ]
+        for net in ("VA", "VB", "VBQ", "VOUT"):
+            network = {"written": "reduced"}
+            if net == legacy_net:
+                network = {"written": "legacy", "fallback_reason": "terminal_mismatch"}
+            nets.append({"net": net, "network": network})
+        graph_report.write_text(
+            json.dumps({"extraction": {"resistance_graph": {"nets": nets}}})
+        )
         uvx_stub = bin_dir / "uvx"
         uvx_stub.write_text(
             f"#!/usr/bin/env bash\n"
@@ -254,6 +281,7 @@ class PexNative(unittest.TestCase):
             f'  if [[ "$1" == -o ]]; then mkdir -p "$(dirname "$2")"; cp {str(netlist)!r} "$2"; fi\n'
             f"  shift\n"
             f"done\n"
+            f"cat {str(graph_report)!r}\n"
             f"exit 0\n"
         )
         uvx_stub.chmod(0o755)
@@ -269,7 +297,7 @@ class PexNative(unittest.TestCase):
         }
         env.pop("PEX_NATIVE_ALLOW_PDK_MISMATCH", None)
         rc = subprocess.run(
-            ["bash", str(fixture / "sim" / "pex-native" / "run.sh"), stamp],
+            ["bash", str(fixture / "sim" / "pex-native" / "run.sh"), stamp, *flags],
             capture_output=True,
             text=True,
             env=env,
@@ -277,6 +305,76 @@ class PexNative(unittest.TestCase):
         )
         calls = [p.read_bytes().decode().split("\0")[:-1] for p in sorted(log_dir.iterdir())]
         return rc, calls, records / stamp
+
+    def test_run_sh_forwards_graph_flags_to_both_extractions(self):
+        flags = ("--resistance-graph", "--resistance-network")
+        for selected in ((), flags[:1], flags):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(
+                    Path(tmp), "klayout-tools==0.10.0", *selected
+                )
+                self.assertEqual(rc.returncode, 0, rc.stderr)
+                self.assertEqual(len(calls), 2)
+                for argv in calls:
+                    self.assertEqual(
+                        [arg for arg in argv if arg in flags], list(selected)
+                    )
+                inputs = json.loads((record / "inputs.json").read_text())
+                if selected:
+                    for flag in selected:
+                        self.assertIs(
+                            inputs["extraction_flags"][flag[2:].replace("-", "_")], True
+                        )
+                else:
+                    self.assertNotIn("extraction_flags", inputs)
+
+    def test_graph_run_checks_raw_mos_wrappers_before_measuring(self):
+        raw = extracted().replace(
+            ".ENDS", "X$1 D G S B sky130_fd_pr__nfet_g5v0d10v5 L=2 W=3\n.ENDS"
+        )
+        for model, ok in (("g5v0d10v5", True), ("01v8", False)):
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(
+                    Path(tmp),
+                    "klayout-tools==0.10.0",
+                    "--resistance-graph",
+                    "--resistance-network",
+                    flavour_expected={"nfet": 1, "pfet": 0},
+                    raw_netlist=raw.replace("g5v0d10v5", model),
+                )
+                if ok:
+                    self.assertEqual(rc.returncode, 0, rc.stderr)
+                    census = json.loads((record / "mos-flavour.json").read_text())
+                    self.assertEqual(census["observed"], {"nfet": 1, "pfet": 0})
+                    self.assertTrue(census["clean"])
+                    self.assertEqual(len(calls), 2)
+                else:
+                    self.assertNotEqual(rc.returncode, 0)
+                    self.assertIn("unexpected wrapper models", rc.stderr)
+                    self.assertEqual(len(calls), 1)
+
+    def test_network_fallback_on_resistor_leg_stops_before_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, _ = self._run_sh_in_fixture(
+                Path(tmp),
+                "klayout-tools==0.10.0",
+                "--resistance-graph",
+                "--resistance-network",
+                legacy_net="VB",
+            )
+            self.assertNotEqual(rc.returncode, 0)
+            self.assertIn("VB: terminal_mismatch", rc.stderr)
+            self.assertEqual(len(calls), 1)
+
+    def test_run_sh_missing_layout_stops_before_extracting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(
+                Path(tmp), "klayout-tools==0.10.0", in_tree=False
+            )
+            self.assertNotEqual(rc.returncode, 0)
+            self.assertIn("layout record fixture-layout", rc.stderr)
+            self.assertFalse(record.exists())
+            self.assertEqual(calls, [])
 
     def test_run_sh_takes_klt_pin_from_layout_requirements(self):
         """Issue #776: run.sh must read its klt pin from layout/requirements.txt
