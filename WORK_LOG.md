@@ -10,8 +10,15 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-11
+
+- **PR #899**: perf(layout): try each direct met1 elbow once per hop
+- **Issue #645** (closed): Remove repeated direct-elbow attempts from the met1 detour search
+
 ### 2026-12-10
 
+- **PR #718**: refactor: dedupe dry_run/explore/load_base_body into injector_common
+- **Issue #717** (closed): Share the duplicated dry_run, explore, and load_base_body blocks in injector_common.py
 - **PR #897**: fix(ci): pin klayout-tools 0.10.0 in pdk-smoke workflow
 
 ### 2026-12-08
