@@ -77,20 +77,19 @@ CHANNEL_DOGLEG_TRACKS = 5
 #: when a direct elbow would collide with an already-drawn net. Small, ordered
 #: outward: the first that clears wins, so a route only detours as far as it
 #: must.
-DETOUR_OFFSETS_UM = [0.0] + [
+DETOUR_OFFSETS_UM = [
     sign * 0.4 * step for step in range(1, 121) for sign in (1.0, -1.0)
 ]
 
 
-#: The node that vetoed the most recent rolled-back path, so a hop that never
-#: routes can say *what* stopped it instead of only that it failed.
+#: The blocker reported for repair. Each veto updates it, and an exhausted
+#: met1 search restores the vertical-first elbow's blocker for compatibility.
 _LAST_BLOCKER: list[str] = []
 
 #: How many times each net vetoed a candidate path during the *current*
 #: :func:`_connect` call (reset there, tallied by :func:`_draw_guarded`).
-#: `_LAST_BLOCKER` alone is order-dependent -- it is whichever candidate
-#: happened to be tried last, not the net actually responsible for most of
-#: the congestion -- which made a hop's own "blocked_by" attribution
+#: `_LAST_BLOCKER` depends on path order and can name a minor contributor
+#: to the congestion. That made a hop's own "blocked_by" attribution
 #: misleading on a floorplan where *several* nets contest the same corridor
 #: (issue #62's `matching-plan.md` Section 7g: the three still-unrouted
 #: schematic hops are each rejected by 3 to 20 distinct already-drawn nets --
@@ -307,6 +306,9 @@ def _connect(
                 "detour_um": 0.0,
                 "points": [[round(x, 3), round(y, 3)] for x, y in points],
             }
+    # Exhausted met1 searches used to end by retrying the vertical-first elbow.
+    # Repair still needs that blocker even when a later detour hits another net.
+    vertical_elbow_blocker = _LAST_BLOCKER[0]
     for points in _channel_paths(a, b, channels or {}):
         if _draw_guarded(bus, net, points):
             return {
@@ -315,49 +317,45 @@ def _connect(
                 "points": [[round(x, 3), round(y, 3)] for x, y in points],
             }
     for offset in DETOUR_OFFSETS_UM:
+        # Z-detours on both an intermediate row (mid_y) and an
+        # intermediate column (mid_x), taken from either end -- a lane
+        # that is congested next to the source is often free next to the
+        # destination.
         candidates = [
-            [(ax, ay), (bx, ay), (bx, by)],  # horizontal first
-            [(ax, ay), (ax, by), (bx, by)],  # vertical first
+            [(ax, ay), (ax, ay + offset), (bx, ay + offset), (bx, by)],
+            [(ax, ay), (ax + offset, ay), (ax + offset, by), (bx, by)],
+            [(ax, ay), (ax, by + offset), (bx, by + offset), (bx, by)],
+            [(ax, ay), (bx + offset, ay), (bx + offset, by), (bx, by)],
         ]
-        if offset:
-            # Z-detours on both an intermediate row (mid_y) and an
-            # intermediate column (mid_x), taken from either end -- a lane
-            # that is congested next to the source is often free next to the
-            # destination.
+        # Four-segment escapes: leave the source's own column, cross on a
+        # free row, drop on a column shifted clear of the destination
+        # block's other escape stubs, then come in. The three-segment
+        # forms above cannot express "clear of both ends at once", which
+        # is what a net crossing a whole 100 um array needs.
+        for shift in (1.2, -1.2, 2.4, -2.4, 3.6, -3.6):
             candidates = [
-                [(ax, ay), (ax, ay + offset), (bx, ay + offset), (bx, by)],
-                [(ax, ay), (ax + offset, ay), (ax + offset, by), (bx, by)],
-                [(ax, ay), (ax, by + offset), (bx, by + offset), (bx, by)],
-                [(ax, ay), (bx + offset, ay), (bx + offset, by), (bx, by)],
+                [
+                    (ax, ay),
+                    (ax, ay + offset),
+                    (bx + shift, ay + offset),
+                    (bx + shift, by),
+                    (bx, by),
+                ],
+                [
+                    (ax, ay),
+                    (ax + shift, ay),
+                    (ax + shift, by + offset),
+                    (bx, by + offset),
+                    (bx, by),
+                ],
             ] + candidates
-            # Four-segment escapes: leave the source's own column, cross on a
-            # free row, drop on a column shifted clear of the destination
-            # block's other escape stubs, then come in. The three-segment
-            # forms above cannot express "clear of both ends at once", which
-            # is what a net crossing a whole 100 um array needs.
-            for shift in (1.2, -1.2, 2.4, -2.4, 3.6, -3.6):
-                candidates = [
-                    [
-                        (ax, ay),
-                        (ax, ay + offset),
-                        (bx + shift, ay + offset),
-                        (bx + shift, by),
-                        (bx, by),
-                    ],
-                    [
-                        (ax, ay),
-                        (ax + shift, ay),
-                        (ax + shift, by + offset),
-                        (bx, by + offset),
-                        (bx, by),
-                    ],
-                ] + candidates
         for points in candidates:
             if _draw_guarded(bus, net, points):
                 return {
                     "detour_um": offset,
                     "points": [[round(x, 3), round(y, 3)] for x, y in points],
                 }
+    _LAST_BLOCKER[0] = vertical_elbow_blocker
     # Last resort: lift the hop onto the met2 escape plane. Deliberately last,
     # not first -- see layout/generator-notes.md#met2-escape-note.
     if MET2_ESCAPE_ENABLED:
@@ -729,9 +727,7 @@ def _draw_chain(
                     "blocked_by": _LAST_BLOCKER[0] if _LAST_BLOCKER else None,
                     # Every net that vetoed at least one candidate path this
                     # hop tried, most-frequent first -- see _BLOCKER_COUNTS.
-                    # `blocked_by` above is kept unchanged (the last-tried
-                    # veto, not necessarily the dominant one) for backward
-                    # compatibility with existing readers/tests.
+                    # `blocked_by` preserves the historical repair target.
                     "blocked_by_counts": dict(_BLOCKER_COUNTS.most_common()),
                 }
             )

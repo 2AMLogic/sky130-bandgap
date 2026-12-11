@@ -46,6 +46,7 @@ import contextlib
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
@@ -80,21 +81,9 @@ def met1_only():
 
 @contextlib.contextmanager
 def zero_detour():
-    """Force `_connect`'s Z-detour retry ladder down to a single try.
-
-    `DETOUR_OFFSETS_UM` is the list of channel offsets `_connect` walks
-    through before giving up on a hop; several failure-path tests below need
-    that search to be exhausted in one attempt so a blocked hop fails
-    deterministically rather than eventually clearing via some other offset.
-    Same save/override/restore shape as `met1_only()` above, just for the
-    other module-level toggle.
-    """
-    previous = bus_routing.DETOUR_OFFSETS_UM
-    bus_routing.DETOUR_OFFSETS_UM = [0.0]
-    try:
+    """Skip met1 detours after the direct elbows and channel paths."""
+    with patch.object(bus_routing, "DETOUR_OFFSETS_UM", []):
         yield
-    finally:
-        bus_routing.DETOUR_OFFSETS_UM = previous
 
 
 def wall_bus(*nets: str) -> met1_bus.Met1Bus:
@@ -451,6 +440,20 @@ class TestConnectRouter(unittest.TestCase):
         # channel path threaded between the two blockers, not through them.
         self.assertEqual(bus.conflicts(), [])
 
+    def test_first_clear_detour_keeps_its_path_and_geometry(self) -> None:
+        bus = wall_bus("WALL")
+        points = [(0.0, 0.0), (0.0, 0.4), (6.4, 0.4), (6.4, 10.0), (10.0, 10.0)]
+        expected = wall_bus("WALL")
+        self.assertTrue(bus_routing._draw_guarded(expected, "N1", points))
+
+        result = bus_routing._connect(bus, "N1", points[0], points[-1])
+        self.assertEqual(
+            result, {"detour_um": 0.4, "points": [list(p) for p in points]}
+        )
+        self.assertEqual(bus.shapes, expected.shapes)
+        self.assertEqual(bus.met1_rects, expected.met1_rects)
+        self.assertEqual(bus.wire_count, expected.wire_count)
+
     def test_returns_none_and_leaves_no_residue_when_every_candidate_fails(
         self,
     ) -> None:
@@ -458,27 +461,38 @@ class TestConnectRouter(unittest.TestCase):
         drawing a colliding path -- and must roll back every rectangle it
         speculatively drew while searching, or the next hop would be tested
         against phantom geometry."""
-        bus = wall_bus("WALL")
+        bus = met1_bus.Met1Bus()
+        bus.net("FOREIGN")
+        bus.hseg(-0.5, 0.5, 0.0)
         rects_before = list(bus.met1_rects)
         shapes_before = list(bus.shapes)
-        with zero_detour(), met1_only():
-            result = bus_routing._connect(
-                bus, "N1", (0.0, 0.0), (10.0, 10.0), channels={}
-            )
-        self.assertIsNone(result)
-        self.assertEqual(bus.met1_rects, rects_before)
-        self.assertEqual(bus.shapes, shapes_before)
+        wires_before = bus.wire_count
+        # A failed met2 drop tries twelve additional guarded met1 stubs.
+        for escape, attempts in ((False, 3842), (True, 3854)):
+            with (
+                self.subTest(met2=escape),
+                patch.object(bus_routing, "MET2_ESCAPE_ENABLED", escape),
+                patch.object(
+                    bus_routing, "_draw_guarded", wraps=bus_routing._draw_guarded
+                ) as draw,
+            ):
+                result = bus_routing._connect(bus, "N1", (0.0, 0.0), (10.0, 10.0))
+                self.assertIsNone(result)
+                self.assertEqual(draw.call_count, attempts)
+                self.assertEqual(bus_routing._LAST_BLOCKER, ["FOREIGN"])
+                counts = {"FOREIGN": attempts}
+                if escape:
+                    counts["met2drop:FOREIGN"] = 1
+                self.assertEqual(dict(bus_routing._BLOCKER_COUNTS), counts)
+                self.assertEqual(bus.met1_rects, rects_before)
+                self.assertEqual(bus.shapes, shapes_before)
+                self.assertEqual(bus.wire_count, wires_before)
 
     def test_blocker_counts_tally_every_distinct_veto_not_just_the_last(
         self,
     ) -> None:
-        """`_LAST_BLOCKER` (used for `blocked_by`) is whichever candidate a
-        search happened to check last -- issue #62's `matching-plan.md`
-        Section 7g found that misleading on a hop contested by several
-        already-drawn nets at once, not just one. `_BLOCKER_COUNTS` (surfaced
-        by `_draw_chain` as `blocked_by_counts`) tallies every veto a single
-        `_connect()` call sees, so the dominant contributor is visible even
-        when it is not the last one checked."""
+        """`blocked_by` names one repair target. `_BLOCKER_COUNTS` includes
+        every net that vetoed a candidate during the same hop."""
         bus = wall_bus("WALL_A", "WALL_B")
         with zero_detour(), met1_only():
             result = bus_routing._connect(
