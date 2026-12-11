@@ -147,6 +147,13 @@ PYTHON
 readarray -t LAYOUT_LINES <<< "$LAYOUT_OUT"
 LAYOUT_ID="${LAYOUT_LINES[0]}"
 GDS="${LAYOUT_LINES[1]}"
+FLAVOUR="$ROOT/layout/bandgap-core/reports/$LAYOUT_ID/flavour.json"
+# The raw MOS wrapper census is part of the resistance-graph gate: a missing
+# flavour.json must not silently skip it (issue #903).
+if (( RESISTANCE_GRAPH )) && [[ ! -f "$FLAVOUR" ]]; then
+  echo "refusing: --resistance-graph needs the MOS wrapper census but layout record $LAYOUT_ID has no flavour.json ($FLAVOUR)" >&2
+  exit 1
+fi
 mkdir -p "$(dirname "$OUT")"
 mkdir "$OUT"
 
@@ -155,8 +162,7 @@ uvx --from "$KLT_PIN" klt pex --extract-only --deck sky130 --top bandgap_core_ro
   --outdir "$OUT/extract" -o "$OUT/extracted.spice" --format json "${EXTRACT_FLAGS[@]}" "$GDS" \
   > "$OUT/extract-only.json" || [[ $? -eq 4 ]]
 CHECK_INPUTS=(python3 -I "$ROOT/sim/pex-native/check_inputs.py" inputs --reference "$REF" --extracted "$OUT/extracted.spice")
-FLAVOUR="$ROOT/layout/bandgap-core/reports/$LAYOUT_ID/flavour.json"
-if (( RESISTANCE_GRAPH )) && [[ -f "$FLAVOUR" ]]; then
+if (( RESISTANCE_GRAPH )); then
   "${CHECK_INPUTS[@]}" --flavour "$FLAVOUR" > "$OUT/mos-flavour.json"
 else
   "${CHECK_INPUTS[@]}"

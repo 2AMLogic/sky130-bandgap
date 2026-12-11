@@ -311,7 +311,10 @@ class PexNative(unittest.TestCase):
         for selected in ((), flags[:1], flags):
             with self.subTest(selected=selected), tempfile.TemporaryDirectory() as tmp:
                 rc, calls, record = self._run_sh_in_fixture(
-                    Path(tmp), "klayout-tools==0.10.0", *selected
+                    Path(tmp),
+                    "klayout-tools==0.10.0",
+                    *selected,
+                    flavour_expected={"nfet": 0, "pfet": 0},
                 )
                 self.assertEqual(rc.returncode, 0, rc.stderr)
                 self.assertEqual(len(calls), 2)
@@ -360,11 +363,30 @@ class PexNative(unittest.TestCase):
                 "klayout-tools==0.10.0",
                 "--resistance-graph",
                 "--resistance-network",
+                flavour_expected={"nfet": 0, "pfet": 0},
                 legacy_net="VB",
             )
             self.assertNotEqual(rc.returncode, 0)
             self.assertIn("VB: terminal_mismatch", rc.stderr)
             self.assertEqual(len(calls), 1)
+
+    def test_graph_run_refuses_missing_flavour_before_extracting(self):
+        """Issue #903: no flavour.json means no MOS census; refuse, don't skip."""
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(
+                Path(tmp), "klayout-tools==0.10.0", "--resistance-graph"
+            )
+            self.assertNotEqual(rc.returncode, 0)
+            self.assertIn("layout record fixture-layout", rc.stderr)
+            self.assertIn("flavour.json", rc.stderr)
+            self.assertFalse(record.exists())
+            self.assertEqual(calls, [])
+
+    def test_run_sh_without_graph_does_not_need_flavour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(Path(tmp), "klayout-tools==0.10.0")
+            self.assertEqual(rc.returncode, 0, rc.stderr)
+            self.assertFalse((record / "mos-flavour.json").exists())
 
     def test_run_sh_missing_layout_stops_before_extracting(self):
         with tempfile.TemporaryDirectory() as tmp:
