@@ -39,6 +39,8 @@ import post_layout_spice  # noqa: E402
 TOP = "bandgap_core_routed"
 #: The four pins the testbench instantiates `bandgap_core` through.
 EXPOSED = ("VOUT", "GDRV", "VDD", "VSS")
+#: Endpoints of R1, R2A and R2B in the extracted resistor network.
+RESISTOR_LEG_PINS = ("VOUT", "VA", "VB", "VBQ")
 #: Pin list/order `klt pex` 0.8.0 extracts for the composed routed cell.
 ROUTED_PORTS = (
     "D1", "D2", "GDRV", "NE", "NG", "PN", "TAIL", "VA", "VB", "VBQ", "VDD", "VOUT", "VSS",

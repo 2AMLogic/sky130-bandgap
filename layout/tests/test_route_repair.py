@@ -281,6 +281,61 @@ class TestRepairUnroutedHops(unittest.TestCase):
         # J was redrawn at least once past its greedy first pick.
         self.assertIn(("J", 1), calls)
 
+    def test_two_wall_hop_replays_from_the_reported_elbow_or_met2_blocker(self) -> None:
+        bus = met1_bus.Met1Bus()
+        sequence = ["WALL_A", "WALL_B", "N1"]
+        marks = [bus.mark()]
+        bus.net("WALL_A")
+        bus.vseg(5.0, -100.0, 100.0)
+        bus.vseg2(5.0, -100.0, 100.0)
+        marks.append(bus.mark())
+        bus.net("WALL_B")
+        bus.hseg(-0.15, 0.15, 5.0)
+        marks.append(bus.mark())
+        plan = [
+            {"name": "P0", "pad": (0.0, 0.0), "via": False},
+            {"name": "P1", "pad": (10.0, 10.0), "via": False},
+        ]
+        # WALL_A blocks the last detour and every met2 path. The vertical-first
+        # met1 elbow hits WALL_B before crossing WALL_A.
+        for escape, target in ((False, "WALL_B"), (True, "WALL_A")):
+            with (
+                self.subTest(met2=escape),
+                unittest.mock.patch.object(bus_routing, "MET2_ESCAPE_ENABLED", escape),
+            ):
+                hops, routed = bus_routing._draw_chain(bus, "N1", plan)
+                self.assertFalse(routed)
+                self.assertEqual(hops[0]["blocked_by"], target)
+                counts = [("WALL_A", 2934), ("WALL_B", 908)]
+                if escape:
+                    counts.append(("met2:WALL_A", 14))
+                self.assertEqual(list(hops[0]["blocked_by_counts"].items()), counts)
+
+                results = [
+                    {"net": "WALL_A", "routed": True, "hops": []},
+                    {"net": "WALL_B", "routed": True, "hops": []},
+                    {"net": "N1", "routed": routed, "hops": hops},
+                ]
+                with unittest.mock.patch.object(
+                    inter_block_routing, "_replay_tail"
+                ) as replay:
+                    inter_block_routing._repair_unrouted_hops(
+                        bus,
+                        sequence,
+                        specs={},
+                        reports={},
+                        origins={},
+                        trunks={},
+                        combs={},
+                        used_ports=set(),
+                        channels={},
+                        marks=marks,
+                        port_snapshots=[set() for _ in sequence],
+                        results=results,
+                    )
+                replay.assert_called()
+                self.assertEqual(sequence[replay.call_args_list[0].args[2]], target)
+
     def test_a_genuine_deadlock_is_bounded_and_reverted(self) -> None:
         """No skip level of J ever frees K. The repair pass must still
         terminate rather than loop forever, must give up within

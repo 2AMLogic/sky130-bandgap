@@ -1,7 +1,7 @@
 # `sim/pex-native` — native `klt pex` pilot (issue #335)
 
 One bench (output-voltage TC, spec rows 1a/1b), injector-inclusive composed cell,
-pinned klt 0.8.0 (`uvx`, never the host `klt`). Reproduce from a clean checkout:
+klt pinned by `layout/requirements.txt` (`uvx`). Reproduce from a clean checkout:
 `sim/pex-native/run.sh` (15 corners x 2 sides go to the batch fleet; a failed
 submit fails the run, nothing is retried locally). Then
 `grade_deltas.py records/<stamp>/pex-stdout.json` applies `delta-limits.json`.
@@ -26,6 +26,44 @@ geometry. The PNP macros and MOS wrappers are described in the 2026-11-20 sectio
 
 `pex-netlist.spice` in a record is klt's `-o` file: with klt 0.8.0 it holds the extracted SPICE netlist, not a JSON report (written before the final stdout report);
 `pex-stdout.json` is the complete report.
+
+## Graph-resistance preflight on the active layout (#613)
+
+Run `sim/pex-native/run.sh <new-stamp> --resistance-graph --resistance-network`.
+The runner resolves the GDS named by `layout/bandgap-core/reports/LATEST` and
+checks store-backed bytes against the record's manifest. It checks the raw MOS
+wrappers against `flavour.json` and reads the resistor-leg networks from the
+extractor's report before submitting the two 15-corner matrices.
+
+The [2026-12-11 extraction](records/20261211-resistance-network/extract-only.json)
+used klt 0.10.0 and the pinned sky130A models on layout
+`20261124-181030-d436ab4c` (GDS SHA-256 `407a2c17…`). The original layout
+generator reproduced all 315,644 bytes and the manifest digest for this check.
+The raw extraction bound all 19 NFET and 54 PFET fingers to their expected 5 V
+wrappers. KLayout 0.30.14 and the release-tested 0.30.13 produced byte-identical
+extracted SPICE (SHA-256 `98a02d19…`). Across 156 nets, klt wrote 3 reduced
+networks, 142 graph-derived two-terminal resistances and 11 legacy networks. Each net's disposition and
+fallback reason are in `extraction.resistance_graph.nets[].network`.
+
+| Resistor-leg net | Graph terminals | Written to SPICE |
+|---|---:|---|
+| VB | 18 | Legacy star, `terminal_mismatch`. The eight MOS gates and two resistor terminals attach to ten star arms. |
+| VBQ | 9 | Reduced network, 36 pair resistors |
+| VA | 25 | Legacy star, `terminal_mismatch` |
+| VOUT | 8 | Legacy star, `terminal_mismatch` |
+
+The runner stopped before fleet submission because three resistor-leg nets
+used a legacy star. The [item 7 measurement](records/20261120-pdk-bound/pex-stdout.json)
+still comes from the 2026-11-20 PDK-bound run.
+
+A source build of tag `v0.10.1` (commit `fcfe97c4`) on KLayout 0.30.13
+wrote 45 pair resistors on VB, 36 on VBQ, 136 on VA and 15 on VOUT on the
+same GDS. The emitted SPICE confirms each count. Across the design, 10 nets
+used reduced networks, 142 used scalar resistances, and four used legacy
+networks. The tag's PyPI publish job was waiting on 2026-12-11. Issue #613
+tracks verifying the published wheel and measuring the shared snapshot on
+the fleet. [Tagged-source extraction summary](records/20261211-v0.10.1-tag/graph-summary.json)
+and [release tracker](https://github.com/2AMLogic/klayout-tools/issues/9388).
 
 ## Pilot delta attribution (2026-11-07, issue #486)
 
@@ -287,9 +325,8 @@ nets report `resistance_source: legacy` (VB 5114.5357 Ω unchanged).
 
   So one mis-sized ladder segment explains ≈ 20–30 mV of the −28.5 mV, and the
   limit is 5 mV. Not re-graded: other corners, other rows, and the star-modelled
-  VA/VOUT nets. Next step: a klt gap (series-sum of dead branches /
-  `--distributed-rc` segment sizing) filed as 2AMLogic/klayout-tools#5894; re-extraction
-  with a fixed tool is #540's business.
+  VA/VOUT nets. 2AMLogic/klayout-tools#5894 documented the over-count. Issue #613
+  tracks re-extraction with graph-derived resistance and the signoff re-run.
 
 ## PDK-bound re-run (2026-11-20, issue #614)
 

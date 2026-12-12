@@ -1,0 +1,13 @@
+{
+  "clean": true,
+  "expected": {
+    "nfet": 19,
+    "pfet": 54
+  },
+  "observed": {
+    "nfet": 19,
+    "pfet": 54
+  },
+  "unexpected_mos_models": {},
+  "mismatches": {}
+}
