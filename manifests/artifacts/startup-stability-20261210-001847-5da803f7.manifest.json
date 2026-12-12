@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "83486e994c5d17b0d05b2620cf255bd1758039d9b2aa4e30b19df0700490b98c",
+      "size": 46113,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.1.dev1514+g361873286a7c",
+        "loom.repo": "2AMLogic/sky130-bandgap",
+        "commit": "5da803f7a04762c08c24313967269bba0ae38e8d"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-bandgap/83/83486e994c5d17b0d05b2620cf255bd1758039d9b2aa4e30b19df0700490b98c",
+      "name": "sim/startup-stability/corners/20261210-001847-5da803f7/fs_125c_3.30v.log"
+    }
+  ]
+}

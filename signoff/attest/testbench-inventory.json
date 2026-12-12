@@ -467,7 +467,7 @@
         {
           "path": "sim/startup-stability/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:613d842fabafdff89b3ae74dde36e614a8867ba92c658b175c4b422976e3be95"
+          "content_hash": "sha256:9c6ed0367701a50941e00307292c78c925f15fc457e20fce35a01d7b306e1e5e"
         },
         {
           "path": "sim/startup-stability/testbench/tb_startup_stability.sch",
