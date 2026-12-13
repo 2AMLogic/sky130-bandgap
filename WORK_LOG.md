@@ -10,8 +10,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-12
+
+- **PR #896**: docs(spec): DR-024 startup-injector standing-current budget for mpc2_vs_flag (operator ruling a)
+- **Issue #368** (closed): Design a state-dependent startup-injector reference-stack element that clears the 60 dB PSRR floor at ff/125/3.63 and sf/27/2.97
+
 ### 2026-12-11
 
+- **Issue #900** (closed): Deduplicate the remaining coincident Z-detour candidates in the met1 search
 - **PR #904**: fix(pex): refuse resistance-graph runs without flavour.json
 - **Issue #903** (closed): sim/pex-native/run.sh: a missing flavour.json silently skips the MOS wrapper census
 - **PR #902**: feat(pex): qualify graph resistance before fleet measurement
