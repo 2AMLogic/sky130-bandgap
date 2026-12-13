@@ -74,3 +74,15 @@ carries the full record-chain note; this table is the short form.
 | Record | Result |
 |---|---|
 | `20261015-133821-9f956c4` | **Design measured: shipped injector + `MPC3` (three-high reference stack), not landed in `design/`.** `Overall: FAIL`, 35/45; `ncross_su=1` everywhere, the 10 failures are 125 °C eviction-margin misses (see DR-018). Kept as evidence; **not** the design in `design/`. The newest record for the shipped design remains `20261015-022916-ff69193`. |
+
+## Update (2026-12-13, issue #908): `XREF` deadband branch-selection clamp (`BREF_HI` / `BREF_LO` + `VPREF` / `i_ref_clamp`)
+
+Under open_pdks `f6eeac7` with the temporary `mpc2_vs_flag` candidate (DR-024), the unseeded `XDUT + XSU` instance triggers ngspice dynamic gmin stepping at `fs/125 °C/3.30 V` and `fs/125 °C/3.63 V`. Because all four instances share one coupled DC matrix, ngspice's global initial shunt conductance pulls the free-running bare reference `XREF`'s high-impedance `GR` node below the bare core's unstable separatrix (~1.00–1.21 V, where `ncross_bare = 3`) onto its stable railed equilibrium (`VREFR ≈ 3.17–3.50 V`, `GR ≈ 0.86–0.90 V`), bypassing `.nodeset v(VREFR)=1.2 v(GR)=2.2`.
+
+`tb_startup_stability.sch` now guards `XREF`'s `GR` node (only — `XDUT` stays unseeded and `XSWN` stays bare) with two `C1`-smooth `uramp^2` deadband current sources (`BREF_HI` for `V(VREFR) - V(GR) > 0.5 V`, `BREF_LO` for `V(VREFR) < 0.8 V` and `V(GR) > 1.2 V`) wired through a 0 V probe `VPREF` graded by `i_ref_clamp` (`±1 pA`, actual `0 A`). Both sources vanish identically throughout `0.8 V <= V(VREFR) <= V(GR) + 0.5 V` and never connect to `VDDB`.
+
+| Record | Design measured | Status |
+|---|---|---|
+| `20261213-022514-8591e5b1` | Temporary `mpc2_vs_flag` (pre-fix testbench, 2-corner subset `fs/125 °C/3.30,3.63 V`) | Before-fix reproduction (`Overall: FAIL`). Reproduces `dvref = -1.9845 V / -2.31544 V` and `i_standing = -358.192 uA / -459.971 uA` on the Spot batch fleet. |
+| `20261213-022925-8591e5b1` | Temporary `mpc2_vs_flag` (post-fix testbench, same 2-corner subset) | After-fix 2-corner verification: both corners **PASS** (`dvref = +53.9 uV / +59.2 uV`, `i_standing = +3.006 uA / +3.745 uA`, `i_ref_clamp = 0 A`, `ncross_bare = 3.00001`). Overall fails only the 2-point `vref_dut` spread check. |
+| `20261213-023115-8591e5b1` | Temporary `mpc2_vs_flag` (post-fix testbench, full 45-corner PVT matrix) | **`Overall: PASS`, 45/45**, all original assertions + DR-024 limits + `i_ref_clamp = 0 A` everywhere. `design/startup_injector.sch` remains unchanged (shipped design verified 45/45 PASS via `--no-record`, newest committed shipped-design record remains `20261111-234331-ebc9a64b`). |

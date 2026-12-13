@@ -38,8 +38,12 @@ v {xschem version=3.4.7 file_version=1.2
 *   XSW  + XSUW  core + startup injector, GDRV forced  -> the claim
 *   XSWN         core ALONE, GDRV forced               -> the CONTROL
 *   XDUT + XSU   core + startup injector, free-running -> disengage checks
-*   XREF         core ALONE, free-running, nodeset-seeded onto the intended
-*                branch (the same seed sim/bandgap-smoke/ needed)
+*   XREF         core ALONE, free-running, nodeset-seeded and deadband-clamped
+*                onto the intended branch (issue #908: .nodeset alone does not
+*                survive ngspice dynamic gmin stepping when another instance
+*                triggers homotopy; BREF_HI/BREF_LO eliminate XREF's railed and
+*                degenerate equilibria while vanishing identically in the
+*                intended operating window, verified by VPREF / i_ref_clamp)
 *                                                      -> disengage baseline
 *
 * The control instance is the point sim/README.md insists on: a measurement
@@ -99,13 +103,30 @@ VPSN GSN NSN 0
 * rather than inferred from the difference of two ~31 uA supply currents
 * (which the solver's own tolerance would swamp at the nA level).
 VPSU VSSI 0 0
-.save i(vpsw) i(vpsn) i(vpsu)
-* XREF is the bare core with no startup circuit, so its DC solution has to be
-* seeded onto the intended branch exactly the way sim/bandgap-smoke/ does --
-* that is the whole point of this issue. A .nodeset biases only the initial
-* guess and is released before the final Newton iterations, so the reported
-* operating point is still a genuine solution. XDUT (core + injector) needs
-* no such help, which is itself part of the evidence.
+* VPREF is a 0 V current probe in series with the deadband branch-selection
+* clamp (BREF_HI / BREF_LO) on XREF's GR node (issue #908). When any other
+* instance in this combined deck (such as an unseeded high-gain injector on
+* XDUT) triggers ngspice dynamic gmin stepping, ngspice shunts every node to
+* ground with a large initial conductance, dragging XREF's high-impedance GR
+* below the bare core's unstable separatrix (~1.0-1.2 V at hot fs corners where
+* ncross_bare = 3) onto its stable railed equilibrium (~3.17-3.50 V) despite
+* .nodeset. BREF_HI pulls GR up only when V(VREFR) - V(GR) > 0.5 V (railed
+* branch: +2.3..+2.6 V); BREF_LO pulls GR down only when V(VREFR) < 0.8 V and
+* V(GR) > 1.2 V (degenerate zero-current branch). Both C1-smooth uramp^2 terms
+* have exact zero current and zero derivative throughout the open deadband
+* 0.8 V <= V(VREFR) <= V(GR) + 0.5 V surrounding every corner's intended OP
+* (VREFR ~ 1.19-1.22 V, GR ~ 1.57-2.58 V), neither touches VDDB (V2), and
+* i(vpref)[0] is graded to +/-1 pA (i_ref_clamp) to prove XREF settled on an
+* unperturbed bare-core equilibrium. XDUT remains completely unseeded, and
+* XSWN remains completely bare.
+VPREF GR GRCL 0
+BREF_HI 0 GRCL I='1e-4 * uramp(v(VREFR) - v(GR) - 0.5) * uramp(v(VREFR) - v(GR) - 0.5)'
+BREF_LO GRCL 0 I='1e-4 * uramp(0.8 - v(VREFR)) * uramp(0.8 - v(VREFR)) * uramp(v(GR) - 1.2)'
+.save i(vpsw) i(vpsn) i(vpsu) i(vpref)
+* XREF is the bare core with no startup circuit, so its DC solution is seeded
+* onto the intended branch with .nodeset (for direct NR) and guarded against
+* wrong-branch convergence under homotopy by BREF_HI / BREF_LO above. XDUT
+* (core + injector) needs no such help, which is itself part of the evidence.
 .nodeset v(VREFR)=1.2 v(GR)=2.2
 "}
 C {devices/vsource.sym} 200 -200 0 0 {name=V1 value='vsup' savecurrent=true}

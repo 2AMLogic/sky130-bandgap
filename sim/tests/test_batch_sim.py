@@ -300,6 +300,7 @@ class RequestFidelity(unittest.TestCase):
             "R1 c a 1k", "VPSW a 0 0",
             "R2 c b 2k", "VPSN b 0 0",
             "R3 c d 3k", "VPSU d 0 0",
+            "R4 c e 4k", "VPREF e 0 0",
             ".control", *analyses,
         ]
         probe_only = re.compile(r"^(?:[^v]|v(?!\())*$")  # no node voltages

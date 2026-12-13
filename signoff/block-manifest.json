@@ -132,7 +132,7 @@
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",
-      "content_hash": "sha256:c97d1d90bd8d1c956a54f7ed21474bfcbef8e95a3c5d895919fb95167b24a837"
+      "content_hash": "sha256:25a1c6a6e17ba63fdd934b4495aea17669bbf2b7d969bd5d5a4b4d9e7027ac48"
     },
     "10": {
       "file": "signoff/attest/item-10.evidence.json",

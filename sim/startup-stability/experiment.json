@@ -137,6 +137,14 @@
       "expr": "(250 - mean(sbare[0,249]*sbare[1,250])*250) / 2",
       "unit": "",
       "note": "Informational, deliberately unbounded. The bare core's iforce does not *cross* zero at the degenerate end -- it decays to leakage level and stays there -- so its sign-change count is ~1 at most corners. That is precisely why the degenerate state is detected by imin_off_bare / i_off_bare (a magnitude floor) rather than by counting crossings, and this number is recorded so that reasoning is visible in the evidence instead of only in the manifest. Since record 20260803-204236-f41373d it carries a second, unplanned job: at tt, ss and ff / 125 degC / 3.63 V it reads 3 while ncross_su reads 1. That gap is the whole issue-#52 result in one line -- the extra pair of equilibria is a property of the bare core+amp loop (the amplifier's output current changes sign once the core's MPAMP over-drives its tail at low GDRV, see design/startup_injector.sch), and MNC in design/startup_injector.sch is what removes it from the composite. If a future change ever made ncross_bare read 1 at those corners the bare core would have been fixed at the source and MNC would be redundant; nothing measures that today."
+    },
+    {
+      "name": "i_ref_clamp",
+      "expr": "i(vpref)[0]",
+      "unit": "A",
+      "min": -1e-12,
+      "max": 1e-12,
+      "note": "Self-check on the deadband branch-selection clamp (BREF_HI / BREF_LO) attached to the free-running bare reference XREF (issue #908). Measured via the 0 V probe VPREF in series with the clamp on XREF's GR node. Both C1-smooth uramp^2 B-sources vanish identically (zero current and zero derivative) throughout 0.8 V <= V(VREFR) <= V(GR) + 0.5 V, surrounding every corner's intended operating point (VREFR ~ 1.19-1.22 V, GR ~ 1.57-2.58 V) with >= 0.38 V lower and >= 0.85 V upper margin while eliminating XREF's railed and degenerate equilibria under ngspice dynamic gmin or source stepping. Bounded to +/-1 pA (actual reading 0 A) so any corner where the clamp conducts fails loudly rather than silently perturbing dvref or i_standing."
     }
   ],
   "spread_checks": [
