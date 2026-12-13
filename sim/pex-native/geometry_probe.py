@@ -17,17 +17,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import attribute_delta as ad  # noqa: E402
+import pexlib  # noqa: E402
 
 RECORD = HERE / "records" / "20261115-distributed-rc-r2"
 
 
 def probe(text: str, label: str, pdk) -> dict:
-    return ad.probe_block(ad.side_block("extracted", text), pdk, Path(tempfile.mkdtemp(prefix=f"geo-{label}-")), label)
+    return ad.probe_block(pexlib.side_block("extracted", text), pdk, Path(tempfile.mkdtemp(prefix=f"geo-{label}-")), label)
 
 
 def main(vals: list[str]) -> int:
     pdk = ad.resolve_pdk()
-    schem = ad.probe_block(ad.side_block("schematic", ad.REFERENCE_SPICE.read_text()), pdk,
+    schem = ad.probe_block(pexlib.side_block("schematic", ad.REFERENCE_SPICE.read_text()), pdk,
                            Path(tempfile.mkdtemp(prefix="geo-schem-")), "schematic")
     v_s = schem["VREF"]
     text = (RECORD / "extracted.spice").read_text()

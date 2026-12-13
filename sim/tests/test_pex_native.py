@@ -74,21 +74,17 @@ class PexNative(unittest.TestCase):
         self.assertTrue(rc.returncode == 1 and "REFUSED" in rc.stderr)
 
     def test_side_block_translates_generic_resistor(self):
-        import measure_command
-
         netlist = (
             f".SUBCKT {pexlib.TOP} A B VSS\n"
             "X$98 A B VSS res_high_po r=1.5e+03 L=5U W=1U\n"
             f".ENDS {pexlib.TOP}"
         )
         self.assertEqual(
-            measure_command.side_block("extracted", netlist).splitlines(),
+            pexlib.side_block("extracted", netlist).splitlines(),
             [f".SUBCKT {pexlib.TOP} A B VSS", "R$98 A B 1.5e+03", f".ENDS {pexlib.TOP}"],
         )
 
     def test_side_block_rejects_mixed_resistor_dialects(self):
-        import measure_command
-
         netlist = (
             f".SUBCKT {pexlib.TOP} A B C VSS\n"
             "X$98 A B VSS res_high_po r=50 L=5U W=1U\n"
@@ -96,15 +92,13 @@ class PexNative(unittest.TestCase):
             f".ENDS {pexlib.TOP}"
         )
         with self.assertRaisesRegex(pexlib.PexNativeError, "coverage mismatch: generic X cards 1, translated 2"):
-            measure_command.side_block("extracted", netlist)
+            pexlib.side_block("extracted", netlist)
 
     def test_side_block_passes_bound_cards_through(self):
         """Issue #614: the extracted side klt pex hands over under `--pdk`
         keeps its PDK-bound resistor/PNP cards verbatim (temperature-behaved
         models, no fixed-value rewrite) and rewrites only the MOS class to
         the design's `g5v0d10v5` flavour."""
-        import measure_command
-
         bound = "\n".join(
             [
                 f".SUBCKT {pexlib.TOP} {' '.join(pexlib.ROUTED_PORTS)}",
@@ -115,7 +109,7 @@ class PexNative(unittest.TestCase):
                 "",
             ]
         )
-        block = measure_command.side_block("extracted", bound)
+        block = pexlib.side_block("extracted", bound)
         self.assertIn(
             "X$98 VOUT__t0 \\$7__t0 VSS__t24 sky130_fd_pr__res_high_po l=5 w=1", block
         )
@@ -123,6 +117,25 @@ class PexNative(unittest.TestCase):
         self.assertIn("sky130_fd_pr__nfet_g5v0d10v5", block)
         self.assertNotIn("_01v8", block)
         self.assertNotIn("\nR$98 ", block)
+
+    def test_side_block_schematic_preserves_params_and_rejects_unknown_side(self):
+        import measure_command
+
+        self.assertIs(measure_command.side_block, pexlib.side_block)
+        netlist = (
+            "* header\n"
+            "  .PARAM foo=1\n"
+            ".param bar=2\n"
+            f".subckt {pexlib.TOP} A B\n"
+            "R1 A B 1k\n"
+            f".ends {pexlib.TOP}\n"
+        )
+        self.assertEqual(
+            pexlib.side_block("schematic", netlist).splitlines(),
+            ["  .PARAM foo=1", ".param bar=2", f".subckt {pexlib.TOP} A B", "R1 A B 1k", f".ends {pexlib.TOP}"],
+        )
+        with self.assertRaisesRegex(pexlib.PexNativeError, "unknown KLT_PEX_SIDE"):
+            pexlib.side_block("bogus", netlist)
 
     def test_delta_limits_declared_for_pilot_observables(self):
         lim = json.loads((PEX / "delta-limits.json").read_text())
@@ -807,6 +820,27 @@ class AttributeDelta(unittest.TestCase):
         self.assertEqual([c.args[2:] for c in probe.call_args_list], [(root / n, n) for n in VARIANTS])
         self.assertIn("XRM$", probe.call_args_list[2].args[0])  # extracted_model_R: PDK-model resistors
         self.assertNotIn("XRM$", probe.call_args_list[1].args[0])  # extracted: fixed-R cards
+
+    def test_preparing_variants_does_not_load_measure_command(self):
+        script = (
+            "import json, sys\n"
+            f"sys.path.insert(0, {str(PEX)!r})\n"
+            "import attribute_delta as ad\n"
+            "assert not hasattr(ad, 'side_block')\n"
+            "ext = (ad.DEFAULT_RECORD / 'extracted.spice').read_text()\n"
+            "ref = ad.REFERENCE_SPICE.read_text()\n"
+            "vs = ad.variants(ext, ref)\n"
+            "for blk in vs.values():\n"
+            "    ad.probe_deck(blk, '/fake/pdk/sky130.lib.spice')\n"
+            "print(json.dumps({'variants': list(vs), 'loaded': sorted(sys.modules)}))\n"
+        )
+        proc = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["variants"], VARIANTS)
+        loaded = set(data["loaded"])
+        for forbidden in ("measure_command", "sim_common", "batch_sim"):
+            self.assertNotIn(forbidden, loaded)
 
 
 class GeometryProbe(unittest.TestCase):

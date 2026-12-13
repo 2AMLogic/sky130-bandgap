@@ -33,30 +33,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bin"))
 import pexlib  # noqa: E402
-import post_layout_spice  # noqa: E402
+from pexlib import side_block  # noqa: E402
 import sim_common  # noqa: E402
 
 cr = sim_common.load_corner_run()
 LOCAL_TIMEOUT_S = 1800
-
-
-def side_block(side: str, text: str) -> str:
-    """Flat `.subckt bandgap_core_routed` block (plus, for the schematic side,
-    the `.param` lines it needs) from the netlist klt pex hands us."""
-    if side == "extracted":
-        n_generic = sum(
-            1 for line in text.splitlines() if post_layout_spice.GENERIC_X_RES_RE.match(line.strip())
-        )
-        translated, counts = post_layout_spice.translate_extracted_netlist(text)
-        if n_generic and n_generic != counts["res"]:
-            raise pexlib.PexNativeError(
-                f"resistor translation coverage mismatch: generic X cards {n_generic}, translated {counts['res']}"
-            )
-        return post_layout_spice.extract_subckt_block(translated, pexlib.TOP)
-    if side == "schematic":
-        params = [ln for ln in text.splitlines() if ln.lstrip().lower().startswith(".param")]
-        return "\n".join(params + [post_layout_spice.extract_subckt_block(text, pexlib.TOP)])
-    raise pexlib.PexNativeError(f"unknown KLT_PEX_SIDE {side!r}")
 
 
 def parse_corners(spec: str | None) -> list[tuple[str, float]]:
