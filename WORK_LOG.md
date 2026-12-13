@@ -10,6 +10,13 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #910**: fix(sim): guard startup-stability XREF branch under homotopy
+- **PR #912**: fix(sim): ignore KLT expr delimiters in deck-fidelity test
+- **Issue #908** (closed): sim(startup-stability): fix bare-control railing artefact at fs/125/3.30 and fs/125/3.63 (ncross_bare = 3)
+- **Issue #911** (closed): Pinned KLT output delimiters fail the batch deck-fidelity test on main
+
 ### 2026-12-12
 
 - **PR #896**: docs(spec): DR-024 startup-injector standing-current budget for mpc2_vs_flag (operator ruling a)
