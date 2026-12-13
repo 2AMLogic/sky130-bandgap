@@ -330,7 +330,8 @@ class RequestFidelity(unittest.TestCase):
         (its private `_write_corner_deck`, through the interpreter `klt` is
         installed in) and compare it with `corner-run.py::build_deck()`.
         Allowed differences: `.lib` quoting, `.temp` float formatting, the
-        measurement `let`/`print` naming/inlining, and block order."""
+        measurement `let`/`print` naming/inlining, KLT's `echo klt_expr_begin`/
+        `echo klt_expr_end` measurement delimiters, and block order."""
         klt = shutil.which("klt")
         if not klt:
             self.skipTest("klt not installed")
@@ -385,17 +386,21 @@ sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={s
             [ln for ln in local.splitlines() if ln.lower().startswith("dc")],
         )
 
-        def structural(text):
+        klt_expr_delimiters = {
+            f"echo klt_expr_begin {m.name}" for m in EXP.measurements
+        } | {"echo klt_expr_end"}
+
+        def structural(text, *, ignored=frozenset()):
             out = set()
             for ln in text.splitlines():
                 ln = ln.strip()
-                if not ln or ln.startswith("*") or ln.startswith(("let ", "print ", ".end", ".control")):
+                if not ln or ln.startswith(("*", "let ", "print ", ".end", ".control")) or ln in ignored:
                     continue
                 ln = ln.replace('"', "").replace(".temp -40.0", ".temp -40")
                 out.add(ln)
             return out
 
-        self.assertEqual(structural(local), structural(klt_deck))
+        self.assertEqual(structural(local), structural(klt_deck, ignored=klt_expr_delimiters))
         self.assertIn("save all", klt_deck)
         self.assertIn("save all", local)
         _, lets, _cards = batch_sim.split_analyses(EXP.raw["deck"]["analyses"])
@@ -475,21 +480,31 @@ sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={s
             ".control",
             "save all",
             "dc valpha 0 1 0.004",
-            *[f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}" for m in EXP.measurements],
-            *[f"print {m.name}" for m in EXP.measurements],
+            *[
+                line
+                for m in EXP.measurements
+                for line in (
+                    f"echo klt_expr_begin {m.name}",
+                    f"let {m.name} = {batch_sim.inline_lets(m.expr, lets)}",
+                    f"print {m.name}",
+                    "echo klt_expr_end",
+                )
+            ],
             "quit",
             ".endc",
             ".end",
         ]
 
-        def make_runner(calls, extra_line=None):
+        def make_runner(calls, *, extra_circuit_line=None, extra_control_line=None):
             def fake_run(cmd, **_kwargs):
                 calls.append(cmd)
                 if "importlib.metadata" in cmd[-1]:
                     return subprocess.CompletedProcess(cmd, 0, stdout=f"{pinned}\n", stderr="")
                 lines = list(deck_lines)
-                if extra_line:
-                    lines.insert(-2, extra_line)
+                if extra_circuit_line:
+                    lines.insert(lines.index(".control"), extra_circuit_line)
+                if extra_control_line:
+                    lines.insert(-2, extra_control_line)
                 (self.tmp / "klt.deck").write_text("\n".join(lines) + "\n")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
             return fake_run
@@ -500,12 +515,20 @@ sim._write_corner_deck(deck_path={str(self.tmp / 'klt.deck')!r}, netlist_path={s
             self.test_klt_generated_deck_matches_the_local_deck()
         self.assertEqual(len(ok_calls), 2)
 
-        bad_calls = []
-        with mock.patch.object(shutil, "which", return_value=str(fake_klt)), \
-                mock.patch.object(subprocess, "run", side_effect=make_runner(bad_calls, "echo klt_expr_begin vref_dut")):
-            with self.assertRaises(AssertionError):
-                self.test_klt_generated_deck_matches_the_local_deck()
-        self.assertEqual(len(bad_calls), 2)
+        for label, kwargs in (
+            ("substantive-circuit-change", {"extra_circuit_line": "Rextra VDDA 0 1k"}),
+            ("unknown-expr-delimiter", {"extra_control_line": "echo klt_expr_begin unknown_meas"}),
+            ("arbitrary-echo", {"extra_control_line": "echo unexpected_output"}),
+        ):
+            with self.subTest(case=label):
+                bad_calls = []
+                with (
+                    mock.patch.object(shutil, "which", return_value=str(fake_klt)),
+                    mock.patch.object(subprocess, "run", side_effect=make_runner(bad_calls, **kwargs)),
+                    self.assertRaises(AssertionError),
+                ):
+                    self.test_klt_generated_deck_matches_the_local_deck()
+                self.assertEqual(len(bad_calls), 2)
 
     def test_not_enabled_for_other_experiments(self):
         other = SimpleNamespace(slug="error-amp-loop", raw={}, measurements=[])
