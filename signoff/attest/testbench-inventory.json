@@ -467,12 +467,12 @@
         {
           "path": "sim/startup-stability/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:9c6ed0367701a50941e00307292c78c925f15fc457e20fce35a01d7b306e1e5e"
+          "content_hash": "sha256:da977187fc60568a4d0a2de9634dcbab7cd00b279abb05b19992b9161b7e9173"
         },
         {
           "path": "sim/startup-stability/testbench/tb_startup_stability.sch",
           "role": "testbench",
-          "content_hash": "sha256:000d4ac580691bf4e1e6c7a5ba33b2f511fdcbf122105a5aa4f4eb151a8b88a9"
+          "content_hash": "sha256:4a52acf8d1ecc5a535b0fb7820f43927e1fe3c2e8d1512a68d7dc52cec93b3fd"
         }
       ]
     },
