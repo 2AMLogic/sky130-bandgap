@@ -322,21 +322,13 @@ def _model_resistors(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def side_block(side: str, text: str) -> str:
-    """`schematic` | `extracted` side block of a netlist, exactly as the klt pex
-    hook builds it. measure_command is imported lazily so `legs` stays stdlib-only."""
-    import measure_command as mc
-
-    return mc.side_block(side, text)
-
-
 def variants(extracted_text: str, reference_text: str) -> dict[str, str]:
     return {
-        "schematic": side_block("schematic", reference_text),
-        "extracted": side_block("extracted", extracted_text),
-        "extracted_model_R": side_block("extracted", _model_resistors(extracted_text)),
-        "array_parasitics_only": side_block("extracted", _short_parasitics(extracted_text, True)),
-        "no_parasitics": side_block("extracted", _short_parasitics(extracted_text, None)),
+        "schematic": pexlib.side_block("schematic", reference_text),
+        "extracted": pexlib.side_block("extracted", extracted_text),
+        "extracted_model_R": pexlib.side_block("extracted", _model_resistors(extracted_text)),
+        "array_parasitics_only": pexlib.side_block("extracted", _short_parasitics(extracted_text, True)),
+        "no_parasitics": pexlib.side_block("extracted", _short_parasitics(extracted_text, None)),
     }
 
 

@@ -216,6 +216,26 @@ def check_matrix(measurement_doc: dict, expected: list[str] | None = None) -> No
 # DUT body
 # --------------------------------------------------------------------------
 
+
+def side_block(side: str, text: str) -> str:
+    """Flat `.subckt bandgap_core_routed` block (plus, for the schematic side,
+    the `.param` lines it needs) from the netlist klt pex hands us."""
+    if side == "extracted":
+        n_generic = sum(
+            1 for line in text.splitlines() if post_layout_spice.GENERIC_X_RES_RE.match(line.strip())
+        )
+        translated, counts = post_layout_spice.translate_extracted_netlist(text)
+        if n_generic and n_generic != counts["res"]:
+            raise PexNativeError(
+                f"resistor translation coverage mismatch: generic X cards {n_generic}, translated {counts['res']}"
+            )
+        return post_layout_spice.extract_subckt_block(translated, TOP)
+    if side == "schematic":
+        params = [ln for ln in text.splitlines() if ln.lstrip().lower().startswith(".param")]
+        return "\n".join(params + [post_layout_spice.extract_subckt_block(text, TOP)])
+    raise PexNativeError(f"unknown KLT_PEX_SIDE {side!r}")
+
+
 _TB_BODY = """V1 VDD 0 'vsup'
 .save i(v1)
 XBG VREF GDRV VDD 0 bandgap_core
