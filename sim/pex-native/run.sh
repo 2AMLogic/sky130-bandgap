@@ -169,13 +169,14 @@ else
 fi
 
 # Save the input hashes before deciding whether this extraction can be measured.
-python3 -I - "$OUT" "$GDS" "$REF" "$KLT_PIN" "$LAYOUT_ID" "$DISTRIBUTED_RC" "$RESISTANCE_GRAPH" "$RESISTANCE_NETWORK" "$ALLOW_PDK_MISMATCH" "${LAYOUT_LINES[2]}" "${CRITICAL_NETS[@]}" <<'PY'
-import hashlib, json, sys
-out, gds, ref, pin, layout, dist, graph, network, allow_mismatch, source_json, *nets = sys.argv[1:]
-h = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
-record = {"klt_pin": pin, "layout_record": layout, "gds_sha256": h(gds), "reference_sha256": h(ref),
-          "extracted_sha256": h(out + "/extracted.spice"),
-          "delta_limits_sha256": h(out + "/../../delta-limits.json")}
+python3 -I - "$ROOT/scripts/ci" "$OUT" "$GDS" "$REF" "$KLT_PIN" "$LAYOUT_ID" "$DISTRIBUTED_RC" "$RESISTANCE_GRAPH" "$RESISTANCE_NETWORK" "$ALLOW_PDK_MISMATCH" "${LAYOUT_LINES[2]}" "${CRITICAL_NETS[@]}" <<'PY'
+import json, sys
+ci_dir, out, gds, ref, pin, layout, dist, graph, network, allow_mismatch, source_json, *nets = sys.argv[1:]
+sys.path.insert(0, ci_dir)
+from content_hash import sha256_file
+record = {"klt_pin": pin, "layout_record": layout, "gds_sha256": sha256_file(gds), "reference_sha256": sha256_file(ref),
+          "extracted_sha256": sha256_file(out + "/extracted.spice"),
+          "delta_limits_sha256": sha256_file(out + "/../../delta-limits.json")}
 source = json.loads(source_json)
 if source["kind"] == "artifact-store":
     record["gds_source"] = {key: source[key] for key in ("manifest", "entry", "sha256")}
@@ -187,7 +188,8 @@ if network == "1":
     record["extraction_flags"]["resistance_network"] = True
 if allow_mismatch == "1":
     record["allow_pdk_mismatch"] = True
-json.dump(record, open(out + "/inputs.json", "w"), indent=2, sort_keys=True)
+with open(out + "/inputs.json", "w") as handle:
+    json.dump(record, handle, indent=2, sort_keys=True)
 PY
 
 if (( RESISTANCE_NETWORK )); then
