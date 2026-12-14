@@ -455,6 +455,11 @@ class PexNative(unittest.TestCase):
         self.assertIn("layout_common.klt_requirements_pin(", source)
         self.assertNotRegex(source, r"\bre\.\w+\(")
 
+    def test_run_sh_uses_shared_sha256_helper(self):
+        source = (PEX / "run.sh").read_text()
+        self.assertIn("from content_hash import sha256_file", source)
+        self.assertNotIn("hashlib", source)
+
     def test_measure_command_enforces_pdk_revision_unless_overridden(self):
         """Issue #614: measure_command.py must refuse an alternate PDK_ROOT
         containing the right variant at the wrong open_pdks revision on both

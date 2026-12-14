@@ -43,9 +43,6 @@ SCANNED_TREES = ("sim", "layout", "scripts")
 #: Non-test files that may still call `hashlib.sha256` directly, each with the
 #: reason it is not a `sha256_file()` copy. Shrinking this list is welcome;
 #: growing it needs the same justification the entries below carry.
-#:
-#: Not scanned, for the record: `sim/pex-native/run.sh` embeds a `python3 -I`
-#: heredoc, which by design cannot import a repo module.
 HASHLIB_ALLOWED = {
     # The canonical implementation itself.
     "scripts/ci/content_hash.py",
