@@ -508,11 +508,13 @@ no `remote.hosts` split fit and every request asked for **one Spot host per
 sample** -- the three committed `monte-carlo-untrimmed` batch attempts asked
 for 280 hosts each and lost 174 / 177 / 170 shards, for samples that finish in
 14-39 s (issue #528). With `--backend batch` and no `--timeout`, both runners
-now default to 240 s (`mc_batch.MC_BATCH_TIMEOUT_S`), ~6x the slowest sample
+now default to 90 s (`mc_batch.MC_BATCH_TIMEOUT_S`), ~2.3x the slowest sample
 measured across both benches' batch records (38.8 s,
 `monte-carlo-untrimmed/records/20261105-061037-ef9df345`; the error-amp bench's
-worst is 3.9 s), which packs 14 samples per job -- 300 samples shard to 22
-hosts at a 3 480 s bound. As on the post-layout path, an over-ceiling
+worst is 3.9 s). A job runs 8 samples at once (`MC_JOB_WORKERS`), and
+`mc_batch.mc_shard_hosts()` sizes for that: 300 samples are one job with a
+3 540 s worst-case bound, sent as `batch.job_timeout_s`. Sizing them as if they ran
+one at a time asked for 22 Spot hosts per point, ~300 for the 14-point campaign. As on the post-layout path, an over-ceiling
 `--timeout` is a **loud error** before anything is written or submitted, on
 `--dry-run` too, and it names a budget that fits. Pass `--timeout` explicitly
 to override on either backend.

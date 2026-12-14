@@ -137,23 +137,24 @@ class BatchRequestsShared:
                 self.assertEqual(json.loads(g.request_path.read_text()), req)
 
     def test_sharding_is_sized_by_sample_count(self):
-        # At the batch default a 300-sample point packs 14 samples per shard
-        # instead of asking for one Spot host per sample (issue #528).
+        # At the batch default a 300-sample point is one job, not one Spot
+        # host per sample (issue #528).
         self.assertEqual(self.points[0].samples, 300)
         self.assertEqual(
             self.groups[0].request["remote"]["hosts"],
-            batch_sim.shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S),
+            mc_batch.mc_shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S),
         )
-        self.assertEqual(self.groups[0].request["remote"]["hosts"], 22)
+        self.assertEqual(self.groups[0].request["remote"]["hosts"], 1)
 
     def test_every_request_fits_the_fleet_job_ceiling_at_the_default(self):
         for g, p in zip(self.groups, self.points):
             with self.subTest(point=p.corner_id):
                 hosts = g.request["remote"]["hosts"]
                 self.assertLessEqual(hosts, p.samples)  # klt rejects hosts > units
-                bound = batch_sim.job_bound_s(
+                bound = mc_batch.mc_job_bound_s(
                     p.samples, g.request["options"]["timeout_s"], hosts
                 )
+                self.assertEqual(g.request["batch"]["job_timeout_s"], bound)
                 self.assertLessEqual(bound, batch_sim.FLEET_JOB_CEILING_S)
 
     def test_default_timeout_is_the_batch_default_under_backend_batch(self):
@@ -239,20 +240,23 @@ class OverCeilingBudgetShared:
         groups = self.R.build_batch_groups(
             self.PIN, self.BODY, self.points, self.SPICEINIT, self.out / "ok", self._args(limit)
         )
-        self.assertEqual(groups[0].request["remote"]["hosts"], self.points[0].samples)
+        self.assertEqual(
+            groups[0].request["remote"]["hosts"],
+            mc_batch.mc_shard_hosts(self.points[0].samples, limit),
+        )
         with self.assertRaises(cr.HarnessError):
             self.R.build_batch_groups(
                 self.PIN, self.BODY, self.points, self.SPICEINIT, self.out / "no",
                 self._args(limit + 1)
             )
 
-    def test_a_small_sample_count_still_shards_at_the_default(self):
+    def test_a_small_sample_count_is_one_job_at_the_default(self):
         points = self.R.build_points(20)
         groups = self.R.build_batch_groups(
             self.PIN, self.BODY, points, self.SPICEINIT, self.out / "small",
             self._args(mc_batch.MC_BATCH_TIMEOUT_S),
         )
-        self.assertEqual(groups[0].request["remote"]["hosts"], 2)
+        self.assertEqual(groups[0].request["remote"]["hosts"], 1)
 
 
 class TimeoutDefaultShared:

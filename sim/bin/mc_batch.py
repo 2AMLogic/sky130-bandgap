@@ -66,10 +66,35 @@ import sim_common  # noqa: E402
 #: 174 / 177 / 170 shards (issue #528). The slowest sample measured across
 #: both benches' batch records is 38.8 s (`monte-carlo-untrimmed`,
 #: `20261105-061037-ef9df345`; the error-amp bench's worst is 3.9 s in
-#: `20261113-140022-64c42cad`), so 240 s is ~6x the worst case -- the same
-#: margin `POST_LAYOUT_BATCH_TIMEOUT_S` uses -- and still lets `shard_hosts()`
-#: pack 14 samples per job (300 samples -> 22 hosts, bound 3 480 s).
-MC_BATCH_TIMEOUT_S = 240
+#: `20261113-140022-64c42cad`), so 90 s is ~2.3x the worst case (the
+#: complete 280-draw run `20261214-053054-83424b7a` averaged 3.3 s, worst 4.5 s),
+#: and `mc_shard_hosts()` packs a 300-sample point into one job.
+MC_BATCH_TIMEOUT_S = 90
+
+#: ngspice processes one fleet job runs at once. Sent as `options.max_workers`
+#: so the sizing below does not depend on the instance's own default, which is
+#: the same 8 (the physical cores of the fleet's 16-vCPU types).
+MC_JOB_WORKERS = 8
+
+
+def mc_shard_hosts(samples: int, timeout_s: float) -> int:
+    """Fewest fleet jobs for which every job still fits the whole-job ceiling
+    when every sample runs to `timeout_s`.
+
+    `batch_sim.shard_hosts()` sizes a job as if its units ran one at a time, so
+    a 300-sample point asked for 22 Spot instances to do about two minutes of
+    work on one. A job runs `MC_JOB_WORKERS` samples at once, so it holds that
+    many times more and the bound stays a worst case."""
+    budget = batch_sim.FLEET_JOB_CEILING_S - batch_sim.FLEET_JOB_OVERHEAD_S
+    per_job = MC_JOB_WORKERS * max(1, int(budget // max(1, timeout_s)))
+    return max(1, -(-max(1, samples) // per_job))
+
+
+def mc_job_bound_s(samples: int, timeout_s: float, hosts: int) -> float:
+    """Worst-case wall clock of the largest job: rounds of `MC_JOB_WORKERS`
+    samples, each at `timeout_s`, plus klt's fixed overhead."""
+    per_shard = -(-samples // hosts)
+    return timeout_s * -(-per_shard // MC_JOB_WORKERS) + batch_sim.FLEET_JOB_OVERHEAD_S
 
 
 # --------------------------------------------------------------------------
@@ -121,6 +146,7 @@ def build_mc_group(
         samples, timeout_s, what=f"{label} --timeout",
         hint=f"the Monte Carlo batch default is {MC_BATCH_TIMEOUT_S}s",
     )
+    hosts = hosts or mc_shard_hosts(samples, timeout_s)
     gdir = out_dir / label
     gdir.mkdir(parents=True, exist_ok=True)
     netlist_path = gdir / "netlist.cir"
@@ -133,6 +159,11 @@ def build_mc_group(
         hosts=hosts, monte_carlo={"n": samples, "seed": seed, "vary": "mismatch"},
         max_concurrent_jobs=max_concurrent_jobs,
     )
+    # klt's own bound is serial; state the pooled one, or it warns that the job
+    # cannot fit and sizes its poll budget from a run that never happens.
+    request["remote"] = {"hosts": hosts}
+    request["options"]["max_workers"] = MC_JOB_WORKERS
+    request["batch"]["job_timeout_s"] = mc_job_bound_s(samples, timeout_s, hosts)
     request_path = gdir / "request.json"
     request_path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
     return batch_sim.Group(supply_v, gdir, netlist_path, request_path, [], request, label, resume)

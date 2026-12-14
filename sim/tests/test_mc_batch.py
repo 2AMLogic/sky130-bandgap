@@ -68,12 +68,14 @@ class MonteCarloGroupCeiling(unittest.TestCase):
 
     def test_sized_budget_shards_instead_of_one_host_per_sample(self):
         g = self.build(mc_batch.MC_BATCH_TIMEOUT_S)
-        self.assertEqual(g.request["remote"]["hosts"], 22)
+        self.assertEqual(g.request["remote"]["hosts"], 1)
         self.assertEqual(g.request["monte_carlo"]["n"], 300)
-        self.assertLessEqual(
-            batch_sim.job_bound_s(300, mc_batch.MC_BATCH_TIMEOUT_S, 22),
-            batch_sim.FLEET_JOB_CEILING_S,
+        self.assertEqual(g.request["options"]["max_workers"], mc_batch.MC_JOB_WORKERS)
+        self.assertEqual(
+            g.request["batch"]["job_timeout_s"],
+            mc_batch.mc_job_bound_s(300, mc_batch.MC_BATCH_TIMEOUT_S, 1),
         )
+        self.assertLessEqual(g.request["batch"]["job_timeout_s"], batch_sim.FLEET_JOB_CEILING_S)
 
     def test_over_ceiling_budget_is_refused_naming_bound_ceiling_and_a_fit(self):
         for timeout_s in (3600, 7200, batch_sim.DEFAULT_BATCH_TIMEOUT_S):
@@ -102,16 +104,14 @@ class MonteCarloGroupCeiling(unittest.TestCase):
     def test_boundary_budget_is_accepted_and_one_second_over_is_not(self):
         limit = batch_sim.FLEET_JOB_CEILING_S - batch_sim.FLEET_JOB_OVERHEAD_S
         g = self.build(limit, out=self.tmp / "ok")
-        self.assertEqual(g.request["remote"]["hosts"], 300)  # one sample per shard
-        self.assertEqual(
-            batch_sim.job_bound_s(300, limit, 300), batch_sim.FLEET_JOB_CEILING_S
-        )
+        self.assertEqual(g.request["remote"]["hosts"], 38)  # one round of 8 per job
+        self.assertEqual(g.request["batch"]["job_timeout_s"], batch_sim.FLEET_JOB_CEILING_S)
         with self.assertRaises(batch_sim.BatchError):
             self.build(limit + 1, out=self.tmp / "no")
 
     def test_a_small_sample_count_is_sized_too(self):
         g = self.build(mc_batch.MC_BATCH_TIMEOUT_S, samples=20, out=self.tmp / "small")
-        self.assertEqual(g.request["remote"]["hosts"], 2)
+        self.assertEqual(g.request["remote"]["hosts"], 1)
 
 
 class MonteCarloCli(unittest.TestCase):
