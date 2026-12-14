@@ -55,7 +55,7 @@
     {
       "path": "sim/bin/mc_batch.py",
       "role": "harness",
-      "content_hash": "sha256:8ae9e632aaad1f4ee589cb2b2e569a9f87e75c0d28cc2c0b7ab9a3b346e1af97"
+      "content_hash": "sha256:465094bc0b9deeeeeaba343255e520692f0a012db43827766cbfb7fb3b159a0b"
     },
     {
       "path": "sim/bin/mc_common.py",

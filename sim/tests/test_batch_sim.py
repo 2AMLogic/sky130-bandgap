@@ -563,15 +563,17 @@ class ShardCount(unittest.TestCase):
         # (3600 - 120) // 1000 = 3 units per job -> ceil(7 / 3)
         self.assertEqual(batch_sim.shard_hosts(7, 1000), 3)
 
-    def test_mc_batch_default_packs_samples_into_shards(self):
-        # The two MC benches' batch default: 300 samples at 240 s is 14 per
-        # shard (22 hosts, bound 3 480 s), not one Spot host per sample (#528).
-        self.assertEqual(batch_sim.shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S), 22)
-        self.assertEqual(batch_sim.shard_hosts(20, mc_batch.MC_BATCH_TIMEOUT_S), 2)
-        self.assertLessEqual(
-            batch_sim.job_bound_s(300, mc_batch.MC_BATCH_TIMEOUT_S),
-            batch_sim.FLEET_JOB_CEILING_S,
-        )
+    def test_mc_batch_default_packs_a_point_into_one_job(self):
+        # 300 samples at 90 s: 38 rounds of 8 parallel samples fit one job.
+        self.assertEqual(mc_batch.mc_shard_hosts(300, mc_batch.MC_BATCH_TIMEOUT_S), 1)
+        self.assertEqual(mc_batch.mc_shard_hosts(305, mc_batch.MC_BATCH_TIMEOUT_S), 2)
+        self.assertEqual(mc_batch.mc_shard_hosts(300, 240), 3)
+        for samples, timeout_s in ((300, 90), (305, 90), (300, 240), (1000, 600), (7, 3480)):
+            hosts = mc_batch.mc_shard_hosts(samples, timeout_s)
+            self.assertLessEqual(
+                mc_batch.mc_job_bound_s(samples, timeout_s, hosts),
+                batch_sim.FLEET_JOB_CEILING_S,
+            )
 
     def test_request_carries_the_shard_count(self):
         tmp = Path(tempfile.mkdtemp())
