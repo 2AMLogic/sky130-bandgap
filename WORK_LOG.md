@@ -12,6 +12,9 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-13
 
+- **PR #915**: refactor(pex): move side_block into pexlib to decouple diagnostics
+- **Issue #914** (closed): Remove the native PEX diagnostics’ dependency on the measurement hook
+- **PR #906**: chore(loom): resync installed Loom to v0.20.125
 - **PR #910**: fix(sim): guard startup-stability XREF branch under homotopy
 - **PR #912**: fix(sim): ignore KLT expr delimiters in deck-fidelity test
 - **Issue #908** (closed): sim(startup-stability): fix bare-control railing artefact at fs/125/3.30 and fs/125/3.63 (ncross_bare = 3)
