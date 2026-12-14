@@ -675,6 +675,17 @@ and runs only the shards an earlier attempt left unfinished. That build director
 gitignored and per worktree: the checkpoints of the three attempts above were not
 kept, so no resumed run has been made. Resuming needs the same worktree as the
 interrupted attempt; without a checkpoint `--resume` is a full submit.
+A fourth N = 20 run on 2026-12-14 (record `20261214-053054-83424b7a`, client and
+runner klt 0.10.0, `match`, `--batch-max-concurrent-jobs 1`) returned all 280 draws
+with no lost shard. `tt_mm` / all / 27C / 3.30 V reads mean 1.212271 V and sigma
+8.2768 mV against `20260817-121131-d7d85b6`'s 1.211172 V and 7.1449 mV (N = 300): a
+sigma ratio of 1.158 against the +-16 % standard error, and the same figures as the
+local 2026-10-21 check above. The batch route is therefore verified. The record is
+still graded FAIL and is NOT a yield-campaign input: at -40C only 11 of 20 `mos`
+draws reach the operating solution and 45.5 % of those land in the window, below the
+50 % sanity floor. The simulations ran under the submit of 05:14Z; the record was
+written by a `--batch-resume` at 05:30Z, after the artifact store accepted this
+host's writes.
 See issue #444.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
