@@ -58,12 +58,12 @@ class MonteCarloGroupCeiling(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def build(self, timeout_s, samples=300, out=None):
+    def build(self, timeout_s, samples=300, out=None, hosts=None):
         return mc_batch.build_mc_group(
             "mc-point", out or self.tmp, "* netlist\n", PIN, "tt_mm", 27.0, 3.3,
             samples, 20260803, [{"name": "vout", "expr": "v(vref)"}], "",
             timeout_s, capacity_wait_s=60, runner_version_check="enforce",
-            poll_interval_s=30,
+            poll_interval_s=30, hosts=hosts,
         )
 
     def test_sized_budget_shards_instead_of_one_host_per_sample(self):
@@ -112,6 +112,26 @@ class MonteCarloGroupCeiling(unittest.TestCase):
     def test_a_small_sample_count_is_sized_too(self):
         g = self.build(mc_batch.MC_BATCH_TIMEOUT_S, samples=20, out=self.tmp / "small")
         self.assertEqual(g.request["remote"]["hosts"], 1)
+
+    def test_one_host_requests_automatic_sizing(self):
+        g = self.build(90, samples=305, hosts=1)
+        self.assertEqual(g.request["remote"]["hosts"], 2)
+        self.assertEqual(g.request["batch"]["job_timeout_s"], 1920)
+
+    def test_explicit_split_honors_requested_hosts(self):
+        g = self.build(90, samples=300, hosts=2)
+        self.assertEqual(g.request["remote"]["hosts"], 2)
+        self.assertEqual(g.request["batch"]["job_timeout_s"], 1830)
+
+    def test_explicit_split_refuses_first_sample_over_capacity_before_writing(self):
+        g = self.build(90, samples=608, hosts=2)
+        self.assertEqual(g.request["remote"]["hosts"], 2)
+        self.assertEqual(g.request["batch"]["job_timeout_s"], 3540)
+
+        out = self.tmp / "refused"
+        with self.assertRaisesRegex(batch_sim.BatchError, r"3630s.*3600s"):
+            self.build(90, samples=609, hosts=2, out=out)
+        self.assertFalse(out.exists())
 
 
 class MonteCarloCli(unittest.TestCase):
