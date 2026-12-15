@@ -1,0 +1,489 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/bandgap-core/staging/20261215-112700-c25182b6/bandgap_core_routed.extract.spice",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/bandgap-core/staging/20261215-112700-c25182b6/reference.spice",
+    "scope": "repo"
+  },
+  "top": "BANDGAP_CORE_ROUTED",
+  "reference_top": "BANDGAP_CORE",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": true,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": {
+      "res_high_po": [
+        "L",
+        "W"
+      ]
+    },
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 21,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "NFET",
+      "device_kind": "mos",
+      "layout_devices": 10,
+      "reference_devices": 10,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "PFET",
+      "device_kind": "mos",
+      "layout_devices": 11,
+      "reference_devices": 11,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "res_high_po",
+      "device_kind": "resistor",
+      "layout_devices": 3,
+      "reference_devices": 3,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "R",
+          "reason": "compare_parameters"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 5,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 1,
+    "device.parameter_excluded": 1,
+    "device.series_fold_offset_absorbed": 3
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 16,
+      "reference": 16,
+      "matched": 16
+    },
+    "devices": {
+      "layout": 27,
+      "reference": 27,
+      "matched": 27
+    },
+    "pins": {
+      "layout": 15,
+      "reference": 4,
+      "matched": 15
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "D1",
+      "D2",
+      "FH",
+      "FL",
+      "NE",
+      "NG",
+      "PN",
+      "TAIL",
+      "VA",
+      "VB",
+      "VBQ"
+    ],
+    "layout_only_pins_count": 11,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "pnp",
+    "sky130_fd_pr__model__cap_mim",
+    "sky130_fd_pr__model__cap_mim_m4",
+    "resistor",
+    "diode_pw2nd_05v5",
+    "diode_pw2nd_05v5_lvt",
+    "diode_pw2nd_05v5_nvt",
+    "diode_pw2nd_11v0",
+    "diode_pd2nw_05v5",
+    "diode_pd2nw_05v5_lvt",
+    "diode_pd2nw_05v5_hvt",
+    "diode_pd2nw_11v0"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "c002c7908f6762748b6fc409bc719ba2287f0a98831c8b93e8a346d778930b18",
+    "layout_netlist_closure": [
+      {
+        "path": "layout/bandgap-core/staging/20261215-112700-c25182b6/bandgap_core_routed.extract.spice",
+        "scope": "repo",
+        "sha256": "c002c7908f6762748b6fc409bc719ba2287f0a98831c8b93e8a346d778930b18"
+      }
+    ],
+    "reference_sha256": "291a0a5c0bdaa00ce5ade5640e1ff02d35accd3f5ad394d67201e298483630c8",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sky130",
+      "content_hash": "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:c002c7908f6762748b6fc409bc719ba2287f0a98831c8b93e8a346d778930b18",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": true
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'res_high_po' is a resistor class, whose ['A', 'P'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['L', 'W']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "res_high_po"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [
+          "L",
+          "W"
+        ],
+        "not_compared_parameters": [
+          "A",
+          "P"
+        ],
+        "layout_devices": 3,
+        "reference_devices": 3
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.parameter_excluded",
+      "severity": "warning",
+      "description": "options.compare_parameters scoped device class 'res_high_po' to compare only ['L', 'W'] -- 'R' was excluded from this compare and is NOT verified; a 'match' does not confirm the two sides agree on it (see docs/cli/lvs.md, 'device.parameter_excluded')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "res_high_po"
+      },
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "compared_parameters": [
+          "L",
+          "W"
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.series_fold_offset_absorbed",
+      "severity": "warning",
+      "description": "options.combine_devices folded 69 series res_high_po primitives in circuit 'BANDGAP_CORE_ROUTED' into one device ($229) and charged the head term (379.705147 ohm: fixed_offset_ohm + end_term_ohm_um / W) once, so 25819.949996 ohm ((N-1) * head term) the drawn chain physically carries was not charged to the compare (see docs/cli/lvs.md, 'device.series_fold_offset_absorbed')",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "circuit": "BANDGAP_CORE_ROUTED",
+        "device": "$229",
+        "class": "res_high_po",
+        "folded_primitives": 69,
+        "fixed_offset_ohm": 9.090872,
+        "end_term_ohm": 370.614275,
+        "absorbed_offset_ohm": 25819.949996,
+        "fraction_of_r": 0.23599193333443536
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.series_fold_offset_absorbed",
+      "severity": "warning",
+      "description": "options.combine_devices folded 69 series res_high_po primitives in circuit 'BANDGAP_CORE_ROUTED' into one device ($230) and charged the head term (379.705147 ohm: fixed_offset_ohm + end_term_ohm_um / W) once, so 25819.949996 ohm ((N-1) * head term) the drawn chain physically carries was not charged to the compare (see docs/cli/lvs.md, 'device.series_fold_offset_absorbed')",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "circuit": "BANDGAP_CORE_ROUTED",
+        "device": "$230",
+        "class": "res_high_po",
+        "folded_primitives": 69,
+        "fixed_offset_ohm": 9.090872,
+        "end_term_ohm": 370.614275,
+        "absorbed_offset_ohm": 25819.949996,
+        "fraction_of_r": 0.23599193333443536
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.series_fold_offset_absorbed",
+      "severity": "warning",
+      "description": "options.combine_devices folded 7 series res_high_po primitives in circuit 'BANDGAP_CORE_ROUTED' into one device ($247) and charged the head term (379.705147 ohm: fixed_offset_ohm + end_term_ohm_um / W) once, so 2278.230882 ohm ((N-1) * head term) the drawn chain physically carries was not charged to the compare (see docs/cli/lvs.md, 'device.series_fold_offset_absorbed')",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "circuit": "BANDGAP_CORE_ROUTED",
+        "device": "$247",
+        "class": "res_high_po",
+        "folded_primitives": 7,
+        "fixed_offset_ohm": 9.090872,
+        "end_term_ohm": 370.614275,
+        "absorbed_offset_ohm": 2278.230882,
+        "fraction_of_r": 0.1581380560022134
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "D1",
+      "layout_id": 0,
+      "reference": "D1",
+      "reference_id": 5,
+      "pin": true
+    },
+    {
+      "layout": "D2",
+      "layout_id": 1,
+      "reference": "D2",
+      "reference_id": 7,
+      "pin": true
+    },
+    {
+      "layout": "FH",
+      "layout_id": 2,
+      "reference": "FH",
+      "reference_id": 15,
+      "pin": true
+    },
+    {
+      "layout": "FL",
+      "layout_id": 3,
+      "reference": "FL",
+      "reference_id": 14,
+      "pin": true
+    },
+    {
+      "layout": "GDRV",
+      "layout_id": 4,
+      "reference": "GDRV",
+      "reference_id": 1,
+      "pin": true
+    },
+    {
+      "layout": "\\$179",
+      "layout_id": 15,
+      "reference": "NC1",
+      "reference_id": 11,
+      "pin": false
+    },
+    {
+      "layout": "NE",
+      "layout_id": 5,
+      "reference": "NE",
+      "reference_id": 13,
+      "pin": true
+    },
+    {
+      "layout": "NG",
+      "layout_id": 6,
+      "reference": "NG",
+      "reference_id": 12,
+      "pin": true
+    },
+    {
+      "layout": "PN",
+      "layout_id": 7,
+      "reference": "PN",
+      "reference_id": 9,
+      "pin": true
+    },
+    {
+      "layout": "TAIL",
+      "layout_id": 8,
+      "reference": "TAIL",
+      "reference_id": 4,
+      "pin": true
+    },
+    {
+      "layout": "VA",
+      "layout_id": 9,
+      "reference": "VA",
+      "reference_id": 8,
+      "pin": true
+    },
+    {
+      "layout": "VB",
+      "layout_id": 10,
+      "reference": "VB",
+      "reference_id": 6,
+      "pin": true
+    },
+    {
+      "layout": "VBQ",
+      "layout_id": 11,
+      "reference": "VBQ",
+      "reference_id": 10,
+      "pin": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 12,
+      "reference": "VDD",
+      "reference_id": 2,
+      "pin": true
+    },
+    {
+      "layout": "VOUT",
+      "layout_id": 13,
+      "reference": "VOUT",
+      "reference_id": 0,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 14,
+      "reference": "VSS",
+      "reference_id": 3,
+      "pin": true
+    }
+  ],
+  "combine_devices": true
+}

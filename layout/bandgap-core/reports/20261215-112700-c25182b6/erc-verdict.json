@@ -1,0 +1,89 @@
+{
+  "gds": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-315/layout/bandgap-core/staging/20261215-112700-c25182b6/bandgap_core_routed.gds",
+  "gds_sha256": "bbc68720a98d629b269940f9327ffbf8ee8e5bcbfb4bc17d403731827fa7cc43",
+  "well_boxes": {
+    "VDD": [
+      [
+        2.49,
+        59.800000000000004,
+        11.47,
+        80.54
+      ],
+      [
+        12.24,
+        115.935,
+        184.66,
+        132.675
+      ],
+      [
+        27.07,
+        47.800000000000004,
+        119.49000000000001,
+        92.54
+      ],
+      [
+        32.25,
+        183.26,
+        56.29,
+        193.62
+      ],
+      [
+        74.29,
+        185.78,
+        78.83,
+        191.1
+      ],
+      [
+        127.33,
+        156.07,
+        299.75,
+        220.81
+      ]
+    ],
+    "VSS": [
+      [
+        14.35,
+        1.125,
+        25.650000000000002,
+        3.185
+      ],
+      [
+        15.025,
+        157.395,
+        26.325,
+        159.455
+      ],
+      [
+        257.58,
+        1.125,
+        285.2,
+        8.625
+      ]
+    ]
+  },
+  "well_box_count": {
+    "VDD": 6,
+    "VSS": 3
+  },
+  "supply": {
+    "spec_source": "erc-supply-spec.json",
+    "spec_derived": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-315/layout/bandgap-core/staging/20261215-112700-c25182b6/erc-supply-spec.this-gds.json",
+    "report": "erc.json",
+    "exit": 0,
+    "passed": true,
+    "reasons": [],
+    "erc_status": "clean",
+    "finding_count": 0
+  },
+  "negative_control": {
+    "spec_source": "erc-nwell-tie-spec.negative-control.json",
+    "spec_derived": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-315/layout/bandgap-core/staging/20261215-112700-c25182b6/erc-nwell-tie-spec.negative-control.this-gds.json",
+    "report": "erc.negative-control.json",
+    "exit": 3,
+    "passed": true,
+    "reasons": [],
+    "erc_status": "violations",
+    "finding_count": 9
+  },
+  "clean": true
+}

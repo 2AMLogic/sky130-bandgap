@@ -1752,10 +1752,70 @@ At this build the comparer does not reach the injector, so
 eleven DR-022 devices are drawn with the certified connectivity. Clean LVS
 stays open on #315.
 
+### 7nn. Forty-second increment (issue #315) — the combined LVS compare reaches every device again: record `20261215-112700-c25182b6` is `match`
+
+The routed flow ran on `c25182b6` with `klt` 0.10.0 and sky130A `f6eeac7`.
+The composed GDS SHA-256 is
+`bbc68720a98d629b269940f9327ffbf8ee8e5bcbfb4bc17d403731827fa7cc43`, the
+same digest as Section 7mm's record: nothing in the layout moved, only the
+LVS request. `layout/bandgap-core/reports/LATEST` now names this record.
+
+| Check | Measured result |
+| --- | --- |
+| Routing, area, DRC, ERC, flavour, extraction | Unchanged from Section 7mm (same GDS): 18/18 nets, 77,027.028 um^2, every deck clean, 247 devices, 15 promoted pins. |
+| Combined LVS | `status: match`, `error_count` 0, `mismatch_count` 5, all five warnings: one `device.geometry_not_compared` (`A`, `P` secondary), one `device.parameter_excluded` (`R`), three `device.series_fold_offset_absorbed` (69, 69 and 7 primitives). Nets 16 against 16 with 16 matched, devices 27 against 27 with 27 matched, layout pins 15 with 15 matched. `body_verification` is `verified` on 21 devices. |
+
+**Why every record since the 0.8.0 pin read `mismatch_count` 5.** Since
+klayout-tools#1157 `klt extract` writes a bulk-bearing drawn resistor as an
+`X` card, and this flow's combined request gave `klt lvs` a pre-extracted
+netlist with no `layout.deck`, the reader turned all 145 `res_high_po` cards
+into undefined subcircuits (`RES_HIGH_PO(L=5U|R=…|W=1U)`), the reference's
+`RES_HIGH_PO` class had no counterpart, and the comparer matched nothing.
+The five entries were four `topology` errors and the geometry warning; the
+report never says the resistors were not recovered. So from
+`20261028-063447-2c76afb7` to `20261215-084825-6bf2f3db` no record
+verified the injector, or anything else, by LVS.
+
+**The request shapes, measured on the pinned 0.10.0** against
+`20261215-084825-6bf2f3db`'s own staged extract and reference:
+
+| Request | Result |
+| --- | --- |
+| `{netlist, top}` (the shape every record since 0.8.0 shipped) | `mismatch` 5, 4 errors: 0 of 27 devices and 0 of 16 nets matched. |
+| `reference.deck` only | Exit 1: klayout-tools#3078 lists the 145 cards and names `layout.deck`. |
+| `layout.deck` | Resistors recovered. `mismatch` 13, 9 `device.property` errors on the three resistors: `r` 109,410.31 against 109,030.60 ohm (each R2 leg) and 14,406.59 against 14,026.89 ohm (R1), `l_um` 255 / 35 against 0, `w_um` 1 against 0. 24 of 27 devices matched. |
+| `layout.deck` + `compare_parameters {res_high_po: [L, W]}` + reference cards stating `L=`/`W=` | `match`, 27 of 27 devices, 16 of 16 nets, 0 errors. This is the shipped shape. |
+| `compare_parameters {res_high_po: []}` | Exit 1 on 0.10.0: the list must be non-empty. |
+
+With the deck present the series fold charges one more `fixed_offset_ohm`
+head term per chain, on top of the per-primitive heads `klt extract` already
+wrote into every `r`, which is why the layout side reads the chained value
+plus 379.705 ohm. `reference.spice` keeps the CHAINED value (Section 7y,
+DR-003); what changed is that its three `R` cards now carry the `L`/`W` the
+card comments above them always stated, and the compare is scoped to those.
+`R` is excluded and `klt lvs` discloses it as `device.parameter_excluded`;
+`record.md` repeats that under "What this record does NOT claim".
+
+**The deferral stays declined.** Measured on this cell with
+`klt extract --defer-resistor-fixed-offset` and the deck, `R`, `L` and `W`
+all compare and the result is `match`, 27 of 27 -- but only against a
+one-element reference (R1 11,748.66 ohm, each R2 leg 83,210.65 ohm), the
+convention Section 7y rejected. Putting `R` back in the compare therefore
+needs a decision record, not a request change. The coupling between
+card recovery and the head-term accounting is filed as
+[klayout-tools#9923](https://github.com/2AMLogic/klayout-tools/issues/9923).
+
+`layout/bin/measure_fixed_offset_variants.py` still measures all four
+accounting combinations; its `absent` rows no longer recover the resistor
+cards on this pin, and the shipped flow is its `primary_deck` row.
+
 ## 8. Known limitations / follow-on work
 
-- **LVS is not clean.** *(Still open; the reason has now changed five
-  times.)* At #15 the blocker was device recognition -- neither `bjt_array`
+- ~~**LVS is not clean.**~~ **Closed at the record level by Section 7nn:**
+  record `20261215-112700-c25182b6` is `match` with every device paired.
+  `R` on `res_high_po` is excluded from that compare by request and
+  disclosed; comparing it needs a one-element reference convention, which
+  is a decision-record question. The history of this item follows. At #15 the blocker was device recognition -- neither `bjt_array`
   nor `res_array` output extracted as devices at all. The first increment
   (PR #64) closed that and hit the single-routing-metal bussing gap
   (klayout-tools#433). The second closed *that* with a layout-side met1 bus
