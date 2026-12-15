@@ -189,6 +189,8 @@ from post_layout_spice import (  # noqa: E402  (importers put sim/bin on sys.pat
     build_core_wrapper,
     check_parasitics_mos_flavour,
     extract_subckt_block,
+    injector_cards,
+    injector_inventory,
     parse_subckt_ports,
     strip_schematic_subckts,
     translate_extracted_netlist,
@@ -480,25 +482,93 @@ def select_latest_layout(
     )
 
 
-#: Device cards `layout/bandgap-core/reference.spice` states for the startup
-#: injector (issue #285). The layout flow copies its reference netlist into
-#: every record directory, so the record itself says whether the cell it
-#: describes draws the injector -- no GDS parsing needed.
-_INJECTOR_REFERENCE_CARDS = ("MMPC1", "MMPC2", "MMNS", "MMNI", "MMNC", "QQS")
+def _record_promoted_pins(record_dir: Path, record_id: str) -> list[str]:
+    """The record's own promoted top-level pins, in `klt extract`'s pin order,
+    read from the `extract.json` the layout flow commits beside its verdicts.
+
+    This is the layout-side fact the injector guard chooses its expected
+    inventory by (issue #315): a record that promotes the level-flag nets
+    `FL` and `FH` draws DR-022's eleven-device injector, one that promotes
+    neither draws the original six. A record with no `extract.json`, an
+    unparseable one, or one that promotes no pin at all is an error naming
+    the record -- the inventory is never guessed.
+    """
+    path = record_dir / "extract.json"
+    if not path.is_file():
+        raise PostLayoutError(
+            f"layout record {record_id}: no extract.json at {path} to read the promoted "
+            "pins from, so the injector inventory this record must state cannot be chosen"
+        )
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise PostLayoutError(
+            f"layout record {record_id}: extract.json is not valid JSON: {exc}"
+        ) from exc
+    nets = data.get("nets") if isinstance(data, dict) else None
+    if not isinstance(nets, list):
+        raise PostLayoutError(
+            f"layout record {record_id}: extract.json has no nets[] list to read pins from"
+        )
+    pins = sorted(
+        (net for net in nets if isinstance(net, dict) and net.get("pin")),
+        key=lambda net: net.get("pin_index", 0) if isinstance(net.get("pin_index"), int) else 0,
+    )
+    names = [str(net.get("name")) for net in pins]
+    if not names:
+        raise PostLayoutError(f"layout record {record_id}: extract.json promotes no pins")
+    return names
 
 
-def reference_states_injector(reference: Path) -> bool:
-    """True if a resolved reference netlist states all six device cards the
-    startup injector is drawn with (issue #285).
+def record_injector_inventory(record_dir: Path, record_id: str) -> tuple[tuple[str, str], ...]:
+    """The startup injector's device inventory a layout record's cell must
+    state, chosen by the record's own promoted pins (issue #315).
 
-    All six or none: a reference carrying only some of them is a transcription
-    in progress, and answering "yes, drawn" on it would let the guard pass a
-    cell whose injector is not actually complete. Each card must start its own
-    line and be followed by whitespace, so `MMNC` does not match inside
-    `MMNCX` and a mention inside a comment does not count.
+    Eleven devices when the record promotes the DR-022 level flag (`FL` and
+    `FH`), the original six when it promotes neither. The choice is made
+    from the record, never from which cards its reference happens to carry:
+    a partial DR-022 reference read that way would fall back to the
+    six-device check and pass.
+    """
+    try:
+        return injector_inventory(_record_promoted_pins(record_dir, record_id))
+    except PostLayoutError as exc:
+        prefix = f"layout record {record_id}: "
+        message = str(exc)
+        raise PostLayoutError(
+            message if message.startswith(prefix) else prefix + message
+        ) from exc
+
+
+def missing_injector_cards(reference: Path, devices) -> list[str]:
+    """The cards of `devices` (an `injector_inventory` tuple) that the
+    resolved reference netlist `reference` does not state, in inventory order.
+
+    Each card must start its own line and be followed by whitespace, so
+    `MMNC` does not match inside `MMNCX` and a mention inside a comment does
+    not count.
     """
     text = reference.read_text()
-    return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
+    return [
+        card
+        for card in injector_cards(devices)
+        if not re.search(rf"^{card}\s", text, re.M)
+    ]
+
+
+def reference_states_injector(reference: Path, devices) -> bool:
+    """True if a resolved reference netlist states every card the given
+    injector device inventory draws (issue #285; DR-022's five additions
+    since issue #315).
+
+    `devices` is an `injector_inventory` tuple the caller has already chosen
+    from the layout side -- `record_injector_inventory` for a record -- and
+    is required, so no caller can fall back to a default list. All the cards
+    or none: a reference carrying only some of them is a transcription in
+    progress, and answering "yes, drawn" on it would let the guard pass a
+    cell whose injector is not actually complete.
+    """
+    return not missing_injector_cards(reference, devices)
 
 
 def require_layout_draws_injector(slug: str) -> LayoutSelection:
@@ -514,6 +584,11 @@ def require_layout_draws_injector(slug: str) -> LayoutSelection:
     `LATEST` a second time for the extraction is what let a pointer advanced
     after this check hand an unchecked record to `klt extract` (issue #869):
     this guard and the extraction are one selection, not two.
+
+    How many devices the record must state is the record's own doing
+    (issue #315): `record_injector_inventory` reads its promoted pins, so a
+    cell that promotes the level flag `FL`/`FH` is held to DR-022's eleven
+    injector devices and a pre-DR-022 record to the original six.
 
     This is the structural precondition that replaced the bare-core CONTROL
     instances `sim/startup-stability-post-layout/` and
@@ -541,18 +616,22 @@ def require_layout_draws_injector(slug: str) -> LayoutSelection:
     time is spent.
     """
     selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
-    if reference_states_injector(selection.reference):
+    devices = record_injector_inventory(selection.record_dir, selection.record_id)
+    missing = missing_injector_cards(selection.reference, devices)
+    if not missing:
         return selection
     raise PostLayoutError(
         f"{slug}: refusing to run against layout record {selection.record_id}, whose own "
-        "reference netlist does NOT state the startup injector's six device "
-        "cards (MPC1, MPC2, MNS, MNI, MNC, QS). This bench's DUT is the "
-        "COMPOSED cell: its testbench instantiates design/bandgap_core.sym "
-        "alone and expects the extracted body to supply the injector, so "
-        "running against a core-only layout record would measure an "
-        "unprotected core and record it as the composed cell (issue #299). "
-        "Re-run against a layout record that draws the injector (issue #285), "
-        "or use the schematic-level bench for a bare-core claim."
+        "reference netlist does NOT state every startup injector device card this "
+        f"record's promoted pins require (missing {missing} of the {len(devices)} "
+        f"devices: {', '.join(name for name, _cls in devices)}). "
+        "This bench's DUT is the COMPOSED cell: its testbench instantiates "
+        "design/bandgap_core.sym alone and expects the extracted body to supply the "
+        "injector, so running against a layout record whose injector is absent or "
+        "incomplete would measure a different cell and record it as the composed "
+        "cell (issue #299). Re-run against a layout record that draws the injector "
+        "the record's pins declare (issue #285, DR-022), or use the schematic-level "
+        "bench for a bare-core claim."
     )
 
 

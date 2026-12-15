@@ -15,12 +15,28 @@ PEX = Path(__file__).resolve().parents[1] / "pex-native"
 sys.path.insert(0, str(PEX))
 sys.path.insert(0, str(PEX.parent / "bin"))
 import pexlib  # noqa: E402
+import post_layout_spice  # noqa: E402
 
 REF = (PEX / "reference" / "bandgap_core_composed.spice").read_text()
 
 
 def extracted(ports=pexlib.ROUTED_PORTS) -> str:
     return f".SUBCKT {pexlib.TOP} {' '.join(ports)}\n.ENDS {pexlib.TOP}\n"
+
+
+#: The pins a pre-DR-022 (six-device) composed cell promotes, and the five
+#: xschem-dialect cards DR-022 added to the reference (issue #315).
+SIX_PORTS = tuple(pin for pin in pexlib.ROUTED_PORTS if pin not in ("FL", "FH"))
+DR022_CARDS = post_layout_spice.injector_cards(post_layout_spice.INJECTOR_DEVICES_DR022, "X")
+DR022_CARD_PREFIXES = tuple(card + " " for card in DR022_CARDS)
+
+
+def six_device_reference() -> str:
+    """The committed reference as the six-device cell's: the five DR-022
+    cards and the two flag ports removed, everything else byte-identical."""
+    lines = [ln for ln in REF.splitlines() if not ln.startswith(DR022_CARD_PREFIXES)]
+    text = "\n".join(lines) + "\n"
+    return text.replace(" ".join(pexlib.ROUTED_PORTS), " ".join(SIX_PORTS), 1)
 
 
 def doc(ids):
@@ -64,6 +80,49 @@ class PexNative(unittest.TestCase):
         bare = "\n".join(ln for ln in REF.splitlines() if not ln.startswith("XMNS "))
         with self.assertRaisesRegex(pexlib.PexNativeError, "startup injector"):
             pexlib.check_reference(bare, extracted())
+
+    def test_six_device_inputs_still_match(self):
+        """A pre-DR-022 cell (no FL/FH promoted) is compared against the
+        six-device reference: the inventory follows the cell's pins."""
+        pexlib.check_reference(six_device_reference(), extracted(SIX_PORTS))
+
+    def test_six_device_reference_is_refused_for_a_level_flag_cell(self):
+        """The pins are compared first, so dropping the five DR-022 devices
+        together with their flag ports is a pin mismatch, and dropping the
+        devices while keeping the ports names every missing card."""
+        with self.assertRaisesRegex(pexlib.PexNativeError, "pin mismatch"):
+            pexlib.check_reference(six_device_reference(), extracted())
+        ports_kept = "\n".join(
+            ln for ln in REF.splitlines() if not ln.startswith(DR022_CARD_PREFIXES)
+        )
+        with self.assertRaisesRegex(
+            pexlib.PexNativeError,
+            r"missing device cards \['XMFL', 'XMFI', 'XMFP', 'XMFN', 'XMNF'\] of the 11",
+        ):
+            pexlib.check_reference(ports_kept, extracted())
+
+    def test_dr022_reference_missing_any_added_card_is_refused(self):
+        """Issue #315: each of the five added devices, dropped on its own,
+        fails the check by name. The expected inventory comes from the
+        extracted pins, so a partial DR-022 reference never falls back to
+        the six-device check."""
+        for card in DR022_CARDS:
+            partial = "\n".join(ln for ln in REF.splitlines() if not ln.startswith(card + " "))
+            with self.subTest(card=card), self.assertRaisesRegex(
+                pexlib.PexNativeError, f"missing device cards \\['{card}'\\] of the 11"
+            ):
+                pexlib.check_reference(partial, extracted())
+
+    def test_one_flag_pin_promoted_is_refused(self):
+        ports = SIX_PORTS + ("FL",)
+        reference = six_device_reference().replace(" ".join(SIX_PORTS), " ".join(ports), 1)
+        with self.assertRaisesRegex(pexlib.PexNativeError, "malformed"):
+            pexlib.check_reference(reference, extracted(ports))
+
+    def test_inventory_constant_is_the_rendered_original_six(self):
+        self.assertEqual(
+            pexlib.INJECTOR_DEVICES, ("XMPC1", "XMPC2", "XMNS", "XQS", "XMNI", "XMNC")
+        )
 
     def test_matrix_complete_ok(self):
         pexlib.check_matrix(doc(pexlib.corner_ids()))
@@ -249,6 +308,7 @@ class PexNative(unittest.TestCase):
         flavour_expected=None,
         raw_netlist=None,
         legacy_net=None,
+        six_device=False,
     ):
         """Run run.sh from `tmp_path/outside` against a stand-in checkout at
         `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
@@ -276,9 +336,18 @@ class PexNative(unittest.TestCase):
         if in_tree:
             gds.write_bytes(b"placeholder routed gds")
             if bind_gds:
+                # The placeholder GDS is bound to the reference its stub
+                # extraction matches: the committed eleven-device composed
+                # reference, or with `six_device` the archived six-device one
+                # (issue #315: which inventory a compare must find follows
+                # the cell's pins, so both cells still run).
                 bindings = fixture / "sim/pex-native/reference/gds-references.json"
-                reference = pexlib.record_reference(PEX / "records/20261211-resistance-network")
-                bindings.write_text(json.dumps({pexlib.sha256_file(gds): reference.stem}))
+                reference = (
+                    pexlib.record_reference(PEX / "records/20261211-resistance-network")
+                    if six_device
+                    else pexlib.HERE / "reference" / "bandgap_core_composed.spice"
+                )
+                bindings.write_text(json.dumps({pexlib.sha256_file(gds): pexlib.sha256_file(reference)}))
 
         pin = json.loads((fixture / "sim" / "pdk.json").read_text())
         pdk_root = tmp_path / "pdk-root"
@@ -289,7 +358,11 @@ class PexNative(unittest.TestCase):
         log_dir.mkdir()
         bin_dir.mkdir()
         netlist = tmp_path / "extracted.spice"
-        netlist.write_text(raw_netlist if raw_netlist is not None else extracted())
+        netlist.write_text(
+            raw_netlist
+            if raw_netlist is not None
+            else extracted(SIX_PORTS if six_device else pexlib.ROUTED_PORTS)
+        )
         graph_report = tmp_path / "extract-only.json"
         nets = [
             {
@@ -432,6 +505,19 @@ class PexNative(unittest.TestCase):
             ref = Path(calls[1][calls[1].index("--reference-netlist") + 1])
             digest = pexlib.sha256_file(ref)
             self.assertEqual(digest, json.loads((record / "inputs.json").read_text())["reference_sha256"])
+            expected = pexlib.HERE / "reference" / "bandgap_core_composed.spice"
+            self.assertEqual(ref.read_bytes(), expected.read_bytes())
+
+    def test_run_sh_still_runs_a_bound_six_device_cell(self):
+        """Issue #315: a GDS bound to the archived six-device reference, whose
+        extraction promotes no FL/FH, still passes the input checks -- the
+        eleven-device inventory is demanded only of a level-flag cell."""
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(
+                Path(tmp), "klayout-tools==0.10.0", six_device=True
+            )
+            self.assertEqual(rc.returncode, 0, rc.stderr)
+            ref = Path(calls[1][calls[1].index("--reference-netlist") + 1])
             expected = pexlib.record_reference(PEX / "records/20261211-resistance-network")
             self.assertEqual(ref.read_bytes(), expected.read_bytes())
 

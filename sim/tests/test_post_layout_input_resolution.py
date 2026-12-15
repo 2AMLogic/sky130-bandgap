@@ -354,7 +354,9 @@ class TestResolveRecordReference(_SyntheticRepo):
         reference, _source = plc.resolve_record_reference(
             self.layout_dir, RECORD_ID, self.record_dir
         )
-        self.assertTrue(plc.reference_states_injector(reference))
+        self.assertTrue(
+            plc.reference_states_injector(reference, pls.INJECTOR_DEVICES_ORIGINAL)
+        )
         core_only = REFERENCE_TEXT.replace("MMPC1", "XMPC1")
         self.write_tracked_reference(text=core_only)
         self.write_companion_summary(
@@ -363,7 +365,9 @@ class TestResolveRecordReference(_SyntheticRepo):
         reference, _source = plc.resolve_record_reference(
             self.layout_dir, RECORD_ID, self.record_dir
         )
-        self.assertFalse(plc.reference_states_injector(reference))
+        self.assertFalse(
+            plc.reference_states_injector(reference, pls.INJECTOR_DEVICES_ORIGINAL)
+        )
 
 
 class TestCommittedRecordReferences(unittest.TestCase):
