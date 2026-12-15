@@ -44,18 +44,19 @@ AMP_M_PMIRR = 8
 
 # ---------------------------------------------------------------------------
 # Startup-injector parameters, transcribed from design/startup_injector.sch's
-# own SU_PARAMS block and its six device cards (issue #285). Until this
-# increment the injector was drawn only as a schematic and the composed cell
-# shipped without it, which is what made row 8e of
-# design/block-characterization-report.md a by-construction FAIL and what
-# made every post-layout row a measurement of a circuit the schematic rows do
-# not describe. See layout/generator-notes.md#startup-injector-note.
+# own SU_PARAMS block and its eleven device cards (issue #285 drew the first
+# six; issue #315 added DR-022's level flag). Until #285 the injector was
+# drawn only as a schematic and the composed cell shipped without it, which
+# is what made row 8e of design/block-characterization-report.md a
+# by-construction FAIL and what made every post-layout row a measurement of
+# a circuit the schematic rows do not describe. See
+# layout/generator-notes.md#startup-injector-note.
 # ---------------------------------------------------------------------------
-#: MPC1/MPC2, the two-high diode-connected PMOS reference fed *from* GDRV
-#: (`.param m_ref=1`, W=1 L=20 each). Both are `pfet_g5v0d10v5` with their
-#: bulk on VDD, so they are one matched pair in one n-well -- exactly the
-#: shape `klt gen diff_pair` draws, and the only injector devices that pair
-#: at all (every other one has its own W/L).
+#: MPC1/MPC2, the two-high PMOS reference fed *from* GDRV (`.param m_ref=1`,
+#: W=1 L=20 each). Both are `pfet_g5v0d10v5` with their bulk on VDD. Since
+#: DR-020 (issue #315) MPC2's gate is VSENSE, not its own drain, so the two
+#: no longer form a diode-connected pair; they share one n-well with MFL
+#: (below) as three units of one `mos_array`.
 SU_W_REF_UM = 1.0
 SU_L_REF_UM = 20.0
 M_SU_REF = 1
@@ -73,6 +74,14 @@ M_SU_INJ = 1
 SU_W_CLAMP_UM = 4.0
 SU_L_CLAMP_UM = 1.0
 M_SU_CLAMP = 1
+#: DR-022's level flag (issue #315), W=1 throughout and no multiplicity
+#: parameter in the schematic, i.e. drawn 1:1. MFL (pfet, L=20) is the
+#: always-on load of the VSENSE-gated ratioed inverter MFI; MFP/MFN (L=0.5)
+#: restore its output FL to the full-swing flag FH; MNF (nfet, L=20) clamps
+#: NG to VSS once FH is high.
+SU_W_FLAG_UM = 1.0
+SU_L_FLAG_LONG_UM = 20.0
+SU_L_FLAG_UM = 0.5
 #: QS, the diode-connected PNP that references MNS's release threshold to a
 #: VBE (`.param m_pnp=8`) -- the same `pnp_05v5_W0p68L0p68` unit device the
 #: core's CTAT array uses, at the same 8-unit count, so it is drawn with the
@@ -398,17 +407,22 @@ BLOCKS: list[dict[str, Any]] = [
         "real_target": f"amp_m_nmirr={AMP_M_NMIRR}, W=8 L=20 "
         "(design/error_amp.sch); drawn 1:1",
     },
-    # --- design/startup_injector.sch (issue #285) ---------------------------
-    # All five injector blocks share row 3 with `amp_cc` rather than opening a
+    # --- design/startup_injector.sch (issue #285; level flag issue #315) ---
+    # All injector blocks share row 3 with `amp_cc` rather than opening a
     # row of their own, and that is an AREA decision, not a routing one: row 3
-    # is 63.38 um tall (amp_cc sets it) and no wider than the widest row (it
-    # became the widest itself, by 0.34 um over row 1, when issue #924 moved
-    # `res_r1` out of row 0), so five blocks whose tallest is MNS's 48.82 um
-    # fit inside the height the floorplan already pays for. A sixth row would
-    # have cost ROW_MARGIN_UM + 48.82 um of new height across the cell's full
-    # width -- ~21,000 um^2, which lands the composed cell over DR-007's
-    # 80,000 um^2 budget. Widening one existing row costs ~4,000 um^2
-    # instead. See
+    # is 63.38 um tall (amp_cc sets it) and, before #315, 102 um narrower than
+    # the widest row, so blocks whose tallest is MNS's 48.82 um fit inside the
+    # height the floorplan already pays for. A sixth row would have cost
+    # ROW_MARGIN_UM + 48.82 um of new height across the cell's full width --
+    # ~21,000 um^2, which lands the composed cell over DR-007's 80,000 um^2
+    # budget. Widening one existing row costs ~4,000 um^2 instead. #315's
+    # three new blocks (~29 um of devices plus their margins) and the ~4 um
+    # su_ref grows still fit inside that 102 um of spare row-3 width, so the
+    # composed bbox does not grow: the DR-007 budget has 5.6 % margin on the
+    # #285 cell and a new row would have spent all of it. Since issue #924
+    # moved `res_r1` out of row 0 (273.10 um at `klt` 0.10.0), row 3 is the
+    # widest row and sets the eleven-device cell's width -- see
+    # layout/matching-plan.md Section 7kk. See
     # layout/generator-notes.md#startup-injector-note for the generator
     # choice and layout/generator-notes.md#startup-composed-note for what
     # drawing them changes about the evidence.
@@ -477,46 +491,132 @@ BLOCKS: list[dict[str, Any]] = [
         "`pnp_ctat`, so it is drawn with identical params",
     },
     {
+        # Three pfet W=1 L=20 units in one n-well, row-major bottom to top:
+        # U0 = MPC1 (S=GDRV D=NC1 G=NC1), U1 = MPC2 (S=NC1 D=NG G=VOUT),
+        # U2 = MFL (S=VDD D=FL G=VSS). Until issue #315 this was a
+        # `diff_pair` whose comb bussed MPC1/MPC2's three nodes; DR-020 moved
+        # MPC2's gate to VSENSE and DR-022 added MFL, which is a fourth node
+        # on MPC2's 1 um device row -- more lanes than bus_mos_comb can pack
+        # at MOS_LANE_PITCH_UM, and the exact refusal that floor exists to
+        # raise. Every terminal is a contacted li1 pad instead
+        # (`gate_contact`), reached by the general router exactly like the
+        # injector's other single-device blocks; the shared guard ring is
+        # the n-well tap (bulk) of all three. NC1 is routed as a net of this
+        # block alone and deliberately left unlabelled.
         "id": "su_ref",
         "row": 3,
-        "generator": "diff_pair",
+        "generator": "mos_array",
         "params": {
             "w_um": SU_W_REF_UM,
             "l_um": SU_L_REF_UM,
-            "splits": M_SU_REF,
+            "rows": 3,
+            "cols": 1,
+            "dummy": 0,
+            "topology": "array",
             "flavor": "pfet",
             "voltage_flavor": MOS_VOLTAGE_FLAVOUR,
-            "mirror": True,
+            "gate_contact": True,
             "add_guard_ring": True,
             "ring_gap_side": "W",
             "ring_gap_um": 2.0,
         },
-        "bus": {
-            "kind": "mos_comb",
-            "spine_side": "W",
-            "nets": [
-                {"net": "NC1",
-                 "terminals": [("MPC1", "drain"), ("MPC1", "gate"),
-                               ("MPC2", "source")]},
-                {"net": "NG",
-                 "terminals": [("MPC2", "drain"), ("MPC2", "gate")]},
-                # GDRV last, so it is the node that also gets a spine-side
-                # escape (it has the most partners off this block). At
-                # `splits=1` each device is a single unit in a single device
-                # row, so this block's three nodes never put more than two
-                # lanes in the same 1 um row -- see the per-row dense rank in
-                # bus_mos_comb and MOS_LANE_PITCH_UM.
-                {"net": "GDRV", "terminals": [("MPC1", "source")]},
-            ],
-        },
-        "matched_group_label": "MPC1/MPC2 (two-high diode-connected PMOS "
-        "reference, fed from GDRV)",
+        "matched_group_label": "MPC1/MPC2 (two-high PMOS reference, fed from "
+        "GDRV; MPC2 gated by VOUT since DR-020) + MFL (level-flag load)",
         "real_target": f"m_ref={M_SU_REF}, W={SU_W_REF_UM:.0f} "
         f"L={SU_L_REF_UM:.0f} each (design/startup_injector.sch); drawn 1:1 "
-        "-- the injector's only matched pair, and the only one of its six "
-        "devices a `diff_pair` can express. NC1, the node between the two "
-        "diodes, is entirely internal to this block and is drawn by its own "
-        "intra-block comb",
+        "as three units of one pfet array sharing an n-well -- U0 MPC1, "
+        "U1 MPC2, U2 MFL. Same unit device, same bulk (VDD), no matching "
+        "claim between them: since DR-020 the two halves of the reference "
+        "are not a diode-connected pair, so #285's `diff_pair` had nothing "
+        "left to match. NC1 is the node between MPC1's drain/gate and MPC2's "
+        "source and never leaves this block",
+    },
+    {
+        "id": "su_flag_in",
+        "row": 3,
+        "generator": "mos_array",
+        "params": {
+            "w_um": SU_W_FLAG_UM,
+            "l_um": SU_L_FLAG_UM,
+            "rows": 1,
+            "cols": 1,
+            "dummy": 0,
+            "flavor": "nfet",
+            "voltage_flavor": MOS_VOLTAGE_FLAVOUR,
+            "gate_contact": True,
+        },
+        "matched_group_label": "MFI (level-flag ratioed-inverter NMOS)",
+        "real_target": f"W={SU_W_FLAG_UM:.0f} L={SU_L_FLAG_UM:.1f} "
+        "(design/startup_injector.sch); drawn 1:1 as a single unit device "
+        "(D=FL G=VOUT S=VSS). MFI and MFN share this W/L and nothing else, "
+        "and are drawn as two single-unit blocks rather than one two-unit "
+        "array: a 1x2 array interleaves their S/D pads (S D S D) on one row "
+        "and leaves FL and VSS as unescapable interior pads 0.4 um apart, "
+        "while a 2x1 stack puts MFI's VSENSE gate exit between MFN's and "
+        "its own VSS source exits, cutting the VSS link in two",
+    },
+    {
+        "id": "su_flag_inv",
+        "row": 3,
+        "generator": "mos_array",
+        "params": {
+            "w_um": SU_W_FLAG_UM,
+            "l_um": SU_L_FLAG_UM,
+            "rows": 1,
+            "cols": 1,
+            "dummy": 0,
+            "flavor": "nfet",
+            "voltage_flavor": MOS_VOLTAGE_FLAVOUR,
+            "gate_contact": True,
+        },
+        "matched_group_label": "MFN (level-flag restoring-inverter NMOS)",
+        "real_target": f"W={SU_W_FLAG_UM:.0f} L={SU_L_FLAG_UM:.1f} "
+        "(design/startup_injector.sch); drawn 1:1 as a single unit device "
+        "(D=FH G=FL S=VSS) -- the NMOS half of the restoring inverter whose "
+        "PMOS half is `su_flag_restore`; see `su_flag_in` for why the two "
+        "flag NMOS halves are not one array",
+    },
+    {
+        "id": "su_flag_restore",
+        "row": 3,
+        "generator": "mos_array",
+        "params": {
+            "w_um": SU_W_FLAG_UM,
+            "l_um": SU_L_FLAG_UM,
+            "rows": 1,
+            "cols": 1,
+            "dummy": 0,
+            "flavor": "pfet",
+            "voltage_flavor": MOS_VOLTAGE_FLAVOUR,
+            "gate_contact": True,
+            "add_guard_ring": True,
+            "ring_gap_side": "W",
+            "ring_gap_um": 2.0,
+        },
+        "matched_group_label": "MFP (level-flag restoring-inverter PMOS)",
+        "real_target": f"W={SU_W_FLAG_UM:.0f} L={SU_L_FLAG_UM:.1f} "
+        "(design/startup_injector.sch); drawn 1:1 as a single pfet unit "
+        "(D=FH G=FL S=VDD) in its own n-well -- the guard ring is that "
+        "well's tap, i.e. the bulk terminal the reference states on VDD",
+    },
+    {
+        "id": "su_nf",
+        "row": 3,
+        "generator": "mos_array",
+        "params": {
+            "w_um": SU_W_FLAG_UM,
+            "l_um": SU_L_FLAG_LONG_UM,
+            "rows": 1,
+            "cols": 1,
+            "dummy": 0,
+            "flavor": "nfet",
+            "voltage_flavor": MOS_VOLTAGE_FLAVOUR,
+            "gate_contact": True,
+        },
+        "matched_group_label": "MNF (level-flag NG clamp NMOS, DR-022)",
+        "real_target": f"W={SU_W_FLAG_UM:.0f} L={SU_L_FLAG_LONG_UM:.0f} "
+        "(design/startup_injector.sch); drawn 1:1 as a single unit device "
+        "(D=NG G=FH S=VSS) -- it pairs with nothing else in the cell",
     },
     {
         "id": "su_inj",

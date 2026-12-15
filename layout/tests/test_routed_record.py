@@ -254,7 +254,7 @@ def _render_full_record(variant: str) -> routed_record.RecordResult:
             flavour={"clean": True, "expected": {"nfet": 19, "pfet": 53}, "observed": {"nfet": 19, "pfet": 52}, "unexpected_mos_models": {"x": 1}},
             hv_drc={"clean": True, "status": "clean", "hv_violation_count": 0, "hv_categories_declared_count": 5, "non_hv_violation_count": 9,
                     "deck": {"source": "/p/a.drc", "source_sha256": "a"*64, "feol_copy_sha256": "b"*64},
-                    "control": {"passed": True, "block": "nfet", "enclosure_um": 0.15, "required_categories": ["hvi", "npc"]}, "hv_violations": {}},
+                    "control": {"passed": True, "block": "nfet", "required_categories": ["hvi", "npc"]}, "hv_violations": {}},
             erc={"clean": False, "gds_sha256": "c"*64, "well_box_count": {"VDD": 3, "VSS": 2},
                  "supply": {"passed": True, "erc_status": "ok", "finding_count": 0, "exit": 0},
                  "negative_control": {"passed": False, "erc_status": "x", "finding_count": 1, "exit": 1, "reasons": ["r1", "r2"]}},

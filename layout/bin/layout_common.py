@@ -535,18 +535,17 @@ MOS_HALVES: dict[str, dict[str, Any]] = {
         "source_suffix": "_S",
         "devices": {"MCC_A": "M1", "MCC_B": "M2"},
     },
-    "su_ref": {
-        # design/startup_injector.sch's MPC1/MPC2 (issue #285). Unlike every
-        # other entry here the two halves are NOT interchangeable even
-        # electrically: MPC1's source is GDRV and MPC2's is NC1, so binding
-        # them the wrong way round draws the two-high diode stack upside
-        # down -- a topology error DRC and the drawn-short check are both
-        # blind to, which is exactly what
-        # layout/generator-notes.md#mos-half-note exists for.
-        "drain_suffix": "_D",
-        "source_suffix": "_S",
-        "devices": {"MPC1": "M1", "MPC2": "M2"},
-    },
+    # design/startup_injector.sch's MPC1/MPC2 (issue #285) used to be the
+    # `su_ref` entry here, and the one whose halves were NOT interchangeable
+    # even electrically (MPC1's source is GDRV and MPC2's is NC1, so binding
+    # them the wrong way round draws the two-high stack upside down -- a
+    # topology error DRC and the drawn-short check are both blind to, which
+    # is exactly what layout/generator-notes.md#mos-half-note exists for).
+    # Since issue #315 `su_ref` is a `mos_array` (three contacted units:
+    # U0 MPC1, U1 MPC2, U2 MFL), so it has no port *families* to bind; the
+    # same not-interchangeable warning applies to its unit indices instead,
+    # and INTER_BLOCK_MET1's `mos_unit(..., unit=k)` terminals are where it
+    # is obeyed.
 }
 
 
@@ -656,10 +655,12 @@ SCHEMATIC_INTER_BLOCK_NETS: list[dict[str, Any]] = [
     },
     {
         "net": "VOUT",
-        "blocks": ["core_mirror", "res_r2", "su_sense", "su_clamp"],
+        "blocks": ["core_mirror", "res_r2", "su_sense", "su_clamp", "su_ref",
+                   "su_flag_in"],
         "hops": ["VOUT"],
         "schematic": "MPOUT drain + both R2A/R2B tops (the reference "
-        "output) + the startup injector's VSENSE input (MNS/MNC gates)",
+        "output) + the startup injector's VSENSE input (MNS/MNC/MPC2/MFI "
+        "gates)",
     },
     {
         "net": "GDRV",
@@ -673,9 +674,9 @@ SCHEMATIC_INTER_BLOCK_NETS: list[dict[str, Any]] = [
     },
     {
         "net": "NG",
-        "blocks": ["su_ref", "su_sense", "su_inj"],
+        "blocks": ["su_ref", "su_sense", "su_inj", "su_nf"],
         "hops": ["NG"],
-        "schematic": "MPC2 diode drain/gate + MNS drain + MNI gate "
+        "schematic": "MPC2 drain + MNS drain + MNI gate + MNF drain "
         "(design/startup_injector.sch)",
     },
     {
@@ -683,6 +684,21 @@ SCHEMATIC_INTER_BLOCK_NETS: list[dict[str, Any]] = [
         "blocks": ["su_sense", "pnp_su"],
         "hops": ["NE"],
         "schematic": "MNS source + QS emitter (design/startup_injector.sch)",
+    },
+    {
+        "net": "FL",
+        "blocks": ["su_ref", "su_flag_in", "su_flag_inv", "su_flag_restore"],
+        "hops": ["FL"],
+        "schematic": "MFL drain over MFI drain, and the MFP/MFN gates -- the "
+        "level flag's ratioed-inverter output (DR-022, "
+        "design/startup_injector.sch)",
+    },
+    {
+        "net": "FH",
+        "blocks": ["su_flag_restore", "su_flag_inv", "su_nf"],
+        "hops": ["FH"],
+        "schematic": "MFP drain over MFN drain, and the MNF gate -- the "
+        "restored level flag (DR-022, design/startup_injector.sch)",
     },
     {
         "net": "TAIL",
@@ -711,18 +727,22 @@ SCHEMATIC_INTER_BLOCK_NETS: list[dict[str, Any]] = [
     {
         "net": "VDD",
         "blocks": ["core_mirror", "amp_input_pair", "amp_pmirr", "amp_cc",
-                   "su_ref", "su_clamp"],
+                   "su_ref", "su_clamp", "su_flag_restore"],
         "hops": ["VDD"],
         "schematic": "supply trunk: MPOUT/MPAMP sources + MP1/MP2 well side "
         "+ MP3/MP4 sources + MCC drain/source + the startup injector's "
-        "MPC1/MPC2 n-well tap and MNC drain",
+        "MPC1/MPC2/MFL n-well tap, MFL and MFP sources and MFP's n-well "
+        "tap, and MNC drain",
     },
     {
         "net": "VSS",
         "blocks": ["amp_nload", "amp_nmirr", "pnp_ctat", "pnp_ptat",
-                   "su_inj", "pnp_su"],
+                   "su_inj", "pnp_su", "su_ref", "su_flag_in", "su_flag_inv",
+                   "su_nf"],
         "hops": ["VSS"],
-        "schematic": "ground trunk: MN1-MN4 sources + both PNPs' base ties. "
+        "schematic": "ground trunk: MN1-MN4 sources + both PNPs' base ties "
+        "+ the startup injector's MNI/MFI/MFN/MNF sources, MFL's gate and "
+        "QS's base tie. "
         "The three resistor blocks' res_high_po bulk terminals "
         "(design/bandgap_core.sch r2ab/r2bb/r1b) are on this node in the "
         "schematic too, and now resolve to the same real drawn `VSS` net "

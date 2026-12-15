@@ -14,8 +14,8 @@ of issue #620:
   `build_hv_fixup_overlay()`;
 * the pinned PDK source-deck HV DRC runner with its failing enclosure
   control -- `HV_RULE_PREFIXES`, `HV_DRC_CONTROL_BLOCK`,
-  `HV_DRC_CONTROL_CATEGORIES`, `hv_drc_control_shapes()`,
-  `pdk_klayout_dir()`, `score_hv_rule_counts()`, and `run_hv_drc()`;
+  `HV_DRC_CONTROL_CATEGORIES`, `pdk_klayout_dir()`,
+  `score_hv_rule_counts()`, and `run_hv_drc()`;
 * the merged-n-well supply/tie ERC runner on the exact composed GDS --
   `classify_well_boxes()` and `run_supply_erc()`.
 
@@ -106,29 +106,20 @@ HV_RULE_PREFIXES: tuple[str, ...] = (
     "hvpoly.",
     "hvntm.",
 )
-#: The isolated enclosure control :func:`run_hv_drc` rebuilds from the
-#: `blocks` table it is handed and feeds `klt drc --negative-control`: a
-#: `klt draw` fixture (:func:`hv_drc_control_shapes`) carrying the raw
-#: injector NMOS's own reported bbox on `hvi` (75/20) and a diffusion
-#: rectangle HV_DRC_CONTROL_ENCLOSURE_UM inside it on every side -- 0.03 um
-#: short of `hvdifftap.22`. A run whose control comes back clean has not
-#: executed the HV group and must not be trusted.
-#:
-#: Through `klt` 0.8.0 the raw generator output played this role unaided:
-#: its un-corrected hvi marker sat 0.15 um off its diffusion. 0.10.0 sizes
-#: the marker to the rule (0.18 um), so the raw block came back with zero
-#: markers and the deck run aborted `negative_control_failed` (issue #924).
-#: The shortfall is now drawn rather than inherited from the generator, so
-#: the control keeps failing whatever a later pin does to the marker.
+#: The isolated enclosure control :func:`run_hv_drc` regenerates from
+#: the `blocks` table it is handed and feeds `klt drc --negative-control`:
+#: the injector NMOS. Under `klayout-tools==0.8.0` its raw generator output
+#: already failed -- an un-corrected hvi marker 0.15 um off its diffusion,
+#: 0.03 um short of `hvdifftap.22`. Under the pinned 0.10.0 build the
+#: generator draws that marker exactly 0.18 um past the tap, which is the
+#: rule's own limit, so the raw block produces no marker and a control run
+#: that "passes" would only prove the deck ignored the group. The control
+#: the deck sees is therefore the raw block with its hvi marker shrunk by
+#: `HV_DRC_CONTROL_HVI_SHRINK_UM` (`hv_control_break.py`): the enclosure
+#: defect the legality overlay exists to prevent, restored on purpose.
 HV_DRC_CONTROL_BLOCK = "su_inj"
 HV_DRC_CONTROL_CATEGORIES = ("hvdifftap.22",)
-#: sky130 `diff.drawing`: the layer the control's shortfall is drawn on --
-#: `hvdifftap.22` is `hvi.enclosing(diff + tap, 0.18)`.
-DIFF_LAYER = [65, 20]
-#: The hvi enclosure (um) the control draws its diffusion at: the 0.15 um
-#: `klt gen mos_array` gave its 75/20 marker at every pin through 0.8.0,
-#: 0.03 um short of `hvdifftap.22`'s 0.18 um.
-HV_DRC_CONTROL_ENCLOSURE_UM = 0.15
+HV_DRC_CONTROL_HVI_SHRINK_UM = -0.05
 
 
 # ---------------------------------------------------------------------------
@@ -284,34 +275,6 @@ def score_hv_rule_counts(rule_counts: dict[str, int]) -> dict[str, Any]:
     }
 
 
-def hv_drc_control_shapes(bbox: dict[str, float]) -> list[dict[str, Any]]:
-    """The negative control's `klt draw` shapes for one block's reported bbox.
-
-    `bbox` is a `voltage_flavor='hvi'` block's own reported `bbox_um` --
-    for the injector NMOS, its 75/20 marker's footprint, the outermost
-    shape the generator draws. The control puts that footprint on `hvi` and
-    a diffusion rectangle HV_DRC_CONTROL_ENCLOSURE_UM inside it on every
-    side, which is the enclosure shortfall `hvdifftap.22` exists to flag.
-    Pure, so the shape is unit-testable without a PDK or a `klt`.
-    """
-    e = HV_DRC_CONTROL_ENCLOSURE_UM
-    return [
-        {
-            "layer": HVI_LAYER,
-            "rect_um": [bbox["x0"], bbox["y0"], bbox["x1"], bbox["y1"]],
-        },
-        {
-            "layer": DIFF_LAYER,
-            "rect_um": [
-                bbox["x0"] + e,
-                bbox["y0"] + e,
-                bbox["x1"] - e,
-                bbox["y1"] - e,
-            ],
-        },
-    ]
-
-
 def run_hv_drc(
     klt: str,
     gds_path: str,
@@ -329,11 +292,11 @@ def run_hv_drc(
     behind `FEOL = false` -- and gates on the HV subset. Two things make a
     zero-marker verdict evidence rather than an absence:
 
-    * `--negative-control`: the injector NMOS's own reported bbox on `hvi`
-      with a diffusion 0.15 um inside it (regenerated from `blocks` every
-      run, before any overlay is composed -- see HV_DRC_CONTROL_BLOCK) must
-      produce `hvdifftap.22` markers, the enclosure failure the legality
-      overlay exists to fix. A deck run that cannot fail has not run.
+    * `--negative-control`: the injector NMOS (regenerated from `blocks`
+      every run, before any overlay is composed, then its hvi marker
+      shrunk by `HV_DRC_CONTROL_HVI_SHRINK_UM`) must produce
+      `hvdifftap.22` markers -- the enclosure failure the legality overlay
+      exists to fix. A deck run that cannot fail has not run.
     * the report's own `coverage.rule_categories` must declare the HV
       categories, so a deck revision that silently dropped the group fails
       the gate instead of passing it.
@@ -341,8 +304,8 @@ def run_hv_drc(
     ``--top`` is deliberately not passed: `--negative-control` reruns the
     deck on the control with identical options, and the control's top cell
     is not the composed cell's name. Both streams have exactly one top
-    cell (the flow composes one; `klt gen`/`klt draw` emit one), so
-    omitting it checks the same thing.
+    cell (the flow composes one; `klt gen` emits one), so omitting it
+    checks the same thing.
     """
     deck_src = pdk_klayout_dir(klt, pdk) / "drc" / f"{pdk}.lydrc"
     if not deck_src.is_file():
@@ -362,7 +325,7 @@ def run_hv_drc(
 
     control_block = next(b for b in blocks if b["id"] == HV_DRC_CONTROL_BLOCK)
     control_id = f"{HV_DRC_CONTROL_BLOCK}_hvi_control"
-    raw_report = klt_gen(
+    klt_gen(
         klt,
         pdk,
         out_dir,
@@ -372,22 +335,25 @@ def run_hv_drc(
             "params": dict(control_block["params"]),
         },
     )
-    raw_gds = str((out_dir / f"{control_id}.gds").resolve())
-    shapes = hv_drc_control_shapes(raw_report["bbox_um"])
-    fixture_id = f"{control_id}_shortfall"
-    klt_draw_overlay(
+    # The raw block is exactly at `hvdifftap.22`'s limit at the pinned
+    # build (see HV_DRC_CONTROL_BLOCK), so the control the deck sees is
+    # that block with its hvi marker shrunk -- see hv_control_break.py.
+    raw_control_gds = out_dir / f"{control_id}.gds"
+    control_path = out_dir / f"{control_id}.derived.gds"
+    derivation = run_venv_script(
         klt,
-        out_dir,
-        cell_name=fixture_id,
-        pdk=raw_report["pdk"],
-        shapes=shapes,
-        labels=[],
-        note=(
-            "HV DRC negative control (issue #620): hvi enclosure "
-            f"{HV_DRC_CONTROL_ENCLOSURE_UM} um, short of hvdifftap.22"
-        ),
+        "hv_control_break.py",
+        str(raw_control_gds),
+        str(control_path),
+        "--layer",
+        str(HVI_LAYER[0]),
+        "--datatype",
+        str(HVI_LAYER[1]),
+        "--size-um",
+        str(HV_DRC_CONTROL_HVI_SHRINK_UM),
+        out_path=out_dir / "hv-control-derivation.json",
     )
-    control_gds = str((out_dir / f"{fixture_id}.gds").resolve())
+    control_gds = str(control_path.resolve())
 
     report = run_klt_json(
         klt,
@@ -424,11 +390,16 @@ def run_hv_drc(
         },
         "control": {
             "block": HV_DRC_CONTROL_BLOCK,
-            "generator_output": raw_gds,
             "gds": control_gds,
-            "enclosure_um": HV_DRC_CONTROL_ENCLOSURE_UM,
-            "shapes": shapes,
             "required_categories": list(HV_DRC_CONTROL_CATEGORIES),
+            "derivation": {
+                "script": "layout/bin/hv_control_break.py",
+                "raw_gds": str(raw_control_gds),
+                "layer": derivation["layer"],
+                "size_um": derivation["size_um"],
+                "shape_count": derivation["shape_count"],
+                "cells": derivation["cells"],
+            },
             "report": control,
             "passed": control_ok,
         },

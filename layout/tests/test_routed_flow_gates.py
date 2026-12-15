@@ -1214,12 +1214,13 @@ class TestMosFlavourGate(unittest.TestCase):
     observable, and it must fail on a single wrong card.
     """
 
-    EXPECTED = {"nfet": 19, "pfet": 54}
+    EXPECTED = {"nfet": 22, "pfet": 56}
 
     def test_reference_spice_sums_to_the_schematic_fingers(self) -> None:
         """The expectation is derived, not asserted: summing `m=` over the
-        committed reference's MOS cards gives 19 NFET / 54 PFET fingers
-        (16 of the PFET fingers are MMCC, the compensation cap)."""
+        committed reference's MOS cards gives 22 NFET / 56 PFET fingers
+        (16 of the PFET fingers are MMCC, the compensation cap; the level
+        flag issue #315 added to the injector is 3 NFET + 2 PFET)."""
         reference = (
             REPO_ROOT / "layout/bandgap-core/reference.spice"
         ).read_text()
@@ -1270,12 +1271,12 @@ class TestMosFlavourGate(unittest.TestCase):
 
     def test_all_fingers_on_the_5v_wrappers_passes(self) -> None:
         verdict = routed_gates.check_mos_flavour(
-            self._raw_netlist(19, 54), self.EXPECTED
+            self._raw_netlist(22, 56), self.EXPECTED
         )
         self.assertTrue(verdict["clean"], verdict)
         self.assertEqual(
             verdict["observed"],
-            {"nfet": 19, "pfet": 54},
+            {"nfet": 22, "pfet": 56},
         )
 
     def test_a_single_thin_oxide_card_fails_twice_over(self) -> None:
@@ -1284,8 +1285,8 @@ class TestMosFlavourGate(unittest.TestCase):
         The gate must fail, naming both the short count and the unexpected
         model -- 'the rest bind correctly' must not be enough."""
         netlist = self._raw_netlist(
-            18,
-            54,
+            21,
+            56,
             extra=(
                 "X$BAD VSS GDRV VSS VSS sky130_fd_pr__nfet_01v8 L=0.5 W=10"
             ),
@@ -1293,7 +1294,7 @@ class TestMosFlavourGate(unittest.TestCase):
         verdict = routed_gates.check_mos_flavour(netlist, self.EXPECTED)
         self.assertFalse(verdict["clean"])
         self.assertIn("nfet", verdict["mismatches"])
-        self.assertEqual(verdict["mismatches"]["nfet"]["observed"], 18)
+        self.assertEqual(verdict["mismatches"]["nfet"]["observed"], 21)
         self.assertEqual(
             verdict["unexpected_mos_models"],
             {"sky130_fd_pr__nfet_01v8": 1},
@@ -1304,14 +1305,14 @@ class TestMosFlavourGate(unittest.TestCase):
         layout that simply dropped a device; the exact-count half catches
         it."""
         verdict = routed_gates.check_mos_flavour(
-            self._raw_netlist(18, 54), self.EXPECTED
+            self._raw_netlist(21, 56), self.EXPECTED
         )
         self.assertFalse(verdict["clean"])
-        self.assertEqual(verdict["mismatches"]["nfet"]["expected"], 19)
+        self.assertEqual(verdict["mismatches"]["nfet"]["expected"], 22)
 
     def test_one_extra_card_fails(self) -> None:
         verdict = routed_gates.check_mos_flavour(
-            self._raw_netlist(20, 54), self.EXPECTED
+            self._raw_netlist(23, 56), self.EXPECTED
         )
         self.assertFalse(verdict["clean"])
 

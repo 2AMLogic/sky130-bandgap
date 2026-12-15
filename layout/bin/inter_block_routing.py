@@ -131,20 +131,43 @@ def mos_comb(block: str, net: str) -> dict[str, Any]:
     return {"block": block, "comb": (block, net)}
 
 
-def mos_unit(block: str, terminal: str, escape: bool = True) -> dict[str, Any]:
+def mos_unit(
+    block: str,
+    terminal: str,
+    escape: bool = True,
+    unit: int = 0,
+    escape_dir: str | None = None,
+) -> dict[str, Any]:
     """One INTER_BLOCK_MET1 terminal naming a single-unit `mos_array` block's
     own source/drain/gate pad -- the startup injector's MNS/MNI/MNC (issue
-    #285, layout/generator-notes.md#startup-injector-note).
+    #285, layout/generator-notes.md#startup-injector-note) and, since issue
+    #315, every level-flag device and the MPC1/MPC2 reference.
 
     A one-unit array has nothing to bus, so unlike :func:`mos_comb` there is
     no spine to reach: the generator's `U0_S`/`U0_D`/`U0_G` pads *are* the
     node's only geometry, and each is a plain li1 pad the general router vias
     down to. `gate_contact` in the block's own params is what makes `U0_G`
     one of them rather than the bare poly a `diff_pair` reports
-    (layout/generator-notes.md#mos-gate-note).
+    (layout/generator-notes.md#mos-gate-note). `unit` selects which unit of a
+    multi-unit array (`U<unit>_...`, row-major bottom to top) the terminal is
+    on; the block table's `real_target` states which schematic device each
+    unit is.
     """
     suffix = {"drain": "D", "source": "S", "gate": "G"}[terminal]
-    return {"block": block, "port": f"U0_{suffix}", "escape": escape}
+    terminal_spec: dict[str, Any] = {
+        "block": block, "port": f"U{unit}_{suffix}", "escape": escape,
+    }
+    if escape_dir is not None:
+        # Which way the escape stub leaves. Unset, the resolver picks the
+        # nearer block edge (west for a west-half pad, east for an east-half
+        # one), which for a `mos_array` gate pad -- always at the block's
+        # centre x -- is a floating-point coin flip between the two. Set it
+        # where a centre pad's partners all lie one way (issue #315's level
+        # flag: VOUT reaches every MFI/MPC2 gate from the west).
+        if escape_dir not in ("W", "E"):
+            raise ValueError(f"{block}.{terminal}: escape_dir must be 'W' or 'E'")
+        terminal_spec["escape_dir"] = escape_dir
+    return terminal_spec
 
 
 #: Schematic nodes whose every terminal lives inside ONE block's own comb, so
@@ -160,12 +183,12 @@ def mos_unit(block: str, terminal: str, escape: bool = True) -> dict[str, Any]:
 #: they extract as anonymous nets and `klt lvs` pairs them topologically --
 #: which is the right outcome for a node no post-layout testbench needs to
 #: address by name.
-BLOCK_INTERNAL_COMB_NETS: dict[str, set[str]] = {
-    # design/startup_injector.sch's NC1: the node between MPC1's
-    # diode-connected drain/gate and MPC2's source. Both devices are the two
-    # halves of `su_ref`, so the node never leaves the block.
-    "su_ref": {"NC1"},
-}
+#:
+#: Empty since issue #315: the one entry it had was `su_ref`'s NC1, and
+#: `su_ref` is a `mos_array` now (see the block table), so NC1 is drawn by
+#: the general router from INTER_BLOCK_MET1's own `NC1` entry instead -- still
+#: unlabelled, via that entry's `internal` key, for the same reason as above.
+BLOCK_INTERNAL_COMB_NETS: dict[str, set[str]] = {}
 
 #: The bandgap core's inter-block nodes that this flow draws on met1.
 #:
@@ -185,7 +208,84 @@ BLOCK_INTERNAL_COMB_NETS: dict[str, set[str]] = {
 #: keeps a later short hop from walling off the only corridor an earlier one
 #: needed -- the ordering is load-bearing, not cosmetic (and the order search
 #: in :func:`build_bus_overlay` rotates it anyway).
+#:
+#: "Constrained" is about how many ways a net can be drawn, not how long it
+#: is. The injector's own nodes (NC1, FL, FH, NE, NG) come first since issue
+#: #315: they join pads that sit 0.9 um apart on 1.7 um wide `mos_array`
+#: blocks, so there is one legal drawing and the supply/output trunks, which
+#: now each own a pad in that same cluster, have to route around THEM -- the
+#: reverse order (trunks first) filled the cluster with trunk metal reaching
+#: its own pads and left the local nets with no way in (measured: 0 of the
+#: 14 search passes closed, >50 min of search). The trunks keep their
+#: relative order below.
 INTER_BLOCK_MET1: list[dict[str, Any]] = [
+    # --- design/startup_injector.sch's own inter-block nodes (issue #285) ---
+    # NC1, the node between MPC1's drain/gate and MPC2's source, has no
+    # partner outside `su_ref`, but since issue #315 made that block a
+    # `mos_array` nothing inside it busses the node either, so the general
+    # router draws it from this entry. `internal` keeps it unlabelled, as it
+    # was as a comb net: a labelled met1 net is promoted to a top-level pin,
+    # and a pin on a node no post-layout testbench addresses is nothing but
+    # a port the comparer has to preserve (INTERNAL_NODE_LABEL_NOTE).
+    {
+        "net": "NC1",
+        "internal": "MPC1/MPC2",
+        "terminals": [
+            mos_unit("su_ref", "drain", unit=0, escape=False),
+            mos_unit("su_ref", "gate", unit=0, escape=False),
+            mos_unit("su_ref", "source", unit=1, escape=False),
+        ],
+        "schematic": "MPC1's diode-connected drain/gate and MPC2's source -- "
+        "the node between the two halves of the PMOS reference",
+    },
+    {
+        "net": "FL",
+        "terminals": [
+            mos_unit("su_ref", "drain", unit=2, escape_dir="E"),
+            mos_unit("su_flag_in", "drain", escape_dir="E"),
+            mos_unit("su_flag_inv", "gate", escape_dir="W"),
+            mos_unit("su_flag_restore", "gate", escape_dir="W"),
+        ],
+        "schematic": "the ratioed inverter's output: MFL's drain over MFI's "
+        "drain, and the gates of the MFP/MFN inverter that restores it to FH",
+    },
+    {
+        "net": "FH",
+        "terminals": [
+            mos_unit("su_flag_restore", "drain", escape_dir="E"),
+            mos_unit("su_flag_inv", "drain", escape_dir="E"),
+            mos_unit("su_nf", "gate", escape_dir="W"),
+        ],
+        "schematic": "the restored level flag: MFP's drain over MFN's drain, "
+        "gating MNF -- 0 V through the startup traverse window, VDD once "
+        "the core runs",
+    },
+    {
+        "net": "NG",
+        "terminals": [
+            mos_unit("su_ref", "drain", unit=1, escape_dir="E"),
+            mos_unit("su_sense", "drain"),
+            mos_unit("su_inj", "gate"),
+            # MNF, DR-022's level-flag clamp (issue #315), pulls this node
+            # to VSS once the core runs.
+            mos_unit("su_nf", "drain", escape_dir="E"),
+        ],
+        "schematic": "MPC2's drain, MNS's drain, MNI's gate and MNF's drain "
+        "-- the injector's internal gate-drive node, held high by the PMOS "
+        "reference while the core is dead, pulled down by MNS once VOUT "
+        "clears a VBE and clamped to VSS by MNF once the level flag is high",
+    },
+    {
+        "net": "NE",
+        "terminals": [
+            mos_unit("su_sense", "source"),
+            {"trunk": ("pnp_su", "NE")},
+        ],
+        "schematic": "MNS's source on QS's emitter -- the diode-connected "
+        "PNP that references the release threshold to a VBE instead of to a "
+        "MOS threshold alone",
+    },
+    # --- DR-022's level flag (issue #315) ----------------------------------
     {
         "net": "VA",
         "terminals": [
@@ -216,13 +316,17 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
             # The startup injector's VSENSE input (issue #285). It is not a
             # node of its own in the composed cell: design/startup_injector.
             # sym's VSENSE pin is driven by the core's VOUT, so MNS's and
-            # MNC's gates land on this net directly.
+            # MNC's gates land on this net directly. Since DR-020/DR-022
+            # (issue #315) so do MPC2's gate (su_ref unit 1) and the level
+            # flag's input MFI (`su_flag_in`).
             mos_unit("su_sense", "gate"),
             mos_unit("su_clamp", "gate"),
+            mos_unit("su_ref", "gate", unit=1, escape_dir="W"),
+            mos_unit("su_flag_in", "gate", escape_dir="W"),
         ],
         "schematic": "MPOUT's drain and the high ends of both divider legs "
         "-- the reference output -- plus the startup injector's VSENSE "
-        "input (MNS's and MNC's gates)",
+        "input (MNS's, MNC's, MPC2's and MFI's gates)",
     },
     {
         "net": "TRIM_B",
@@ -263,16 +367,22 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
             bulk_terminal("amp_cc"),
             # Startup injector (issue #285): MNC's drain, and the n-well tap
             # of the MPC1/MPC2 pair (both diodes' bulk is VDD in
-            # design/startup_injector.sch, not their own sources).
+            # design/startup_injector.sch, not their own sources). Since
+            # issue #315 that tap is su_ref's ring, shared by MFL, whose
+            # source is on VDD too; MFP (su_flag_restore) brings its own
+            # well and tap.
             mos_unit("su_clamp", "drain"),
             bulk_terminal("su_ref"),
+            mos_unit("su_ref", "source", unit=2),
+            mos_unit("su_flag_restore", "source"),
+            bulk_terminal("su_flag_restore"),
         ],
         "schematic": "VDD trunk: MPOUT/MPAMP and MP3/MP4 sources, MCC's "
         "drain+source (it is wired D=S=B=VDD, a MOS capacitor) -- every "
         "finger of all five, not one pad per block -- plus each PMOS "
         "group's n-well guard-ring tap (the reference's pfet bulk "
-        "terminal), and the startup injector's MNC drain and MPC1/MPC2 "
-        "n-well tap",
+        "terminal), and the startup injector's MNC drain, the MPC1/MPC2/MFL "
+        "n-well tap and MFL/MFP sources and MFP's n-well tap",
     },
     {
         "net": "VSS",
@@ -284,19 +394,25 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
             {"trunk": ("pnp_ctat", "VSS")},
             {"trunk": ("pnp_ptat", "VSS")},
             # Startup injector (issue #285): MNI's source and QS's
-            # base/collector tie. The three single-unit `mos_array` NMOS
-            # blocks draw no guard ring of their own, so their *body*
-            # terminals are not routed here -- they resolve to this same
-            # drawn VSS net through the design's substrate identity
-            # (SUBSTRATE_NET_NOTE), exactly as the reference's `VSS` bulk
-            # node says they should.
+            # base/collector tie. The single-unit `mos_array` NMOS blocks
+            # draw no guard ring of their own, so their *body* terminals are
+            # not routed here -- they resolve to this same drawn VSS net
+            # through the design's substrate identity (SUBSTRATE_NET_NOTE),
+            # exactly as the reference's `VSS` bulk node says they should.
             mos_unit("su_inj", "source"),
             {"trunk": ("pnp_su", "VSS")},
+            # Level flag (issue #315): MFL's gate (the always-on load's
+            # gate sits on VSS), MFI's and MFN's sources, MNF's source.
+            mos_unit("su_ref", "gate", unit=2, escape_dir="E"),
+            mos_unit("su_flag_in", "source"),
+            mos_unit("su_flag_inv", "source"),
+            mos_unit("su_nf", "source"),
         ],
         "schematic": "VSS trunk: every finger of all four amp NMOS sources "
         "(MN1-MN4), both NMOS groups' substrate guard-ring taps, both "
         "core PNP base ties (the diode-connected PNPs' base sits on VSS), "
-        "and the startup injector's MNI source and QS base tie",
+        "and the startup injector's MNI/MFI/MFN/MNF sources, MFL's gate and "
+        "QS base tie",
     },
     {
         "net": "TAIL",
@@ -314,10 +430,10 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
             mos_comb("core_mirror", "GDRV"),
             mos_comb("amp_cc", "GDRV"),
             # Startup injector (issue #285). GDRV is the node the whole cell
-            # exists to move: MPC1's source feeds the diode reference FROM
-            # it, MNI's drain evicts the degenerate state by pulling it down,
+            # exists to move: MPC1's source feeds the reference FROM it,
+            # MNI's drain evicts the degenerate state by pulling it down,
             # and MNC's source is the railed-branch clamp's low side.
-            mos_comb("su_ref", "GDRV"),
+            mos_unit("su_ref", "source", unit=0),
             mos_unit("su_inj", "drain"),
             mos_unit("su_clamp", "source"),
         ],
@@ -355,32 +471,6 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
         ],
         "schematic": "MN4's drain, MP3's diode-connected drain/gate, and "
         "MP4's gate",
-    },
-    # --- design/startup_injector.sch's own inter-block nodes (issue #285) ---
-    # NC1, the node between the two diode-connected PMOS, is NOT here: both
-    # of its terminals live inside `su_ref`, so its comb draws it whole and
-    # there is nothing for this router to join.
-    {
-        "net": "NG",
-        "terminals": [
-            mos_comb("su_ref", "NG"),
-            mos_unit("su_sense", "drain"),
-            mos_unit("su_inj", "gate"),
-        ],
-        "schematic": "MPC2's diode-connected drain/gate, MNS's drain and "
-        "MNI's gate -- the injector's internal gate-drive node, held high "
-        "by the PMOS reference while the core is dead and pulled down by "
-        "MNS once VOUT clears a VBE",
-    },
-    {
-        "net": "NE",
-        "terminals": [
-            mos_unit("su_sense", "source"),
-            {"trunk": ("pnp_su", "NE")},
-        ],
-        "schematic": "MNS's source on QS's emitter -- the diode-connected "
-        "PNP that references the release threshold to a VBE instead of to a "
-        "MOS threshold alone",
     },
 ]
 
@@ -463,6 +553,55 @@ REPAIR_MAX_SKIPS_PER_NET = 3
 REPAIR_MAX_ATTEMPTS = 8
 
 
+def _pad_port(
+    terminal: dict[str, Any],
+    reports: dict[str, dict[str, Any]],
+    origins: dict[str, dict[str, float]],
+) -> tuple[str, str, float, float]:
+    """The floorplan position of one fixed named-pad terminal: `(block, name,
+    x, y)`, with the resistor-lane offset `leg` terminals carry applied."""
+    bid = terminal["block"]
+    port = _ports_by_name(reports[bid])[terminal["port"]]
+    lane = 0.0
+    if "leg" in terminal:
+        lane = (terminal["leg"] - 0.5) * (2 * RES_LANE_OFFSET_UM)
+    return (
+        bid,
+        f"{bid}.{terminal['port']}",
+        float(port["x_um"]) + origins[bid]["x"],
+        float(port["y_um"]) + origins[bid]["y"] + lane,
+    )
+
+
+def _reserve_terminal_pads(
+    bus: "met1_bus.Met1Bus",
+    sequence: list[str],
+    specs: dict[str, dict[str, Any]],
+    reports: dict[str, dict[str, Any]],
+    origins: dict[str, dict[str, float]],
+) -> None:
+    """Contact every fixed named-pad terminal of `sequence` before any net
+    routes, so each pad is an obstacle for every *other* net from the start.
+
+    Without this a net routed early can draw straight across a later net's
+    terminal pad: the wire search sees only drawn metal, and the later net's
+    own via is then placed, unguarded, on top of it. `conflicts()` reports the
+    short afterwards, but by then the order search has spent a whole pass on
+    a drawing that can never be kept (issue #315: the level-flag cluster's
+    S/D pads all sit on one 1.7 um row, and two of fourteen passes ended in
+    exactly this drawn short). The via is the same one `_draw_chain` places
+    for the terminal later -- same net, same position -- so that call becomes
+    the `Met1Bus.via` same-position no-op, and the drawn geometry is
+    unchanged apart from its order in the overlay.
+    """
+    for net_name in sequence:
+        bus.net(specs[net_name]["net"])
+        for terminal in specs[net_name]["terminals"]:
+            if "port" in terminal:
+                _, _, px, py = _pad_port(terminal, reports, origins)
+                bus.via(px, py)
+
+
 def _route_one_net(
     bus: "met1_bus.Met1Bus",
     net_name: str,
@@ -543,12 +682,7 @@ def _route_one_net(
             points.append({"block": bid, "candidates": candidates, "via": True})
             continue
         if "port" in terminal:
-            port = _ports_by_name(reports[bid])[terminal["port"]]
-            lane = 0.0
-            if "leg" in terminal:
-                lane = (terminal["leg"] - 0.5) * (2 * RES_LANE_OFFSET_UM)
-            px = float(port["x_um"]) + origins[bid]["x"]
-            py = float(port["y_um"]) + origins[bid]["y"] + lane
+            bid, name, px, py = _pad_port(terminal, reports, origins)
             # Escape hatch: a multi-row resistor array's rows are packed
             # end to end with its own series-chain lanes, so any path
             # that tries to cross the block collides with them. A
@@ -560,10 +694,15 @@ def _route_one_net(
             bbox = reports[bid]["bbox_um"]
             west = bbox["x0"] + origins[bid]["x"]
             east = bbox["x1"] + origins[bid]["x"]
-            outward = east + BLOCK_ESCAPE_UM if px > (west + east) / 2.0 else west - BLOCK_ESCAPE_UM
+            if terminal.get("escape_dir") == "W":
+                outward = west - BLOCK_ESCAPE_UM
+            elif terminal.get("escape_dir") == "E":
+                outward = east + BLOCK_ESCAPE_UM
+            else:
+                outward = east + BLOCK_ESCAPE_UM if px > (west + east) / 2.0 else west - BLOCK_ESCAPE_UM
             point = {
                 "block": bid,
-                "name": f"{bid}.{terminal['port']}",
+                "name": name,
                 "x": px,
                 "y": py,
                 "via": True,
@@ -861,6 +1000,7 @@ def route_inter_block_nets(
     used_ports: set[tuple[str, str]] = set()
     specs = {spec["net"]: spec for spec in INTER_BLOCK_MET1}
     sequence = order or [spec["net"] for spec in INTER_BLOCK_MET1]
+    _reserve_terminal_pads(bus, sequence, specs, reports, origins)
 
     # A restore point and the port-claim state captured *before* each net is
     # drawn, so a repair attempt can roll back to exactly one net's start and

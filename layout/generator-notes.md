@@ -135,6 +135,16 @@ than `diff_pair`, and why that needs no new intra-block bus kind.
 
 design/startup_injector.sch has six devices and only ONE matched pair among them: MPC1/MPC2, the two-high diode-connected PMOS reference (both W=1 L=20, both bulk-on-VDD), which is drawn as a `diff_pair` with `splits=1` and bussed by the same `bus_mos_comb` every other MOS group in this cell uses. MNS (W=48 L=0.5), MNI (W=10 L=0.5) and MNC (W=4 L=1) share no W/L with anything, so each is a `mos_array` at `rows=1, cols=1, dummy=0` -- a single unit device. A one-unit array has no fingers to bus, so those three blocks declare no `bus` entry at all and the inter-block router reaches their `U0_S`/`U0_D`/`U0_G` pads directly through the same named-pad terminal shape the resistor blocks use. They are the only MOS blocks here generated with the generator's own `gate_contact` param: the `diff_pair` groups get their gate licon and li1 riser drawn by this flow instead (met1_bus.gate_contact, MOS_GATE_NOTE), which is the cheaper choice across 52 pfet fingers but buys nothing on a single device -- and `gate_contact` is what turns `U0_G` from a bare-poly port into the li1 pad a met1 route can via down to.
 
+Since issue #315 the schematic has eleven devices -- ten MOS and the QS
+PNP -- and no matched pair at all: DR-020 moved MPC2's gate to VOUT, so
+MPC1/MPC2 are drawn with MFL as three contacted units of one pfet
+`mos_array` (`su_ref`, one n-well ring as all three bulks), and the level
+flag's MFI, MFN, MFP and MNF are four more single-unit `mos_array` blocks
+reached the way MNS/MNI/MNC are above. MFI and MFN are deliberately two
+blocks: a 1x2 array interleaves their S/D pads on one row and leaves FL and
+VSS as interior pads. The paragraph above is the six-device history through
+issue #285.
+
 <a id="startup-composed-note"></a>
 ## STARTUP_COMPOSED_NOTE
 
