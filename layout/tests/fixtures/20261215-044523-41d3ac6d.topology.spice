@@ -1,0 +1,249 @@
+.SUBCKT bandgap_core_routed D1 D2 FH FL GDRV NE NG PN TAIL VA VB VBQ VDD VOUT VSS
+M$1 VSS D1 D1 VSS nfet L=20U W=8U
+M$2 VSS D2 D2 VSS nfet L=20U W=8U
+M$3 VSS D1 D1 VSS nfet L=20U W=8U
+M$4 VSS D2 D2 VSS nfet L=20U W=8U
+M$5 VSS D2 D2 VSS nfet L=20U W=8U
+M$6 VSS D1 D1 VSS nfet L=20U W=8U
+M$7 VSS D2 D2 VSS nfet L=20U W=8U
+M$8 VSS D1 D1 VSS nfet L=20U W=8U
+M$9 VSS D2 PN VSS nfet L=20U W=8U
+M$10 VSS D1 GDRV VSS nfet L=20U W=8U
+M$11 VSS D2 PN VSS nfet L=20U W=8U
+M$12 VSS D1 GDRV VSS nfet L=20U W=8U
+M$13 VSS D1 GDRV VSS nfet L=20U W=8U
+M$14 VSS D2 PN VSS nfet L=20U W=8U
+M$15 VSS D1 GDRV VSS nfet L=20U W=8U
+M$16 VSS D2 PN VSS nfet L=20U W=8U
+M$17 VDD VOUT GDRV VSS nfet L=1U W=4U
+M$18 FL VOUT VSS VSS nfet L=0.5U W=1U
+M$19 FH FL VSS VSS nfet L=0.5U W=1U
+M$20 NG FH VSS VSS nfet L=20U W=1U
+M$21 GDRV NG VSS VSS nfet L=0.5U W=10U
+M$22 NG VOUT NE VSS nfet L=0.5U W=48U
+M$23 D2 VA TAIL VDD pfet L=10U W=20U
+M$24 D1 VB TAIL VDD pfet L=10U W=20U
+M$25 D2 VA TAIL VDD pfet L=10U W=20U
+M$26 D1 VB TAIL VDD pfet L=10U W=20U
+M$27 D2 VA TAIL VDD pfet L=10U W=20U
+M$28 D1 VB TAIL VDD pfet L=10U W=20U
+M$29 D2 VA TAIL VDD pfet L=10U W=20U
+M$30 D1 VB TAIL VDD pfet L=10U W=20U
+M$31 VOUT GDRV VDD VDD pfet L=2U W=8U
+M$32 TAIL GDRV VDD VDD pfet L=2U W=8U
+M$33 TAIL GDRV VDD VDD pfet L=2U W=8U
+M$34 VOUT GDRV VDD VDD pfet L=2U W=8U
+M$35 D1 VB TAIL VDD pfet L=10U W=20U
+M$36 D2 VA TAIL VDD pfet L=10U W=20U
+M$37 D1 VB TAIL VDD pfet L=10U W=20U
+M$38 D2 VA TAIL VDD pfet L=10U W=20U
+M$39 D1 VB TAIL VDD pfet L=10U W=20U
+M$40 D2 VA TAIL VDD pfet L=10U W=20U
+M$41 D1 VB TAIL VDD pfet L=10U W=20U
+M$42 D2 VA TAIL VDD pfet L=10U W=20U
+M$43 GDRV PN VDD VDD pfet L=20U W=6U
+M$44 PN PN VDD VDD pfet L=20U W=6U
+M$45 PN PN VDD VDD pfet L=20U W=6U
+M$46 GDRV PN VDD VDD pfet L=20U W=6U
+M$47 GDRV PN VDD VDD pfet L=20U W=6U
+M$48 PN PN VDD VDD pfet L=20U W=6U
+M$49 GDRV PN VDD VDD pfet L=20U W=6U
+M$50 PN PN VDD VDD pfet L=20U W=6U
+M$51 PN PN VDD VDD pfet L=20U W=6U
+M$52 GDRV PN VDD VDD pfet L=20U W=6U
+M$53 PN PN VDD VDD pfet L=20U W=6U
+M$54 GDRV PN VDD VDD pfet L=20U W=6U
+M$55 PN PN VDD VDD pfet L=20U W=6U
+M$56 GDRV PN VDD VDD pfet L=20U W=6U
+M$57 GDRV PN VDD VDD pfet L=20U W=6U
+M$58 PN PN VDD VDD pfet L=20U W=6U
+M$59 VDD GDRV VDD VDD pfet L=20U W=30U
+M$60 VDD GDRV VDD VDD pfet L=20U W=30U
+M$61 VDD GDRV VDD VDD pfet L=20U W=30U
+M$62 VDD GDRV VDD VDD pfet L=20U W=30U
+M$63 VDD GDRV VDD VDD pfet L=20U W=30U
+M$64 VDD GDRV VDD VDD pfet L=20U W=30U
+M$65 VDD GDRV VDD VDD pfet L=20U W=30U
+M$66 VDD GDRV VDD VDD pfet L=20U W=30U
+M$67 NG VOUT \$180 VDD pfet L=20U W=1U
+M$68 \$180 \$180 GDRV VDD pfet L=20U W=1U
+M$69 FH FL VDD VDD pfet L=0.5U W=1U
+M$70 VDD GDRV VDD VDD pfet L=20U W=30U
+M$71 VDD GDRV VDD VDD pfet L=20U W=30U
+M$72 VDD GDRV VDD VDD pfet L=20U W=30U
+M$73 VDD GDRV VDD VDD pfet L=20U W=30U
+M$74 VDD GDRV VDD VDD pfet L=20U W=30U
+M$75 VDD GDRV VDD VDD pfet L=20U W=30U
+M$76 VDD GDRV VDD VDD pfet L=20U W=30U
+M$77 VDD GDRV VDD VDD pfet L=20U W=30U
+M$78 FL VSS VDD VDD pfet L=20U W=1U
+Q$79 VSS VSS VA pnp AE=0.4624P
+Q$80 VSS VSS VA pnp AE=0.4624P
+Q$81 VSS VSS VA pnp AE=0.4624P
+Q$82 VSS VSS VA pnp AE=0.4624P
+Q$83 VSS VSS VA pnp AE=0.4624P
+Q$84 VSS VSS VA pnp AE=0.4624P
+Q$85 VSS VSS VA pnp AE=0.4624P
+Q$86 VSS VSS VA pnp AE=0.4624P
+Q$87 VSS VSS VBQ pnp AE=11.56P
+Q$88 VSS VSS VBQ pnp AE=11.56P
+Q$89 VSS VSS VBQ pnp AE=11.56P
+Q$90 VSS VSS VBQ pnp AE=11.56P
+Q$91 VSS VSS VBQ pnp AE=11.56P
+Q$92 VSS VSS VBQ pnp AE=11.56P
+Q$93 VSS VSS VBQ pnp AE=11.56P
+Q$94 VSS VSS VBQ pnp AE=11.56P
+Q$95 VSS VSS NE pnp AE=0.4624P
+Q$96 VSS VSS NE pnp AE=0.4624P
+Q$97 VSS VSS NE pnp AE=0.4624P
+Q$98 VSS VSS NE pnp AE=0.4624P
+Q$99 VSS VSS NE pnp AE=0.4624P
+Q$100 VSS VSS NE pnp AE=0.4624P
+Q$101 VSS VSS NE pnp AE=0.4624P
+Q$102 VSS VSS NE pnp AE=0.4624P
+X$103 VOUT \$4 VSS res_high_po
+X$104 VOUT \$5 VSS res_high_po
+X$105 \$4 \$6 VSS res_high_po
+X$106 \$5 \$7 VSS res_high_po
+X$107 \$6 \$8 VSS res_high_po
+X$108 \$7 \$9 VSS res_high_po
+X$109 \$8 \$10 VSS res_high_po
+X$110 \$9 \$11 VSS res_high_po
+X$111 \$10 \$12 VSS res_high_po
+X$112 \$11 \$14 VSS res_high_po
+X$113 \$20 \$21 VSS res_high_po
+X$114 \$32 \$22 VSS res_high_po
+X$115 \$21 \$23 VSS res_high_po
+X$116 \$22 \$24 VSS res_high_po
+X$117 \$23 \$25 VSS res_high_po
+X$118 \$24 \$26 VSS res_high_po
+X$119 \$25 \$27 VSS res_high_po
+X$120 \$26 \$28 VSS res_high_po
+X$121 \$27 \$14 VSS res_high_po
+X$122 \$28 \$12 VSS res_high_po
+X$123 \$32 \$33 VSS res_high_po
+X$124 \$20 \$34 VSS res_high_po
+X$125 \$33 \$35 VSS res_high_po
+X$126 \$34 \$36 VSS res_high_po
+X$127 \$35 \$37 VSS res_high_po
+X$128 \$36 \$38 VSS res_high_po
+X$129 \$37 \$39 VSS res_high_po
+X$130 \$38 \$40 VSS res_high_po
+X$131 \$39 \$41 VSS res_high_po
+X$132 \$40 \$42 VSS res_high_po
+X$133 \$44 \$45 VSS res_high_po
+X$134 \$43 \$46 VSS res_high_po
+X$135 \$45 \$47 VSS res_high_po
+X$136 \$46 \$48 VSS res_high_po
+X$137 \$47 \$49 VSS res_high_po
+X$138 \$48 \$50 VSS res_high_po
+X$139 \$49 \$51 VSS res_high_po
+X$140 \$50 \$52 VSS res_high_po
+X$141 \$51 \$42 VSS res_high_po
+X$142 \$52 \$41 VSS res_high_po
+X$143 \$43 \$55 VSS res_high_po
+X$144 \$44 \$56 VSS res_high_po
+X$145 \$55 \$57 VSS res_high_po
+X$146 \$56 \$58 VSS res_high_po
+X$147 \$57 \$59 VSS res_high_po
+X$148 \$58 \$60 VSS res_high_po
+X$149 \$59 \$61 VSS res_high_po
+X$150 \$60 \$62 VSS res_high_po
+X$151 \$61 \$63 VSS res_high_po
+X$152 \$62 \$73 VSS res_high_po
+X$153 \$64 \$65 VSS res_high_po
+X$154 \$74 \$66 VSS res_high_po
+X$155 \$65 \$67 VSS res_high_po
+X$156 \$66 \$68 VSS res_high_po
+X$157 \$67 \$69 VSS res_high_po
+X$158 \$68 \$70 VSS res_high_po
+X$159 \$69 \$71 VSS res_high_po
+X$160 \$70 \$72 VSS res_high_po
+X$161 \$71 \$73 VSS res_high_po
+X$162 \$72 \$63 VSS res_high_po
+X$163 \$74 \$75 VSS res_high_po
+X$164 \$64 \$76 VSS res_high_po
+X$165 \$75 \$77 VSS res_high_po
+X$166 \$76 \$78 VSS res_high_po
+X$167 \$77 \$79 VSS res_high_po
+X$168 \$78 \$80 VSS res_high_po
+X$169 \$79 \$81 VSS res_high_po
+X$170 \$80 \$82 VSS res_high_po
+X$171 \$81 \$83 VSS res_high_po
+X$172 \$82 \$106 VSS res_high_po
+X$173 \$137 \$86 VSS res_high_po
+X$174 \$166 \$87 VSS res_high_po
+X$175 \$86 \$88 VSS res_high_po
+X$176 \$87 \$89 VSS res_high_po
+X$177 \$88 \$90 VSS res_high_po
+X$178 \$89 \$91 VSS res_high_po
+X$179 \$90 \$92 VSS res_high_po
+X$180 \$91 \$93 VSS res_high_po
+X$181 \$92 \$94 VSS res_high_po
+X$182 \$93 \$95 VSS res_high_po
+X$183 \$96 \$97 VSS res_high_po
+X$184 \$98 \$99 VSS res_high_po
+X$185 \$97 \$100 VSS res_high_po
+X$186 \$99 \$101 VSS res_high_po
+X$187 \$100 \$102 VSS res_high_po
+X$188 \$101 \$103 VSS res_high_po
+X$189 \$102 \$104 VSS res_high_po
+X$190 \$103 \$105 VSS res_high_po
+X$191 \$104 \$106 VSS res_high_po
+X$192 \$105 \$83 VSS res_high_po
+X$193 \$107 \$108 VSS res_high_po
+X$194 \$109 \$110 VSS res_high_po
+X$195 \$108 \$111 VSS res_high_po
+X$196 \$110 \$112 VSS res_high_po
+X$197 \$111 \$113 VSS res_high_po
+X$198 \$112 \$114 VSS res_high_po
+X$199 \$113 \$115 VSS res_high_po
+X$200 \$114 \$116 VSS res_high_po
+X$201 \$115 \$95 VSS res_high_po
+X$202 \$116 \$94 VSS res_high_po
+X$203 \$98 \$117 VSS res_high_po
+X$204 \$96 \$118 VSS res_high_po
+X$205 \$117 \$119 VSS res_high_po
+X$206 \$118 \$120 VSS res_high_po
+X$207 \$119 \$121 VSS res_high_po
+X$208 \$120 \$122 VSS res_high_po
+X$209 \$121 \$123 VSS res_high_po
+X$210 \$122 \$124 VSS res_high_po
+X$211 \$123 \$125 VSS res_high_po
+X$212 \$124 \$136 VSS res_high_po
+X$213 \$109 \$126 VSS res_high_po
+X$214 \$107 \$127 VSS res_high_po
+X$215 \$126 \$128 VSS res_high_po
+X$216 \$127 \$129 VSS res_high_po
+X$217 \$128 \$130 VSS res_high_po
+X$218 \$129 \$131 VSS res_high_po
+X$219 \$130 \$132 VSS res_high_po
+X$220 \$131 \$133 VSS res_high_po
+X$221 \$132 \$134 VSS res_high_po
+X$222 \$133 \$135 VSS res_high_po
+X$223 \$166 \$140 VSS res_high_po
+X$224 \$137 \$141 VSS res_high_po
+X$225 \$140 \$142 VSS res_high_po
+X$226 \$141 \$143 VSS res_high_po
+X$227 \$142 \$144 VSS res_high_po
+X$228 \$143 \$145 VSS res_high_po
+X$229 \$144 \$136 VSS res_high_po
+X$230 \$145 \$125 VSS res_high_po
+X$231 VB \$148 VSS res_high_po
+X$232 VA \$149 VSS res_high_po
+X$233 \$148 \$150 VSS res_high_po
+X$234 \$149 \$151 VSS res_high_po
+X$235 \$150 \$152 VSS res_high_po
+X$236 \$151 \$153 VSS res_high_po
+X$237 \$152 \$154 VSS res_high_po
+X$238 \$153 \$155 VSS res_high_po
+X$239 \$154 \$135 VSS res_high_po
+X$240 \$155 \$134 VSS res_high_po
+X$241 VB \$158 VSS res_high_po
+X$242 \$158 \$159 VSS res_high_po
+X$243 \$159 \$160 VSS res_high_po
+X$244 \$160 \$161 VSS res_high_po
+X$245 \$161 \$162 VSS res_high_po
+X$246 \$162 \$163 VSS res_high_po
+X$247 \$163 VBQ VSS res_high_po
+.ENDS bandgap_core_routed

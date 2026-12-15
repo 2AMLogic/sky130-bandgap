@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Offline unit coverage for the composed cell's startup injector (issue #315).
 
-`layout/tests/fixtures/20261215-044523-41d3ac6d.extract.spice` is the raw
-curated-deck extraction of the committed eleven-device routed record
-`layout/bandgap-core/reports/20261215-044523-41d3ac6d/`. These tests read
-it against `layout/bandgap-core/reference.spice` and check the one thing
+`layout/tests/fixtures/20261215-044523-41d3ac6d.topology.spice` preserves the
+pins and device connectivity from the eleven-device routed record's
+curated-deck extraction. These tests read it against
+`layout/bandgap-core/reference.spice` and check the one thing
 that record's own `klt lvs` rows cannot establish at the pinned build
 (the comparer stops at "circuit could not be matched to a counterpart" on
 the committed six-device record too): that every one of DR-022's eleven
@@ -29,7 +29,6 @@ Standard library only (`unittest`), matching every other test under
 from __future__ import annotations
 
 import re
-import sys
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -37,9 +36,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 REFERENCE = REPO_ROOT / "layout" / "bandgap-core" / "reference.spice"
-EXTRACT = (
+TOPOLOGY = (
     REPO_ROOT / "layout" / "tests" / "fixtures"
-    / "20261215-044523-41d3ac6d.extract.spice"
+    / "20261215-044523-41d3ac6d.topology.spice"
 )
 
 #: The schematic names of design/startup_injector.sch's ten MOS devices and
@@ -106,7 +105,10 @@ class TestInjectorExtractTopology(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.reference = _mos(REFERENCE.read_text())
-        cls.extract = _mos(EXTRACT.read_text())
+        cls.topology = TOPOLOGY.read_text()
+        cls.extract = _mos(cls.topology)
+        cls.pnp_cards = _cards(cls.topology, "Q")
+        cls.resistor_cards = _cards(cls.topology, "X")
         # The injector's (class, L, W) shapes: no core or amplifier card
         # shares one, so each key selects exactly the injector's own cards.
         cls.by_name = {c["name"]: c for c in cls.reference if c["name"].startswith("M")}
@@ -114,6 +116,11 @@ class TestInjectorExtractTopology(unittest.TestCase):
 
     def _injector_cards(self, cards: list[dict[str, object]]) -> list[dict[str, object]]:
         return [c for c in cards if _key(c) in self.shapes]
+
+    def test_the_fixture_preserves_the_extracted_device_counts(self) -> None:
+        self.assertEqual(Counter(c["cls"] for c in self.extract), {"nfet": 22, "pfet": 56})
+        self.assertEqual(Counter(c["fields"][4] for c in self.pnp_cards), {"pnp": 24})
+        self.assertEqual(len(self.resistor_cards), 145)
 
     def test_the_reference_states_eleven_injector_devices(self) -> None:
         """Ten MOS cards here; QS, the diode-connected startup PNP, is the
@@ -146,15 +153,17 @@ class TestInjectorExtractTopology(unittest.TestCase):
         """NC1 is the node between MPC1 and MPC2 and nowhere else: an
         anonymous net, named by no top-level pin, touching no other card."""
         subckt = next(
-            line for line in EXTRACT.read_text().splitlines()
+            line for line in self.topology.splitlines()
             if line.upper().startswith(".SUBCKT")
         )
         pins = set(subckt.split()[2:])
+        self.assertEqual(len(pins), 15)
         self.assertTrue({"FL", "FH"} <= pins, pins)
         drawn = self._injector_cards(self.extract)
         mpc1 = [c for c in drawn if _key(c) == ("pfet", 20.0, 1.0) and c["nets"][1] != "VOUT" and c["nets"][1] == c["nets"][0]]
         mpc2 = [c for c in drawn if _key(c) == ("pfet", 20.0, 1.0) and c["nets"][1] == "VOUT"]
         self.assertEqual(len(mpc1), 1)
+        self.assertEqual(len(mpc2), 1)
         nc1 = mpc2[0]["nets"][2]
         self.assertEqual(mpc1[0]["nets"][:2], (nc1, nc1))
         self.assertTrue(nc1.startswith("\\$") or nc1.startswith("$"), nc1)
@@ -163,6 +172,9 @@ class TestInjectorExtractTopology(unittest.TestCase):
         mfl = [c for c in drawn if _key(c) == ("pfet", 20.0, 1.0) and c not in mpc1 and c not in mpc2]
         self.assertEqual([c["nets"] for c in mfl], [("FL", "VSS", "VDD", "VDD")])
         self.assertEqual(sum(c["nets"].count(nc1) for c in self.extract), 3)
+        for card in self.pnp_cards + self.resistor_cards:
+            with self.subTest(card=card["fields"][0]):
+                self.assertNotIn(nc1, card["fields"][1:4])
 
     def test_the_sense_source_sits_on_the_startup_pnp_emitter_bus(self) -> None:
         """MNS's source is QS's emitter (NE): eight unit PNPs, base and
@@ -172,7 +184,7 @@ class TestInjectorExtractTopology(unittest.TestCase):
         ne = mns[0]["nets"][2]
         self.assertEqual(ne, "NE")
         pnps = []
-        for card in _cards(EXTRACT.read_text(), "Q"):
+        for card in self.pnp_cards:
             f = card["fields"]
             params = dict(tok.split("=", 1) for tok in f[4:] if "=" in tok)
             if _um(params["AE"]) < 1.0:  # the small W0p68L0p68 unit

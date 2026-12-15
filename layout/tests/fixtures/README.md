@@ -1,9 +1,7 @@
 # Test fixtures (layout)
 
-Real tool output pinned byte-exactly so the unit gates can be exercised
-without a `klt` install or a PDK. Each file names the committed artifact it
-was produced from and the exact command that produced it; regenerate with
-the pinned tools (`layout/requirements.txt`, `sim/pdk.json`) and diff.
+Tool output and derived fixtures let the unit gates run without a `klt`
+install or a PDK. The source and regeneration commands are recorded below.
 
 ## `20260923-070209-dbd57a9.pdk-extract.spice`
 
@@ -25,18 +23,31 @@ Card *models* are stable across hosts; the anonymous `$N` net names are not
 (`klt extract`'s own docs say so) -- which is why the gate counts models
 and never diffs netlist text.
 
-## `20261215-044523-41d3ac6d.extract.spice`
+## `20261215-044523-41d3ac6d.topology.spice`
 
-The raw curated-deck extraction (`klt extract --deck sky130 --top
-bandgap_core_routed`) of the committed eleven-device routed record
-`layout/bandgap-core/reports/20261215-044523-41d3ac6d/`, at
-`klayout-tools==0.10.0` and the `sim/pdk.json` PDK pin (sha256
-`e17056a031e14ad03aa101c2f52a6b218af9c9f00adefc166f3100ab124c5d34`).
-Two independent runs of the flow on one host produced byte-identical
-files, so the anonymous `$N` names this copy carries are the ones the
-committed record's own GDS yields. `layout/tests/test_injector_extract_topology.py`
-reads it against `layout/bandgap-core/reference.spice`: at this pin
-`klt lvs` stops at "circuit could not be matched to a counterpart" (on
-the six-device record too), so the injector's connectivity is checked
-card for card here instead. The staging copy is in the artifact store
-(`manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json`).
+This fixture comes from the curated-deck extraction of routed record
+`20261215-044523-41d3ac6d`. It retains the top-level pins and every device's
+terminal nets and model, plus MOS `L` and `W` and PNP `AE`. The injector test
+uses those fields to identify each device, check connectivity against
+`reference.spice`, and check that NC1 has no other connections. The full
+extraction is recorded in the [artifact manifest](../../../manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json).
+
+To regenerate, run from the repository root with `KLT_ARTIFACT_BROKER`
+configured. The filter joins the pin-list continuation and selects the
+topology fields from the archived card format.
+
+```bash
+raw_dir=$(mktemp -d)
+manifest=manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json
+sha256=e17056a031e14ad03aa101c2f52a6b218af9c9f00adefc166f3100ab124c5d34
+klt artifact get "$manifest#$sha256" -o "$raw_dir/raw.spice" &&
+awk '
+    /^\.SUBCKT / { header = $0; next }
+    header && /^\+/ { header = header substr($0, 2); next }
+    header { print header; header = "" }
+    /^M/ { NF = 8; print }
+    /^Q/ { NF = 6; print }
+    /^X/ { NF = 5; print }
+    /^\.ENDS / { print }
+' "$raw_dir/raw.spice" > layout/tests/fixtures/20261215-044523-41d3ac6d.topology.spice
+```

@@ -1475,9 +1475,10 @@ promoted pins. `klt lvs` is not clean and was not clean before this change:
 `mismatch_count` 5, "circuit could not be matched to a counterpart", the
 same entries and count as the committed six-device record at 0.8.0. The
 injector's connectivity is therefore checked independently of the comparer:
-`layout/tests/test_injector_extract_topology.py` reads the record's own raw
-extraction (committed as a fixture) against `reference.spice`, card for
-card, and fails on the pre-DR-020 topology.
+`layout/tests/test_injector_extract_topology.py` compares the terminal
+connections in a fixture derived from the record's extraction against
+`reference.spice` and fails on the pre-DR-020 topology. The full extraction
+is available from the record's artifact manifest.
 
 **Two gates this increment does not close, neither introduced by it.**
 `within_budget` fails: 100,527.74 um^2 against DR-007's 80,000. The
