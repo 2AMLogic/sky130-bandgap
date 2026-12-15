@@ -140,3 +140,18 @@ python3 sim/bin/corner-run.py sim/psrr-dc-with-injector
 Exit status 2 (`Overall: FAIL`) is the expected result today, and is the
 finding. It mints a new record id; per `sim/README.md`'s append-only rule the
 record above is never edited.
+
+## Update (2026-12-15, issue #315): the injector fix is landed; newest record is `20261215-004930-7aa95ae9`
+
+With DR-022's `mpc2_vs_flag` applied to `design/startup_injector.sch` (MPC2's
+gate on VSENSE, the MFL/MFI/MFP/MFN level flag holding NG at ~0 V through
+MNF once the core runs), this bench is **`Overall: PASS`, 45/45**:
+`psrr_band_min` 65.64-75.25 dB, binding corner `sf, 125 °C, 3.63 V` (65.64 dB,
+5.64 dB above DR-006's floor) — the same worst case DR-022 measured in explore
+mode, now a committed record on the committed schematic. It supersedes
+`20261112-033711-4182dd56` (FAIL 24/45). The attribution and candidate tables
+above describe the diode-connected injector this bench was built to
+discriminate and remain its evidence; the circuit they describe is no longer
+the one in `design/`. The "Reproducing" section above now exits 0.
+Post-layout row 4b waits on the composed layout drawing the five new
+devices (#315).

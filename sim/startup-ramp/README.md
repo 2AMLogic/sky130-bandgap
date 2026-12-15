@@ -168,3 +168,26 @@ it. This issue's schematic half is complete; the post-layout half rides on
 | `20260910-010233-e8e2e46` | 45 (full matrix) | Superseded by `20260923-202758-81803b1` - bit-identical on every shared measurement, so every value here still stands. |
 | `20260923-092903-079a778` | 4 (subset) | First record carrying `vref_spread_early` / `vref_converge`; superseded in coverage by the row below. |
 | `20260923-202758-81803b1` | 45 (full matrix) | **Current full-matrix result** (#303) - `vref_spread` FAIL on the same 13/45 corners at the same values; **`vref_converge` PASS 45/45**; `vref_spread_early` informational at all 45 corners. |
+
+## Update (2026-12-15, issue #315): the level flag closes DR-010's exception; newest record is `20261215-031003-e2b3227c`
+
+With DR-022's `mpc2_vs_flag` landed in `design/startup_injector.sch` (MPC2's
+gate on VSENSE, the MFL/MFI/MFP/MFN level flag and the MNF clamp that holds
+NG at ~0 V once the core runs), the full 45-corner matrix on the committed
+schematic is **`Overall: PASS`, 45/45**, on both halves the bench grades:
+
+- `vref_spread` (≤ 1 mV): **0–8 µV** at every corner, `vref_converge`
+  −46 … +2 µV. On the diode-connected injector 14 corners failed at
+  1.15–13.66 mV (`20261112-075045-f9871d93`), which DR-010 disposed of as a
+  fixed-sample-time view of three copies converging on one point from
+  opposite sides, the slow-ramp copy carrying a different share of the
+  injector's standing residual. The flag removes that residual (MNI is off
+  once the core runs), so the copies settle on the same point and DR-010's
+  bounded exception no longer applies to this circuit. The record
+  supersedes `20261112-075045-f9871d93`.
+- `t_start` (< 1 ms): every corner passes, but the worst case moved from
+  +147 µs (`ss/125 °C/2.97 V`, slow ramp) to **590 µs** (`t_start_f`, fast
+  ramp, `sf/−40 °C/2.97 V`). The flag slows the cold slow-PMOS fast-ramp
+  start about 4x; 41 % margin remains. This is the number to watch on the
+  post-layout twin once the composed layout draws the five new devices
+  (#315's layout cycle), which this record does not cover.

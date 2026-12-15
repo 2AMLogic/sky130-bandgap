@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "pass",
-  "netlist": "sim/startup-ramp/netlist-snapshots/20261112-075045-f9871d93.spice",
+  "netlist": "sim/startup-ramp/netlist-snapshots/20261215-031003-e2b3227c.spice",
   "corner_count": 45,
   "passed": 45,
   "failed": 0,
@@ -24,8 +24,8 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/startup-ramp/records/20261112-075045-f9871d93.json",
-        "sha256": "54da81e1240ee00f4972facd04717d6a1a0b86eef76ad1f9b8f622a9dfb49a51"
+        "file": "sim/startup-ramp/records/20261215-031003-e2b3227c.json",
+        "sha256": "edcb9a69d6b5685c4e5628a2df99c1b8d74c07f515835fed07c349ed048433ca"
       }
     ],
     "excluded_measurements": {
@@ -43,10 +43,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:20018bc3c4b89672521a1c4ce416d758eee6e0c8f1a031c65f871978b6219309",
+      "content_hash": "sha256:e66c59f8034501b9c9f27a635171a1336d4e2b249acf674dad4758cd11b5ae95",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/startup-ramp/netlist-snapshots/20261112-075045-f9871d93.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/startup-ramp/netlist-snapshots/20261215-031003-e2b3227c.spice)"
   },
   "measurements": [
     {
@@ -57,9 +57,9 @@
         "max": 0.001
       },
       "worst_case": {
-        "corner_id": "ss_125c_2.97v",
-        "value": 0.000147143,
-        "margin": 0.000852857
+        "corner_id": "sf_-40c_2.97v",
+        "value": 0.000430187,
+        "margin": 0.000569813
       },
       "status": "pass"
     },
@@ -71,9 +71,9 @@
         "max": 0.001
       },
       "worst_case": {
-        "corner_id": "fs_125c_3.63v",
-        "value": 9.01288e-08,
-        "margin": 0.0009999098712
+        "corner_id": "sf_-40c_2.97v",
+        "value": 0.0005900266,
+        "margin": 0.00040997340000000003
       },
       "status": "pass"
     },
@@ -86,8 +86,8 @@
       },
       "worst_case": {
         "corner_id": "fs_125c_2.97v",
-        "value": 3.002519e-09,
-        "margin": 0.000999996997481
+        "value": 1.485024e-09,
+        "margin": 0.000999998514976
       },
       "status": "pass"
     }
@@ -105,23 +105,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000374308,
+          "value": 9.5459e-05,
           "status": "pass",
-          "margin": 0.001374308
+          "margin": 0.000904541
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.137e-07,
+          "value": 0.0001006826,
           "status": "pass",
-          "margin": 0.0010001137
+          "margin": 0.0008993174
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.990363e-09,
+          "value": 7.19271e-10,
           "status": "pass",
-          "margin": 0.000999998009637
+          "margin": 0.000999999280729
         }
       ]
     },
@@ -137,23 +137,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000334881,
+          "value": 7.07429e-05,
           "status": "pass",
-          "margin": 0.001334881
+          "margin": 0.0009292571
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -9.57645e-08,
+          "value": 7.985832e-06,
           "status": "pass",
-          "margin": 0.0010000957645
+          "margin": 0.000992014168
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.678604e-09,
+          "value": 4.089651e-10,
           "status": "pass",
-          "margin": 0.000999998321396
+          "margin": 0.0009999995910349
         }
       ]
     },
@@ -169,23 +169,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000302734,
+          "value": 6.73467e-05,
           "status": "pass",
-          "margin": 0.001302734
+          "margin": 0.0009326533
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.19137e-07,
+          "value": 1.701488e-06,
           "status": "pass",
-          "margin": 0.001000119137
+          "margin": 0.000998298512
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.446448e-09,
+          "value": 2.219319e-10,
           "status": "pass",
-          "margin": 0.000999998553552
+          "margin": 0.0009999997780681
         }
       ]
     },
@@ -201,23 +201,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000405679,
+          "value": -6.91801e-05,
           "status": "pass",
-          "margin": 0.001405679
+          "margin": 0.0010691801000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.00891e-07,
+          "value": 6.76218e-06,
           "status": "pass",
-          "margin": 0.001000100891
+          "margin": 0.00099323782
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.230202e-09,
+          "value": 8.89722e-10,
           "status": "pass",
-          "margin": 0.000999997769798
+          "margin": 0.000999999110278
         }
       ]
     },
@@ -233,23 +233,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000362361,
+          "value": -5.79107e-05,
           "status": "pass",
-          "margin": 0.001362361
+          "margin": 0.0010579107
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -8.97701e-08,
+          "value": 1.595275e-06,
           "status": "pass",
-          "margin": 0.0010000897701
+          "margin": 0.000998404725
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.858292e-09,
+          "value": 5.396871e-10,
           "status": "pass",
-          "margin": 0.000999998141708
+          "margin": 0.0009999994603129
         }
       ]
     },
@@ -265,23 +265,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.00032709,
+          "value": -4.90855e-05,
           "status": "pass",
-          "margin": 0.00132709
+          "margin": 0.0010490855000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.07956e-07,
+          "value": 8.770199e-07,
           "status": "pass",
-          "margin": 0.001000107956
+          "margin": 0.0009991229801
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.589982e-09,
+          "value": 3.160229e-10,
           "status": "pass",
-          "margin": 0.000999998410018
+          "margin": 0.0009999996839771001
         }
       ]
     },
@@ -297,23 +297,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 4.4398e-05,
+          "value": 7.361e-05,
           "status": "pass",
-          "margin": 0.0009556020000000001
+          "margin": 0.00092639
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.72598e-08,
+          "value": 9.26651e-07,
           "status": "pass",
-          "margin": 0.0010000272598
+          "margin": 0.000999073349
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.811845e-09,
+          "value": 1.246341e-09,
           "status": "pass",
-          "margin": 0.0009999971881550001
+          "margin": 0.000999998753659
         }
       ]
     },
@@ -329,23 +329,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 4.69846e-05,
+          "value": 6.97257e-05,
           "status": "pass",
-          "margin": 0.0009530154
+          "margin": 0.0009302743
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.42052e-08,
+          "value": 1.482096e-06,
           "status": "pass",
-          "margin": 0.0010000142052
+          "margin": 0.000998517904
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.279205e-09,
+          "value": 7.943691e-10,
           "status": "pass",
-          "margin": 0.000999997720795
+          "margin": 0.0009999992056309
         }
       ]
     },
@@ -361,23 +361,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 4.8788e-05,
+          "value": 6.86266e-05,
           "status": "pass",
-          "margin": 0.000951212
+          "margin": 0.0009313734
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 9.7289e-09,
+          "value": 4.252109e-07,
           "status": "pass",
-          "margin": 0.0009999902711
+          "margin": 0.0009995747891
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.909901e-09,
+          "value": 5.065599e-10,
           "status": "pass",
-          "margin": 0.000999998090099
+          "margin": 0.0009999994934401
         }
       ]
     },
@@ -393,23 +393,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000321308,
+          "value": 0.000174934,
           "status": "pass",
-          "margin": 0.001321308
+          "margin": 0.0008250660000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -3.32956e-08,
+          "value": 0.0001656601,
           "status": "pass",
-          "margin": 0.0010000332956
+          "margin": 0.0008343399
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.985174e-09,
+          "value": 7.45835e-10,
           "status": "pass",
-          "margin": 0.000999998014826
+          "margin": 0.000999999254165
         }
       ]
     },
@@ -425,23 +425,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000286904,
+          "value": 9.28226e-05,
           "status": "pass",
-          "margin": 0.001286904
+          "margin": 0.0009071774
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.37224e-08,
+          "value": 1.068744e-05,
           "status": "pass",
-          "margin": 0.0010000237224000001
+          "margin": 0.00098931256
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.676833e-09,
+          "value": 4.397251e-10,
           "status": "pass",
-          "margin": 0.000999998323167
+          "margin": 0.0009999995602749
         }
       ]
     },
@@ -457,23 +457,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000258899,
+          "value": 8.74119e-05,
           "status": "pass",
-          "margin": 0.001258899
+          "margin": 0.0009125881
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.12982e-08,
+          "value": 1.722491e-06,
           "status": "pass",
-          "margin": 0.0010000212982
+          "margin": 0.000998277509
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.447029e-09,
+          "value": 2.478619e-10,
           "status": "pass",
-          "margin": 0.000999998552971
+          "margin": 0.0009999997521381
         }
       ]
     },
@@ -489,23 +489,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000355008,
+          "value": -4.37249e-05,
           "status": "pass",
-          "margin": 0.001355008
+          "margin": 0.0010437249
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.99706e-08,
+          "value": 8.008792e-06,
           "status": "pass",
-          "margin": 0.0010000299706
+          "margin": 0.000991991208
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.225607e-09,
+          "value": 9.23595e-10,
           "status": "pass",
-          "margin": 0.0009999977743930001
+          "margin": 0.000999999076405
         }
       ]
     },
@@ -521,23 +521,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000316452,
+          "value": -3.49143e-05,
           "status": "pass",
-          "margin": 0.001316452
+          "margin": 0.0010349143
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.05738e-08,
+          "value": 1.818143e-06,
           "status": "pass",
-          "margin": 0.0010000105738
+          "margin": 0.000998181857
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.857221e-09,
+          "value": 5.784381e-10,
           "status": "pass",
-          "margin": 0.000999998142779
+          "margin": 0.0009999994215619
         }
       ]
     },
@@ -553,23 +553,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000285115,
+          "value": -2.80819e-05,
           "status": "pass",
-          "margin": 0.001285115
+          "margin": 0.0010280819
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.93752e-08,
+          "value": 8.724779e-07,
           "status": "pass",
-          "margin": 0.0010000293752000001
+          "margin": 0.0009991275221
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.589847e-09,
+          "value": 3.488469e-10,
           "status": "pass",
-          "margin": 0.000999998410153
+          "margin": 0.0009999996511531
         }
       ]
     },
@@ -585,23 +585,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 0.000147143,
+          "value": 0.000190737,
           "status": "pass",
-          "margin": 0.000852857
+          "margin": 0.0008092630000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 3.1734e-08,
+          "value": 1.160179e-06,
           "status": "pass",
-          "margin": 0.000999968266
+          "margin": 0.000998839821
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.773372e-09,
+          "value": 1.257781e-09,
           "status": "pass",
-          "margin": 0.000999997226628
+          "margin": 0.000999998742219
         }
       ]
     },
@@ -617,23 +617,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 0.0001078453,
+          "value": 0.0001210743,
           "status": "pass",
-          "margin": 0.0008921547000000001
+          "margin": 0.0008789257
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 5.34477e-08,
+          "value": 6.372381e-07,
           "status": "pass",
-          "margin": 0.0009999465523
+          "margin": 0.0009993627619
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.246243e-09,
+          "value": 8.259071e-10,
           "status": "pass",
-          "margin": 0.000999997753757
+          "margin": 0.0009999991740929
         }
       ]
     },
@@ -649,23 +649,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 0.0001034687,
+          "value": 0.0001155294,
           "status": "pass",
-          "margin": 0.0008965313
+          "margin": 0.0008844706
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 4.66068e-08,
+          "value": 4.788099e-07,
           "status": "pass",
-          "margin": 0.0009999533932
+          "margin": 0.0009995211901
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.887639e-09,
+          "value": 5.410189e-10,
           "status": "pass",
-          "margin": 0.000999998112361
+          "margin": 0.0009999994589811
         }
       ]
     },
@@ -681,23 +681,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000433643,
+          "value": 5.4077e-05,
           "status": "pass",
-          "margin": 0.001433643
+          "margin": 0.000945923
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.91375e-07,
+          "value": 6.413202e-05,
           "status": "pass",
-          "margin": 0.0010001913750000001
+          "margin": 0.00093586798
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.979457e-09,
+          "value": 6.77601e-10,
           "status": "pass",
-          "margin": 0.000999998020543
+          "margin": 0.000999999322399
         }
       ]
     },
@@ -713,23 +713,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000388592,
+          "value": 4.77203e-05,
           "status": "pass",
-          "margin": 0.0013885920000000001
+          "margin": 0.0009522797
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.65072e-07,
+          "value": 6.50325e-06,
           "status": "pass",
-          "margin": 0.001000165072
+          "margin": 0.00099349675
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.670617e-09,
+          "value": 3.646441e-10,
           "status": "pass",
-          "margin": 0.000999998329383
+          "margin": 0.0009999996353559
         }
       ]
     },
@@ -745,23 +745,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000351815,
+          "value": 4.68503e-05,
           "status": "pass",
-          "margin": 0.0013518150000000001
+          "margin": 0.0009531497
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.39793e-07,
+          "value": 1.593304e-06,
           "status": "pass",
-          "margin": 0.001000139793
+          "margin": 0.0009984066960000001
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.436856e-09,
+          "value": 1.975195e-10,
           "status": "pass",
-          "margin": 0.000999998563144
+          "margin": 0.0009999998024805
         }
       ]
     },
@@ -777,23 +777,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000455287,
+          "value": -9.37969e-05,
           "status": "pass",
-          "margin": 0.001455287
+          "margin": 0.0010937969
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.74957e-07,
+          "value": 5.449269e-06,
           "status": "pass",
-          "margin": 0.001000174957
+          "margin": 0.000994550731
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.228527e-09,
+          "value": 8.37595e-10,
           "status": "pass",
-          "margin": 0.000999997771473
+          "margin": 0.000999999162405
         }
       ]
     },
@@ -809,23 +809,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.00040764,
+          "value": -8.02226e-05,
           "status": "pass",
-          "margin": 0.00140764
+          "margin": 0.0010802226
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.48726e-07,
+          "value": 1.568441e-06,
           "status": "pass",
-          "margin": 0.001000148726
+          "margin": 0.000998431559
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.85282e-09,
+          "value": 4.873241e-10,
           "status": "pass",
-          "margin": 0.00099999814718
+          "margin": 0.0009999995126759001
         }
       ]
     },
@@ -841,23 +841,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000368725,
+          "value": -6.9531e-05,
           "status": "pass",
-          "margin": 0.0013687249999999999
+          "margin": 0.001069531
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.51434e-07,
+          "value": 8.502679e-07,
           "status": "pass",
-          "margin": 0.0010001514340000001
+          "margin": 0.0009991497321
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.581076e-09,
+          "value": 2.747019e-10,
           "status": "pass",
-          "margin": 0.000999998418924
+          "margin": 0.0009999997252981001
         }
       ]
     },
@@ -873,23 +873,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -3.3812e-05,
+          "value": 9.0641e-06,
           "status": "pass",
-          "margin": 0.001033812
+          "margin": 0.0009909359
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -5.88898e-08,
+          "value": 9.04502e-07,
           "status": "pass",
-          "margin": 0.0010000588898
+          "margin": 0.000999095498
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.88434e-09,
+          "value": 1.239576e-09,
           "status": "pass",
-          "margin": 0.00099999711566
+          "margin": 0.000999998760424
         }
       ]
     },
@@ -905,23 +905,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -2.35123e-05,
+          "value": 1.33825e-05,
           "status": "pass",
-          "margin": 0.0010235123
+          "margin": 0.0009866175
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -6.86406e-08,
+          "value": 5.381801e-07,
           "status": "pass",
-          "margin": 0.0010000686406
+          "margin": 0.0009994618199
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.322693e-09,
+          "value": 7.616151e-10,
           "status": "pass",
-          "margin": 0.000999997677307
+          "margin": 0.0009999992383849
         }
       ]
     },
@@ -937,23 +937,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -1.55116e-05,
+          "value": 1.669e-05,
           "status": "pass",
-          "margin": 0.0010155116
+          "margin": 0.00098331
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.63981e-08,
+          "value": 4.197579e-07,
           "status": "pass",
-          "margin": 0.0010000263981
+          "margin": 0.0009995802421000001
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.940064e-09,
+          "value": 4.703129e-10,
           "status": "pass",
-          "margin": 0.000999998059936
+          "margin": 0.0009999995296871
         }
       ]
     },
@@ -969,23 +969,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000460253,
+          "value": 0.000430187,
           "status": "pass",
-          "margin": 0.001460253
+          "margin": 0.000569813
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.46409e-07,
+          "value": 0.0005900266,
           "status": "pass",
-          "margin": 0.001000246409
+          "margin": 0.00040997340000000003
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.818689e-09,
+          "value": 5.2517e-10,
           "status": "pass",
-          "margin": 0.000999998181311
+          "margin": 0.00099999947483
         }
       ]
     },
@@ -1001,23 +1001,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.00041526,
+          "value": 0.0001256311,
           "status": "pass",
-          "margin": 0.00141526
+          "margin": 0.0008743689
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.66539e-07,
+          "value": 3.768778e-05,
           "status": "pass",
-          "margin": 0.001000266539
+          "margin": 0.00096231222
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.515726e-09,
+          "value": 2.691051e-10,
           "status": "pass",
-          "margin": 0.000999998484274
+          "margin": 0.0009999997308949
         }
       ]
     },
@@ -1033,23 +1033,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000378352,
+          "value": 0.0001173344,
           "status": "pass",
-          "margin": 0.001378352
+          "margin": 0.0008826656
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.2764e-07,
+          "value": 7.301932e-06,
           "status": "pass",
-          "margin": 0.00100022764
+          "margin": 0.000992698068
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.288873e-09,
+          "value": 1.734439e-10,
           "status": "pass",
-          "margin": 0.000999998711127
+          "margin": 0.0009999998265561
         }
       ]
     },
@@ -1065,23 +1065,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000422893,
+          "value": 8.8133e-06,
           "status": "pass",
-          "margin": 0.001422893
+          "margin": 0.0009911867
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.57487e-07,
+          "value": 2.331975e-05,
           "status": "pass",
-          "margin": 0.001000257487
+          "margin": 0.00097668025
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.049413e-09,
+          "value": 6.86861e-10,
           "status": "pass",
-          "margin": 0.000999997950587
+          "margin": 0.000999999313139
         }
       ]
     },
@@ -1097,23 +1097,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000380819,
+          "value": 1.1051e-05,
           "status": "pass",
-          "margin": 0.0013808190000000001
+          "margin": 0.000988949
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.02069e-07,
+          "value": 4.871013e-06,
           "status": "pass",
-          "margin": 0.001000202069
+          "margin": 0.000995128987
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.69047e-09,
+          "value": 3.887821e-10,
           "status": "pass",
-          "margin": 0.00099999830953
+          "margin": 0.0009999996112179
         }
       ]
     },
@@ -1129,23 +1129,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000346507,
+          "value": 1.27625e-05,
           "status": "pass",
-          "margin": 0.001346507
+          "margin": 0.0009872375
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.84621e-07,
+          "value": 1.755175e-06,
           "status": "pass",
-          "margin": 0.001000184621
+          "margin": 0.000998244825
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.430355e-09,
+          "value": 1.994925e-10,
           "status": "pass",
-          "margin": 0.000999998569645
+          "margin": 0.0009999998005075
         }
       ]
     },
@@ -1161,23 +1161,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 9.329e-05,
+          "value": 0.000208583,
           "status": "pass",
-          "margin": 0.00090671
+          "margin": 0.000791417
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -2.86447e-08,
+          "value": 3.40127e-06,
           "status": "pass",
-          "margin": 0.0010000286447
+          "margin": 0.00099659873
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.683964e-09,
+          "value": 1.048792e-09,
           "status": "pass",
-          "margin": 0.000999997316036
+          "margin": 0.000999998951208
         }
       ]
     },
@@ -1193,23 +1193,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 8.087e-05,
+          "value": 0.0001351041,
           "status": "pass",
-          "margin": 0.00091913
+          "margin": 0.0008648959000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -5.55387e-08,
+          "value": 9.726831e-07,
           "status": "pass",
-          "margin": 0.0010000555387
+          "margin": 0.0009990273169
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.146562e-09,
+          "value": 6.441671e-10,
           "status": "pass",
-          "margin": 0.000999997853438
+          "margin": 0.0009999993558329
         }
       ]
     },
@@ -1225,23 +1225,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": 7.8421e-05,
+          "value": 0.0001261855,
           "status": "pass",
-          "margin": 0.0009215790000000001
+          "margin": 0.0008738145000000001
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -3.68698e-08,
+          "value": 6.615879e-07,
           "status": "pass",
-          "margin": 0.0010000368698
+          "margin": 0.0009993384121
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.780868e-09,
+          "value": 3.832439e-10,
           "status": "pass",
-          "margin": 0.000999998219132
+          "margin": 0.0009999996167561
         }
       ]
     },
@@ -1257,23 +1257,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000293578,
+          "value": 1.4955e-05,
           "status": "pass",
-          "margin": 0.001293578
+          "margin": 0.000985045
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.94301e-08,
+          "value": 1.504804e-05,
           "status": "pass",
-          "margin": 0.0010000194301
+          "margin": 0.00098495196
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.1494e-09,
+          "value": 9.40132e-10,
           "status": "pass",
-          "margin": 0.0009999978506
+          "margin": 0.000999999059868
         }
       ]
     },
@@ -1289,23 +1289,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000261357,
+          "value": 1.7043e-05,
           "status": "pass",
-          "margin": 0.001261357
+          "margin": 0.000982957
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 2.51271e-08,
+          "value": 1.845493e-06,
           "status": "pass",
-          "margin": 0.0009999748729
+          "margin": 0.000998154507
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.829681e-09,
+          "value": 5.662901e-10,
           "status": "pass",
-          "margin": 0.000999998170319
+          "margin": 0.0009999994337099
         }
       ]
     },
@@ -1321,23 +1321,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000235192,
+          "value": 1.8471e-05,
           "status": "pass",
-          "margin": 0.001235192
+          "margin": 0.000981529
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 2.76969e-08,
+          "value": 7.401219e-07,
           "status": "pass",
-          "margin": 0.0009999723031
+          "margin": 0.0009992598781
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.590497e-09,
+          "value": 3.389909e-10,
           "status": "pass",
-          "margin": 0.000999998409503
+          "margin": 0.0009999996610091
         }
       ]
     },
@@ -1353,23 +1353,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000332498,
+          "value": -0.000131758,
           "status": "pass",
-          "margin": 0.001332498
+          "margin": 0.001131758
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": -1.6223e-09,
+          "value": 1.874964e-06,
           "status": "pass",
-          "margin": 0.0010000016223
+          "margin": 0.000998125036
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.400068e-09,
+          "value": 1.109219e-09,
           "status": "pass",
-          "margin": 0.000999997599932
+          "margin": 0.000999998890781
         }
       ]
     },
@@ -1385,23 +1385,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.000295906,
+          "value": -0.000114055,
           "status": "pass",
-          "margin": 0.001295906
+          "margin": 0.001114055
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 1.7634e-08,
+          "value": 7.240061e-07,
           "status": "pass",
-          "margin": 0.000999982366
+          "margin": 0.0009992759939
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.016987e-09,
+          "value": 7.046961e-10,
           "status": "pass",
-          "margin": 0.000999997983013
+          "margin": 0.0009999992953039
         }
       ]
     },
@@ -1417,23 +1417,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -0.00026622,
+          "value": -9.99738e-05,
           "status": "pass",
-          "margin": 0.00126622
+          "margin": 0.0010999738
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 3.29538e-08,
+          "value": 4.533579e-07,
           "status": "pass",
-          "margin": 0.0009999670462
+          "margin": 0.0009995466421
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 1.735205e-09,
+          "value": 4.451809e-10,
           "status": "pass",
-          "margin": 0.000999998264795
+          "margin": 0.0009999995548191
         }
       ]
     },
@@ -1449,23 +1449,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -2.08025e-05,
+          "value": -3.76502e-05,
           "status": "pass",
-          "margin": 0.0010208025
+          "margin": 0.0010376502
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 5.1551e-08,
+          "value": 5.08594e-07,
           "status": "pass",
-          "margin": 0.000999948449
+          "margin": 0.000999491406
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 3.002519e-09,
+          "value": 1.485024e-09,
           "status": "pass",
-          "margin": 0.000999996997481
+          "margin": 0.000999998514976
         }
       ]
     },
@@ -1481,23 +1481,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -1.27722e-05,
+          "value": -2.1453e-05,
           "status": "pass",
-          "margin": 0.0010127722
+          "margin": 0.001021453
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 8.09117e-08,
+          "value": 3.681831e-07,
           "status": "pass",
-          "margin": 0.0009999190883
+          "margin": 0.0009996318169
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.442999e-09,
+          "value": 9.628121e-10,
           "status": "pass",
-          "margin": 0.000999997557001
+          "margin": 0.0009999990371879
         }
       ]
     },
@@ -1513,23 +1513,23 @@
         {
           "name": "t_start_s",
           "unit": "s",
-          "value": -6.6913e-06,
+          "value": -1.02e-08,
           "status": "pass",
-          "margin": 0.0010066913
+          "margin": 0.0010000102
         },
         {
           "name": "t_start_f",
           "unit": "s",
-          "value": 9.01288e-08,
+          "value": 3.263489e-07,
           "status": "pass",
-          "margin": 0.0009999098712
+          "margin": 0.0009996736511
         },
         {
           "name": "t_start_g",
           "unit": "s",
-          "value": 2.061063e-09,
+          "value": 6.462409e-10,
           "status": "pass",
-          "margin": 0.000999997938937
+          "margin": 0.0009999993537591
         }
       ]
     }

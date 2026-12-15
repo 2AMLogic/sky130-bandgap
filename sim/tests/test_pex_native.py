@@ -606,6 +606,30 @@ class PexNative(unittest.TestCase):
         """A generated deck/netlist without its `* ...` provenance lines."""
         return [ln for ln in path.read_text().splitlines() if not ln.startswith("* ")]
 
+    @classmethod
+    def _record_input(cls) -> str:
+        """The schematic-side input the committed record was generated from:
+        its own `.param` lines plus its own flat `.subckt bandgap_core_routed`
+        block, i.e. exactly what `side_block("schematic", ...)` returns for
+        that text.
+
+        The two record-reproduction tests below feed THIS, not the live
+        `reference/bandgap_core_composed.spice`, to the harness. They check
+        that `build_groups()` / `build_deck()` still reproduce a frozen
+        record byte for byte from the record's own inputs (issue #771); fed
+        the live reference they would instead fail on every legitimate
+        design change, because the committed netlists move and the frozen
+        record cannot (append-only) -- as issue #315's injector change
+        showed. Design currency is `test_committed_reference_is_current`
+        (`compose_reference.py --check`), not these two.
+        """
+        text = (cls.COMMITTED / "v3.30" / "netlist.cir").read_text()
+        # `.param vsup` is the harness's own per-supply injection (it is in
+        # the record's netlist because build_groups() put it there), not part
+        # of the schematic-side input.
+        body = "\n".join(ln for ln in text.splitlines() if not ln.startswith(".param vsup="))
+        return pexlib.side_block("schematic", body)
+
     def test_measure_batch_groups_match_committed_record(self):
         """Issue #771: the batch path builds its groups with
         `batch_sim.build_groups()`. Each supply's `request.json` must stay
@@ -619,7 +643,7 @@ class PexNative(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             netlist = tmp_path / "ref.spice"
-            netlist.write_text(REF)
+            netlist.write_text(self._record_input())
             env = self._pinned_env(tmp_path, tmp_path / "artifacts")
             with mock.patch.dict(os.environ, env), mock.patch.object(
                 batch_sim, "collect", return_value=[]
@@ -681,7 +705,7 @@ class PexNative(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             _, pdk = self._fake_pdk(tmp_path)
-            block = measure_command.side_block("schematic", REF)
+            block = self._record_input()
             work = tmp_path / "probe"
             log = "noise\nmeas_vref_27 =   1.200000e+00\nmeas_tc_ppm = -3.4e+01\ntrailing\n"
             with mock.patch.object(

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "pass",
-  "netlist": "sim/startup-stability/netlist-snapshots/20261111-234331-ebc9a64b.spice",
+  "netlist": "sim/startup-stability/netlist-snapshots/20261215-005818-7aa95ae9.spice",
   "corner_count": 45,
   "passed": 45,
   "failed": 0,
@@ -24,14 +24,15 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/startup-stability/records/20261111-234331-ebc9a64b.json",
-        "sha256": "e35d6b2c8d5fb5fea8c04b52e78b9dac9aea2443c8464d76337bc9373236782b"
+        "file": "sim/startup-stability/records/20261215-005818-7aa95ae9.json",
+        "sha256": "bfd737aa9a3662ffcf3ab373ac7cc4a86f8066645a1d0202c6ca187d89a78e63"
       }
     ],
     "excluded_measurements": {
       "alpha_eq": "no ratified spec row binds this measurement",
       "dvref": "no ratified spec row binds this measurement",
       "i_off_bare": "no ratified spec row binds this measurement",
+      "i_ref_clamp": "no ratified spec row binds this measurement",
       "i_standing": "no ratified spec row binds this measurement",
       "i_su_standing": "no ratified spec row binds this measurement",
       "imin_off_bare": "no ratified spec row binds this measurement",
@@ -43,10 +44,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:184ccf7fc0bda1ab994157daacd7c081f2f4766f0f3c41ffa40e2bcc08ba3770",
+      "content_hash": "sha256:71d5dd939f71d07db384348671791f87a1e8694c5734959c896f8144698575d3",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/startup-stability/netlist-snapshots/20261111-234331-ebc9a64b.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/startup-stability/netlist-snapshots/20261215-005818-7aa95ae9.spice)"
   },
   "measurements": [
     {
@@ -73,8 +74,8 @@
       },
       "worst_case": {
         "corner_id": "ss_125c_2.97v",
-        "value": 6.773545e-09,
-        "margin": 5.773545e-09
+        "value": 1.871316e-09,
+        "margin": 8.71316e-10
       },
       "status": "pass"
     },
@@ -87,8 +88,8 @@
       },
       "worst_case": {
         "corner_id": "ss_125c_2.97v",
-        "value": 3.368534e-05,
-        "margin": 3.3675339999999995e-05
+        "value": 0.0009297338,
+        "margin": 0.0009297238
       },
       "status": "pass"
     },
@@ -101,8 +102,8 @@
       },
       "worst_case": {
         "corner_id": "ss_125c_2.97v",
-        "value": 0.0003881806,
-        "margin": 0.0003871806
+        "value": 0.001406009,
+        "margin": 0.001405009
       },
       "status": "pass"
     },
@@ -141,23 +142,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.000306136,
+          "value": 0.0002692587,
           "status": "pass",
-          "margin": 0.00030613499999999997
+          "margin": 0.0002692577
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006797003,
+          "value": 0.001193012,
           "status": "pass",
-          "margin": 0.0006796902999999999
+          "margin": 0.001193002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006932213,
+          "value": 0.00180128,
           "status": "pass",
-          "margin": 0.0006922213
+          "margin": 0.00180028
         },
         {
           "name": "i_on_su",
@@ -187,23 +188,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.000450598,
+          "value": 0.0003905455,
           "status": "pass",
-          "margin": 0.000450597
+          "margin": 0.0003905445
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0009626694,
+          "value": 0.001643579,
           "status": "pass",
-          "margin": 0.0009626594
+          "margin": 0.001643569
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001002322,
+          "value": 0.002340546,
           "status": "pass",
-          "margin": 0.001001322
+          "margin": 0.002339546
         },
         {
           "name": "i_on_su",
@@ -233,23 +234,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0006436696,
+          "value": 0.0005778468,
           "status": "pass",
-          "margin": 0.0006436686
+          "margin": 0.0005778458
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.00126516,
+          "value": 0.002107198,
           "status": "pass",
-          "margin": 0.00126515
+          "margin": 0.002107188
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001413877,
+          "value": 0.002887557,
           "status": "pass",
-          "margin": 0.001412877
+          "margin": 0.0028865569999999997
         },
         {
           "name": "i_on_su",
@@ -279,23 +280,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.104075e-08,
+          "value": 4.64528e-09,
           "status": "pass",
-          "margin": 1.004075e-08
+          "margin": 3.6452800000000005e-09
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0003514454,
+          "value": 0.001295421,
           "status": "pass",
-          "margin": 0.0003514354
+          "margin": 0.001295411
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0008049124,
+          "value": 0.001869212,
           "status": "pass",
-          "margin": 0.0008039124
+          "margin": 0.0018682120000000002
         },
         {
           "name": "i_on_su",
@@ -325,23 +326,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 3.754714e-08,
+          "value": 7.461155e-09,
           "status": "pass",
-          "margin": 3.6547139999999995e-08
+          "margin": 6.461155e-09
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006348358,
+          "value": 0.001715164,
           "status": "pass",
-          "margin": 0.0006348257999999999
+          "margin": 0.001715154
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001249379,
+          "value": 0.002367365,
           "status": "pass",
-          "margin": 0.001248379
+          "margin": 0.002366365
         },
         {
           "name": "i_on_su",
@@ -371,23 +372,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 3.551238e-07,
+          "value": 3.884844e-05,
           "status": "pass",
-          "margin": 3.5412379999999996e-07
+          "margin": 3.884744e-05
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0009645571,
+          "value": 0.002144691,
           "status": "pass",
-          "margin": 0.0009645471
+          "margin": 0.002144681
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001718158,
+          "value": 0.002872363,
           "status": "pass",
-          "margin": 0.001717158
+          "margin": 0.002871363
         },
         {
           "name": "i_on_su",
@@ -417,23 +418,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 2.42703e-08,
+          "value": 5.889504e-09,
           "status": "pass",
-          "margin": 2.3270300000000002e-08
+          "margin": 4.889504e-09
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 9.284503e-05,
+          "value": 0.001060656,
           "status": "pass",
-          "margin": 9.283503e-05
+          "margin": 0.0010606460000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0005362488,
+          "value": 0.001558841,
           "status": "pass",
-          "margin": 0.0005352487999999999
+          "margin": 0.0015578410000000001
         },
         {
           "name": "i_on_su",
@@ -463,23 +464,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.283926e-07,
+          "value": 7.149943e-08,
           "status": "pass",
-          "margin": 1.273926e-07
+          "margin": 7.049943e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0003054422,
+          "value": 0.001415036,
           "status": "pass",
-          "margin": 0.0003054322
+          "margin": 0.001415026
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0009113533,
+          "value": 0.001989158,
           "status": "pass",
-          "margin": 0.0009103533
+          "margin": 0.001988158
         },
         {
           "name": "i_on_su",
@@ -509,23 +510,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 5.510765e-07,
+          "value": 3.401507e-07,
           "status": "pass",
-          "margin": 5.500765e-07
+          "margin": 3.3915069999999996e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0005786483,
+          "value": 0.001779784,
           "status": "pass",
-          "margin": 0.0005786382999999999
+          "margin": 0.001779774
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001316556,
+          "value": 0.002428319,
           "status": "pass",
-          "margin": 0.001315556
+          "margin": 0.002427319
         },
         {
           "name": "i_on_su",
@@ -555,23 +556,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0004196607,
+          "value": 0.0004495062,
           "status": "pass",
-          "margin": 0.0004196597
+          "margin": 0.00044950519999999996
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006567196,
+          "value": 0.001034853,
           "status": "pass",
-          "margin": 0.0006567096
+          "margin": 0.0010348430000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006679641,
+          "value": 0.001615428,
           "status": "pass",
-          "margin": 0.0006669641
+          "margin": 0.001614428
         },
         {
           "name": "i_on_su",
@@ -601,23 +602,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0005210238,
+          "value": 0.0005088081,
           "status": "pass",
-          "margin": 0.0005210228
+          "margin": 0.0005088070999999999
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0009361208,
+          "value": 0.001466815,
           "status": "pass",
-          "margin": 0.0009361107999999999
+          "margin": 0.001466805
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0009507695,
+          "value": 0.002140573,
           "status": "pass",
-          "margin": 0.0009497695
+          "margin": 0.002139573
         },
         {
           "name": "i_on_su",
@@ -647,23 +648,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0007046258,
+          "value": 0.0006854775,
           "status": "pass",
-          "margin": 0.0007046248
+          "margin": 0.0006854765
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001234743,
+          "value": 0.001916156,
           "status": "pass",
-          "margin": 0.001234733
+          "margin": 0.001916146
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001276647,
+          "value": 0.002675092,
           "status": "pass",
-          "margin": 0.001275647
+          "margin": 0.002674092
         },
         {
           "name": "i_on_su",
@@ -693,23 +694,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.137694e-06,
+          "value": 4.580059e-07,
           "status": "pass",
-          "margin": 1.136694e-06
+          "margin": 4.570059e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0003490785,
+          "value": 0.001138841,
           "status": "pass",
-          "margin": 0.0003490685
+          "margin": 0.001138831
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006425167,
+          "value": 0.001691245,
           "status": "pass",
-          "margin": 0.0006415167
+          "margin": 0.0016902450000000002
         },
         {
           "name": "i_on_su",
@@ -739,23 +740,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.160512e-07,
+          "value": 2.096025e-07,
           "status": "pass",
-          "margin": 1.150512e-07
+          "margin": 2.086025e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006065903,
+          "value": 0.001544273,
           "status": "pass",
-          "margin": 0.0006065803
+          "margin": 0.0015442630000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001058518,
+          "value": 0.002176387,
           "status": "pass",
-          "margin": 0.0010575180000000001
+          "margin": 0.002175387
         },
         {
           "name": "i_on_su",
@@ -785,23 +786,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 2.049959e-07,
+          "value": 0.0002585256,
           "status": "pass",
-          "margin": 2.039959e-07
+          "margin": 0.0002585246
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0008979792,
+          "value": 0.001961832,
           "status": "pass",
-          "margin": 0.0008979691999999999
+          "margin": 0.0019618220000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001506617,
+          "value": 0.002669853,
           "status": "pass",
-          "margin": 0.0015056170000000001
+          "margin": 0.0026688529999999997
         },
         {
           "name": "i_on_su",
@@ -831,23 +832,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 6.773545e-09,
+          "value": 1.871316e-09,
           "status": "pass",
-          "margin": 5.773545e-09
+          "margin": 8.71316e-10
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 3.368534e-05,
+          "value": 0.0009297338,
           "status": "pass",
-          "margin": 3.3675339999999995e-05
+          "margin": 0.0009297238
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0003881806,
+          "value": 0.001406009,
           "status": "pass",
-          "margin": 0.0003871806
+          "margin": 0.001405009
         },
         {
           "name": "i_on_su",
@@ -877,23 +878,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 4.635684e-08,
+          "value": 2.311215e-08,
           "status": "pass",
-          "margin": 4.5356839999999996e-08
+          "margin": 2.211215e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0001932126,
+          "value": 0.001273266,
           "status": "pass",
-          "margin": 0.0001932026
+          "margin": 0.001273256
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.000734997,
+          "value": 0.001824149,
           "status": "pass",
-          "margin": 0.000733997
+          "margin": 0.001823149
         },
         {
           "name": "i_on_su",
@@ -923,23 +924,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 2.855386e-07,
+          "value": 1.721758e-07,
           "status": "pass",
-          "margin": 2.845386e-07
+          "margin": 1.711758e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004399125,
+          "value": 0.001629921,
           "status": "pass",
-          "margin": 0.0004399025
+          "margin": 0.0016299110000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001120728,
+          "value": 0.002252771,
           "status": "pass",
-          "margin": 0.0011197280000000002
+          "margin": 0.002251771
         },
         {
           "name": "i_on_su",
@@ -969,23 +970,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0002159082,
+          "value": 0.0001349972,
           "status": "pass",
-          "margin": 0.0002159072
+          "margin": 0.0001349962
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006990939,
+          "value": 0.001364655,
           "status": "pass",
-          "margin": 0.0006990839
+          "margin": 0.001364645
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.000733949,
+          "value": 0.001997415,
           "status": "pass",
-          "margin": 0.000732949
+          "margin": 0.001996415
         },
         {
           "name": "i_on_su",
@@ -1015,23 +1016,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0003749844,
+          "value": 0.000269938,
           "status": "pass",
-          "margin": 0.0003749834
+          "margin": 0.000269937
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0009861062,
+          "value": 0.001831848,
           "status": "pass",
-          "margin": 0.0009860962
+          "margin": 0.0018318380000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.00113271,
+          "value": 0.002550633,
           "status": "pass",
-          "margin": 0.0011317100000000002
+          "margin": 0.002549633
         },
         {
           "name": "i_on_su",
@@ -1061,23 +1062,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0005693911,
+          "value": 0.0004561976,
           "status": "pass",
-          "margin": 0.0005693901
+          "margin": 0.0004561966
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001293061,
+          "value": 0.002308992,
           "status": "pass",
-          "margin": 0.0012930510000000001
+          "margin": 0.0023089820000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0016141,
+          "value": 0.003110294,
           "status": "pass",
-          "margin": 0.0016131000000000001
+          "margin": 0.003109294
         },
         {
           "name": "i_on_su",
@@ -1107,23 +1108,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.339965e-08,
+          "value": 6.569152e-09,
           "status": "pass",
-          "margin": 1.239965e-08
+          "margin": 5.569152e-09
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004060419,
+          "value": 0.001460445,
           "status": "pass",
-          "margin": 0.0004060319
+          "margin": 0.0014604350000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.000985423,
+          "value": 0.002055008,
           "status": "pass",
-          "margin": 0.0009844230000000001
+          "margin": 0.002054008
         },
         {
           "name": "i_on_su",
@@ -1153,23 +1154,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 7.601233e-08,
+          "value": 1.496256e-08,
           "status": "pass",
-          "margin": 7.501233e-08
+          "margin": 1.3962559999999998e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0007319677,
+          "value": 0.001893266,
           "status": "pass",
-          "margin": 0.0007319576999999999
+          "margin": 0.001893256
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001452875,
+          "value": 0.002565693,
           "status": "pass",
-          "margin": 0.001451875
+          "margin": 0.002564693
         },
         {
           "name": "i_on_su",
@@ -1199,23 +1200,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 7.900781e-07,
+          "value": 1.898793e-07,
           "status": "pass",
-          "margin": 7.890781000000001e-07
+          "margin": 1.888793e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001094284,
+          "value": 0.002333732,
           "status": "pass",
-          "margin": 0.0010942740000000001
+          "margin": 0.002333722
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001938833,
+          "value": 0.003082014,
           "status": "pass",
-          "margin": 0.0019378330000000001
+          "margin": 0.003081014
         },
         {
           "name": "i_on_su",
@@ -1245,23 +1246,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 7.963704e-08,
+          "value": 2.54857e-08,
           "status": "pass",
-          "margin": 7.863704e-08
+          "margin": 2.4485700000000002e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0001762522,
+          "value": 0.001191188,
           "status": "pass",
-          "margin": 0.0001762422
+          "margin": 0.001191178
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006982916,
+          "value": 0.001716547,
           "status": "pass",
-          "margin": 0.0006972915999999999
+          "margin": 0.001715547
         },
         {
           "name": "i_on_su",
@@ -1291,23 +1292,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 3.224356e-07,
+          "value": 1.926682e-07,
           "status": "pass",
-          "margin": 3.2143559999999997e-07
+          "margin": 1.916682e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004220365,
+          "value": 0.001553909,
           "status": "pass",
-          "margin": 0.0004220265
+          "margin": 0.001553899
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001096249,
+          "value": 0.002158298,
           "status": "pass",
-          "margin": 0.0010952490000000002
+          "margin": 0.0021572979999999998
         },
         {
           "name": "i_on_su",
@@ -1337,23 +1338,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 9.466348e-07,
+          "value": 5.953634e-07,
           "status": "pass",
-          "margin": 9.456348e-07
+          "margin": 5.943634e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0007111587,
+          "value": 0.001925066,
           "status": "pass",
-          "margin": 0.0007111486999999999
+          "margin": 0.001925056
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001517485,
+          "value": 0.00260751,
           "status": "pass",
-          "margin": 0.0015164850000000001
+          "margin": 0.00260651
         },
         {
           "name": "i_on_su",
@@ -1383,23 +1384,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0004565321,
+          "value": 0.0005023219,
           "status": "pass",
-          "margin": 0.00045653109999999996
+          "margin": 0.0005023209
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0005577102,
+          "value": 0.001247754,
           "status": "pass",
-          "margin": 0.0005577001999999999
+          "margin": 0.001247744
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0005712614,
+          "value": 0.001864003,
           "status": "pass",
-          "margin": 0.0005702614
+          "margin": 0.001863003
         },
         {
           "name": "i_on_su",
@@ -1429,23 +1430,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0004895265,
+          "value": 0.0004594982,
           "status": "pass",
-          "margin": 0.0004895254999999999
+          "margin": 0.00045949719999999997
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0008291611,
+          "value": 0.001703246,
           "status": "pass",
-          "margin": 0.0008291510999999999
+          "margin": 0.0017032360000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0008803665,
+          "value": 0.002406393,
           "status": "pass",
-          "margin": 0.0008793665
+          "margin": 0.002405393
         },
         {
           "name": "i_on_su",
@@ -1475,23 +1476,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0006443204,
+          "value": 0.0005927044,
           "status": "pass",
-          "margin": 0.0006443194
+          "margin": 0.0005927034
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001123894,
+          "value": 0.002170282,
           "status": "pass",
-          "margin": 0.0011238840000000001
+          "margin": 0.002170272
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001303541,
+          "value": 0.002956119,
           "status": "pass",
-          "margin": 0.0013025410000000002
+          "margin": 0.002955119
         },
         {
           "name": "i_on_su",
@@ -1521,23 +1522,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 2.078824e-08,
+          "value": 1.760349e-08,
           "status": "pass",
-          "margin": 1.9788240000000002e-08
+          "margin": 1.660349e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0001798946,
+          "value": 0.001336919,
           "status": "pass",
-          "margin": 0.00017988460000000002
+          "margin": 0.001336909
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006766143,
+          "value": 0.001918717,
           "status": "pass",
-          "margin": 0.0006756142999999999
+          "margin": 0.001917717
         },
         {
           "name": "i_on_su",
@@ -1567,23 +1568,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 3.046348e-08,
+          "value": 2.147197e-08,
           "status": "pass",
-          "margin": 2.946348e-08
+          "margin": 2.047197e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004463894,
+          "value": 0.00175878,
           "status": "pass",
-          "margin": 0.00044637940000000003
+          "margin": 0.00175877
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001112254,
+          "value": 0.002418589,
           "status": "pass",
-          "margin": 0.001111254
+          "margin": 0.002417589
         },
         {
           "name": "i_on_su",
@@ -1613,23 +1614,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 9.77564e-08,
+          "value": 3.74276e-08,
           "status": "pass",
-          "margin": 9.67564e-08
+          "margin": 3.64276e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0007747146,
+          "value": 0.00219013,
           "status": "pass",
-          "margin": 0.0007747046
+          "margin": 0.0021901200000000003
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001576405,
+          "value": 0.002925116,
           "status": "pass",
-          "margin": 0.001575405
+          "margin": 0.002924116
         },
         {
           "name": "i_on_su",
@@ -1659,23 +1660,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.459418e-08,
+          "value": 6.27817e-09,
           "status": "pass",
-          "margin": 1.3594179999999999e-08
+          "margin": 5.27817e-09
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 5.304358e-05,
+          "value": 0.001096382,
           "status": "pass",
-          "margin": 5.303358e-05
+          "margin": 0.001096372
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0004484844,
+          "value": 0.001594013,
           "status": "pass",
-          "margin": 0.0004474844
+          "margin": 0.0015930130000000001
         },
         {
           "name": "i_on_su",
@@ -1705,23 +1706,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 9.675674e-08,
+          "value": 1.660209e-08,
           "status": "pass",
-          "margin": 9.575674e-08
+          "margin": 1.5602090000000002e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0002372314,
+          "value": 0.001453719,
           "status": "pass",
-          "margin": 0.0002372214
+          "margin": 0.001453709
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0008111287,
+          "value": 0.002025564,
           "status": "pass",
-          "margin": 0.0008101286999999999
+          "margin": 0.002024564
         },
         {
           "name": "i_on_su",
@@ -1751,23 +1752,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 3.359798e-07,
+          "value": 1.776546e-07,
           "status": "pass",
-          "margin": 3.3497979999999996e-07
+          "margin": 1.766546e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004967743,
+          "value": 0.001820527,
           "status": "pass",
-          "margin": 0.0004967642999999999
+          "margin": 0.001820517
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.00120837,
+          "value": 0.00246559,
           "status": "pass",
-          "margin": 0.0012073700000000001
+          "margin": 0.00246459
         },
         {
           "name": "i_on_su",
@@ -1797,23 +1798,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0002656064,
+          "value": 0.0002017535,
           "status": "pass",
-          "margin": 0.0002656054
+          "margin": 0.0002017525
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0007799496,
+          "value": 0.00113617,
           "status": "pass",
-          "margin": 0.0007799396
+          "margin": 0.00113616
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0007937814,
+          "value": 0.001737174,
           "status": "pass",
-          "margin": 0.0007927814
+          "margin": 0.001736174
         },
         {
           "name": "i_on_su",
@@ -1843,23 +1844,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0004469105,
+          "value": 0.0003733014,
           "status": "pass",
-          "margin": 0.0004469095
+          "margin": 0.0003733004
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001076515,
+          "value": 0.001582587,
           "status": "pass",
-          "margin": 0.001076505
+          "margin": 0.0015825770000000002
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001111936,
+          "value": 0.002273504,
           "status": "pass",
-          "margin": 0.001110936
+          "margin": 0.002272504
         },
         {
           "name": "i_on_su",
@@ -1889,23 +1890,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 0.0006585665,
+          "value": 0.000596078,
           "status": "pass",
-          "margin": 0.0006585655
+          "margin": 0.000596077
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.001388549,
+          "value": 0.002042967,
           "status": "pass",
-          "margin": 0.001388539
+          "margin": 0.002042957
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001519133,
+          "value": 0.002817887,
           "status": "pass",
-          "margin": 0.001518133
+          "margin": 0.0028168869999999997
         },
         {
           "name": "i_on_su",
@@ -1935,23 +1936,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.514027e-07,
+          "value": 1.198328e-06,
           "status": "pass",
-          "margin": 1.504027e-07
+          "margin": 1.1973279999999999e-06
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0004665638,
+          "value": 0.001241241,
           "status": "pass",
-          "margin": 0.0004665538
+          "margin": 0.001241231
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0009010334,
+          "value": 0.001808803,
           "status": "pass",
-          "margin": 0.0009000334
+          "margin": 0.0018078030000000002
         },
         {
           "name": "i_on_su",
@@ -1981,23 +1982,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 2.583266e-07,
+          "value": 0.0006634465,
           "status": "pass",
-          "margin": 2.573266e-07
+          "margin": 0.0006634455
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0007563881,
+          "value": 0.00165711,
           "status": "pass",
-          "margin": 0.0007563781
+          "margin": 0.0016571000000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001348358,
+          "value": 0.002303919,
           "status": "pass",
-          "margin": 0.001347358
+          "margin": 0.002302919
         },
         {
           "name": "i_on_su",
@@ -2027,23 +2028,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.688615e-06,
+          "value": 0.0009708889,
           "status": "pass",
-          "margin": 1.687615e-06
+          "margin": 0.0009708879
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0010815,
+          "value": 0.002083336,
           "status": "pass",
-          "margin": 0.00108149
+          "margin": 0.002083326
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001817829,
+          "value": 0.002806331,
           "status": "pass",
-          "margin": 0.001816829
+          "margin": 0.002805331
         },
         {
           "name": "i_on_su",
@@ -2073,23 +2074,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 7.352375e-08,
+          "value": 4.933284e-08,
           "status": "pass",
-          "margin": 7.252375e-08
+          "margin": 4.8332839999999995e-08
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0001342841,
+          "value": 0.001015082,
           "status": "pass",
-          "margin": 0.00013427410000000002
+          "margin": 0.0010150720000000001
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0006101353,
+          "value": 0.001509835,
           "status": "pass",
-          "margin": 0.0006091353
+          "margin": 0.001508835
         },
         {
           "name": "i_on_su",
@@ -2119,23 +2120,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 4.399975e-07,
+          "value": 3.288129e-07,
           "status": "pass",
-          "margin": 4.389975e-07
+          "margin": 3.2781289999999995e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0003658358,
+          "value": 0.001367154,
           "status": "pass",
-          "margin": 0.0003658258
+          "margin": 0.001367144
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.0009903602,
+          "value": 0.001937117,
           "status": "pass",
-          "margin": 0.0009893602000000002
+          "margin": 0.001936117
         },
         {
           "name": "i_on_su",
@@ -2165,23 +2166,23 @@
         {
           "name": "itrav_min",
           "unit": "A",
-          "value": 1.076369e-06,
+          "value": 7.794758e-07,
           "status": "pass",
-          "margin": 1.0753689999999999e-06
+          "margin": 7.784758e-07
         },
         {
           "name": "imin_off_su",
           "unit": "A",
-          "value": 0.0006501008,
+          "value": 0.001730919,
           "status": "pass",
-          "margin": 0.0006500907999999999
+          "margin": 0.001730909
         },
         {
           "name": "i_off_su",
           "unit": "A",
-          "value": 0.001397962,
+          "value": 0.002373926,
           "status": "pass",
-          "margin": 0.001396962
+          "margin": 0.002372926
         },
         {
           "name": "i_on_su",
