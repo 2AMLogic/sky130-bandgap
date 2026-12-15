@@ -906,6 +906,107 @@ class TestCandidateAssignments(unittest.TestCase):
         self.assertEqual(claims, [])
 
 
+class TestTerminalPadReservation(unittest.TestCase):
+    """`route_inter_block_nets()` contacts every fixed named-pad terminal
+    before any net routes (issue #315).
+
+    A single-unit `mos_array` row puts its source and drain pads on one
+    line. A net routed early whose straight run follows that line used to be
+    drawn straight across a *later* net's source pad -- the wire search saw
+    only drawn metal, and the later net's own via then landed on top of it.
+    `conflicts()` caught the short, but only after a whole order-search
+    pass had been spent on a drawing that could never be kept. The fixture
+    is that row in miniature: `EARLY` spans the row east to west on the
+    pads' own y, and `LATE` owns the pad in its way.
+    """
+
+    REPORTS = {
+        "W": {
+            "bbox_um": {"x0": 0.0, "y0": -1.0, "x1": 2.0, "y1": 1.0},
+            "ports": [{"name": "P", "x_um": 1.0, "y_um": 0.0}],
+        },
+        "S": {
+            # 1.7 um wide; S at the west edge, G 1.26 um north of the S/D
+            # line, D at the east edge -- the injector single-unit shape.
+            "bbox_um": {"x0": 0.0, "y0": -0.68, "x1": 1.7, "y1": 2.48},
+            "ports": [
+                {"name": "U0_S", "x_um": 0.385, "y_um": 0.68},
+                {"name": "U0_G", "x_um": 0.845, "y_um": 1.94},
+                {"name": "U0_D", "x_um": 1.305, "y_um": 0.68},
+            ],
+        },
+        "E": {
+            "bbox_um": {"x0": 0.0, "y0": -1.0, "x1": 2.0, "y1": 1.0},
+            "ports": [
+                {"name": "P", "x_um": 1.0, "y_um": 0.0},
+                {"name": "Q", "x_um": 1.0, "y_um": 0.6},
+            ],
+        },
+    }
+    # Block-local reports above; these origins put W at x=0..2, S at
+    # x=10..11.7 (its S/D line on y=0) and E at x=20..22.
+    ORIGINS = {"W": {"x": 0.0, "y": 0.0}, "S": {"x": 10.0, "y": -0.68},
+               "E": {"x": 20.0, "y": 0.0}}
+
+    def _specs(self) -> list[dict[str, Any]]:
+        return [
+            {"net": "EARLY", "schematic": "test through net",
+             "terminals": [{"block": "W", "port": "P"}, {"block": "E", "port": "P"}]},
+            {"net": "LATE", "schematic": "test pad owner",
+             "terminals": [{"block": "S", "port": "U0_S"}, {"block": "E", "port": "Q"}]},
+        ]
+
+    def test_a_later_nets_pad_is_an_obstacle_from_the_start(self) -> None:
+        bus = met1_bus.Met1Bus()
+        with patch.object(inter_block_routing, "INTER_BLOCK_MET1", self._specs()):
+            routes = inter_block_routing.route_inter_block_nets(
+                bus, self.REPORTS, self.ORIGINS, {}, order=["EARLY", "LATE"]
+            )
+        self.assertEqual([r["routed"] for r in routes], [True, True], routes)
+        self.assertEqual(bus.conflicts(), [])
+        # `LATE`'s pad is contacted exactly once, by `LATE`.
+        self.assertEqual([v for v in bus.via_xy if v[0] == "LATE" and v[1] == 10.385],
+                         [("LATE", 10.385, 0.0)])
+
+    def test_without_the_reservation_the_same_row_ends_in_a_drawn_short(self) -> None:
+        """The control for the test above: drawing the two nets one after the
+        other with no pad reserved reproduces the short the reservation
+        exists to prevent, so the clean result is not a property of the
+        fixture."""
+        bus = met1_bus.Met1Bus()
+        specs = {spec["net"]: spec for spec in self._specs()}
+        channels = bus_routing.free_channels(self.REPORTS, self.ORIGINS)
+        used_ports: set[tuple[str, str]] = set()
+        with met1_only():
+            for net_name in ("EARLY", "LATE"):
+                inter_block_routing._route_one_net(
+                    bus, net_name, specs, self.REPORTS, self.ORIGINS, {}, {},
+                    used_ports, channels,
+                )
+        self.assertEqual(len(bus.conflicts()), 1, bus.conflicts())
+        self.assertEqual(sorted(bus.conflicts()[0]["nets"]), ["EARLY", "LATE"])
+
+    def test_the_reserved_via_is_the_one_the_chain_would_place(self) -> None:
+        """Reserving must not double the contact: `_draw_chain`'s own
+        `via()` at a reserved pad is the same-net same-position no-op."""
+        bus = met1_bus.Met1Bus()
+        specs = {spec["net"]: spec for spec in self._specs()}
+        inter_block_routing._reserve_terminal_pads(
+            bus, ["EARLY", "LATE"], specs, self.REPORTS, self.ORIGINS
+        )
+        self.assertEqual(bus.via_count, 4)
+        channels = bus_routing.free_channels(self.REPORTS, self.ORIGINS)
+        used_ports: set[tuple[str, str]] = set()
+        with met1_only():
+            for net_name in ("EARLY", "LATE"):
+                inter_block_routing._route_one_net(
+                    bus, net_name, specs, self.REPORTS, self.ORIGINS, {}, {},
+                    used_ports, channels,
+                )
+        self.assertEqual(bus.via_count, 4)
+        self.assertEqual(bus.conflicts(), [])
+
+
 class TestScoreRoutes(unittest.TestCase):
     """`_score_routes()` is the one place a whole-cell routing attempt is
     scored and described for the record. `build_bus_overlay`'s order-search

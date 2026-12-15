@@ -108,12 +108,18 @@ HV_RULE_PREFIXES: tuple[str, ...] = (
 )
 #: The isolated enclosure control :func:`run_hv_drc` regenerates from
 #: the `blocks` table it is handed and feeds `klt drc --negative-control`:
-#: the raw generator output for the injector NMOS, whose un-corrected hvi
-#: marker sits 0.15 um off its diffusion -- 0.03 um short of
-#: `hvdifftap.22`. A run whose control comes back clean has not executed
-#: the HV group and must not be trusted.
+#: the injector NMOS. Under `klayout-tools==0.8.0` its raw generator output
+#: already failed -- an un-corrected hvi marker 0.15 um off its diffusion,
+#: 0.03 um short of `hvdifftap.22`. Under the pinned 0.10.0 build the
+#: generator draws that marker exactly 0.18 um past the tap, which is the
+#: rule's own limit, so the raw block produces no marker and a control run
+#: that "passes" would only prove the deck ignored the group. The control
+#: the deck sees is therefore the raw block with its hvi marker shrunk by
+#: `HV_DRC_CONTROL_HVI_SHRINK_UM` (`hv_control_break.py`): the enclosure
+#: defect the legality overlay exists to prevent, restored on purpose.
 HV_DRC_CONTROL_BLOCK = "su_inj"
 HV_DRC_CONTROL_CATEGORIES = ("hvdifftap.22",)
+HV_DRC_CONTROL_HVI_SHRINK_UM = -0.05
 
 
 # ---------------------------------------------------------------------------
@@ -286,11 +292,11 @@ def run_hv_drc(
     behind `FEOL = false` -- and gates on the HV subset. Two things make a
     zero-marker verdict evidence rather than an absence:
 
-    * `--negative-control`: the raw generator output for the injector NMOS
-      (regenerated from `blocks` every run, before any overlay is composed)
-      must produce `hvdifftap.22` markers -- the enclosure failure the
-      legality overlay exists to fix. A deck run that cannot fail has not
-      run.
+    * `--negative-control`: the injector NMOS (regenerated from `blocks`
+      every run, before any overlay is composed, then its hvi marker
+      shrunk by `HV_DRC_CONTROL_HVI_SHRINK_UM`) must produce
+      `hvdifftap.22` markers -- the enclosure failure the legality overlay
+      exists to fix. A deck run that cannot fail has not run.
     * the report's own `coverage.rule_categories` must declare the HV
       categories, so a deck revision that silently dropped the group fails
       the gate instead of passing it.
@@ -329,7 +335,25 @@ def run_hv_drc(
             "params": dict(control_block["params"]),
         },
     )
-    control_gds = str((out_dir / f"{control_id}.gds").resolve())
+    # The raw block is exactly at `hvdifftap.22`'s limit at the pinned
+    # build (see HV_DRC_CONTROL_BLOCK), so the control the deck sees is
+    # that block with its hvi marker shrunk -- see hv_control_break.py.
+    raw_control_gds = out_dir / f"{control_id}.gds"
+    control_path = out_dir / f"{control_id}.derived.gds"
+    derivation = run_venv_script(
+        klt,
+        "hv_control_break.py",
+        str(raw_control_gds),
+        str(control_path),
+        "--layer",
+        str(HVI_LAYER[0]),
+        "--datatype",
+        str(HVI_LAYER[1]),
+        "--size-um",
+        str(HV_DRC_CONTROL_HVI_SHRINK_UM),
+        out_path=out_dir / "hv-control-derivation.json",
+    )
+    control_gds = str(control_path.resolve())
 
     report = run_klt_json(
         klt,
@@ -368,6 +392,14 @@ def run_hv_drc(
             "block": HV_DRC_CONTROL_BLOCK,
             "gds": control_gds,
             "required_categories": list(HV_DRC_CONTROL_CATEGORIES),
+            "derivation": {
+                "script": "layout/bin/hv_control_break.py",
+                "raw_gds": str(raw_control_gds),
+                "layer": derivation["layer"],
+                "size_um": derivation["size_um"],
+                "shape_count": derivation["shape_count"],
+                "cells": derivation["cells"],
+            },
             "report": control,
             "passed": control_ok,
         },

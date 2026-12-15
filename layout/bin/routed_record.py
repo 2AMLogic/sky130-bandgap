@@ -885,8 +885,8 @@ def _render_thick_oxide(ctx: _RecordContext) -> list[str]:
             f"{hv_drc.get('hv_categories_declared_count', 0)} HV rule "
             "categories are declared by the run "
             "(`coverage.rule_categories`), the enclosure control "
-            f"(the raw `{hv_drc.get('control', {}).get('block')}` "
-            "generator output, no overlay) "
+            f"(the `{hv_drc.get('control', {}).get('block')}` "
+            "generator output, no overlay, its `hvi` marker shrunk) "
             + (
                 "produced the required "
                 f"{', '.join(hv_drc.get('control', {}).get('required_categories', []))} "

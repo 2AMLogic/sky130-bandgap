@@ -277,13 +277,18 @@ class TestInternalNetLabelling(unittest.TestCase):
     def test_the_declared_trim_nets_are_the_internal_ones(self) -> None:
         """The two nets that were splitting R2A/R2B are declared internal in
         INTER_BLOCK_MET1 itself, so this cannot silently regress by someone
-        re-adding a label at the call site."""
+        re-adding a label at the call site. `NC1` joined them with issue
+        #315: it used to be `su_ref`'s block-internal comb net (never
+        labelled, via BLOCK_INTERNAL_COMB_NETS) and is now a routed net of
+        that block alone, kept unlabelled for the same reason."""
         internal = {
             spec["net"]: spec["internal"]
             for spec in inter_block_routing.INTER_BLOCK_MET1
             if spec.get("internal")
         }
-        self.assertEqual(internal, {"TRIM_A": "R2A", "TRIM_B": "R2B"})
+        self.assertEqual(
+            internal, {"TRIM_A": "R2A", "TRIM_B": "R2B", "NC1": "MPC1/MPC2"}
+        )
 
 
 if __name__ == "__main__":
