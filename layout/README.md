@@ -392,6 +392,16 @@ one; the full narratives are archived in
    met2/via width, spacing, enclosure, and min-area rules
    ([klayout-tools#513](https://github.com/2AMLogic/klayout-tools/issues/513),
    closed, merged via #515, started the set).
+4. **The floorplan is compacted for the 0.10.0 resistor unit (issue #924).**
+   `klt` 0.10.0 draws each `high`-flavour `res_array` unit 3.54 µm longer
+   (2.16 µm end pads along the body axis for `licon.1c`/`li.5`), which took
+   the committed block table to 100,528 µm², over DR-007's 80,000 µm².
+   `res_r1` now folds into two rows and sits at the east end of row 1
+   instead of row 0; record `20261215-062033-d4a5be64` measures 75,813 µm²
+   with every gate passing and LVS as in the last record. The same pin
+   makes the raw MOS blocks HV-clean, so the HV DRC step's negative control
+   is now a `klt draw` fixture with a deliberate 0.15 µm `hvi` enclosure.
+   `layout/matching-plan.md` Section 7jj has the before/after.
 
 **All 12 of 12 schematic inter-block nets are joined across every block they
 reach — criterion 1 is MET, not partial.** Measured against
