@@ -145,14 +145,13 @@ blocks: a 1x2 array interleaves their S/D pads on one row and leaves FL and
 VSS as interior pads. The paragraph above is the six-device history through
 issue #285.
 
-The nine blocks are one placement cluster (`cluster` key in
-`bandgap_blocks.py`): `place_blocks` separates them by 5 um instead of the
-16 um every other same-row pair takes, because at klt 0.10.0 their eight
-16 um gaps made row 3, at 387.55 um, wider than the eleven-device cell can
-afford on its own. The cluster gap narrows row 3 to 299.55 um. On the floorplan before
-the R1 fold, record `20261215-065150-157a80e6` routed the declared order
-on its first pass. See matching-plan.md Section 7ll for the gap sweep
-and Section 7kk for the resistor fold.
+The nine injector blocks share a placement cluster. The eight internal
+gaps are 5 um and the gap to `amp_cc` is 16 um, giving a 299.55 um row at
+`klt` 0.10.0. The pre-fold record `20261215-065150-157a80e6` routed the
+declared order on its first pass. After the R1 fold, the router lands VSS
+directly on MFN's source pad. The combined layout routes on pass 5.
+See matching-plan.md Sections 7kk (R1 fold) and 7ll (injector gap and
+combined run).
 
 <a id="startup-composed-note"></a>
 ## STARTUP_COMPOSED_NOTE
