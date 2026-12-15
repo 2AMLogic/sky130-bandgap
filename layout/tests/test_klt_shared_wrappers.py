@@ -874,7 +874,14 @@ class TestLvsPair(unittest.TestCase):
                 request["reference"], {"netlist": "reference.spice", "top": "bandgap_core"}
             )
             self.assertEqual(request["hints"], {"same_nets": []})
-        comparisons = [(req["layout"], req["options"]["combine_devices"]) for req in requests]
+        comparisons = [
+            (
+                req["layout"],
+                req["options"]["combine_devices"],
+                req["options"].get("compare_parameters"),
+            )
+            for req in requests
+        ]
         return combined, plain, comparisons
 
     def test_completed_combined_comparison_goes_straight_to_plain(self) -> None:
@@ -886,8 +893,20 @@ class TestLvsPair(unittest.TestCase):
                 self.assertEqual(
                     comparisons,
                     [
-                        ({"netlist": f"{self.CELL}.extract.spice", "top": self.CELL}, True),
-                        ({"file": f"{self.CELL}.gds", "deck": "sky130", "top": self.CELL}, False),
+                        (
+                            {
+                                "netlist": f"{self.CELL}.extract.spice",
+                                "top": self.CELL,
+                                "deck": "sky130",
+                            },
+                            True,
+                            {"res_high_po": ["L", "W"]},
+                        ),
+                        (
+                            {"file": f"{self.CELL}.gds", "deck": "sky130", "top": self.CELL},
+                            False,
+                            None,
+                        ),
                     ],
                 )
                 self.assertEqual(combined, {"status": status, "combine_devices": True})
@@ -903,12 +922,21 @@ class TestLvsPair(unittest.TestCase):
                     {"status": "match"},
                 )
                 inline = {"file": f"{self.CELL}.gds", "deck": "sky130", "top": self.CELL}
+                scope = {"res_high_po": ["L", "W"]}
                 self.assertEqual(
                     comparisons,
                     [
-                        ({"netlist": f"{self.CELL}.extract.spice", "top": self.CELL}, True),
-                        (inline, True),
-                        (inline, False),
+                        (
+                            {
+                                "netlist": f"{self.CELL}.extract.spice",
+                                "top": self.CELL,
+                                "deck": "sky130",
+                            },
+                            True,
+                            scope,
+                        ),
+                        (inline, True, scope),
+                        (inline, False, None),
                     ],
                 )
                 self.assertEqual(

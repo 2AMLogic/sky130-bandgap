@@ -118,4 +118,4 @@ Not stored (identical bytes are already tracked in git):
 |---|---|---|
 | lvs.combined.request.json | 2f80d0938b9845fc2a605b2cf86a24ad118e6de56fa72e4f9dd38c0c28d7e037 | `layout/bandgap-core/reports/20260804-174203-ddf7f17/lvs.combined.request.json` |
 | lvs.request.json | d4e5f5cc22eabe6b47a65fa777655086673772de3f1af6c2e71e81cf74f99ccf | `layout/bandgap-core/reports/20260804-174203-ddf7f17/lvs.request.json` |
-| reference.spice | 27d7671471cf6ad435eb3ac8aa08f9a04497a55dbf107bf87ea65e22b0158b42 | `layout/bandgap-core/reference.spice` |
+| reference.spice | 27d7671471cf6ad435eb3ac8aa08f9a04497a55dbf107bf87ea65e22b0158b42 | `layout/bandgap-core/references/27d7671471cf6ad435eb3ac8aa08f9a04497a55dbf107bf87ea65e22b0158b42.spice` |

@@ -512,26 +512,38 @@ def _run_extract_and_checks(
 
 _LVS_REFERENCE_NAME = "reference.spice"
 
+#: The one class the combined compare scopes by parameter: a deck-typed
+#: `res_high_po` compares `R`, `L` and `W`, and `R` cannot pair (see
+#: :func:`_run_lvs`).
+_LVS_RESISTOR_SCOPE = {"res_high_po": ["L", "W"]}
+
 
 def _run_lvs(
     klt: str, out_dir: Path, cell: str, tag: str, *, combine: bool, from_netlist: bool = False
 ) -> dict[str, Any]:
     """Write and run one LVS request, recording tool errors alongside completed comparisons."""
-    # Omit layout.deck for the pre-extracted netlist. Applying the resistor
-    # fixed-offset correction after combining would change the chained resistance
-    # ratified in DR-003 (layout/generator-notes.md#res-head-resistance-note).
+    # `layout.deck` on the pre-extracted netlist is what reads the bulk-bearing
+    # `res_high_po` `X` cards back as resistor devices; without it every card
+    # degrades to an undefined subcircuit and the compare matches nothing. The
+    # same deck also charges one more fixed-offset head term per folded chain,
+    # on top of the per-primitive heads already written into each `r`, so `R`
+    # reads the chained value plus one head and is scoped out of the combined
+    # compare in favour of the `L`/`W` the reference cards state.
     layout_spec: dict[str, Any] = (
-        {"netlist": f"{cell}.extract.spice", "top": cell}
+        {"netlist": f"{cell}.extract.spice", "top": cell, "deck": "sky130"}
         if from_netlist
         else {"file": f"{cell}.gds", "deck": "sky130", "top": cell}
     )
+    options: dict[str, Any] = {"combine_devices": combine}
+    if combine:
+        options["compare_parameters"] = dict(_LVS_RESISTOR_SCOPE)
     request = {
         "schema": "klt.lvs.request/1",
         "engine": "klayout",
         "layout": layout_spec,
         "reference": {"netlist": _LVS_REFERENCE_NAME, "top": "bandgap_core"},
         "hints": {"same_nets": SUBSTRATE_SAME_NETS},
-        "options": {"combine_devices": combine},
+        "options": options,
     }
     request_path = out_dir / f"lvs{tag}.request.json"
     request_path.write_text(json.dumps(request, indent=2) + "\n")
