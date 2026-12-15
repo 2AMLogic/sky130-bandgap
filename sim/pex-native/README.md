@@ -9,7 +9,7 @@ submit fails the run, nothing is retried locally). Then
 | File | Role |
 |---|---|
 | `delta-limits.json` | pilot delta limits, committed before any result |
-| `reference/bandgap_core_composed.spice` | generated flat schematic reference with the routed cell's 13 pins (`compose_reference.py [--check]`) |
+| `reference/bandgap_core_composed.spice` | generated flat schematic reference with the routed cell's 15 pins (`compose_reference.py [--check]`) |
 | `reference/gds-references.json` | maps the routed GDS SHA-256 to the SHA-256 of its matching schematic snapshot |
 | `measure_command.py` | `klt pex --measure-command` hook; `PEX_NATIVE_BACKEND=local` runs ONE probe corner only |
 | `check_inputs.py` / `pexlib.py` | refuses pin mismatch, injector-less reference, incomplete matrix |
@@ -19,10 +19,19 @@ Before extraction, `run.sh` hashes the selected GDS and resolves its entry in
 `reference/gds-references.json` to `reference/<schematic-sha256>.spice`.
 The September and November layouts both use the six-device injector. Their
 matching reference is pinned in the pilot and resistance-network records.
+The December eleven-device layout (DR-022, record `20261215-084825-6bf2f3db`,
+GDS SHA-256 `bbc68720…`) promotes `FL` and `FH` beside the thirteen pins and is
+bound to the 15-pin composed reference (`c178e808…`).
 For a new layout, commit its matching schematic snapshot and add the digest
 pair. An unknown GDS or a missing or corrupt snapshot stops the run before
 fleet submission. For an archived comparison, `attribute_delta.py` and
 `geometry_probe.py` use the selected record's own `inputs.json` reference pin.
+
+The injector check reads its device inventory from the layout side. A cell
+promoting `FL`/`FH` must find DR-022's eleven devices in its reference, any
+other the original six (`pexlib.check_reference`; the inventory and both card
+dialects live in `sim/bin/post_layout_spice.py`, shared with the post-layout
+startup benches' guard).
 
 The hook passes the extracted netlist directly to `post_layout_spice.translate_extracted_netlist`.
 For unbound klt 0.8.0 resistors (`X$n … res_high_po r=V`), the translator emits

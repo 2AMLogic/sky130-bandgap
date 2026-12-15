@@ -553,6 +553,8 @@ class ModuleBoundaryTest(unittest.TestCase):
                 "build_core_wrapper",
                 "check_parasitics_mos_flavour",
                 "extract_subckt_block",
+                "injector_cards",
+                "injector_inventory",
                 "parse_subckt_ports",
                 "strip_schematic_subckts",
                 "translate_extracted_netlist",
@@ -617,7 +619,8 @@ class ModuleBoundaryTest(unittest.TestCase):
 
         for name in ("translate_extracted_netlist", "bound_mos_wrapper_census",
                      "check_parasitics_mos_flavour", "extract_subckt_block",
-                     "parse_subckt_ports", "build_core_wrapper", "strip_schematic_subckts"):
+                     "parse_subckt_ports", "build_core_wrapper", "strip_schematic_subckts",
+                     "injector_inventory", "injector_cards"):
             self.assertTrue(callable(getattr(post_layout_spice, name, None)), name)
         for name in ("resolve_latest_layout", "layout_record_lvs_status",
                      "resolve_parasitics_snapshot", "build_extracted_body",

@@ -174,6 +174,97 @@ _PNP_AE_SMALL_LARGE_BOUNDARY_UM2 = 1.0
 _NRD_NRS_K = 0.29
 
 
+# --------------------------------------------------------------------------
+# the startup injector's device inventory (issue #315)
+# --------------------------------------------------------------------------
+# Two input checks enumerate the devices `design/startup_injector.sch`
+# instantiates, each in the card dialect of the netlist it reads: the
+# post-layout startup benches check the LVS reference
+# (`post_layout_common.require_layout_draws_injector`, `MMPC1` / `QQS` in
+# layout/bandgap-core/reference.spice) and the native-pex pilot checks the
+# schematic reference (`pexlib.check_reference`, `XMPC1` / `XQS` in the
+# xschem netlists). They used to carry two hand-kept lists, so the same
+# device was entered twice and the two could drift. The inventory lives here
+# once, under the bare name each card carries before its prefix, and each
+# check renders it in its own dialect (`injector_cards`).
+
+#: The card-class prefix `layout/bandgap-core/reference.spice` gives each
+#: device class (`MMPC1` is the `M` card of `MPC1`, `QQS` the `Q` card of `QS`).
+INJECTOR_DEVICE_CLASS_PREFIX = {"mos": "M", "pnp": "Q"}
+
+#: The six devices issue #285 drew into the composed cell, in the card order
+#: `layout/bandgap-core/reference.spice` states them.
+INJECTOR_DEVICES_ORIGINAL = (
+    ("MPC1", "mos"),
+    ("MPC2", "mos"),
+    ("MNS", "mos"),
+    ("QS", "pnp"),
+    ("MNI", "mos"),
+    ("MNC", "mos"),
+)
+#: The five devices DR-022's `mpc2_vs_flag` added (issue #315): the MFL/MFI
+#: ratioed inverter, the MFP/MFN restoring inverter and the MNF clamp.
+INJECTOR_DEVICES_DR022 = (
+    ("MFL", "mos"),
+    ("MFI", "mos"),
+    ("MFP", "mos"),
+    ("MFN", "mos"),
+    ("MNF", "mos"),
+)
+#: The level flag's two nets. The composed cell promotes both to top-level
+#: pins when it draws the DR-022 devices, and to neither when it does not.
+LEVEL_FLAG_PINS = ("FL", "FH")
+
+
+def injector_inventory(promoted_pins) -> tuple[tuple[str, str], ...]:
+    """The injector devices a cell promoting `promoted_pins` must state.
+
+    The caller hands in the pins the LAYOUT side already selected -- the
+    record's own `extract.json` for the post-layout guard, the extracted
+    header for the pex check -- never the reference's cards: choosing by
+    which optional cards happen to be present would let a partial DR-022
+    reference fall back to the six-device check. A cell promoting both
+    `LEVEL_FLAG_PINS` must state all eleven devices; one promoting neither
+    must state the original six. Promoting exactly one of the two is a
+    malformed cell and is refused rather than graded against either list.
+    """
+    promoted = {pin.upper() for pin in promoted_pins}
+    level_flag = set(LEVEL_FLAG_PINS) & promoted
+    if level_flag == set(LEVEL_FLAG_PINS):
+        return INJECTOR_DEVICES_ORIGINAL + INJECTOR_DEVICES_DR022
+    if level_flag:
+        raise PostLayoutError(
+            f"a cell promoting only {sorted(level_flag)} of the level-flag nets "
+            f"{list(LEVEL_FLAG_PINS)} is malformed: the DR-022 level flag promotes both or neither"
+        )
+    return INJECTOR_DEVICES_ORIGINAL
+
+
+def injector_cards(devices, wrapper: str | None = None) -> tuple[str, ...]:
+    """The card names `devices` takes in one netlist dialect.
+
+    `wrapper` is the subcircuit-wrapper prefix every card of that dialect
+    carries (the xschem netlists instantiate each device as `XMPC1`, `XQS`):
+    `injector_cards(devices, "X")`. `None` renders the bare card-class
+    dialect of `layout/bandgap-core/reference.spice` (`MMPC1`, `QQS`).
+    """
+    if wrapper is not None:
+        return tuple(f"{wrapper}{name}" for name, _cls in devices)
+    return tuple(INJECTOR_DEVICE_CLASS_PREFIX[cls] + name for name, cls in devices)
+
+
+def join_continuations(text: str) -> list[str]:
+    """Join SPICE '+' continuation lines to the preceding card."""
+    joined: list[str] = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("+") and joined:
+            joined[-1] += " " + stripped[1:].strip()
+        else:
+            joined.append(line)
+    return joined
+
+
 def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
     """Translate `klt extract --parasitics`'s generic device-class SPICE
     into a directly ngspice-simulatable netlist against the pinned sky130
@@ -188,17 +279,9 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
     left untouched and will fail loudly at ngspice load time, but a SILENT
     undercount would not).
     """
-    lines = text.splitlines()
-    joined: list[str] = []
-    for ln in lines:
-        if ln.startswith("+") and joined:
-            joined[-1] += " " + ln[1:].strip()
-        else:
-            joined.append(ln)
-
     out: list[str] = []
     counts = {"mos": 0, "pnp": 0, "res": 0}
-    for ln in joined:
+    for ln in join_continuations(text):
         s = ln.strip()
 
         m = _M_RE.match(s) or _X_BOUND_M_RE.match(s)
@@ -364,14 +447,11 @@ def parse_subckt_ports(text: str, name: str) -> tuple[str, ...]:
     supply as many actual nodes as the header lists, in the same positions,
     not a de-duplicated set.
     """
-    m = re.search(
-        rf"^\.subckt\s+{re.escape(name)}\s+(.+)$",
-        text,
-        re.I | re.M,
-    )
-    if not m:
-        raise PostLayoutError(f"no .SUBCKT {name} header line found to parse ports from")
-    return tuple(m.group(1).split())
+    for line in join_continuations(text):
+        fields = line.split()
+        if len(fields) > 2 and fields[0].lower() == ".subckt" and fields[1].lower() == name.lower():
+            return tuple(fields[2:])
+    raise PostLayoutError(f"no .SUBCKT {name} header line found to parse ports from")
 
 
 def build_core_wrapper(
