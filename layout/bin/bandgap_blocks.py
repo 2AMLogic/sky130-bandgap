@@ -202,25 +202,6 @@ BLOCKS: list[dict[str, Any]] = [
         "DR-002); drawn 1:1",
     },
     {
-        "id": "res_r1",
-        "row": 0,
-        "align": "top",
-        "generator": "res_array",
-        "params": {
-            "length_um": R_LSEG_UM,
-            "width_um": R_W_UM,
-            "spacing_um": 0.5,
-            "flavor": RES_FLAVOR,
-            "num": N_R1,
-            "dummy": 2,
-            "rows": 1,
-        },
-        "bus": {"kind": "res_series", "legs": 1},
-        "matched_group_label": "R1 (dVBE-to-current leg)",
-        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
-        "drawn 1:1",
-    },
-    {
         "id": "pnp_ptat",
         "row": 0,
         "align": "bottom",
@@ -337,6 +318,25 @@ BLOCKS: list[dict[str, Any]] = [
         "(design/error_amp.sch); drawn 1:1",
     },
     {
+        "id": "res_r1",
+        "row": 1,
+        "align": "bottom",
+        "generator": "res_array",
+        "params": {
+            "length_um": R_LSEG_UM,
+            "width_um": R_W_UM,
+            "spacing_um": 0.5,
+            "flavor": RES_FLAVOR,
+            "num": N_R1,
+            "dummy": 2,
+            "rows": 2,
+        },
+        "bus": {"kind": "res_series", "legs": 1},
+        "matched_group_label": "R1 (dVBE-to-current leg)",
+        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
+        "drawn 1:1",
+    },
+    {
         "id": "amp_pmirr",
         "row": 2,
         "generator": "diff_pair",
@@ -401,12 +401,14 @@ BLOCKS: list[dict[str, Any]] = [
     # --- design/startup_injector.sch (issue #285) ---------------------------
     # All five injector blocks share row 3 with `amp_cc` rather than opening a
     # row of their own, and that is an AREA decision, not a routing one: row 3
-    # is 63.38 um tall (amp_cc sets it) and 102 um narrower than the widest
-    # row, so five blocks whose tallest is MNS's 48.82 um fit inside the
-    # height the floorplan already pays for. A sixth row would have cost
-    # ROW_MARGIN_UM + 48.82 um of new height across the cell's full width --
-    # ~21,000 um^2, which lands the composed cell over DR-007's 80,000 um^2
-    # budget. Widening one existing row costs ~4,000 um^2 instead. See
+    # is 63.38 um tall (amp_cc sets it) and no wider than the widest row (it
+    # became the widest itself, by 0.34 um over row 1, when issue #924 moved
+    # `res_r1` out of row 0), so five blocks whose tallest is MNS's 48.82 um
+    # fit inside the height the floorplan already pays for. A sixth row would
+    # have cost ROW_MARGIN_UM + 48.82 um of new height across the cell's full
+    # width -- ~21,000 um^2, which lands the composed cell over DR-007's
+    # 80,000 um^2 budget. Widening one existing row costs ~4,000 um^2
+    # instead. See
     # layout/generator-notes.md#startup-injector-note for the generator
     # choice and layout/generator-notes.md#startup-composed-note for what
     # drawing them changes about the evidence.

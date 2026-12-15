@@ -308,7 +308,15 @@ HV_FIXUP_NOTE = (
     "pad). Verified per block type against the FEOL-enabled deck: zero "
     "HV-category markers on every corrected block. The generator-side "
     "half of this (markers sized to the PDK's own enclosure thresholds) "
-    "is filed upstream as 2AMLogic/klayout-tools#7061."
+    "is filed upstream as 2AMLogic/klayout-tools#7061. Re-measured at "
+    "the 0.10.0 pin (issue #924): the generator now sizes its markers to "
+    "those thresholds -- 0.18 um of hvi past the diffusion -- and every "
+    "raw MOS block, PMOS included, comes back with zero HV-category "
+    "markers on the same deck, so the overlay is no longer what makes "
+    "the geometry legal at this pin. It is kept unchanged rather than "
+    "retired: the flow does not branch on the `klt` version, and the "
+    "overlay is what kept the cell legal at the earlier pins its "
+    "committed records were made at."
 )
 
 MCC_AREA_UM2_NOTE = (

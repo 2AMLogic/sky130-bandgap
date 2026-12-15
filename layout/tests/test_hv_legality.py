@@ -12,7 +12,11 @@ merged-n-well supply/tie ERC classification helpers extracted out of
   findings;
 * `hv_legality.classify_well_boxes()` -- assigns each merged 64/20 n-well
   box to the tie net (`VDD`/`VSS`) owning its block, raising on unmatched
-  or ambiguous boxes.
+  or ambiguous boxes;
+* `hv_legality.hv_drc_control_shapes()` and the `--negative-control` wiring
+  of `hv_legality.run_hv_drc()` (issue #924) -- the HV DRC control is a
+  drawn 0.15 um hvi enclosure, fed to the deck in place of the raw
+  generator block, and a deck run that does not flag it fails the gate.
 
 Subprocess/wrapper coverage for `build_hv_fixup_overlay()` and
 `run_supply_erc()` lives alongside `layout_common.klt_draw_overlay()` and
@@ -28,8 +32,10 @@ Standard library only (`unittest`), matching every other test under
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
@@ -73,10 +79,10 @@ class TestHvRuleScoring(unittest.TestCase):
     """
 
     def test_su_inj_shaped_counts_are_not_clean(self) -> None:
-        """The isolated injector control's own marker shape: three
-        `hvdifftap.22` (hvi enclosure of diffusion) plus non-HV findings.
-        This is the failing-enclosure shape the flow's negative control
-        must produce from the raw generator output."""
+        """The isolated injector control's own marker shape: `hvdifftap.22`
+        (hvi enclosure of diffusion) markers plus non-HV findings. This is
+        the failing-enclosure shape the flow's negative control must
+        produce (from a drawn 0.15 um shortfall since issue #924)."""
         scored = hv_legality.score_hv_rule_counts(
             {"hvdifftap.22": 3, "licon.15": 4}
         )
@@ -149,6 +155,135 @@ class TestWellBoxClassification(unittest.TestCase):
                 vdd_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
                 vss_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
             )
+
+
+# ---------------------------------------------------------------------------
+# The HV DRC negative control (issue #924): through klt 0.8.0 the raw
+# injector block failed `hvdifftap.22` by itself (its hvi marker sat 0.15 um
+# off the diffusion); 0.10.0 sizes the marker to the rule, so the control now
+# draws the shortfall itself and must keep failing whatever the pin does.
+# ---------------------------------------------------------------------------
+#: The raw `su_inj` block's reported bbox at klt 0.10.0: its 75/20 marker is
+#: the outermost shape the generator draws.
+_RAW_SU_INJ_BBOX_0100 = {"x0": -0.18, "y0": -0.18, "x1": 1.52, "y1": 11.3}
+#: The same block at klt 0.8.0, where the marker sat 0.15 um off the diffusion.
+_RAW_SU_INJ_BBOX_0800 = {"x0": -0.15, "y0": -0.15, "x1": 1.49, "y1": 11.27}
+#: `hvdifftap.22`: min. hvi enclosure of diff or tap.
+_HVDIFFTAP_22_UM = 0.18
+
+
+def _enclosures(hvi: list[float], diff: list[float]) -> tuple[float, ...]:
+    """The hvi's enclosure of the diffusion on its west, south, east and north sides."""
+    return (diff[0] - hvi[0], diff[1] - hvi[1], hvi[2] - diff[2], hvi[3] - diff[3])
+
+
+class TestHvDrcControlShapes(unittest.TestCase):
+    """`hv_drc_control_shapes()` is the drawn shortfall the HV deck must flag."""
+
+    def test_hvi_is_the_raw_blocks_own_footprint(self) -> None:
+        hvi, _ = hv_legality.hv_drc_control_shapes(_RAW_SU_INJ_BBOX_0100)
+        self.assertEqual(hvi["layer"], hv_legality.HVI_LAYER)
+        self.assertEqual(hvi["layer"], [75, 20])
+        self.assertEqual(
+            hvi["rect_um"],
+            [_RAW_SU_INJ_BBOX_0100[k] for k in ("x0", "y0", "x1", "y1")],
+        )
+
+    def test_diffusion_is_inset_by_the_control_enclosure_on_every_side(self) -> None:
+        _, diff = hv_legality.hv_drc_control_shapes(_RAW_SU_INJ_BBOX_0100)
+        e = hv_legality.HV_DRC_CONTROL_ENCLOSURE_UM
+        self.assertEqual(diff["layer"], hv_legality.DIFF_LAYER)
+        self.assertEqual(diff["layer"], [65, 20])
+        self.assertEqual(
+            diff["rect_um"],
+            [_RAW_SU_INJ_BBOX_0100["x0"] + e, _RAW_SU_INJ_BBOX_0100["y0"] + e,
+             _RAW_SU_INJ_BBOX_0100["x1"] - e, _RAW_SU_INJ_BBOX_0100["y1"] - e],
+        )
+
+    def test_every_side_is_short_of_hvdifftap_22_at_either_pin(self) -> None:
+        """The 0.8.0 generator's marker was 0.15 um off its diffusion and the
+        0.10.0 one is 0.18 um off; the control must fail `hvdifftap.22`
+        regardless of which pin drew the footprint it is handed."""
+        for bbox in (_RAW_SU_INJ_BBOX_0800, _RAW_SU_INJ_BBOX_0100):
+            with self.subTest(bbox=bbox):
+                hvi, diff = hv_legality.hv_drc_control_shapes(bbox)
+                for enclosure in _enclosures(hvi["rect_um"], diff["rect_um"]):
+                    self.assertAlmostEqual(
+                        enclosure, hv_legality.HV_DRC_CONTROL_ENCLOSURE_UM
+                    )
+                    self.assertGreater(enclosure, 0.0)
+                    self.assertLess(enclosure, _HVDIFFTAP_22_UM)
+
+
+class TestRunHvDrcControl(unittest.TestCase):
+    """`run_hv_drc()` hands `klt drc --negative-control` the drawn shortfall,
+    not the raw generator block, and gates on what the deck reports for it."""
+
+    def _run(self, control_report: dict[str, object]) -> tuple[dict[str, object], object, object]:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            (out_dir / "drc").mkdir()
+            (out_dir / "drc" / "sky130A.lydrc").write_text("FEOL    = false # stock\n")
+            (out_dir / "su_inj_hvi_control.gds").write_bytes(b"raw")
+            (out_dir / "composed.gds").write_bytes(b"composed")
+            deck_report = {
+                "coverage": {"rule_categories": ["hvdifftap.22"]},
+                "negative_control": control_report,
+                "rule_counts": {},
+                "provenance": {},
+            }
+            drawn: dict[str, object] = {}
+            drc_calls: list[tuple[str, ...]] = []
+
+            def fake_draw(klt, out_dir, *, cell_name, pdk, shapes, labels, note, **_):
+                drawn.update(cell_name=cell_name, shapes=shapes, labels=labels, pdk=pdk)
+                (out_dir / f"{cell_name}.gds").write_bytes(b"shortfall")
+                return {"cell_name": cell_name}
+
+            with (
+                mock.patch.object(hv_legality, "pdk_klayout_dir", return_value=out_dir),
+                mock.patch.object(
+                    hv_legality, "klt_gen",
+                    return_value={"bbox_um": _RAW_SU_INJ_BBOX_0100, "pdk": {"name": "sky130A"}},
+                ) as gen,
+                mock.patch.object(hv_legality, "klt_draw_overlay", side_effect=fake_draw),
+                mock.patch.object(hv_legality, "run_klt_json", side_effect=lambda klt, *a, **k: (drc_calls.append(a), deck_report)[1]),
+            ):
+                verdict = hv_legality.run_hv_drc("klt", "composed.gds", out_dir, "sky130A", BLOCKS)
+            return verdict, (gen, drawn, drc_calls), out_dir
+
+    def test_the_control_fed_to_the_deck_is_the_drawn_shortfall(self) -> None:
+        verdict, (gen, drawn, drc_calls), out_dir = self._run(
+            {"status": "passed", "rules_found": ["hvdifftap.22"]}
+        )
+        su_inj = next(b for b in BLOCKS if b["id"] == "su_inj")
+        self.assertEqual(
+            gen.call_args.args[3],
+            {"id": "su_inj_hvi_control", "generator": su_inj["generator"],
+             "params": su_inj["params"]},
+        )
+        self.assertEqual(drawn["cell_name"], "su_inj_hvi_control_shortfall")
+        self.assertEqual(
+            drawn["shapes"], hv_legality.hv_drc_control_shapes(_RAW_SU_INJ_BBOX_0100)
+        )
+        self.assertEqual(drawn["labels"], [])
+        args = drc_calls[0]
+        self.assertEqual(args[args.index("--negative-control") + 1], str(out_dir / "su_inj_hvi_control_shortfall.gds"))
+        self.assertEqual(args[args.index("--negative-control-categories") + 1], "hvdifftap.22")
+        self.assertEqual(
+            verdict["control"]["generator_output"],
+            str(out_dir / "su_inj_hvi_control.gds"),
+        )
+        self.assertEqual(verdict["control"]["enclosure_um"], 0.15)
+        self.assertTrue(verdict["control"]["passed"])
+        self.assertTrue(verdict["clean"])
+
+    def test_a_control_the_deck_does_not_flag_fails_the_gate(self) -> None:
+        """The 0.10.0 failure mode: the raw block's markers are gone, the deck
+        run reports no `hvdifftap.22`, and the clean verdict must not stand."""
+        verdict, _, _ = self._run({"status": "failed", "rules_found": []})
+        self.assertFalse(verdict["control"]["passed"])
+        self.assertFalse(verdict["clean"])
 
 
 if __name__ == "__main__":
