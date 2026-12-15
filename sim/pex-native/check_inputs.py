@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Refuse a native-pex pilot whose inputs or result cannot be compared (issue #335).
 
+    check_inputs.py reference --gds routed.gds
     check_inputs.py inputs  --reference REF.spice --extracted X.spice [--flavour flavour.json]
     check_inputs.py network --report extract-only.json
     check_inputs.py matrix  --measurements measurement-doc.json
@@ -40,6 +41,8 @@ def check_leg_networks(report):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("reference", help="resolve the schematic bound to this GDS")
+    r.add_argument("--gds", type=Path, required=True)
     a = sub.add_parser("inputs")
     a.add_argument("--reference", type=Path, required=True)
     a.add_argument("--extracted", type=Path, required=True)
@@ -54,7 +57,16 @@ def main(argv):
     b.add_argument("--measurements", type=Path, required=True)
     args = ap.parse_args(argv)
     try:
+        if args.cmd == "reference":
+            print(pexlib.layout_reference(args.gds))
+            return 0
         if args.cmd == "inputs":
+            inputs = args.extracted.parent / "inputs.json"
+            if inputs.is_file():
+                pins = json.loads(inputs.read_text())
+                for name, path in (("reference", args.reference), ("extracted", args.extracted)):
+                    if pexlib.sha256_file(path) != pins.get(f"{name}_sha256"):
+                        raise pexlib.PexNativeError(f"{name} differs from the input pinned by {inputs}")
             raw = args.extracted.read_text()
             pexlib.check_reference(args.reference.read_text(), raw)
             if args.flavour:

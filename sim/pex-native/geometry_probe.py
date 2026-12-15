@@ -28,7 +28,7 @@ def probe(text: str, label: str, pdk) -> dict:
 
 def main(vals: list[str]) -> int:
     pdk = ad.resolve_pdk()
-    schem = ad.probe_block(pexlib.side_block("schematic", ad.REFERENCE_SPICE.read_text()), pdk,
+    schem = ad.probe_block(pexlib.side_block("schematic", pexlib.record_reference(RECORD).read_text()), pdk,
                            Path(tempfile.mkdtemp(prefix="geo-schem-")), "schematic")
     v_s = schem["VREF"]
     text = (RECORD / "extracted.spice").read_text()

@@ -35,6 +35,20 @@ class PexNative(unittest.TestCase):
     def test_reference_matches_extracted_pins(self):
         pexlib.check_reference(REF, extracted())
 
+    def test_archived_extraction_rejects_changed_mpc2_gate(self):
+        record = PEX / "records/20261211-resistance-network"
+        cmd = [sys.executable, "-I", str(PEX / "check_inputs.py"), "inputs",
+               "--extracted", str(record / "extracted.spice"), "--reference"]
+        reference = pexlib.record_reference(record)
+        matched = subprocess.run([*cmd, reference], capture_output=True, text=True)
+        self.assertEqual(matched.returncode, 0, matched.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            wrong = Path(tmp) / "wrong-gate.spice"
+            wrong.write_text(reference.read_text().replace("XMPC2 NG NG", "XMPC2 NG VOUT"))
+            changed = subprocess.run([*cmd, wrong], capture_output=True, text=True)
+        self.assertEqual(changed.returncode, 1)
+        self.assertIn("reference differs from the input pinned by", changed.stderr)
+
     def test_refuses_reordered_pins(self):
         ports = list(pexlib.ROUTED_PORTS)
         ports[0], ports[1] = ports[1], ports[0]
@@ -231,6 +245,7 @@ class PexNative(unittest.TestCase):
         requirements: str | None,
         *flags,
         in_tree=True,
+        bind_gds=True,
         flavour_expected=None,
         raw_netlist=None,
         legacy_net=None,
@@ -260,6 +275,10 @@ class PexNative(unittest.TestCase):
             (gds.parent / "flavour.json").write_text(json.dumps({"expected": flavour_expected}))
         if in_tree:
             gds.write_bytes(b"placeholder routed gds")
+            if bind_gds:
+                bindings = fixture / "sim/pex-native/reference/gds-references.json"
+                reference = pexlib.record_reference(PEX / "records/20261211-resistance-network")
+                bindings.write_text(json.dumps({pexlib.sha256_file(gds): reference.stem}))
 
         pin = json.loads((fixture / "sim" / "pdk.json").read_text())
         pdk_root = tmp_path / "pdk-root"
@@ -395,11 +414,26 @@ class PexNative(unittest.TestCase):
             self.assertFalse(record.exists())
             self.assertEqual(calls, [])
 
+    def test_unbound_gds_stops_before_extraction_or_submission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(
+                Path(tmp), "klayout-tools==0.10.0", bind_gds=False
+            )
+            self.assertNotEqual(rc.returncode, 0)
+            self.assertIn("no schematic reference bound to GDS", rc.stderr)
+            self.assertFalse(record.exists())
+            self.assertEqual(calls, [])
+
     def test_run_sh_without_graph_does_not_need_flavour(self):
         with tempfile.TemporaryDirectory() as tmp:
             rc, calls, record = self._run_sh_in_fixture(Path(tmp), "klayout-tools==0.10.0")
             self.assertEqual(rc.returncode, 0, rc.stderr)
             self.assertFalse((record / "mos-flavour.json").exists())
+            ref = Path(calls[1][calls[1].index("--reference-netlist") + 1])
+            digest = pexlib.sha256_file(ref)
+            self.assertEqual(digest, json.loads((record / "inputs.json").read_text())["reference_sha256"])
+            expected = pexlib.record_reference(PEX / "records/20261211-resistance-network")
+            self.assertEqual(ref.read_bytes(), expected.read_bytes())
 
     def test_run_sh_missing_layout_stops_before_extracting(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -565,7 +599,8 @@ class PexNative(unittest.TestCase):
 
     #: The committed PDK-bound record (issue #614) whose per-supply request
     #: the batch path must keep reproducing byte for byte.
-    COMMITTED = PEX / "records" / "20261120-pdk-bound" / "pex" / "measure" / "schematic" / "measure-schematic"
+    RECORD = PEX / "records" / "20261120-pdk-bound"
+    COMMITTED = RECORD / "pex" / "measure" / "schematic" / "measure-schematic"
 
     @staticmethod
     def _fake_pdk(root: Path):
@@ -606,30 +641,6 @@ class PexNative(unittest.TestCase):
         """A generated deck/netlist without its `* ...` provenance lines."""
         return [ln for ln in path.read_text().splitlines() if not ln.startswith("* ")]
 
-    @classmethod
-    def _record_input(cls) -> str:
-        """The schematic-side input the committed record was generated from:
-        its own `.param` lines plus its own flat `.subckt bandgap_core_routed`
-        block, i.e. exactly what `side_block("schematic", ...)` returns for
-        that text.
-
-        The two record-reproduction tests below feed THIS, not the live
-        `reference/bandgap_core_composed.spice`, to the harness. They check
-        that `build_groups()` / `build_deck()` still reproduce a frozen
-        record byte for byte from the record's own inputs (issue #771); fed
-        the live reference they would instead fail on every legitimate
-        design change, because the committed netlists move and the frozen
-        record cannot (append-only) -- as issue #315's injector change
-        showed. Design currency is `test_committed_reference_is_current`
-        (`compose_reference.py --check`), not these two.
-        """
-        text = (cls.COMMITTED / "v3.30" / "netlist.cir").read_text()
-        # `.param vsup` is the harness's own per-supply injection (it is in
-        # the record's netlist because build_groups() put it there), not part
-        # of the schematic-side input.
-        body = "\n".join(ln for ln in text.splitlines() if not ln.startswith(".param vsup="))
-        return pexlib.side_block("schematic", body)
-
     def test_measure_batch_groups_match_committed_record(self):
         """Issue #771: the batch path builds its groups with
         `batch_sim.build_groups()`. Each supply's `request.json` must stay
@@ -642,8 +653,7 @@ class PexNative(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            netlist = tmp_path / "ref.spice"
-            netlist.write_text(self._record_input())
+            netlist = pexlib.record_reference(self.RECORD)
             env = self._pinned_env(tmp_path, tmp_path / "artifacts")
             with mock.patch.dict(os.environ, env), mock.patch.object(
                 batch_sim, "collect", return_value=[]
@@ -705,7 +715,7 @@ class PexNative(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             _, pdk = self._fake_pdk(tmp_path)
-            block = self._record_input()
+            block = pexlib.side_block("schematic", pexlib.record_reference(self.RECORD).read_text())
             work = tmp_path / "probe"
             log = "noise\nmeas_vref_27 =   1.200000e+00\nmeas_tc_ppm = -3.4e+01\ntrailing\n"
             with mock.patch.object(
@@ -846,6 +856,7 @@ class AttributeDelta(unittest.TestCase):
             root = Path(tmp)
             res = self.ad.run_probe(self.ad.DEFAULT_RECORD, root)
         self.assertEqual(list(res), VARIANTS)
+        self.assertIn("XMPC2 NG NG NC1", probe.call_args_list[0].args[0])
         self.assertEqual([c.args[2:] for c in probe.call_args_list], [(root / n, n) for n in VARIANTS])
         self.assertIn("XRM$", probe.call_args_list[2].args[0])  # extracted_model_R: PDK-model resistors
         self.assertNotIn("XRM$", probe.call_args_list[1].args[0])  # extracted: fixed-R cards
@@ -857,7 +868,7 @@ class AttributeDelta(unittest.TestCase):
             "import attribute_delta as ad\n"
             "assert not hasattr(ad, 'side_block')\n"
             "ext = (ad.DEFAULT_RECORD / 'extracted.spice').read_text()\n"
-            "ref = ad.REFERENCE_SPICE.read_text()\n"
+            "ref = ad.pexlib.record_reference(ad.DEFAULT_RECORD).read_text()\n"
             "vs = ad.variants(ext, ref)\n"
             "for blk in vs.values():\n"
             "    ad.probe_deck(blk, '/fake/pdk/sky130.lib.spice')\n"
@@ -905,6 +916,7 @@ class GeometryProbe(unittest.TestCase):
         ), mock.patch.object(
             geometry_probe.ad, "_run_ngspice", side_effect=fake_ngspice
         ) as run, redirect_stdout(io.StringIO()) as out:
+            shutil.copy(PEX / "records/20261115-distributed-rc-r2/inputs.json", tmp)
             (Path(tmp) / "extracted.spice").write_text(self.RVB8_NETLIST)
             self.assertEqual(geometry_probe.main(["95", "399"]), 0)
         self.assertEqual(run.call_count, 4)

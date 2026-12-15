@@ -177,7 +177,7 @@ NG at ~0 V once the core runs), the full 45-corner matrix on the committed
 schematic is **`Overall: PASS`, 45/45**, on both halves the bench grades:
 
 - `vref_spread` (≤ 1 mV): **0–8 µV** at every corner, `vref_converge`
-  −46 … +2 µV. On the diode-connected injector 14 corners failed at
+  −46 … +2 µV. On the diode-connected injector 13 corners failed at
   1.15–13.66 mV (`20261112-075045-f9871d93`), which DR-010 disposed of as a
   fixed-sample-time view of three copies converging on one point from
   opposite sides, the slow-ramp copy carrying a different share of the
@@ -187,7 +187,8 @@ schematic is **`Overall: PASS`, 45/45**, on both halves the bench grades:
   supersedes `20261112-075045-f9871d93`.
 - `t_start` (< 1 ms): every corner passes, but the worst case moved from
   +147 µs (`ss/125 °C/2.97 V`, slow ramp) to **590 µs** (`t_start_f`, fast
-  ramp, `sf/−40 °C/2.97 V`). The flag slows the cold slow-PMOS fast-ramp
-  start about 4x; 41 % margin remains. This is the number to watch on the
+  ramp, `sf/−40 °C/2.97 V`). At that same fast-ramp corner the old
+  `t_start_f` was −0.246 µs relative to the supply crossing. The new worst
+  case leaves 41 % margin. This is the number to watch on the
   post-layout twin once the composed layout draws the five new devices
   (#315's layout cycle), which this record does not cover.

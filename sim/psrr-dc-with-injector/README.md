@@ -11,7 +11,7 @@ Row 4a remains the bare-core schematic PSRR claim. What this bench adds is the
 one measurement neither existing bench could make: the injector's cost on
 supply rejection with **no extraction step anywhere in the loop**.
 
-## Why it exists
+## Six-device comparison for #300
 
 Issue #285 drew `design/startup_injector.sch` into the composed cell. On the
 very next post-layout run, `sim/psrr-dc-post-layout/` (report row 4b) flipped
@@ -42,7 +42,7 @@ measurements, limits and spread checks byte-for-byte (only
 differ). The injector is therefore the only variable between row 4a and this
 bench.
 
-## What the record says
+## Six-device schematic measurements
 
 Record `20260923-124813-af9ff1e` — full 45-point PVT matrix, **no** collapsed
 axis, real ngspice, `Overall: FAIL`.
@@ -134,24 +134,22 @@ the injector working — and that needs its own layout/extraction cycle.
 ## Reproducing
 
 ```bash
-python3 sim/bin/corner-run.py sim/psrr-dc-with-injector
+python3 sim/bin/corner-run.py sim/psrr-dc-with-injector --backend batch
 ```
 
-Exit status 2 (`Overall: FAIL`) is the expected result today, and is the
-finding. It mints a new record id; per `sim/README.md`'s append-only rule the
-record above is never edited.
+The current level-flag schematic returns exit status 0 on a full PASS.
+The six-device schematic used for #300 returned exit status 2.
 
-## Update (2026-12-15, issue #315): the injector fix is landed; newest record is `20261215-004930-7aa95ae9`
+## Update (2026-12-15, issue #315): the injector fix is landed; schematic evidence
 
 With DR-022's `mpc2_vs_flag` applied to `design/startup_injector.sch` (MPC2's
 gate on VSENSE, the MFL/MFI/MFP/MFN level flag holding NG at ~0 V through
 MNF once the core runs), this bench is **`Overall: PASS`, 45/45**:
 `psrr_band_min` 65.64-75.25 dB, binding corner `sf, 125 °C, 3.63 V` (65.64 dB,
 5.64 dB above DR-006's floor) — the same worst case DR-022 measured in explore
-mode, now a committed record on the committed schematic. It supersedes
-`20261112-033711-4182dd56` (FAIL 24/45). The attribution and candidate tables
-above describe the diode-connected injector this bench was built to
-discriminate and remain its evidence; the circuit they describe is no longer
-the one in `design/`. The "Reproducing" section above now exits 0.
-Post-layout row 4b waits on the composed layout drawing the five new
-devices (#315).
+mode. The [corrected schematic record](records/20261215-033954-f5ce18be.md)
+supersedes `20261215-004930-7aa95ae9` for its claim text and cites that run's
+45 measurements, snapshot and batch jobs. The preceding six-device record
+(`20261112-033711-4182dd56`) failed at 24 corners. The attribution tables above
+compare the six-device schematic with its layout. Post-layout PSRR for the
+level flag awaits the matching layout under #315.

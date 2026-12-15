@@ -19,6 +19,7 @@ injector-inclusive cell. Three jobs live here so `measure_command.py`,
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -159,6 +160,29 @@ def compose_reference(design_dir: Path = DESIGN_NETLIST_DIR) -> str:
 # --------------------------------------------------------------------------
 # input checks
 # --------------------------------------------------------------------------
+
+
+def pinned_reference(digest: str) -> Path:
+    """Resolve the immutable schematic bytes named by a layout or PEX record."""
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise PexNativeError(f"invalid reference SHA-256: {digest!r}")
+    path = HERE / "reference" / f"{digest}.spice"
+    if not path.is_file() or sha256_file(path) != digest:
+        raise PexNativeError(f"missing or corrupt reference snapshot: {path}")
+    return path
+
+
+def layout_reference(gds: Path) -> Path:
+    digest = sha256_file(gds)
+    pins = json.loads((HERE / "reference" / "gds-references.json").read_text())
+    if digest not in pins:
+        raise PexNativeError(f"no schematic reference bound to GDS {gds.name} (SHA-256 {digest})")
+    return pinned_reference(pins[digest])
+
+
+def record_reference(record: Path) -> Path:
+    inputs = json.loads((record / "inputs.json").read_text())
+    return pinned_reference(inputs.get("reference_sha256"))
 
 
 def parse_ports(text: str, name: str) -> tuple[str, ...]:

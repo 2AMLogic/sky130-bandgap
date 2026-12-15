@@ -10,9 +10,19 @@ submit fails the run, nothing is retried locally). Then
 |---|---|
 | `delta-limits.json` | pilot delta limits, committed before any result |
 | `reference/bandgap_core_composed.spice` | generated flat schematic reference with the routed cell's 13 pins (`compose_reference.py [--check]`) |
+| `reference/gds-references.json` | maps the routed GDS SHA-256 to the SHA-256 of its matching schematic snapshot |
 | `measure_command.py` | `klt pex --measure-command` hook; `PEX_NATIVE_BACKEND=local` runs ONE probe corner only |
 | `check_inputs.py` / `pexlib.py` | refuses pin mismatch, injector-less reference, incomplete matrix |
 | `records/` | append-only runs: klt report (`pex-stdout.json`), `inputs.json` hashes, per-job fleet receipts |
+
+Before extraction, `run.sh` hashes the selected GDS and resolves its entry in
+`reference/gds-references.json` to `reference/<schematic-sha256>.spice`.
+The September and November layouts both use the six-device injector. Their
+matching reference is pinned in the pilot and resistance-network records.
+For a new layout, commit its matching schematic snapshot and add the digest
+pair. An unknown GDS or a missing or corrupt snapshot stops the run before
+fleet submission. For an archived comparison, `attribute_delta.py` and
+`geometry_probe.py` use the selected record's own `inputs.json` reference pin.
 
 The hook passes the extracted netlist directly to `post_layout_spice.translate_extracted_netlist`.
 For unbound klt 0.8.0 resistors (`X$n … res_high_po r=V`), the translator emits

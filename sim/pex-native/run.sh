@@ -97,7 +97,6 @@ for net in "${CRITICAL_NETS[@]}"; do EXTRACT_FLAGS+=(--critical-net "$net"); don
 (( RESISTANCE_GRAPH )) && EXTRACT_FLAGS+=(--resistance-graph)
 (( RESISTANCE_NETWORK )) && EXTRACT_FLAGS+=(--resistance-network)
 OUT="$ROOT/sim/pex-native/records/$STAMP"
-REF="$ROOT/sim/pex-native/reference/bandgap_core_composed.spice"
 
 [[ -e "$OUT" ]] && { echo "refusing: $OUT exists (records are append-only)" >&2; exit 1; }
 
@@ -147,6 +146,7 @@ PYTHON
 readarray -t LAYOUT_LINES <<< "$LAYOUT_OUT"
 LAYOUT_ID="${LAYOUT_LINES[0]}"
 GDS="${LAYOUT_LINES[1]}"
+REF="$(python3 -I "$ROOT/sim/pex-native/check_inputs.py" reference --gds "$GDS")"
 FLAVOUR="$ROOT/layout/bandgap-core/reports/$LAYOUT_ID/flavour.json"
 # The raw MOS wrapper census is part of the resistance-graph gate: a missing
 # flavour.json must not silently skip it (issue #903).
