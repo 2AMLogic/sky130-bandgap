@@ -405,7 +405,10 @@ INTER_BLOCK_MET1: list[dict[str, Any]] = [
             # gate sits on VSS), MFI's and MFN's sources, MNF's source.
             mos_unit("su_ref", "gate", unit=2, escape_dir="E"),
             mos_unit("su_flag_in", "source"),
-            mos_unit("su_flag_inv", "source"),
+            # Route to MFN's source pad directly. Its 4 um west escape and
+            # the adjacent VSS jog enclosed a 0.1376 um^2 met1 hole on the
+            # folded-R1, 5 um cluster floorplan (sky130 m1.7 minimum 0.14).
+            mos_unit("su_flag_inv", "source", escape=False),
             mos_unit("su_nf", "source"),
         ],
         "schematic": "VSS trunk: every finger of all four amp NMOS sources "
