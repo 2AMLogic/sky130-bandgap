@@ -26,12 +26,12 @@
     {
       "path": "design/startup_injector.sch",
       "role": "schematic",
-      "content_hash": "sha256:d1b0dbfe3ea878c941346da132e06aa027f19c402726488545f2f3adf919d196"
+      "content_hash": "sha256:09f1c623cb8de168a00ffc5a8cd71580bd003c190a796c574b89ac1d90c1969c"
     },
     {
       "path": "design/startup_injector.sym",
       "role": "symbol",
-      "content_hash": "sha256:c7a3bc54d2b04546d4bd0f4410960055fa6804330684bc0fd8318f72af44f70c"
+      "content_hash": "sha256:db96ae5a66fc7c308ac7379a37bb19b8d45b1472999323971c4b31c067b687f9"
     },
     {
       "path": "design/netlist/bandgap_core.spice",
@@ -46,12 +46,12 @@
     {
       "path": "design/netlist/startup_injector.spice",
       "role": "derived-netlist",
-      "content_hash": "sha256:42abc946511045825e9a8a07b4a777368f14f83fe229bfd9e57e98592105b092"
+      "content_hash": "sha256:9ef081ec9fc1d9bec969c8637e1e3c68e4362935500039bac996d3b072f4ac5c"
     },
     {
       "path": "design/netlist/netlist.lock.json",
       "role": "netlist-freshness-lock",
-      "content_hash": "sha256:99db8b294991072052d48527ab1f16822765eafbc76119d81adc7bc8195c552d"
+      "content_hash": "sha256:370712ac254b974885e277bf78ca0ffe9ba987c194711e16bb6db7c760ae9ae2"
     },
     {
       "path": "scripts/ci/design_netlists.py",

@@ -7,9 +7,11 @@ v {xschem version=3.4.7 file_version=1.2
 * disengagement argument, and sim/startup-stability/ + sim/startup-ramp/ for
 * the per-corner numbers on both sides of that argument.
 *
-* The cell has no always-on bias branch from VDD: its reference is a
-* diode-connected PMOS pair fed from GDRV itself, so the node it drives is
-* also the node that switches the reference off.
+* The cell's PMOS reference (MPC1 diode-connected, MPC2 gated by VSENSE
+* since DR-020) is fed from GDRV itself, so the node it drives is also the
+* node that switches the reference off. Since DR-022 (issue #315) the cell
+* also carries a level flag (MFL/MFI/MFP/MFN restoring FH) whose always-on
+* load draws 2-6 uA from VDD once the core runs; DR-024 budgets it.
 *
 * Pin order below is the order xschem emits into @pinlist, which is also the
 * .subckt port order. Do not reorder without updating startup_injector.sch.

@@ -86,3 +86,17 @@ Under open_pdks `f6eeac7` with the temporary `mpc2_vs_flag` candidate (DR-024), 
 | `20261213-022514-8591e5b1` | Temporary `mpc2_vs_flag` (pre-fix testbench, 2-corner subset `fs/125 °C/3.30,3.63 V`) | Before-fix reproduction (`Overall: FAIL`). Reproduces `dvref = -1.9845 V / -2.31544 V` and `i_standing = -358.192 uA / -459.971 uA` on the Spot batch fleet. |
 | `20261213-022925-8591e5b1` | Temporary `mpc2_vs_flag` (post-fix testbench, same 2-corner subset) | After-fix 2-corner verification: both corners **PASS** (`dvref = +53.9 uV / +59.2 uV`, `i_standing = +3.006 uA / +3.745 uA`, `i_ref_clamp = 0 A`, `ncross_bare = 3.00001`). Overall fails only the 2-point `vref_dut` spread check. |
 | `20261213-023115-8591e5b1` | Temporary `mpc2_vs_flag` (post-fix testbench, full 45-corner PVT matrix) | **`Overall: PASS`, 45/45**, all original assertions + DR-024 limits + `i_ref_clamp = 0 A` everywhere. `design/startup_injector.sch` remains unchanged (shipped design verified 45/45 PASS via `--no-record`, newest committed shipped-design record remains `20261111-234331-ebc9a64b`). |
+
+## Update (2026-12-15, issue #315): the level flag is landed; newest record is `20261215-005818-7aa95ae9`
+
+DR-022's `mpc2_vs_flag` (MPC2's gate on VSENSE, the MFL/MFI/MFP/MFN level
+flag and the MNF clamp) is now in `design/startup_injector.sch`, so the
+design in `design/` is the circuit the record above measured on a temporary
+netlist. `20261215-005818-7aa95ae9` re-ran the full 45-corner matrix on the
+committed schematic (batch backend, ngspice-47, open_pdks `f6eeac7`, the
+#908 testbench fix and the DR-024 limits): **`Overall: PASS`, 45/45**, and
+its 45 per-corner lines are identical to `20261213-023115-8591e5b1`'s, so
+the committed schematic reproduces the candidate bit for bit. It supersedes
+that record. `dvref` on this circuit is -0.33 … +0.92 mV (the diode-connected
+stack's +8.70 / +14.66 mV figures above belong to the earlier design and are
+not carried forward); `i_su_standing` is 2.0-5.9 uA, inside DR-024's 10 uA.

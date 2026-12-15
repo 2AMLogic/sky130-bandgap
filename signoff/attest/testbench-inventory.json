@@ -311,7 +311,7 @@
         {
           "path": "sim/psrr-dc-with-injector/experiment.json",
           "role": "experiment",
-          "content_hash": "sha256:a1cbf921d5ae24f0778caaa572168af369c0f30ff4d5749a4281215162e8f519"
+          "content_hash": "sha256:30f344110902cbd3357958bf54bcbc9e485d31805b8f798497d728acb05cd5ff"
         },
         {
           "path": "sim/psrr-dc-with-injector/testbench/tb_vref_psrr_injector.sch",

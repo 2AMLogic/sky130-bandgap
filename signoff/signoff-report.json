@@ -377,15 +377,14 @@
       "state": "graded",
       "gap": null,
       "limits": {
-        "min": 0.5,
-        "max": 1.5
+        "min": 1e-09
       },
-      "unit": "",
+      "unit": "A",
       "worst": {
-        "corner_id": "ff_-40c_2.97v",
-        "value": 1.0,
-        "margin": 0.5,
-        "relative_margin": 1.0
+        "corner_id": "ss_125c_2.97v",
+        "value": 1.871316e-09,
+        "margin": 8.71316e-10,
+        "relative_margin": 0.871316
       },
       "verdict": "pass",
       "yield": null,
@@ -414,9 +413,10 @@
       "limit_disagreement": [
         {
           "file": "sim/signoff-envelopes/startup-stability.8a.klt-sim.json",
-          "measurement": "itrav_min",
+          "measurement": "ncross_su",
           "limits": {
-            "min": 1e-09
+            "min": 0.5,
+            "max": 1.5
           }
         },
         {
@@ -523,10 +523,10 @@
       },
       "unit": "s",
       "worst": {
-        "corner_id": "ss_125c_2.97v",
-        "value": 0.000147143,
-        "margin": 0.000852857,
-        "relative_margin": 0.8528570000000001
+        "corner_id": "sf_-40c_2.97v",
+        "value": 0.0005900266,
+        "margin": 0.00040997340000000003,
+        "relative_margin": 0.40997340000000004
       },
       "verdict": "pass",
       "yield": null,
@@ -614,7 +614,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:b2fad7690e45f32dd2919d484e20821cac186a62ceb679836b0c2a014928f1db",
+        "content_hash": "sha256:72c02e8d75020c696e08998d0bc51fae806dd23131d303c680f53c9f0898eb3f",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -623,7 +623,7 @@
             "path": "signoff/attest/design-sources.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:b2fad7690e45f32dd2919d484e20821cac186a62ceb679836b0c2a014928f1db",
+          "content_hash": "sha256:72c02e8d75020c696e08998d0bc51fae806dd23131d303c680f53c9f0898eb3f",
           "input_verified": true,
           "summary": "Design sources: schematics, symbols and derived netlists, each hash-pinned.",
           "source": "signoff/attest/design-sources.inventory.json"
@@ -836,7 +836,7 @@
           ],
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:184ccf7fc0bda1ab994157daacd7c081f2f4766f0f3c41ffa40e2bcc08ba3770",
+          "content_hash": "sha256:71d5dd939f71d07db384348671791f87a1e8694c5734959c896f8144698575d3",
           "input_verified": true
         },
         {
@@ -856,7 +856,7 @@
           ],
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:20018bc3c4b89672521a1c4ce416d758eee6e0c8f1a031c65f871978b6219309",
+          "content_hash": "sha256:e66c59f8034501b9c9f27a635171a1336d4e2b249acf674dad4758cd11b5ae95",
           "input_verified": true
         },
         {
@@ -989,14 +989,14 @@
           "kind": "pex",
           "check_status": "fail",
           "content_hash": "sha256:311c0f14cdd85aa5255018c590cbe755e31fd1ac81e04895d6302fea2146aae9",
-          "input_verified": true,
+          "input_verified": false,
           "exit_status": 0,
           "pex_inputs": [
             {
               "role": "reference_netlist",
               "path": "sim/pex-native/reference/bandgap_core_composed.spice",
               "sha256": "sha256:0251b22a9ce102cb398263c2f4069783af3c07ac138c309ce71ca6e3f6b92403",
-              "status": "verified"
+              "status": "stale"
             }
           ],
           "body_bias": {
@@ -1023,7 +1023,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:1609d42305054abbe72f7df1ea325ed46857433b5eb8ae12d04c78c1d98f5ac1",
+        "content_hash": "sha256:27eda1a525bdd65c56e47b4daf952c1f541231bd57aa68121d631762bb4a0712",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1047,7 +1047,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a14ddcfc1d8de006915b8765ad1a50680d77872945aa5b975f3d1235c0d716df",
+        "content_hash": "sha256:869f6e124d2528962021990ea9fceae78ed76360ea1007064dd4ff91682d6954",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1056,7 +1056,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:a14ddcfc1d8de006915b8765ad1a50680d77872945aa5b975f3d1235c0d716df",
+          "content_hash": "sha256:869f6e124d2528962021990ea9fceae78ed76360ea1007064dd4ff91682d6954",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"

@@ -17,9 +17,9 @@
     },
     "startup_injector": {
       "schematic": "design/startup_injector.sch",
-      "schematic_hash": "sha256:d1b0dbfe3ea878c941346da132e06aa027f19c402726488545f2f3adf919d196",
+      "schematic_hash": "sha256:09f1c623cb8de168a00ffc5a8cd71580bd003c190a796c574b89ac1d90c1969c",
       "netlist": "design/netlist/startup_injector.spice",
-      "netlist_hash": "sha256:42abc946511045825e9a8a07b4a777368f14f83fe229bfd9e57e98592105b092"
+      "netlist_hash": "sha256:9ef081ec9fc1d9bec969c8637e1e3c68e4362935500039bac996d3b072f4ac5c"
     }
   }
 }

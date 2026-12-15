@@ -85,7 +85,7 @@
     {
       "item": "5",
       "index": 10,
-      "describes": "sim/startup-stability/netlist-snapshots/20261111-234331-ebc9a64b.spice",
+      "describes": "sim/startup-stability/netlist-snapshots/20261215-005818-7aa95ae9.spice",
       "note": "netlist snapshot the startup-stability record simulated (row 8a); the minted envelope's provenance.input.content_hash. Re-minted by sim/signoff-envelopes/emit_klt_sim_envelopes.py."
     },
     {
@@ -97,7 +97,7 @@
     {
       "item": "5",
       "index": 12,
-      "describes": "sim/startup-ramp/netlist-snapshots/20261112-075045-f9871d93.spice",
+      "describes": "sim/startup-ramp/netlist-snapshots/20261215-031003-e2b3227c.spice",
       "note": "netlist snapshot the startup-ramp record simulated (row 8c); the minted envelope's provenance.input.content_hash. Re-minted by sim/signoff-envelopes/emit_klt_sim_envelopes.py."
     },
     {

@@ -33,7 +33,6 @@ import pexlib  # noqa: E402
 import post_layout_spice  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261106-pilot"
-REFERENCE_SPICE = HERE / "reference" / "bandgap_core_composed.spice"
 PINS = pexlib.RESISTOR_LEG_PINS
 #: leg name -> (start pin, end pin) of the resistor-only network
 LEGS = {"R1": ("VB", "VBQ"), "R2A": ("VOUT", "VA"), "R2B": ("VOUT", "VB")}
@@ -217,20 +216,12 @@ def _run_ngspice(deck: str, workdir: Path) -> str:
 TEMPS = (-40, 27, 125)
 
 
-def _ref_cards(prefixes: tuple[str, ...]) -> list[str]:
-    ref = REFERENCE_SPICE.read_text()
-    return [ln for ln in ref.splitlines() if ln.split(" ", 1)[0] in prefixes]
-
-
-def _ref_params() -> list[str]:
-    ref = REFERENCE_SPICE.read_text()
-    return [ln for ln in ref.splitlines() if ln.startswith(".param")]
-
-
-def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
+def rtc_deck(pdk_lib: str, units: dict[str, float], reference: str) -> str:
     """Resistance-vs-T deck. Each model card is paired with the fixed `R` card
     the shared translator emits for the corresponding generic resistor."""
-    lines = ["* normaliser value/TC check (issue #486)", f'.lib "{pdk_lib}" tt'] + _ref_params()
+    cards = reference.splitlines()
+    lines = ["* normaliser value/TC check (issue #486)", f'.lib "{pdk_lib}" tt']
+    lines.extend(card for card in cards if card.startswith(".param"))
     probes = []
     for i, (label, ohms) in enumerate(units.items()):
         length = {"unit_L5": 5, "unit_L0p5": 0.5}[label]
@@ -244,7 +235,9 @@ def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
         "R1": (("XR1", "XR1_HD", "ER1_HD"), {"VB": "pC", "VBQ": "0"}),
     }
     for (leg, (prefixes, pinmap)), src in zip(leg_cards.items(), ("vA", "vB", "vC")):
-        for card in _ref_cards(prefixes):
+        for card in cards:
+            if card.split(" ", 1)[0] not in prefixes:
+                continue
             toks = [pinmap.get(t, t) for t in card.split()]
             toks = ["0" if t == "VSS" else t for t in toks]
             lines.append(" ".join(toks))
@@ -259,9 +252,10 @@ def rtc_deck(pdk_lib: str, units: dict[str, float]) -> str:
     return "\n".join(lines)
 
 
-def run_rtc(workdir: Path | None = None) -> dict:
+def run_rtc(workdir: Path | None = None, *, record: Path = DEFAULT_RECORD) -> dict:
     pdk = resolve_pdk()
-    deck = rtc_deck(str(pdk.lib_file), {"unit_L5": 2003.841367, "unit_L0p5": 542.118769})
+    reference = pexlib.record_reference(record).read_text()
+    deck = rtc_deck(str(pdk.lib_file), {"unit_L5": 2003.841367, "unit_L0p5": 542.118769}, reference)
     log = _run_ngspice(deck, workdir or Path(tempfile.mkdtemp(prefix="attr-rtc-")))
     out: dict = {}
     for m in re.finditer(rf"^RTC (\S+) (\S+) ({_FLOAT})\s*$", log, re.M):
@@ -363,7 +357,7 @@ def probe_block(block: str, pdk, workdir: Path, name: str = "probe") -> dict[str
 def run_probe(record: Path, workdir: Path | None = None) -> dict:
     pdk = resolve_pdk()
     ext = (record / "extracted.spice").read_text()
-    ref = REFERENCE_SPICE.read_text()
+    ref = pexlib.record_reference(record).read_text()
     root = workdir or Path(tempfile.mkdtemp(prefix="attr-probe-"))
     return {name: probe_block(block, pdk, root / name, name) for name, block in variants(ext, ref).items()}
 
@@ -457,13 +451,12 @@ def main(argv: list[str]) -> int:
     result: dict = {}
     if args.cmd in ("legs", "all", "probe"):
         result["legs"] = analyse_legs(text)
-    if args.cmd in ("rtc", "all"):
-        result["rtc"] = run_rtc()
+    if args.cmd in ("rtc", "probe", "all"):
+        result["rtc"] = run_rtc(record=args.record)
     if args.cmd in ("probe", "all"):
         result["probe"] = run_probe(args.record)
-        rtc = result.get("rtc") or run_rtc()
+        rtc = result["rtc"]
         k_s = rtc["schematic_R2B"][27] / rtc["schematic_R1"][27]
-        result["rtc"] = rtc
         result["K_schematic"] = k_s
         result["decomposition"] = decompose(result["probe"], result["legs"], k_s)
         p = result["probe"]
