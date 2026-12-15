@@ -415,16 +415,21 @@ BLOCKS: list[dict[str, Any]] = [
     # height the floorplan already pays for. A sixth row would have cost
     # ROW_MARGIN_UM + 48.82 um of new height across the cell's full width --
     # ~21,000 um^2, which lands the composed cell over DR-007's 80,000 um^2
-    # budget. Widening one existing row costs ~4,000 um^2 instead. #315's
-    # three new blocks (~29 um of devices plus their margins) and the ~4 um
-    # su_ref grows still fit inside that 102 um of spare row-3 width, so the
-    # composed bbox does not grow: the DR-007 budget has 5.6 % margin on the
-    # #285 cell and a new row would have spent all of it. See
+    # budget. Widening one existing row costs ~4,000 um^2 instead. See
     # layout/generator-notes.md#startup-injector-note for the generator
     # choice and layout/generator-notes.md#startup-composed-note for what
     # drawing them changes about the evidence.
+    #
+    # The nine blocks declare one `cluster` so `place_blocks` separates them
+    # by CLUSTER_MARGIN_UM instead of BLOCK_MARGIN_UM. At klt 0.10.0 the
+    # eleven-device row was 387.55 um wide at the 16 um margin -- 128 um of
+    # it the cluster's own eight gaps against 71.5 um of devices -- which is
+    # over DR-007's budget on its own once #924 compacts row 0 (a 299.55 um
+    # row 3 composes to 77,019 um^2 at the committed height). The cluster's
+    # edge to `amp_cc` keeps BLOCK_MARGIN_UM.
     {
         "id": "su_clamp",
+        "cluster": "startup_injector",
         "row": 3,
         "align": "bottom",
         "generator": "mos_array",
@@ -445,6 +450,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_sense",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -465,6 +471,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "pnp_su",
+        "cluster": "startup_injector",
         "row": 3,
         "align": "bottom",
         "generator": "bjt_array",
@@ -501,6 +508,7 @@ BLOCKS: list[dict[str, Any]] = [
         # the n-well tap (bulk) of all three. NC1 is routed as a net of this
         # block alone and deliberately left unlabelled.
         "id": "su_ref",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -530,6 +538,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_in",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -554,6 +563,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_inv",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -575,6 +585,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_restore",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -598,6 +609,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_nf",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -617,6 +629,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_inj",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
