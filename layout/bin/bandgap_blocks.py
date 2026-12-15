@@ -425,7 +425,7 @@ BLOCKS: list[dict[str, Any]] = [
     # eleven-device row was 387.55 um wide at the 16 um margin -- 128 um of
     # it the cluster's own eight gaps against 71.5 um of devices -- which is
     # over DR-007's budget on its own once #924 compacts row 0 (a 299.55 um
-    # row 3 composes to 77,019 um^2 at the committed height). The cluster's
+    # row 3 composes to 77,027 um^2 at the committed height). The cluster's
     # edge to `amp_cc` keeps BLOCK_MARGIN_UM.
     {
         "id": "su_clamp",

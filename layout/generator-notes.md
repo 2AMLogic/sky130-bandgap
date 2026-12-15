@@ -145,6 +145,14 @@ blocks: a 1x2 array interleaves their S/D pads on one row and leaves FL and
 VSS as interior pads. The paragraph above is the six-device history through
 issue #285.
 
+The nine blocks are one placement cluster (`cluster` key in
+`bandgap_blocks.py`): `place_blocks` separates them by 5 um instead of the
+16 um every other same-row pair takes, because at klt 0.10.0 their eight
+16 um gaps made row 3, at 387.55 um, wider than the eleven-device cell can
+afford on its own. With the cluster gap it is 299.55 um and the declared net
+order still routes on its first pass (matching-plan.md Section 7kk, record
+`20261215-065150-157a80e6`).
+
 <a id="startup-composed-note"></a>
 ## STARTUP_COMPOSED_NOTE
 

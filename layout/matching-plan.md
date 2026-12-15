@@ -1493,6 +1493,67 @@ flavour end pads grew 2.16 um along the body axis at 0.10.0 for the PDK's
 0.8.0. Every MOS block grew 0.26 um per side. And `klt lvs` above. Both are
 left as found.
 
+### 7kk. Thirty-ninth increment (issue #315): the injector cluster takes its own placement gap -- row 3 goes 387.55 -> 299.55 um, the widest row the eleven-device table can afford
+
+Record cited: `20261215-065150-157a80e6`.
+
+**Why.** #924 compacts row 0, and that alone cannot bring the eleven-device
+table under DR-007. Measured from the pinned `klt` 0.10.0 gen reports, row 3
+is 387.55 um wide: `amp_cc`'s 172.02, the nine injector blocks' 71.53, and
+nine 16 um gaps. With the guard ring's 10.125 um a side and the committed
+220.61 um of row height, a cell whose widest row is that one composes to
+407.80 x 240.86 = 98,222.7 um^2 -- over the 80,000 um^2 budget without row 0
+in the sum. Once row 0 is narrower than 387.55 um, row 3 is the binding row
+and the budget's width ceiling at the committed height is 311.89 um.
+
+**What.** The nine injector blocks declare `cluster: startup_injector` in
+`bandgap_blocks.py`; `place_blocks` separates two same-cluster neighbours by
+`CLUSTER_MARGIN_UM` (5.0 um) and every other same-row pair by
+`BLOCK_MARGIN_UM` (16.0 um), the cluster's edge to `amp_cc` included. No
+device, guard ring, HV overlay or block geometry changes -- only the x
+position of the row-3 blocks after `su_clamp`. `layout/tests/
+test_cluster_margin.py` pins the gap rule, the nine tagged blocks, and the
+budget arithmetic at both margins from the measured block sizes.
+
+**Gap choice, measured offline** (`build_bus_overlay` on the real gen
+reports, pinned `klt` 0.10.0 and PDK `f6eeac7`):
+
+| cluster gap (um) | row 3 (um) | declared order, one pass | full order search |
+| --- | --- | --- | --- |
+| 16 | 387.55 | 18/18 | -- |
+| 12 | 355.55 | 18/18 | -- |
+| 8 | 323.55 | 18/18 | -- |
+| 6 | 307.55 | 18/18 | -- |
+| **5** | **299.55** | **18/18** | -- |
+| 4 | 291.55 | 17/18 (`GDRV`) | 18/18 in 15 passes, 482 s |
+| 3 | 283.55 | not run | 18/18 in 13 passes, 391 s |
+
+5.0 um is the smallest gap at which the declared net order still closes on
+its first pass; below it the cell depends on the order search, whose winner
+7f showed to move with a floorplan change. `BLOCK_ESCAPE_UM` (4.0 um) is
+unchanged: the stub of a block's east edge lands 1 um short of its cluster
+neighbour's west edge at this gap, and the record's drawn-short check
+reports 0 conflicting pairs on the composed result.
+
+**Record.** `20261215-065150-157a80e6`, same gates as 7jj's record: 18/18
+declared nets and 16/16 schematic inter-block nets on the declared order's
+first pass (58 hops, 0 conflicts), curated DRC clean, met2 clean, HV rule
+group 0 with the control passing, supply/tie ERC pass, extraction `nfet` 22
+/ `pfet` 56 / `pnp` 24 with 15 pins, `klt lvs` `mismatch_count` 5 unchanged.
+The injector-topology fixture derived from this record's own extraction
+passes `test_injector_extract_topology.py` unchanged. `within_budget` is
+still the only failing gate at 100,527.74 um^2: row 0 (397.12 um) is still
+the widest row, so the composed bbox did not move and this record shows the
+compacted row is legal, not that the budget is met.
+
+**What it leaves #924.** At 299.55 um, row 3 composes to 77,027.0 um^2 at
+the committed height, so the eleven-device cell fits DR-007 when row 0 lands
+at or below 299.55 um wide and the compaction adds no more than 9.3 um of
+height (80,000 / 319.80 um = 250.16 um of composed height, 229.9 um of row
+height). At 4.0 um the allowance is 15.7 um, at the cost of the first-pass
+route. Rows 1 (219.25 um) and 2 (274.67 um) are inside every one of these
+ceilings as placed.
+
 ## 8. Known limitations / follow-on work
 
 - **LVS is not clean.** *(Still open; the reason has now changed five
