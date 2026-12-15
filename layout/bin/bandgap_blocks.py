@@ -211,25 +211,6 @@ BLOCKS: list[dict[str, Any]] = [
         "DR-002); drawn 1:1",
     },
     {
-        "id": "res_r1",
-        "row": 0,
-        "align": "top",
-        "generator": "res_array",
-        "params": {
-            "length_um": R_LSEG_UM,
-            "width_um": R_W_UM,
-            "spacing_um": 0.5,
-            "flavor": RES_FLAVOR,
-            "num": N_R1,
-            "dummy": 2,
-            "rows": 1,
-        },
-        "bus": {"kind": "res_series", "legs": 1},
-        "matched_group_label": "R1 (dVBE-to-current leg)",
-        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
-        "drawn 1:1",
-    },
-    {
         "id": "pnp_ptat",
         "row": 0,
         "align": "bottom",
@@ -346,6 +327,25 @@ BLOCKS: list[dict[str, Any]] = [
         "(design/error_amp.sch); drawn 1:1",
     },
     {
+        "id": "res_r1",
+        "row": 1,
+        "align": "bottom",
+        "generator": "res_array",
+        "params": {
+            "length_um": R_LSEG_UM,
+            "width_um": R_W_UM,
+            "spacing_um": 0.5,
+            "flavor": RES_FLAVOR,
+            "num": N_R1,
+            "dummy": 2,
+            "rows": 2,
+        },
+        "bus": {"kind": "res_series", "legs": 1},
+        "matched_group_label": "R1 (dVBE-to-current leg)",
+        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
+        "drawn 1:1",
+    },
+    {
         "id": "amp_pmirr",
         "row": 2,
         "generator": "diff_pair",
@@ -419,7 +419,10 @@ BLOCKS: list[dict[str, Any]] = [
     # three new blocks (~29 um of devices plus their margins) and the ~4 um
     # su_ref grows still fit inside that 102 um of spare row-3 width, so the
     # composed bbox does not grow: the DR-007 budget has 5.6 % margin on the
-    # #285 cell and a new row would have spent all of it. See
+    # #285 cell and a new row would have spent all of it. The eleven-device
+    # handoff record for #924 measured row 3 as the widest row after
+    # `res_r1` moved out of row 0. For the record and candidate packing, see
+    # layout/matching-plan.md Section 7kk. See
     # layout/generator-notes.md#startup-injector-note for the generator
     # choice and layout/generator-notes.md#startup-composed-note for what
     # drawing them changes about the evidence.

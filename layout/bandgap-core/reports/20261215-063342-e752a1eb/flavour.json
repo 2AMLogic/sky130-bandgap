@@ -1,0 +1,23 @@
+{
+  "clean": true,
+  "expected": {
+    "nfet": 22,
+    "pfet": 56
+  },
+  "observed": {
+    "nfet": 22,
+    "pfet": 56
+  },
+  "unexpected_mos_models": {},
+  "mismatches": {},
+  "expected_source": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-924/layout/bandgap-core/reference.spice",
+  "extract": {
+    "device_count": 247,
+    "device_counts": {
+      "nfet": 22,
+      "pfet": 56,
+      "pnp": 24,
+      "res_high_po": 145
+    }
+  }
+}
