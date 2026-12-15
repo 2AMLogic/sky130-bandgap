@@ -1483,7 +1483,14 @@ card, and fails on the pre-DR-020 topology.
 `within_budget` fails: 100,527.74 um^2 against DR-007's 80,000. The
 committed six-device block table gives the identical inner bbox,
 397.12 x 220.61 um, at this pin (#924); the last record under budget was
-made at 0.8.0. And `klt lvs` above. Both are left as found.
+made at 0.8.0. Measured with both pins in throwaway environments, the
+difference is width, not height (220.09 -> 220.61 um): `res_array`'s `high`
+flavour end pads grew 2.16 um along the body axis at 0.10.0 for the PDK's
+`licon.1c` + `li.5`, so each unit's pitch grew 1.77 um and `res_r2`,
+`res_trim` and `res_r1` are 42.5, 42.5 and 38.9 um wider; row 0 went from
+273 to 397 um and became the widest row, where row 3 (293.81 um) was at
+0.8.0. Every MOS block grew 0.26 um per side. And `klt lvs` above. Both are
+left as found.
 
 ## 8. Known limitations / follow-on work
 
