@@ -65,7 +65,7 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:39d7872658a068bc8b0ba1c97b613e0323407a8d14386ee86d1b05635192321f"
+      "content_hash": "sha256:45612a302d2297d3984b51c507ec367f66a1b96ae1ac45b2db7e79bf96b5c240"
     },
     {
       "path": "sim/bin/post_layout_runner.py",
@@ -75,7 +75,7 @@
     {
       "path": "sim/bin/post_layout_spice.py",
       "role": "harness",
-      "content_hash": "sha256:3e83b0d779b7823bf16acc0f58f052bc2ccb5ec14c571d1caa07aad77f8ffdee"
+      "content_hash": "sha256:50a1b8d7de68fc008c19cb49953b5cfe7208b1e2b548628fc20e7218e9398cb7"
     },
     {
       "path": "sim/bin/res_array_common.py",

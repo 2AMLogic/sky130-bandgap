@@ -1722,6 +1722,36 @@ with `broker_unreachable`. The run is staged locally. Publishing the raw
 outputs and adding their manifest and report remain open for #315 before
 the post-layout benches can bind to this run.
 
+### 7mm. Forty-first increment (issue #315) — the combined cell is published as record `20261215-084825-6bf2f3db` and `LATEST` names it
+
+The routed flow ran on `origin/main` at `6bf2f3db`, the merge of #928 (R1
+fold) and #929 (injector cluster), with `klt` 0.10.0 and sky130A `f6eeac7`.
+Every layout gate passed and the wrapper exited 0, so the run reached the
+artifact store this time. `layout/bandgap-core/reports/LATEST` now names
+this record.
+
+The composed GDS SHA-256 is
+`bbc68720a98d629b269940f9327ffbf8ee8e5bcbfb4bc17d403731827fa7cc43`, the
+same digest as the unpublished `9662af83` run in Section 7ll. The placement
+and routing are deterministic across the two commits: `9662af83` and
+`0dbeb66f` changed no layout input after the VSS fix.
+
+| Check | Measured result |
+| --- | --- |
+| Routing | Order-search pass 5: 18/18 declared nets and 16/16 schematic nets, 58 hops, zero drawn shorts, zero split nodes. Passes 1 and 2 each left `GDRV` short (57 hops, 15 schematic nets); pass 3 left `FL` short; pass 4 left `GDRV` and `FH` short (56 hops, 14 schematic nets). |
+| Area | Inner cell 299.55 x 220.61 um, outer bbox 319.80 x 240.86 um, **77,027.028 um^2** against DR-007's 80,000 um^2. `within_budget` passes. |
+| DRC and ERC | Curated DRC, this repo's met2 check and the FEOL-enabled HV deck each report zero violations; the HV enclosure control passed. Supply/tie ERC passed with its negative control (6 VDD wells, 3 VSS tubs). |
+| Flavour | Raw PDK-bound extraction binds 22 NFET and 56 PFET fingers to the 5 V wrappers, matching `reference.spice`. |
+| Extraction | 247 devices: `nfet` 22, `pfet` 56, `pnp` 24, `res_high_po` 145; 15 promoted pins. |
+| Combined LVS | `mismatch_count` 5: four `topology` errors ("circuit could not be matched to a counterpart") and the `RES_HIGH_PO` geometry warning. Nets 158 against 16, devices 24 against 27, nothing matched. |
+
+The LVS row is unchanged from every record since the 0.8.0 pin bump
+(`20261028-063447-2c76afb7`); the last clean compare is `20260923-070209-dbd57a9`.
+At this build the comparer does not reach the injector, so
+`layout/tests/test_injector_extract_topology.py` remains the check that the
+eleven DR-022 devices are drawn with the certified connectivity. Clean LVS
+stays open on #315.
+
 ## 8. Known limitations / follow-on work
 
 - **LVS is not clean.** *(Still open; the reason has now changed five

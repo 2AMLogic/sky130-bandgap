@@ -404,6 +404,9 @@ one; the full narratives are archived in
    Section 7kk of `layout/matching-plan.md` records the resistor fold.
    Section 7ll measures the combined eleven-device layout with the 5 µm
    injector gaps at 77,027.028 µm² and records its DRC and LVS results.
+   Record `20261215-084825-6bf2f3db` (Section 7mm) is that cell's published
+   record: every layout gate passes, including `within_budget` at
+   77,027.028 µm², and `reports/LATEST` names it.
 
 **All 12 of 12 schematic inter-block nets are joined across every block they
 reach — criterion 1 is MET, not partial.** Measured against

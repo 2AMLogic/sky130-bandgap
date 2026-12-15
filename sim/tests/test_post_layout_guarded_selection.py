@@ -62,7 +62,12 @@ import post_layout_common as plc  # noqa: E402
 import post_layout_runner as plr  # noqa: E402
 import sim_common  # noqa: E402
 from script_module import load_script_module  # noqa: E402
-from test_post_layout_injector_guard import CORE_ONLY, INJECTOR_INCLUSIVE  # noqa: E402
+from test_post_layout_injector_guard import (  # noqa: E402
+    CORE_ONLY,
+    INJECTOR_INCLUSIVE,
+    SIX_DEVICE_PINS,
+    extract_json,
+)
 
 cr = sim_common.load_corner_run()
 PIN = json.loads((SIM_DIR / "pdk.json").read_text())
@@ -163,6 +168,10 @@ class _LayoutTree:
         record_dir.mkdir()
         gds = f"routed GDS bytes of layout record {record_id}\n".encode()
         self.gds_bytes[record_id] = gds
+        # The guard chooses the inventory the reference must state from this
+        # file's promoted pins (issue #315): neither tree draws the level
+        # flag, so both are held to the original six devices.
+        (record_dir / "extract.json").write_text(extract_json(SIX_DEVICE_PINS))
         if not self.store_backed:
             (record_dir / "bandgap_core_routed.gds").write_bytes(gds)
             (record_dir / "reference.spice").write_text(reference_text)
