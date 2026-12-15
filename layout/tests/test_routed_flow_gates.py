@@ -861,6 +861,10 @@ class TestFlowFailsClosedWithoutArtifactStore(unittest.TestCase):
     def test_broker_unset_writes_nothing(self) -> None:
         cell = REPO_ROOT / "layout/bandgap-core"
         before = sorted(p.name for p in (cell / "reports").iterdir())
+        # A local run of the flow leaves its raw outputs under the
+        # git-ignored `staging/` (the issue #924 record was made that way),
+        # so the gate is that this run adds nothing, not that none exists.
+        staged = sorted(p.name for p in (cell / "staging").iterdir()) if (cell / "staging").exists() else None
         env = {k: v for k, v in os.environ.items() if k != "KLT_ARTIFACT_BROKER"}
         proc = subprocess.run(
             ["bash", str(REPO_ROOT / "layout/bin/run-bandgap-routed-flow.sh")],
@@ -868,7 +872,8 @@ class TestFlowFailsClosedWithoutArtifactStore(unittest.TestCase):
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("KLT_ARTIFACT_BROKER", proc.stderr)
-        self.assertFalse((cell / "staging").exists())
+        after_staged = sorted(p.name for p in (cell / "staging").iterdir()) if (cell / "staging").exists() else None
+        self.assertEqual(after_staged, staged)
         self.assertEqual(sorted(p.name for p in (cell / "reports").iterdir()), before)
 
 

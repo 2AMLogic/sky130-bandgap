@@ -225,10 +225,23 @@ ESCAPE_PLANE_LAYERS: tuple[tuple[str, tuple[int, int]], ...] = (
 )
 
 
-def met2_drc_coverage_note(unchecked: list[str]) -> str:
+def klt_pin_of(klt_ver: str) -> str:
+    """The version `klt --version`'s output names, without the program name.
+
+    The record states the `klt` build its claims are measured at from the
+    run's own `klt_version()` (issue #924: the met2 coverage note had a
+    literal 0.8.0 that issue #613's pin bump left behind, so every record
+    at 0.10.0 printed the wrong pin).
+    """
+    parts = klt_ver.strip().split()
+    return parts[-1] if parts else klt_ver
+
+
+def met2_drc_coverage_note(unchecked: list[str], klt_pin: str) -> str:
     """record.md's prose for the "does `klt drc` see the escape plane"
     question, driven by `drc.json`'s own `coverage.layers_in_stream_without_rules`
-    rather than a hardcoded claim.
+    rather than a hardcoded claim, and naming the `klt` version this run
+    used (`klt_pin`, from :func:`klt_pin_of`) rather than a fixed one.
 
     A pure function of that one list -- not inlined at the call site -- for
     the same reason as :func:`flow_gate`: it is unit-testable without a
@@ -268,7 +281,7 @@ def met2_drc_coverage_note(unchecked: list[str]) -> str:
         "own `coverage` block (klayout-tools#189) confirms neither "
         "escape-plane layer (`via.drawing` 68/44, `met2.drawing` 69/20) is "
         f"in this run's unchecked-layer list (`{', '.join(unchecked) or '--'}`), "
-        "and at this flow's pinned `klayout-tools==0.8.0` the curated "
+        f"and at this flow's pinned `klayout-tools=={klt_pin}` the curated "
         "deck's met2/via1 rule set includes the min-area rule "
         "(`met2.area.1`, `m2.6`) alongside the width, spacing and enclosure "
         "rules klayout-tools#513 (merged via #515) added. "
@@ -326,6 +339,7 @@ class _RecordContext:
     branch: str
     dirty: bool
     klt_ver: str
+    klt_pin: str
     drc_clean: bool
     device_counts: dict[str, Any]
     routed_nets: list[dict[str, Any]]
@@ -762,6 +776,7 @@ def _render_inter_block_nets(ctx: _RecordContext) -> list[str]:
     met1_routes = ctx.met1_routes
     met2_hop_rows = ctx.met2_hop_rows
     unchecked = ctx.unchecked
+    klt_pin = ctx.klt_pin
     lines: list[str] = []
     a = lines.append
     a("## Inter-block nets drawn on met1")
@@ -809,7 +824,7 @@ def _render_inter_block_nets(ctx: _RecordContext) -> list[str]:
                 f"{len(hop.get('points', []))}-point |"
             )
         a("")
-    a(met2_drc_coverage_note(unchecked))
+    a(met2_drc_coverage_note(unchecked, klt_pin))
     a("")
     return lines
 
@@ -1326,6 +1341,7 @@ def _render_caveats(ctx: _RecordContext) -> list[str]:
     fully_drawn = ctx.fully_drawn
     full_connectivity = ctx.full_connectivity
     met2_hop_rows = ctx.met2_hop_rows
+    klt_pin = ctx.klt_pin
     lines: list[str] = []
     a = lines.append
     a("## Visual verification")
@@ -1342,8 +1358,8 @@ def _render_caveats(ctx: _RecordContext) -> list[str]:
             f"{len(met2_hop_rows)} of the hops that get them there are drawn "
             "on met2, not met1. That plane's DRC rules are checked by "
             "`klt drc` itself (klayout-tools#513, merged via #515, started "
-            "the set; `met2.area.1`, `m2.6`, is in it at the pinned "
-            "0.8.0), and re-checked independently -- orphan vias "
+            f"the set; `met2.area.1`, `m2.6`, is in it at the pinned "
+            f"{klt_pin}), and re-checked independently -- orphan vias "
             "(`via.4a_a`/`m2.4_a`) included -- by this repo's own "
             "`layout/bin/met2_drc.py` against the installed PDK's source "
             "rules. The connectivity itself is the extractor's, "
@@ -1554,6 +1570,7 @@ def render_record(
         branch=branch,
         dirty=dirty,
         klt_ver=klt_ver,
+        klt_pin=klt_pin_of(klt_ver),
         drc_clean=drc_clean,
         device_counts=device_counts,
         routed_nets=routed_nets,

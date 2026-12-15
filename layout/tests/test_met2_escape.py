@@ -113,14 +113,14 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
     """
 
     def test_both_escape_layers_unchecked_reports_the_gap(self) -> None:
-        note = routed_record.met2_drc_coverage_note(["68/44", "69/20"])
+        note = routed_record.met2_drc_coverage_note(["68/44", "69/20"], "0.8.0")
         self.assertIn("does not fully check", note)
         self.assertIn("68/44, 69/20", note)
 
     def test_one_escape_layer_unchecked_is_still_reported_as_a_gap(self) -> None:
         """Partial coverage (e.g. a `klt` regression that drops just the via
         rule) must not read as fully clean."""
-        note = routed_record.met2_drc_coverage_note(["68/44"])
+        note = routed_record.met2_drc_coverage_note(["68/44"], "0.8.0")
         self.assertIn("does not fully check", note)
         self.assertIn("**68/44**", note)
         self.assertNotIn("69/20**", note)
@@ -132,7 +132,8 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
         still name `layout/bin/met2_drc.py`'s independent cross-check and
         orphan-via coverage."""
         note = routed_record.met2_drc_coverage_note(
-            ["64/20", "65/44", "66/13", "68/5", "82/44", "83/20", "86/20", "94/20"]
+            ["64/20", "65/44", "66/13", "68/5", "82/44", "83/20", "86/20", "94/20"],
+            "0.8.0",
         )
         self.assertIn("now checks", note)
         self.assertNotIn("does not fully check", note)
@@ -142,12 +143,26 @@ class TestMet2DrcCoverageNote(unittest.TestCase):
         self.assertNotIn("left it out", note)
 
     def test_empty_unchecked_list_still_names_the_cross_check(self) -> None:
-        note = routed_record.met2_drc_coverage_note([])
+        note = routed_record.met2_drc_coverage_note([], "0.8.0")
         self.assertIn("now checks", note)
         self.assertIn("met2_drc.py", note)
         self.assertIn("orphan", note)
         self.assertNotIn("cannot check", note)
         self.assertIn("`--`", note)  # the empty coverage list itself is quoted
+
+    def test_the_note_names_the_pin_it_is_handed(self) -> None:
+        """Issue #924. The note used to print a literal 0.8.0 as "this flow's
+        pinned" build, which issue #613's bump left wrong for every record
+        at 0.10.0; the pin is the caller's, from the run's own version."""
+        note = routed_record.met2_drc_coverage_note([], "0.10.0")
+        self.assertIn("pinned `klayout-tools==0.10.0`", note)
+        self.assertNotIn("0.8.0`", note)
+        self.assertIn("after 0.8.0", note)  # klayout-tools#5737's history stays
+
+    def test_klt_pin_of_strips_the_program_name(self) -> None:
+        self.assertEqual(routed_record.klt_pin_of("klt 0.10.0"), "0.10.0")
+        self.assertEqual(routed_record.klt_pin_of("0.8.0"), "0.8.0")
+        self.assertEqual(routed_record.klt_pin_of("klt 0.10.5.dev14+g4077c54222b4"), "0.10.5.dev14+g4077c54222b4")
 
 
 # ---------------------------------------------------------------------------
