@@ -27,9 +27,12 @@ Standard library only (`unittest`), matching every other test under
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
@@ -53,7 +56,8 @@ class TestMosHviBlocks(unittest.TestCase):
             {
                 "core_mirror", "amp_input_pair", "amp_nload", "amp_pmirr",
                 "amp_nmirr", "amp_cc", "su_clamp", "su_sense", "su_ref",
-                "su_inj",
+                "su_inj", "su_flag_in", "su_flag_inv", "su_flag_restore",
+                "su_nf",
             },
         )
         for block in hvi:
@@ -149,6 +153,193 @@ class TestWellBoxClassification(unittest.TestCase):
                 vdd_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
                 vss_points=[(5.0, 5.0), (25.0, 5.0), (45.0, 5.0)],
             )
+
+
+# ---------------------------------------------------------------------------
+# The HV deck's failing control (issue #620; re-derived for issue #315).
+# ---------------------------------------------------------------------------
+class TestHvDrcControl(unittest.TestCase):
+    """`run_hv_drc()` hands the deck the control block with its `hvi` marker
+    shrunk, and records how the control was derived.
+
+    At `klayout-tools==0.10.0` the raw injector NMOS sits exactly at
+    `hvdifftap.22`'s 0.18 um limit, so the unmodified block proves nothing
+    about whether the deck ran its HV group.
+    """
+
+    def _run(self, tmp: str, rules_found: list[str]) -> tuple[dict, dict]:
+        out_dir = Path(tmp)
+        klayout = out_dir / "klayout"
+        (klayout / "drc").mkdir(parents=True)
+        (klayout / "drc" / "sky130A.lydrc").write_text("FEOL    = false\n")
+        calls: dict[str, object] = {}
+
+        def klt_json(klt: str, *args: str, allow_exit: tuple[int, ...] = (0,)) -> dict:
+            if args[0] == "pdk":
+                return {"assets": {"klayout": str(klayout)}}
+            calls["drc"] = list(args)
+            return {
+                "coverage": {"rule_categories": ["hvi.1", "hvdifftap.22", "li.5"]},
+                "rule_counts": {"li.5": 3},
+                "negative_control": {"status": "passed", "rules_found": rules_found},
+                "provenance": {},
+            }
+
+        def gen(klt: str, pdk: str, out: Path, block: dict) -> dict:
+            (out / f"{block['id']}.gds").write_bytes(b"raw generator output")
+            return {}
+
+        def venv(klt: str, script: str, *args: str, out_path: Path) -> dict:
+            calls["venv"] = [script, *args, str(out_path)]
+            Path(args[1]).write_bytes(b"derived control")
+            payload = {
+                "layer": [75, 20],
+                "size_um": -0.05,
+                "shape_count": 1,
+                "cells": [{"cell": "c", "shapes": 1,
+                           "bbox_before_um": [-0.18, -0.18, 1.52, 11.3],
+                           "bbox_after_um": [-0.13, -0.13, 1.47, 11.25]}],
+            }
+            Path(out_path).write_text(json.dumps(payload))
+            return payload
+
+        gds = out_dir / "routed.gds"
+        gds.write_bytes(b"composed")
+        with mock.patch.object(hv_legality, "run_klt_json", klt_json), \
+                mock.patch.object(hv_legality, "klt_gen", gen), \
+                mock.patch.object(hv_legality, "run_venv_script", venv):
+            verdict = hv_legality.run_hv_drc(
+                "klt", str(gds), out_dir, "sky130A", blocks=BLOCKS
+            )
+        return verdict, calls
+
+    def test_the_deck_sees_the_derived_control_not_the_raw_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            verdict, calls = self._run(tmp, ["hvdifftap.22"])
+            out_dir = Path(tmp)
+            derived = str((out_dir / "su_inj_hvi_control.derived.gds").resolve())
+            self.assertEqual(
+                calls["venv"],
+                [
+                    "hv_control_break.py",
+                    str(out_dir / "su_inj_hvi_control.gds"),
+                    derived,
+                    "--layer", "75", "--datatype", "20",
+                    "--size-um", str(hv_legality.HV_DRC_CONTROL_HVI_SHRINK_UM),
+                    str(out_dir / "hv-control-derivation.json"),
+                ],
+            )
+            drc = calls["drc"]
+            self.assertIsInstance(drc, list)
+            self.assertEqual(drc[drc.index("--negative-control") + 1], derived)
+            self.assertEqual(drc[drc.index("--negative-control-categories") + 1], "hvdifftap.22")
+            self.assertEqual(
+                json.loads((out_dir / "hv-drc.json").read_text()), verdict
+            )
+        self.assertTrue(verdict["control"]["passed"], verdict)
+        self.assertTrue(verdict["clean"], verdict)
+        derivation = verdict["control"]["derivation"]
+        self.assertEqual(derivation["script"], "layout/bin/hv_control_break.py")
+        self.assertEqual(derivation["layer"], hv_legality.HVI_LAYER)
+        self.assertEqual(derivation["size_um"], -0.05)
+        self.assertEqual(derivation["shape_count"], 1)
+
+    def test_a_control_without_the_enclosure_marker_fails_the_verdict(self) -> None:
+        """Shrinking the marker is what makes the control able to fail; a
+        run that still reports no `hvdifftap.22` is not trusted, however
+        clean the composed GDS looks."""
+        with tempfile.TemporaryDirectory() as tmp:
+            verdict, _ = self._run(tmp, ["licon.15"])
+        self.assertEqual(verdict["hv_violation_count"], 0)
+        self.assertFalse(verdict["control"]["passed"])
+        self.assertFalse(verdict["clean"])
+
+    def test_the_control_shrinks_the_marker(self) -> None:
+        """The derivation must take enclosure *away*: a positive size would
+        make the raw block more legal and the control could never fail."""
+        self.assertLess(hv_legality.HV_DRC_CONTROL_HVI_SHRINK_UM, 0.0)
+        self.assertEqual(hv_legality.HVI_LAYER, [75, 20])
+
+
+class TestHvControlBreakScript(unittest.TestCase):
+    """`layout/bin/hv_control_break.py` on a real GDS, under the only
+    interpreter that has `klayout.db` (skipped elsewhere)."""
+
+    def _script(self):
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "hv_control_break", REPO_ROOT / "layout" / "bin" / "hv_control_break.py"
+            )
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)  # type: ignore[union-attr]
+            return module
+        except ImportError:
+            self.skipTest("klayout.db is only importable in the layout venv")
+
+    def test_sizes_every_shape_on_the_layer_and_reports_it(self) -> None:
+        module = self._script()
+        db = module.db
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.gds"
+            dst = Path(tmp) / "out.gds"
+            report = Path(tmp) / "report.json"
+            layout = db.Layout()
+            layout.dbu = 0.001
+            top = layout.create_cell("top")
+            core = layout.create_cell("core")
+            top.insert(db.CellInstArray(core.cell_index(), db.Trans()))
+            tap = layout.layer(65, 20)
+            hvi = layout.layer(75, 20)
+            core.shapes(tap).insert(db.Box(0, 0, 1340, 10000))
+            # the pinned generator's raw marker: exactly `hvdifftap.22`'s 0.18 um
+            core.shapes(hvi).insert(db.Box(-180, -180, 1520, 11300))
+            core.shapes(hvi).insert(db.Text("note", db.Trans()))
+            layout.write(str(src))
+
+            self.assertEqual(
+                module.main([str(src), str(dst), "--layer", "75", "--datatype", "20",
+                             "--size-um", "-0.05", "-o", str(report)]),
+                0,
+            )
+            payload = json.loads(report.read_text())
+            self.assertEqual(payload["shape_count"], 1)
+            self.assertEqual(payload["cells"][0]["cell"], "core")
+            self.assertEqual(payload["cells"][0]["bbox_before_um"], [-0.18, -0.18, 1.52, 11.3])
+            self.assertEqual(payload["cells"][0]["bbox_after_um"], [-0.13, -0.13, 1.47, 11.25])
+
+            out = db.Layout()
+            out.read(str(dst))
+            shrunk = db.Region(
+                out.begin_shapes(out.top_cell(), out.layer(75, 20))
+            ).bbox()
+            self.assertEqual(
+                [shrunk.left * out.dbu, shrunk.bottom * out.dbu,
+                 shrunk.right * out.dbu, shrunk.top * out.dbu],
+                [-0.13, -0.13, 1.47, 11.25],
+            )
+            untouched = db.Region(
+                out.begin_shapes(out.top_cell(), out.layer(65, 20))
+            ).bbox()
+            self.assertEqual(untouched.right * out.dbu, 1.34)
+
+    def test_a_layer_without_shapes_is_an_error(self) -> None:
+        """A control identical to its input proves nothing, so the script
+        refuses to produce one."""
+        module = self._script()
+        db = module.db
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.gds"
+            layout = db.Layout()
+            layout.create_cell("top").shapes(layout.layer(75, 20)).insert(db.Box(0, 0, 10, 10))
+            layout.write(str(src))
+            self.assertEqual(
+                module.main([str(src), str(Path(tmp) / "out.gds"), "--layer", "64",
+                             "--datatype", "20", "--size-um", "-0.05", "-o",
+                             str(Path(tmp) / "report.json")]),
+                1,
+            )
+            self.assertFalse((Path(tmp) / "out.gds").exists())
 
 
 if __name__ == "__main__":

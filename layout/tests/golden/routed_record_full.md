@@ -6,7 +6,7 @@ Routed-and-extracted successor to the issue #15 placement-only floorplan skeleto
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Full inter-block routing | PARTIAL | 0/14 **schematic** inter-block nets fully drawn (1/2 declared met1 nets routed, 1 unrouted) -- see "Schematic inter-block nets" below |
+| 1 | Full inter-block routing | PARTIAL | 0/16 **schematic** inter-block nets fully drawn (1/2 declared met1 nets routed, 1 unrouted) -- see "Schematic inter-block nets" below |
 | 2 | Resistor ladder at real unit count | MET | `res_r2` num=98 (= 2 legs x 49 coarse 5um units) + `res_trim` num=40 (= 2 legs x 20 fine 0.5um units) = 255 um/leg at DR-002 code 0, against design/bandgap_core.sch's `r_lseg*n_r2` = 255 um (delta +0 um); composed bbox 10,050 um^2 vs 80,000 um^2 budget |
 | 3 | Extract: correct device classes + promoted pins | MET | device_counts={"pnp": 1, "nfet": 2, "pfet": 1, "res_high_po": 3}, pin_count=4 |
 | 4 | `klt lvs` clean | NOT MET | status=mismatch, mismatch_count=1 |
@@ -18,7 +18,7 @@ Routed-and-extracted successor to the issue #15 placement-only floorplan skeleto
 
 ## Flow
 
-1. `klt gen` once per matched device group (16 blocks).
+1. `klt gen` once per matched device group (20 blocks).
 2. `klt draw` once, for the whole cell: every intra-block bus and every inter-block net, on met1 over mcon -- plus, for the hops met1 has no corridor for, a met2 escape over `via.drawing` (layout/generator-notes.md#met2-escape-note) -- and one met1 net label per *schematic* node. `bandgap_core_bus.draw.json`, summarised in `bus-summary.json`.
 3. `klt gen-compose` with `placement.strategy: "explicit"`, an empty `connectivity[]` (routing is drawn above) and an empty `pins[]` -- every pin this cell promotes is now a net label from step 2, and the four trim-tap pin entries earlier records carried are gone (INTERNAL_NODE_LABEL_NOTE). `compose.request.json`.
 3b. `klt draw` once more, for the thick-oxide legality overlay: hvi/nwell/npc markers that put the `voltage_flavor='hvi'` blocks' own geometry past the pinned PDK's enclosure thresholds (issue #620; HV_FIXUP_NOTE below). `bandgap_core_hv_fixup.draw.json`.
@@ -49,8 +49,6 @@ A `klt gen diff_pair` reports its two transistors as two port families (`M1_*`/`
 | `amp_nmirr` | `M2_*` | `MN3` | `M2_*_S` | `M2_*_D` |
 | `amp_cc` | `M1_*` | `MCC_A` | `M1_*_D` | `M1_*_S` |
 | `amp_cc` | `M2_*` | `MCC_B` | `M2_*_D` | `M2_*_S` |
-| `su_ref` | `M1_*` | `MPC1` | `M1_*_D` | `M1_*_S` |
-| `su_ref` | `M2_*` | `MPC2` | `M2_*_D` | `M2_*_S` |
 
 Every routed terminal and every gate pin label now resolves through that table (`mos_terminal()` / `bulk_terminal()`), so a node can only land on the transistor the schematic names.
 
@@ -71,7 +69,11 @@ Every routed terminal and every gate pin label now resolves through that table (
 | `su_clamp` | `mos_array` | MNC (railed-branch clamp NMOS, issue #52) | m_clamp=1, W=4 L=1 (design/startup_injector.sch); drawn 1:1 as a single unit device -- it pairs with nothing else in the cell |
 | `su_sense` | `mos_array` | MNS (VBE-referenced sense NMOS) | m_sense=1, W=48 L=0.5 (design/startup_injector.sch); drawn 1:1 as a single unit device, gate on the core's own VOUT (the schematic's VSENSE input) |
 | `pnp_su` | `bjt_array` | QS (startup threshold PNP, small unit W0p68L0p68) | m_pnp=8 sky130_fd_pr__pnp_05v5_W0p68L0p68 (design/startup_injector.sch); drawn 1:1 (8 real units, 2x4 common-centroid) -- the identical unit device and count as `pnp_ctat`, so it is drawn with identical params |
-| `su_ref` | `diff_pair` | MPC1/MPC2 (two-high diode-connected PMOS reference, fed from GDRV) | m_ref=1, W=1 L=20 each (design/startup_injector.sch); drawn 1:1 -- the injector's only matched pair, and the only one of its six devices a `diff_pair` can express. NC1, the node between the two diodes, is entirely internal to this block and is drawn by its own intra-block comb |
+| `su_ref` | `mos_array` | MPC1/MPC2 (two-high PMOS reference, fed from GDRV; MPC2 gated by VOUT since DR-020) + MFL (level-flag load) | m_ref=1, W=1 L=20 each (design/startup_injector.sch); drawn 1:1 as three units of one pfet array sharing an n-well -- U0 MPC1, U1 MPC2, U2 MFL. Same unit device, same bulk (VDD), no matching claim between them: since DR-020 the two halves of the reference are not a diode-connected pair, so #285's `diff_pair` had nothing left to match. NC1 is the node between MPC1's drain/gate and MPC2's source and never leaves this block |
+| `su_flag_in` | `mos_array` | MFI (level-flag ratioed-inverter NMOS) | W=1 L=0.5 (design/startup_injector.sch); drawn 1:1 as a single unit device (D=FL G=VOUT S=VSS). MFI and MFN share this W/L and nothing else, and are drawn as two single-unit blocks rather than one two-unit array: a 1x2 array interleaves their S/D pads (S D S D) on one row and leaves FL and VSS as unescapable interior pads 0.4 um apart, while a 2x1 stack puts MFI's VSENSE gate exit between MFN's and its own VSS source exits, cutting the VSS link in two |
+| `su_flag_inv` | `mos_array` | MFN (level-flag restoring-inverter NMOS) | W=1 L=0.5 (design/startup_injector.sch); drawn 1:1 as a single unit device (D=FH G=FL S=VSS) -- the NMOS half of the restoring inverter whose PMOS half is `su_flag_restore`; see `su_flag_in` for why the two flag NMOS halves are not one array |
+| `su_flag_restore` | `mos_array` | MFP (level-flag restoring-inverter PMOS) | W=1 L=0.5 (design/startup_injector.sch); drawn 1:1 as a single pfet unit (D=FH G=FL S=VDD) in its own n-well -- the guard ring is that well's tap, i.e. the bulk terminal the reference states on VDD |
+| `su_nf` | `mos_array` | MNF (level-flag NG clamp NMOS, DR-022) | W=1 L=20 (design/startup_injector.sch); drawn 1:1 as a single unit device (D=NG G=FH S=VSS) -- it pairs with nothing else in the cell |
 | `su_inj` | `mos_array` | MNI (degenerate-state eviction NMOS) | m_inj=1, W=10 L=0.5 (design/startup_injector.sch); drawn 1:1 as a single unit device |
 | `amp_cc` | `diff_pair` | MCC (amp Miller compensation cap, PMOS-as-capacitor) | amp_m_cc=16, W=30 L=20 (design/error_amp.sch); drawn as two mult=8 groups (`MCC_A`/`MCC_B`) tied identically to VDD (drain+source) and GDRV (gate) so `combine_devices` folds them into the schematic's single m=16 device -- see layout/generator-notes.md#mcc-mim-infeasible-note for why a `cap_mim` overlay (the operator's primary-path ruling on issue #62) cannot close this device instead |
 
@@ -127,9 +129,9 @@ Unexpected MOS wrapper cards: `{"x": 1}`. A single wrong card fails the gate twi
 
 ### HV legality: the pinned PDK's own source deck, FEOL on
 
-The pinned sky130A deck's HVI/HVDIFFTAP/HVPOLY/HVNTM checks ship gated behind `FEOL = false`; the working copy this run built flips only that switch (`a.drc`, source sha256 `aaaaaaaaaaaaaaaa…` -> copy sha256 `bbbbbbbbbbbbbbbb…`, in the artifact store). 5 HV rule categories are declared by the run (`coverage.rule_categories`), the enclosure control (the raw `nfet` generator output, no overlay) produced the required hvi, npc markers, and the composed GDS reports **0** HV violations: `{}`.
+The pinned sky130A deck's HVI/HVDIFFTAP/HVPOLY/HVNTM checks ship gated behind `FEOL = false`; the working copy this run built flips only that switch (`a.drc`, source sha256 `aaaaaaaaaaaaaaaa…` -> copy sha256 `bbbbbbbbbbbbbbbb…`, in the artifact store). 5 HV rule categories are declared by the run (`coverage.rule_categories`), the enclosure control (the `nfet` generator output, no overlay, its `hvi` marker shrunk) produced the required hvi, npc markers, and the composed GDS reports **0** HV violations: `{}`.
 
-Non-HV findings from the same run are reported, never gated here: 9 markers across categories the curated deck either already reports or the generator geometry triggers independent of the thick-oxide change (full per-category counts in `hv-drc.json`). Note: The pinned `klt`'s `voltage_flavor='hvi'` marker is necessary for a 5 V device but not sufficient for a legal one, and the overlay this flow draws is what makes the geometry PDK-legal. Measured on the isolated blocks with the pinned PDK's own source deck (FEOL enabled, issue #620): the generator draws its 75/20 `hvi` marker 0.15 um past each block's diffusion -- 0.03 um short of `hvdifftap.22` (min. hvi enclosure of diff or tap, 0.18 um); on the PMOS blocks the marker additionally fails `hvdifftap.17` (0.15 < 0.33 hvnwell enclosure of diff) and `hvdifftap.20` (0.30 < 0.43 hvnwell spacing to the well tap ring), and no hvi shape alone can fix those two -- the tap ring either sits inside hvi (then `hvdifftap.19` binds and the generator's nwell, only 0.2 um beyond the ring, fails its 0.33 um enclosure) or outside it (then `.20` binds). `mos_array`'s own gate contact draws its 95/20 npc with 0.095 um enclosure where `licon.15` wants 0.1. The overlay therefore draws, per MOS block: an `hvi` rect at the block's reported bbox + 0.2 um (covering diff, poly, implant and the tap ring with margin over every threshold above), the *same* rect on 64/20 `nwell` for the pfet blocks (extending the generator's well 0.4 um past the ring, which is what closes `.19`/`.20` without moving a device), and a 0.39 um npc square over each `mos_array` gate licon (0.11 enclosure, still inside the 0.42 um poly landing pad). Verified per block type against the FEOL-enabled deck: zero HV-category markers on every corrected block. The generator-side half of this (markers sized to the PDK's own enclosure thresholds) is filed upstream as 2AMLogic/klayout-tools#7061.
+Non-HV findings from the same run are reported, never gated here: 9 markers across categories the curated deck either already reports or the generator geometry triggers independent of the thick-oxide change (full per-category counts in `hv-drc.json`). Note: The pinned `klt`'s `voltage_flavor='hvi'` marker is necessary for a 5 V device but not sufficient for a legal one, and the overlay this flow draws is what makes the geometry PDK-legal. Measured on the isolated blocks with the pinned PDK's own source deck (FEOL enabled, issue #620, at `klt` 0.8.0): the generator drew its 75/20 `hvi` marker 0.15 um past each block's diffusion -- 0.03 um short of `hvdifftap.22` (min. hvi enclosure of diff or tap, 0.18 um); on the PMOS blocks the marker additionally failed `hvdifftap.17` (0.15 < 0.33 hvnwell enclosure of diff) and `hvdifftap.20` (0.30 < 0.43 hvnwell spacing to the well tap ring), and no hvi shape alone can fix those two -- the tap ring either sits inside hvi (then `hvdifftap.19` binds and the generator's nwell, only 0.2 um beyond the ring, fails its 0.33 um enclosure) or outside it (then `.20` binds). `mos_array`'s own gate contact drew its 95/20 npc with 0.095 um enclosure where `licon.15` wants 0.1. The overlay therefore draws, per MOS block: an `hvi` rect at the block's reported bbox + 0.2 um (covering diff, poly, implant and the tap ring with margin over every threshold above), the *same* rect on 64/20 `nwell` for the pfet blocks (extending the generator's well 0.4 um past the ring, which is what closes `.19`/`.20` without moving a device), and a 0.39 um npc square over each `mos_array` gate licon (0.11 enclosure, still inside the 0.42 um poly landing pad). Verified per block type against the FEOL-enabled deck: zero HV-category markers on every corrected block. The generator-side half of this (markers sized to the PDK's own enclosure thresholds) is filed upstream as 2AMLogic/klayout-tools#7061. At the pinned `klt` 0.10.0 the injector NMOS's raw marker sits exactly at the 0.18 um limit, so the HV step's failing control is that block with its `hvi` marker shrunk 0.05 um (`hv_control_break.py`): the unmodified block could no longer show the deck had run.
 
 ### Supply/tie ERC on this exact GDS
 
@@ -150,18 +152,20 @@ The table above counts this flow's own routing declaration. This one counts what
 | `VB` | `res_trim`, `res_r1`, `amp_input_pair` | -- | `amp_input_pair`, `res_r1`, `res_trim` | **labelled only** |
 | `TRIM` | `res_r2`, `res_trim` | -- | `res_r2`, `res_trim` | **labelled only** |
 | `VBQ` | `res_r1`, `pnp_ptat` | -- | `pnp_ptat`, `res_r1` | **labelled only** |
-| `VOUT` | `core_mirror`, `res_r2`, `su_sense`, `su_clamp` | -- | `core_mirror`, `res_r2`, `su_clamp`, `su_sense` | **labelled only** |
+| `VOUT` | `core_mirror`, `res_r2`, `su_sense`, `su_clamp`, `su_ref`, `su_flag_in` | -- | `core_mirror`, `res_r2`, `su_clamp`, `su_flag_in`, `su_ref`, `su_sense` | **labelled only** |
 | `GDRV` | `core_mirror`, `amp_pmirr`, `amp_nmirr`, `amp_cc`, `su_ref`, `su_inj`, `su_clamp` | -- | `amp_cc`, `amp_nmirr`, `amp_pmirr`, `core_mirror`, `su_clamp`, `su_inj`, `su_ref` | **labelled only** |
-| `NG` | `su_ref`, `su_sense`, `su_inj` | -- | `su_inj`, `su_ref`, `su_sense` | **labelled only** |
+| `NG` | `su_ref`, `su_sense`, `su_inj`, `su_nf` | -- | `su_inj`, `su_nf`, `su_ref`, `su_sense` | **labelled only** |
 | `NE` | `su_sense`, `pnp_su` | -- | `pnp_su`, `su_sense` | **labelled only** |
+| `FL` | `su_ref`, `su_flag_in`, `su_flag_inv`, `su_flag_restore` | -- | `su_flag_in`, `su_flag_inv`, `su_flag_restore`, `su_ref` | **labelled only** |
+| `FH` | `su_flag_restore`, `su_flag_inv`, `su_nf` | -- | `su_flag_inv`, `su_flag_restore`, `su_nf` | **labelled only** |
 | `TAIL` | `core_mirror`, `amp_input_pair` | -- | `amp_input_pair`, `core_mirror` | **labelled only** |
 | `D1` | `amp_input_pair`, `amp_nload`, `amp_nmirr` | -- | `amp_input_pair`, `amp_nload`, `amp_nmirr` | **labelled only** |
 | `D2` | `amp_input_pair`, `amp_nload`, `amp_nmirr` | -- | `amp_input_pair`, `amp_nload`, `amp_nmirr` | **labelled only** |
 | `PN` | `amp_nmirr`, `amp_pmirr` | -- | `amp_nmirr`, `amp_pmirr` | **labelled only** |
-| `VDD` | `core_mirror`, `amp_input_pair`, `amp_pmirr`, `amp_cc`, `su_ref`, `su_clamp` | -- | `amp_cc`, `amp_input_pair`, `amp_pmirr`, `core_mirror`, `su_clamp`, `su_ref` | **labelled only** |
-| `VSS` | `amp_nload`, `amp_nmirr`, `pnp_ctat`, `pnp_ptat`, `su_inj`, `pnp_su` | -- | `amp_nload`, `amp_nmirr`, `pnp_ctat`, `pnp_ptat`, `pnp_su`, `su_inj` | **labelled only** |
+| `VDD` | `core_mirror`, `amp_input_pair`, `amp_pmirr`, `amp_cc`, `su_ref`, `su_clamp`, `su_flag_restore` | -- | `amp_cc`, `amp_input_pair`, `amp_pmirr`, `core_mirror`, `su_clamp`, `su_flag_restore`, `su_ref` | **labelled only** |
+| `VSS` | `amp_nload`, `amp_nmirr`, `pnp_ctat`, `pnp_ptat`, `su_inj`, `pnp_su`, `su_ref`, `su_flag_in`, `su_flag_inv`, `su_nf` | -- | `amp_nload`, `amp_nmirr`, `pnp_ctat`, `pnp_ptat`, `pnp_su`, `su_flag_in`, `su_flag_inv`, `su_inj`, `su_nf`, `su_ref` | **labelled only** |
 
-**0 of 14 schematic inter-block nets are fully drawn.** Criterion 1 is scored PARTIAL, not MET, whenever that count is short. `VSS` reaches four blocks here, not the seven an earlier record listed: the three resistor blocks' `res_high_po` bulk terminals are on this node in the schematic and now resolve to the same real, drawn `VSS` net the rest of the row does (SUBSTRATE_NET_NOTE) -- but `res_array` draws no bulk-terminal pad inside those three blocks, so there is nothing for this router to target and counting them as routing targets would be scoring against an impossible bar rather than a missed one.
+**0 of 16 schematic inter-block nets are fully drawn.** Criterion 1 is scored PARTIAL, not MET, whenever that count is short. `VSS` reaches four blocks here, not the seven an earlier record listed: the three resistor blocks' `res_high_po` bulk terminals are on this node in the schematic and now resolve to the same real, drawn `VSS` net the rest of the row does (SUBSTRATE_NET_NOTE) -- but `res_array` draws no bulk-terminal pad inside those three blocks, so there is nothing for this router to target and counting them as routing targets would be scoring against an impossible bar rather than a missed one.
 
 ## Promoted top-level pins
 
@@ -288,7 +292,7 @@ The amplifier terminal census failed. See [the census](amp-terminal-census.json)
 
 ## What this record does NOT claim
 
-- **Not fully inter-block routed either.** 0/14 schematic inter-block nets are joined across every block they reach. The rest are *partial*, not absent: each is drawn between the blocks the router could reach and stops where it could not, which the coverage table names per row.
+- **Not fully inter-block routed either.** 0/16 schematic inter-block nets are joined across every block they reach. The rest are *partial*, not absent: each is drawn between the blocks the router could reach and stops where it could not, which the coverage table names per row.
 - **The PNP devices are drawn geometry recognised by the deck, not vendor `pnp_05v5` cell instances.** `klt gen bjt_array` draws a matching-faithful floorplan from base layers by design (its own generator note says so), and since upstream klayout-tools#440 it draws sky130's bipolar marker and per-unit well tap itself -- which makes the geometry *extract* as `pnp`, not a SPICE-model-exact device. PR #64's local recognition overlay is retired here.
 - **Array dummies are excluded, and the substrate correspondence is real drawn connectivity -- both new this increment.** The `pnp` and `res_high_po` counts above already exclude each array's dummy edge units (7 dropped this run); see "Changes in earlier layout records" above for both.
 
