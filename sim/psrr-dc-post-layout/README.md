@@ -15,7 +15,65 @@ alongside the record, not into it, for the same reason
 `sim/quiescent-current-post-layout/README.md` exists: the record format has
 no field for a cross-record investigation.
 
-## Standing result on the thick-oxide layout record (issue #621)
+## Standing result on the eleven-device layout record (issue #315)
+
+Record [`records/20261215-091421-17093ac6`](records/20261215-091421-17093ac6.md)
+(supersedes `20261124-181909-d436ab4c`) — measured on layout record
+`20261215-084825-6bf2f3db`, the DR-022 eleven-device cell inside DR-007's
+budget, the first post-layout record on the `mpc2_vs_flag` injector
+(PDK-bound parasitics snapshot `e8e827f8…`, 819 R + 158 C). **Overall: FAIL
+44/45.** `psrr_band_min` 59.89–75.41 dB. The one failing corner is
+`ss, 27 °C, 3.30 V`, where `psrr_dc` reads 59.89 dB, 0.11 dB under the floor
+and 10 dB below the same corner's 1 kHz value. Against the six-device
+layout record (18/45, 22.15 dB worst) the injector's collapse is gone: 44
+corners clear 60 dB and the 1 kHz column sits −5.5…+1.1 dB from the
+schematic's row 4d.
+
+**This record is not a DR-006 verdict: its DUT does not sit at the
+bandgap's operating point.** At tt/27 °C/3.30 V the extracted netlist gives
+`vref` 0.966 V where the schematic gives 1.210 V, and draws 15.0 µA where
+the schematic draws 29.4 µA; at ss/125 °C it gives 0.873 V. That is the
+"~170 mV shortfall" `sim/output-voltage-tc-post-layout/README.md` records
+as open for layout `20261124-181030-d436ab4c`, and every post-layout record
+made on a thick-oxide layout since `20261121-082021-3f43042b` shares it.
+
+**Cause, measured on this record's own batch decks** (single-corner local
+probes, ngspice-47 under the harness `sim/spiceinit`, reproducing the
+fleet's numbers at every probed corner):
+
+| netlist | tt/27 °C `vref` | ss/27 °C | ss/125 °C | ff/125 °C | `psrr_dc` at ss/27 °C/3.30 V |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| as extracted (the record) | 0.966 V | 0.965 V | 0.873 V | 0.876 V | 59.89 dB |
+| all 819 parasitic resistors shorted | 1.211 V | 1.197 V | 1.187 V | 1.187 V | — |
+| non-gate arms scaled to their net's metal share | 1.170 V | 1.170 V | 1.135 V | 1.136 V | 87.21 dB |
+| schematic, row 4d's snapshot | 1.210 V | 1.211 V | — | — | 89.24 dB |
+
+The second row shows the drawn devices and connectivity are right: with
+the parasitic resistors out of the way the extracted cell reproduces the
+schematic's operating point to four digits. The third row is the
+diagnostic that isolates the cause. `klt extract --parasitics` reports one
+series resistance per net and distributes it as a star over the net's
+terminals, and on this layout that resistance is gate poly:
+`parasitics.nets[]` reads poly 50.7 kΩ of 55.5 kΩ on `VB`, 102.0 of
+110.2 kΩ on `D1`, 204.0 of 209.8 kΩ on `PN`. Each gate stripe is a dead-end
+conductor at DC, but the star partitions the full total over every
+terminal: the R1 head on `VB` gets a 16.3 kΩ arm in series with a 14.0 kΩ
+resistor, and the trim-ladder head 9.6 kΩ. K = R2/R1 follows `vref` down.
+The same `klt` build (0.10.6.dev2) on the thin-oxide record
+`20260923-070209-dbd57a9`, which every passing post-layout record was
+measured on, reports poly 0.43 kΩ on `VB` and 1.14 kΩ on that head.
+Filed as klayout-tools#9918; the graph-based extraction that would replace
+the star is #613's, and `--resistance-graph` did not finish within 900 s on
+this cell.
+
+Until the extraction stops putting gate-poly resistance on
+current-carrying terminals, a post-layout record on a thick-oxide layout
+measures a DUT with K ≈ 4.2 instead of 7.8. The newest records of rows
+1b, 3b, 4b, 5c, 6b, 8b and 8d all share that DUT, so none of them is a
+post-layout verdict for its spec line. The schematic-level row 4d remains
+the DR-006 evidence for this circuit.
+
+## Previous standing result: the thick-oxide layout record (issue #621, superseded)
 
 Record [`records/20261124-153804-39a20d81`](records/20261124-153804-39a20d81.md)
 (supersedes `20261115-185945-d4ae166e`) — measured on layout record
