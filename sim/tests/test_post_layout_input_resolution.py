@@ -363,6 +363,19 @@ class TestResolveRecordReference(_SyntheticRepo):
         )
 
 
+class TestCommittedRecordReferences(unittest.TestCase):
+    def test_november_records_resolve_their_archived_reference(self) -> None:
+        layout_dir = SIM_DIR.parent / "layout" / "bandgap-core"
+        reports_dir = layout_dir / "reports"
+        archived_reference = reports_dir / "20261022-070000-e6e4be0" / "reference.spice"
+        for record_id in ("20261121-082021-3f43042b", "20261124-181030-d436ab4c"):
+            with self.subTest(record_id=record_id):
+                reference, _ = plc.resolve_record_reference(
+                    layout_dir, record_id, reports_dir / record_id
+                )
+                self.assertEqual(reference, archived_reference)
+
+
 class TestResolveLatestLayout(_SyntheticRepo):
     def _latest(self) -> Path:
         latest = self.layout_dir / "reports" / "LATEST"

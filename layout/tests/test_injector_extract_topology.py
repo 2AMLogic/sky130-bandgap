@@ -11,6 +11,7 @@ the committed six-device record too): that every one of DR-022's eleven
 injector devices is drawn, once, with the connectivity the schematic
 certifies -- MPC2's gate on VOUT, the MFL/MFI ratioed inverter, the
 MFP/MFN restoring inverter, and the MNF clamp on NG.
+The QS check also compares each drawn emitter area against the reference.
 
 Card order is D G S B for every M card and C B E for every Q card, on both
 sides. Labelled nets keep their names on the layout side (a met1 label is
@@ -31,6 +32,7 @@ from __future__ import annotations
 import re
 import unittest
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -69,6 +71,13 @@ def _um(token: str) -> float:
     return float(m.group(1)) * _SCALE.get(m.group(2).upper(), 1.0)
 
 
+def _area_um2(token: str) -> Decimal:
+    """Read the Q cards' AE in square microns (1 µm² = 1e-12 m²)."""
+    if not token.upper().endswith("P"):
+        raise ValueError(f"expected a pico-scaled emitter area, got {token!r}")
+    return Decimal(token[:-1])
+
+
 def _cards(text: str, prefix: str) -> list[dict[str, str]]:
     """Every `prefix` card as its whitespace-split fields, comments dropped."""
     cards = []
@@ -104,7 +113,9 @@ def _key(card: dict[str, object]) -> tuple[object, object, object]:
 class TestInjectorExtractTopology(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.reference = _mos(REFERENCE.read_text())
+        reference = REFERENCE.read_text()
+        cls.reference = _mos(reference)
+        cls.reference_pnp_cards = _cards(reference, "Q")
         cls.topology = TOPOLOGY.read_text()
         cls.extract = _mos(cls.topology)
         cls.pnp_cards = _cards(cls.topology, "Q")
@@ -131,7 +142,7 @@ class TestInjectorExtractTopology(unittest.TestCase):
                 self.assertEqual(self.by_name["M" + name]["nets"], nets)
 
     def test_every_injector_device_is_drawn_once_with_its_schematic_nets(self) -> None:
-        """The eleven cards of the extraction, terminal for terminal."""
+        """The ten MOS cards of the extraction, terminal for terminal."""
         drawn = self._injector_cards(self.extract)
         self.assertEqual(len(drawn), len(INJECTOR))
         # NC1 is whatever net MPC2's source landed on: the one W=1 L=20
@@ -176,22 +187,36 @@ class TestInjectorExtractTopology(unittest.TestCase):
             with self.subTest(card=card["fields"][0]):
                 self.assertNotIn(nc1, card["fields"][1:4])
 
-    def test_the_sense_source_sits_on_the_startup_pnp_emitter_bus(self) -> None:
-        """MNS's source is QS's emitter (NE): eight unit PNPs, base and
-        collector on VSS, every emitter on the net MNS's source names."""
+    def test_qs_reference_matches_the_eight_drawn_emitters(self) -> None:
+        """QS's combined reference card describes eight unit PNPs on NE."""
+        reference_qs = [
+            card["fields"] for card in self.reference_pnp_cards
+            if card["fields"][0].upper() == "QQS"
+        ]
+        self.assertEqual(len(reference_qs), 1, "expected exactly one QQS reference card")
+        _, collector, base, emitter, model, *parameters = reference_qs[0]
+        self.assertEqual((collector, base, emitter, model.lower()), ("VSS", "VSS", "NE", "pnp"))
+        params = dict(parameter.upper().split("=", 1) for parameter in parameters)
+        emitter_count = int(params["NE"])
+        total_area = _area_um2(params["AE"])
+        self.assertEqual(emitter_count, 8)
+        self.assertEqual(total_area, Decimal("3.6992"))
+        unit_area = total_area / emitter_count
+
         mns = [c for c in self.extract if _key(c) == ("nfet", 0.5, 48.0)]
         self.assertEqual(len(mns), 1)
         ne = mns[0]["nets"][2]
-        self.assertEqual(ne, "NE")
-        pnps = []
-        for card in self.pnp_cards:
-            f = card["fields"]
-            params = dict(tok.split("=", 1) for tok in f[4:] if "=" in tok)
-            if _um(params["AE"]) < 1.0:  # the small W0p68L0p68 unit
-                pnps.append(tuple(f[1:4]))
-        qs = [t for t in pnps if t[2] == ne]
-        self.assertEqual(len(qs), 8)
-        self.assertEqual({t[:2] for t in qs}, {("VSS", "VSS")})
+        self.assertEqual(ne, emitter)
+        drawn_qs = [card["fields"] for card in self.pnp_cards if card["fields"][3] == ne]
+        self.assertEqual(len(drawn_qs), emitter_count)
+        for name, drawn_collector, drawn_base, _, drawn_model, *parameters in drawn_qs:
+            with self.subTest(card=name):
+                self.assertEqual(
+                    (drawn_collector, drawn_base, drawn_model.lower()),
+                    (collector, base, model.lower()),
+                )
+                params = dict(parameter.upper().split("=", 1) for parameter in parameters)
+                self.assertEqual(_area_um2(params["AE"]), unit_area)
 
 
 if __name__ == "__main__":
