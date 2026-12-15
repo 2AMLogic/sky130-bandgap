@@ -132,6 +132,11 @@ from routed_record import render_record  # noqa: E402
 # ---------------------------------------------------------------------------
 
 BLOCK_MARGIN_UM = 16.0  # clearance between blocks placed side by side in a row
+#: Clearance between two blocks that declare the same `cluster` (issue #315).
+#: On the pre-R1-fold floorplan at klt 0.10.0, 5 um was the smallest
+#: tested injector gap that routed all 18 nets in the first pass.
+#: Row 3 measures 299.55 um at this gap. See matching-plan.md Section 7ll.
+CLUSTER_MARGIN_UM = 5.0
 ROW_MARGIN_UM = 22.0  # clearance between stacked rows
 RING_WIDTH_UM = 2.0
 RING_CONTACTS_PER_SIDE = 8
@@ -220,6 +225,19 @@ def run_explicit_compose(
 # ---------------------------------------------------------------------------
 # Placement
 # ---------------------------------------------------------------------------
+def block_gap(prev_block: dict[str, Any], block: dict[str, Any]) -> float:
+    """Clearance in um between two blocks placed side by side in a row.
+
+    Two blocks that declare the same `cluster` take `CLUSTER_MARGIN_UM`; every
+    other pair, including a cluster's edge to the block after it, takes
+    `BLOCK_MARGIN_UM`. A block without a `cluster` key belongs to none.
+    """
+    cluster = block.get("cluster")
+    if cluster is not None and cluster == prev_block.get("cluster"):
+        return CLUSTER_MARGIN_UM
+    return BLOCK_MARGIN_UM
+
+
 def place_blocks(
     blocks: list[dict[str, Any]], reports: dict[str, dict[str, Any]]
 ) -> dict[str, dict[str, float]]:
@@ -232,7 +250,8 @@ def place_blocks(
     port to an east-facing `_D`/`_B` port through a single jog, and rejects
     the route outright when the jog would cross a third block's bbox. Rows
     are also spaced with a wide ROW_MARGIN_UM channel so a cross-row route
-    has somewhere to go.
+    has somewhere to go. Neighbours in a row are separated by
+    :func:`block_gap`.
 
     Every number is derived from the blocks' own reported `bbox_um`, never a
     hardcoded coordinate -- so this recomputes correctly if a BLOCKS entry's
@@ -240,6 +259,7 @@ def place_blocks(
     """
     rows: dict[int, list[str]] = {}
     alignments: dict[str, str] = {}
+    by_id = {block["id"]: block for block in blocks}
     for block in blocks:
         rows.setdefault(block["row"], []).append(block["id"])
         alignments[block["id"]] = block.get("align", "center")
@@ -249,7 +269,7 @@ def place_blocks(
         width = sum(
             reports[bid]["bbox_um"]["x1"] - reports[bid]["bbox_um"]["x0"] for bid in ids
         )
-        width += BLOCK_MARGIN_UM * (len(ids) - 1)
+        width += sum(block_gap(by_id[prev], by_id[cur]) for prev, cur in zip(ids, ids[1:]))
         height = max(
             reports[bid]["bbox_um"]["y1"] - reports[bid]["bbox_um"]["y0"] for bid in ids
         )
@@ -264,7 +284,7 @@ def place_blocks(
         row_width = row_geometry[row_index]["width"]
         row_height = row_geometry[row_index]["height"]
         x_cursor = (overall_width - row_width) / 2.0  # center this row
-        for bid in ids:
+        for position, bid in enumerate(ids):
             bbox = reports[bid]["bbox_um"]
             block_width = bbox["x1"] - bbox["x0"]
             block_height = bbox["y1"] - bbox["y0"]
@@ -286,7 +306,8 @@ def place_blocks(
             else:
                 y_offset = y_cursor + (row_height - block_height) / 2.0
             origins[bid] = {"x": x_cursor - bbox["x0"], "y": y_offset - bbox["y0"]}
-            x_cursor += block_width + BLOCK_MARGIN_UM
+            if position + 1 < len(ids):
+                x_cursor += block_width + block_gap(by_id[bid], by_id[ids[position + 1]])
         y_cursor += row_height + ROW_MARGIN_UM
 
     return origins

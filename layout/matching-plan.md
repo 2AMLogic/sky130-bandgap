@@ -528,9 +528,10 @@ the fourth increment measures 9/12 and `mismatch_count` 106 -- Section 7b.)*
 | **Skeleton composed floorplan bbox** (measured, #15 -- includes guard rings, dummies, spacing, and the reduced R2A/R2B count from Section 4) | **35,763 um^2** (`layout/bandgap-core/reports/20260803-192947-e7a30b4/record.md`) |
 | **Routed composed floorplan bbox** (measured, #62 second increment -- includes intra-/inter-block met1 bussing, per-group **and** cell-level guard rings, and the R2A/R2B ladder at its real count) | 40,019 um^2 |
 | **Routed composed floorplan bbox, before `MCC` was drawn** (measured -- adds the met2 escape plane of Section 7q and issue #91's coarse/fine leg decomposition) | 45,968 um^2 (`layout/bandgap-core/reports/20260806-094830-90ef982/record.md`) |
-| **Routed composed floorplan bbox, current** (measured -- adds the `amp_cc` MOS-cap block of Section 7cc) | **75,481 um^2** (`layout/bandgap-core/reports/LATEST/record.md`) |
+| **Routed composed floorplan bbox at 0.8.0** (measured -- adds the `amp_cc` MOS-cap block of Section 7cc) | **75,481 um^2** (`layout/bandgap-core/reports/LATEST/record.md`) |
 | **Routed composed floorplan bbox at `klt` 0.10.0, six devices, after the row-0 compaction** (measured -- Section 7kk) | **75,813 um^2** (`layout/bandgap-core/reports/20261215-062033-d4a5be64/record.md`) |
-| **Routed composed floorplan bbox at `klt` 0.10.0, eleven devices, after the same compaction** (measured -- Section 7kk; **over**, row 3 sets the width) | **98,223 um^2** (`layout/bandgap-core/reports/20261215-063342-e752a1eb/record.md`) |
+| **Routed composed floorplan bbox at `klt` 0.10.0, eleven devices, folded R1 with 16 um injector gaps** (measured -- Section 7kk; **over**, row 3 sets the width) | **98,223 um^2** (`layout/bandgap-core/reports/20261215-063342-e752a1eb/record.md`) |
+| **Folded R1 and 5 um injector gaps, eleven devices** (measured locally, Section 7ll) | **77,027.028 um^2** |
 | **Budget** | **DR-007's ratified Area limit** (ratified 2026-08-11; `spec/decision-records/DR-007-mcc-area-budget.md`, superseding DR-005's Area row). The one number is `AREA_BUDGET_MM2` in `layout/bin/routed_record.py` -- it feeds both the `within_budget` gate and the figure the record prints, so read it there, not here |
 
 The skeleton's measured footprint (35,763 um^2) was within budget with ~29%
@@ -594,7 +595,8 @@ table at 0.10.0 with every gate passing. The eleven-device handoff record
 `20261215-063342-e752a1eb` measured **98,223 um^2** with the same R1
 compaction. Row 3 set the width at 387.55 um, including 144 um of
 placement gaps. Section 7kk gives both measurements and a candidate row
-reassignment for #315. `reports/LATEST` still names `20261124-181030-d436ab4c`:
+reassignment for #315. Section 7ll measures the adopted injector spacing
+on the folded floorplan. `reports/LATEST` still names `20261124-181030-d436ab4c`:
 the routed flow no longer updates it, and both records are store-backed
 (`manifests/artifacts/layout-bandgap-core-<record-id>.manifest.json`).
 
@@ -1510,6 +1512,7 @@ flavour end pads grew 2.16 um along the body axis at 0.10.0 for the PDK's
 273 to 397 um and became the widest row, where row 3 (293.81 um) was at
 0.8.0. Every MOS block grew 0.26 um per side. And `klt lvs` above. Both are
 left as found.
+
 ### 7kk. Thirty-ninth increment (issue #924): the floorplan is compacted for `klt` 0.10.0's longer resistor unit -- `res_r1` folds into row 1, the six-device cell goes 100,528 -> 75,813 um^2, and the eleven-device cell's remaining overrun is measured down to row 3
 
 The pin moved to 0.10.0 in issue #613 and no layout record followed it until
@@ -1643,6 +1646,81 @@ fold the record had verified, and leaves `BLOCK_MARGIN_UM` and
 Post-layout simulation is not re-run here: the seven post-layout benches
 and `signoff/pinned-inputs.json` still describe the 0.8.0 GDS of record
 `20261124-181030-d436ab4c`. That sign-off work belongs to #315.
+
+### 7ll. Fortieth increment (issue #315) — the injector cluster narrows row 3 from 387.55 to 299.55 um
+
+Record `20261215-065150-157a80e6` measures the injector spacing on the
+floorplan before the R1 fold. Section 7kk records the fold at the original
+injector spacing.
+
+At `klt` 0.10.0, row 3 holds the 172.02 um `amp_cc` and 71.53 um of
+injector devices. With all nine gaps at 16 um, the row measured 387.55 um.
+After the R1 fold, that width set the composed area at 98,222.71 um^2
+(record `20261215-063342-e752a1eb`). DR-007 allows a widest row of
+311.89 um at the measured height.
+
+The nine injector blocks declare `cluster: startup_injector`. Their eight
+internal gaps take `CLUSTER_MARGIN_UM` (5 um). The gap to `amp_cc` takes
+`BLOCK_MARGIN_UM` (16 um). Because `place_blocks` centers each row,
+narrowing row 3 by 88 um on the former 397.12 um row-0 floorplan moved
+the left edge of its first block, `su_clamp`, from x = 4.785 to 48.785 um.
+On the combined floorplan row 3 sets the width and starts at x = 0.
+`layout/tests/test_cluster_margin.py` checks the gap rule, the nine tagged
+blocks and the budget arithmetic at both margins.
+
+**Gap sweep on the pre-fold floorplan** (`build_bus_overlay` on the real gen
+reports, pinned `klt` 0.10.0 and PDK `f6eeac7`):
+
+| cluster gap (um) | row 3 (um) | declared order, one pass | full order search |
+| --- | --- | --- | --- |
+| 16 | 387.55 | 18/18 | -- |
+| 12 | 355.55 | 18/18 | -- |
+| 8 | 323.55 | 18/18 | -- |
+| 6 | 307.55 | 18/18 | -- |
+| **5** | **299.55** | **18/18** | -- |
+| 4 | 291.55 | 17/18 (`GDRV`) | 18/18 in 15 passes, 482 s |
+| 3 | 283.55 | not run | 18/18 in 13 passes, 391 s |
+
+On the pre-fold floorplan, 5 um was the smallest tested gap to close on
+the declared order's first pass. The 4 um and 3 um gaps required the order
+search. With `BLOCK_ESCAPE_UM` at 4 um, an eastward stub ends 1 um short
+of the next block at the chosen gap.
+
+**Pre-fold record.** `20261215-065150-157a80e6` routed 18/18 declared nets
+and 16/16 schematic nets on the first pass (58 hops, zero drawn shorts).
+Curated, met2 and HV DRC passed, as did supply/tie ERC. Extraction counted
+22 NFETs, 56 PFETs, 24 PNPs and 15 pins. Combined LVS reported five
+mismatches. Row 0 set the width at 397.12 um and the measured area was
+100,527.74 um^2, over DR-007.
+
+**Combined placement.** With R1 folded into row 1, rows 0–3 measure
+273.10, 294.17, 274.67 and 299.55 um wide. The placed height is 220.61 um.
+The outer ring adds 10.125 um per side, giving a measured bbox of
+319.80 x 240.86 um and an area of **77,027.028 um^2**. At that width,
+adding 9.29 um of height gives 79,997.970 um^2. Adding 9.30 um gives
+80,001.168 um^2 and exceeds the strict 80,000 um^2 limit.
+
+The first combined run (`b3f67d33`) found one curated DRC violation.
+MFN's westward VSS source stub and the adjacent jog enclosed a
+0.86 x 0.16 um void in met1. Its 0.1376 um^2 area fell below the 0.14 um^2
+minimum for `met1.holes_area.1`. The router now lands directly on MFN's
+source pad.
+
+**Combined run `20261215-082324-9662af83`.** The routed flow ran at
+`9662af83` with `klt` 0.10.0 and sky130A `f6eeac7`. The composed GDS SHA-256
+was `bbc68720a98d629b269940f9327ffbf8ee8e5bcbfb4bc17d403731827fa7cc43`.
+
+| Check | Measured result |
+| --- | --- |
+| Routing | 18/18 declared nets and 16/16 schematic nets on pass 5. All 58 hops routed, with zero drawn shorts and zero split nodes. |
+| DRC and ERC | Zero curated, met2 and applicable HV violations. The HV control passed. Supply/tie ERC passed with its negative control. |
+| Extraction | 22 NFETs, 56 PFETs, 24 PNPs, 145 high-poly resistors and 15 promoted pins. All five injector topology checks passed using this extraction. |
+| Combined LVS | Five mismatches, the same count as the two earlier eleven-device records. Clean LVS remains open on #315. |
+
+The layout gates passed. The wrapper then exited 1 at `klt artifact put`
+with `broker_unreachable`. The run is staged locally. Publishing the raw
+outputs and adding their manifest and report remain open for #315 before
+the post-layout benches can bind to this run.
 
 ## 8. Known limitations / follow-on work
 

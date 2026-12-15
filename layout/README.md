@@ -401,8 +401,9 @@ one; the full narratives are archived in
    75,813 µm² with every gate passing and LVS as in the last 0.8.0 record.
    The eleven-device handoff record `20261215-063342-e752a1eb` measures
    98,223 µm² with row 3 setting the width at 387.55 µm.
-   `layout/matching-plan.md` Section 7kk gives both measurements and a
-   candidate row reassignment for #315 to verify with a routed run.
+   Section 7kk of `layout/matching-plan.md` records the resistor fold.
+   Section 7ll measures the combined eleven-device layout with the 5 µm
+   injector gaps at 77,027.028 µm² and records its DRC and LVS results.
 
 **All 12 of 12 schematic inter-block nets are joined across every block they
 reach — criterion 1 is MET, not partial.** Measured against

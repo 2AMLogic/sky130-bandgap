@@ -408,26 +408,17 @@ BLOCKS: list[dict[str, Any]] = [
         "(design/error_amp.sch); drawn 1:1",
     },
     # --- design/startup_injector.sch (issue #285; level flag issue #315) ---
-    # All injector blocks share row 3 with `amp_cc` rather than opening a
-    # row of their own, and that is an AREA decision, not a routing one: row 3
-    # is 63.38 um tall (amp_cc sets it) and, before #315, 102 um narrower than
-    # the widest row, so blocks whose tallest is MNS's 48.82 um fit inside the
-    # height the floorplan already pays for. A sixth row would have cost
-    # ROW_MARGIN_UM + 48.82 um of new height across the cell's full width --
-    # ~21,000 um^2, which lands the composed cell over DR-007's 80,000 um^2
-    # budget. Widening one existing row costs ~4,000 um^2 instead. #315's
-    # three new blocks (~29 um of devices plus their margins) and the ~4 um
-    # su_ref grows still fit inside that 102 um of spare row-3 width, so the
-    # composed bbox does not grow: the DR-007 budget has 5.6 % margin on the
-    # #285 cell and a new row would have spent all of it. The eleven-device
-    # handoff record for #924 measured row 3 as the widest row after
-    # `res_r1` moved out of row 0. For the record and candidate packing, see
-    # layout/matching-plan.md Section 7kk. See
-    # layout/generator-notes.md#startup-injector-note for the generator
-    # choice and layout/generator-notes.md#startup-composed-note for what
-    # drawing them changes about the evidence.
+    # The nine injector blocks fit inside the height set by amp_cc in row 3.
+    # Their eight internal gaps take CLUSTER_MARGIN_UM (5 um); amp_cc keeps
+    # BLOCK_MARGIN_UM (16 um) at the edge of the cluster. At klt 0.10.0
+    # this narrows row 3 from 387.55 to 299.55 um. With res_r1 folded into
+    # row 1, row 3 sets the cell width. See matching-plan.md Sections 7kk
+    # (resistor fold) and 7ll (injector spacing and routing evidence).
+    # See generator-notes.md#startup-injector-note for device generation
+    # and #startup-composed-note for the injector in the composed cell.
     {
         "id": "su_clamp",
+        "cluster": "startup_injector",
         "row": 3,
         "align": "bottom",
         "generator": "mos_array",
@@ -448,6 +439,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_sense",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -468,6 +460,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "pnp_su",
+        "cluster": "startup_injector",
         "row": 3,
         "align": "bottom",
         "generator": "bjt_array",
@@ -504,6 +497,7 @@ BLOCKS: list[dict[str, Any]] = [
         # the n-well tap (bulk) of all three. NC1 is routed as a net of this
         # block alone and deliberately left unlabelled.
         "id": "su_ref",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -533,6 +527,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_in",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -557,6 +552,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_inv",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -578,6 +574,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_flag_restore",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -601,6 +598,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_nf",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
@@ -620,6 +618,7 @@ BLOCKS: list[dict[str, Any]] = [
     },
     {
         "id": "su_inj",
+        "cluster": "startup_injector",
         "row": 3,
         "generator": "mos_array",
         "params": {
