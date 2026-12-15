@@ -419,9 +419,9 @@ BLOCKS: list[dict[str, Any]] = [
     # three new blocks (~29 um of devices plus their margins) and the ~4 um
     # su_ref grows still fit inside that 102 um of spare row-3 width, so the
     # composed bbox does not grow: the DR-007 budget has 5.6 % margin on the
-    # #285 cell and a new row would have spent all of it. Since issue #924
-    # moved `res_r1` out of row 0 (273.10 um at `klt` 0.10.0), row 3 is the
-    # widest row and sets the eleven-device cell's width -- see
+    # #285 cell and a new row would have spent all of it. The eleven-device
+    # handoff record for #924 measured row 3 as the widest row after
+    # `res_r1` moved out of row 0. For the record and candidate packing, see
     # layout/matching-plan.md Section 7kk. See
     # layout/generator-notes.md#startup-injector-note for the generator
     # choice and layout/generator-notes.md#startup-composed-note for what

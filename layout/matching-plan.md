@@ -590,12 +590,11 @@ the same block table at **100,528 um^2**, over DR-007's limit: 0.10.0's
 um. The budget was not touched. `res_r1` now folds into two rows and sits
 at the east end of row 1 instead of row 0, and record
 `20261215-062033-d4a5be64` measures **75,813 um^2** on the six-device
-table at 0.10.0 with every gate passing. On the eleven-device table #315
-landed meanwhile the same compaction measures **98,223 um^2** (record
-`20261215-063342-e752a1eb`): row 0 is no longer the widest row, but row 3
-is, at 387.55 um of which 144 um is placement gaps around nine small
-blocks, and closing that is #315's row-3 packing. Section 7kk has both
-before/afters. `reports/LATEST` still names `20261124-181030-d436ab4c`:
+table at 0.10.0 with every gate passing. The eleven-device handoff record
+`20261215-063342-e752a1eb` measured **98,223 um^2** with the same R1
+compaction. Row 3 set the width at 387.55 um, including 144 um of
+placement gaps. Section 7kk gives both measurements and a candidate row
+reassignment for #315. `reports/LATEST` still names `20261124-181030-d436ab4c`:
 the routed flow no longer updates it, and both records are store-backed
 (`manifests/artifacts/layout-bandgap-core-<record-id>.manifest.json`).
 
@@ -1570,13 +1569,12 @@ record the issue's acceptance criteria name, and checking that commit out
 reproduces it (`klt` 0.10.0, KLayout engine 0.30.14, open_pdks
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, composed GDS sha256
 `3a45f1fe0df11a6de76bd91de6be88f60e9fd3634329f18b42a70f6751ebe063`).
-The row widths and the two block-table envelopes are every block's
-reported size at each pin run through `place_blocks`
-(`layout/tests/test_floorplan_compaction.py` re-derives them); only the
-recorded areas are measured compose bboxes. The 0.8.0 column's widths are
-not a recorded bbox -- the issue notes that record's area alone does not
-establish them -- so the 75,481 -> 75,813 um^2 step is read from the two
-records' areas, not from a decomposed difference.
+The row widths and placed-block envelopes use the measured block sizes
+at each pin. `layout/tests/test_floorplan_compaction.py` reproduces the
+six-device envelopes with `place_blocks` and the historical rows. The
+recorded areas come from the measured compose bboxes. The 0.8.0 column's
+widths come from block placement. The change from 75,481 to 75,813 um^2
+comes from the two measured areas.
 
 **Every gate passes on the compacted six-device cell:** curated DRC 0
 violations; met2 DRC clean (19 via1 cuts, 9 met2 polygons); 15/15 declared
@@ -1590,13 +1588,11 @@ device/net tallies as `20261124-181030-d436ab4c` (plain: 414, was 422) --
 recorded, not gated (AC4, Section 8). Extraction is identical to the 0.8.0
 record: `{"nfet": 19, "pfet": 54, "pnp": 24, "res_high_po": 145}`, 13 pins.
 
-**On the eleven-device table the cell is still over the budget, and the
-remainder is row 3's.** #315 landed while this was in flight, and its
-level-flag blocks all sit in row 3. The compaction applies unchanged -- row
-0 goes 397.12 -> 273.10 um, the height does not move, and every gate but
-one passes -- but row 3, 387.55 um wide, is now the widest row and sets the
-cell's width. Record `20261215-063342-e752a1eb` (the merged tree at
-`e752a1eb`, same `klt` and PDK, composed GDS sha256
+**The eleven-device handoff record is over budget.** The recorded
+placement grouped #315's level-flag blocks in row 3. Folding and moving R1
+narrowed row 0 from 397.12 to 273.10 um at the same height, leaving row 3
+as the widest row at 387.55 um. Record `20261215-063342-e752a1eb` (the
+merged tree at `e752a1eb`, same `klt` and PDK, composed GDS sha256
 `7fff88460c77a438ecd9b70f5e34e6fe552f5199d120f6ab4bf7f2760bdd4241`)
 measures it: composed bbox 407.80 x 240.86 um, **98,222.71 um^2**,
 `within_budget` failing and nothing else -- 18/18 declared nets routed on
@@ -1606,24 +1602,17 @@ conflicts, 0 split nodes, 22 met2 hops, curated DRC / met2 DRC / HV DRC
 `mismatch_count: 5` as in 7jj. That is 2,305 um^2 less than 7jj's record
 and 18,223 um^2 over the limit.
 
-The arithmetic of what is left: at the unchanged 220.61 um height the cell
-passes only if the widest row is under 312.0 um, so row 3 has to shed at
-least 75.5 um. Its ten blocks total 243.55 um of devices, and the nine
-other than `amp_cc` are 71.53 um of devices costing 215.53 um once each
-carries its 16 um placement gap. No one-row move closes that: row 0 and
-row 2 have 21 and 19.5 um spare under row 1, so only one small block fits
-in either; a fifth row for the small blocks adds 22 + 11.48 um of height
-across the full width and lands at about 86,200 um^2; and trimming
-`BLOCK_MARGIN_UM` alone would have to fall below what the router's 4 um
-escape stubs need on each side. What does fit is two-dimensional packing:
-the eight small blocks other than `su_sense` stack to 43.59 um, inside
-`amp_cc`'s 64.34 um, so a column of them beside `amp_cc` brings row 3 to
-about 229 um and the cell to about 75,700 um^2. `place_blocks` places rows
-of left-to-right sequences only, so that is a placement change plus a
-routing re-verification of #315's nets, and it belongs to #315's layout
-cycle, which the compaction above was recorded for. The remaining
-`within_budget` failure on `main` is that row-3 packing, not the resistor
-pitch this increment closed.
+**Candidate row reassignment for #315.** At a placed height of 220.61 um
+and the recorded 20.25 um of ring growth on each axis, the strict budget
+sets a placed-width ceiling of about 311.89315 um. Rows 0, 1 and 2 have
+about 38.79, 17.72 and 37.22 um of spare width, respectively. With the recorded
+block sizes and unchanged gaps, moving `su_nf` to row 0, `su_flag_in` to
+row 1 and `pnp_su` to row 2 gives row widths of 310.30, 311.87, 304.22
+and 303.10 um in `place_blocks`. The resulting 311.87 x 220.61 um
+envelope projects to **79,994.4232 um^2** with the same ring growth,
+about 5.58 um^2 below the limit. With that margin, #315 still needs a
+routed compose run to measure the final bbox and verify routing and
+sign-off checks.
 
 **HV DRC control, and the 0.10.0 re-measure 7jj left open.** 7jj already
 re-derived the negative control for this pin (the raw `su_inj` block with

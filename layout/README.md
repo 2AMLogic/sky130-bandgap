@@ -399,11 +399,10 @@ one; the full narratives are archived in
    folds into two rows and sits at the east end of row 1 instead of row 0.
    On the six-device table record `20261215-062033-d4a5be64` measures
    75,813 µm² with every gate passing and LVS as in the last 0.8.0 record.
-   On the eleven-device table #315 landed, row 3 (387.55 µm, mostly
-   placement gaps around nine small blocks) is now the widest row and the
-   cell still measures 98,223 µm² (record `20261215-063342-e752a1eb`); that
-   packing belongs to the injector's layout cycle (#315).
-   `layout/matching-plan.md` Section 7kk has both before/afters.
+   The eleven-device handoff record `20261215-063342-e752a1eb` measures
+   98,223 µm² with row 3 setting the width at 387.55 µm.
+   `layout/matching-plan.md` Section 7kk gives both measurements and a
+   candidate row reassignment for #315 to verify with a routed run.
 
 **All 12 of 12 schematic inter-block nets are joined across every block they
 reach — criterion 1 is MET, not partial.** Measured against
