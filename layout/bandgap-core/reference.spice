@@ -302,12 +302,16 @@ MMCC  VDD  GDRV VDD  VDD pfet L=20U W=30U m=16
 * before that from 106267.35 by issue #112's r_lseg_trim 1->0.5 propagation
 * (DR-002's revision, issue #106/PR #111).
 * Bulk (3rd node) = VSS, per design/bandgap_core.sch `r2ab`/`r2bb` lab_pins.
-RR2A VA  VOUT VSS 109030.60 res_high_po
-RR2B VB  VOUT VSS 109030.60 res_high_po
+* L/W are on the card because a deck-typed `res_high_po` compares them; the
+* routed flow's combined request scopes the class to L/W and excludes `R`
+* (with `layout.deck` present the fold charges one more head term per chain,
+* so the layout side reads this chained value plus 379.705 ohm).
+RR2A VA  VOUT VSS 109030.60 res_high_po L=255U W=1U
+RR2B VB  VOUT VSS 109030.60 res_high_po L=255U W=1U
 * ---- dVBE leg: R1, W=1 L=35 (n_r1=7 x r_lseg=5, unchanged by the resize) --
 * Chained value: 14026.89 ohm, not the single-device 380+325*35=11755 ohm.
 * Bulk (3rd node) = VSS, per design/bandgap_core.sch `r1b` lab_pin.
-RR1  VBQ VB   VSS 14026.89 res_high_po
+RR1  VBQ VB   VSS 14026.89 res_high_po L=35U W=1U
 * ---- PNP pair, diode-connected (base and collector to VSS) -------------
 * AE/PE/NE per the PNP EMITTER-GEOMETRY CORRECTION note above (derived from
 * the vendor's own fixed W0p68L0p68/W3p40L3p40 macro geometry, x8 units);

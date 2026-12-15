@@ -494,8 +494,9 @@ round-tripped through `kdb.NetlistSpiceReader` reports it uppercased
 `layout/bin/measure_fixed_offset_variants.py` re-runs `klt lvs` against the
 shipped record's own drawn `.gds` under all four accounting combinations and
 writes the evidence to
-`layout/bandgap-core/fixed-offset-variants/<record-id>/`. At the shipped
-record: the flow's own per-primitive/no-deck shape reports
+`layout/bandgap-core/fixed-offset-variants/<record-id>/`. At the
+then-shipped record (klt 0.7.0): the flow's then-shipped
+per-primitive/no-deck shape reports
 `mismatch_count=1` with `devices.matched=15` and every resistor matched,
 while #587's intended defer-plus-deck pairing reports `mismatch_count=4`,
 `devices.matched=12`, and `R2A`/`R2B` at 81,586.52 Ω against the reference's
@@ -507,6 +508,24 @@ this layout physically pays the head resistance once per separately contacted
 instance, so re-reporting each leg at the single-device value would state a
 resistance the fabricated cell does not have. See
 `layout/matching-plan.md` Section 7z.
+
+**The no-deck shape stopped reading the resistors at the 0.8.0 pin; the
+shipped request now carries `layout.deck` and scopes `res_high_po` to
+`L`/`W` (issue #315).** klayout-tools#1157 writes a bulk-bearing drawn
+resistor as an `X` card, which `klt lvs` reads back as an undefined
+subcircuit unless a deck is given, so from `20261028-063447-2c76afb7` to
+`20261215-084825-6bf2f3db` every combined compare matched 0 of its devices
+while reporting the same `mismatch_count` 5. `reference.deck` alone is
+refused (#3078), and `layout.deck` charges one more head term per folded
+chain on top of the per-primitive heads already written into each `r`, so
+the layout side reads the chained value plus 379.705 Ω. The chained `R`
+stays on the reference cards and is excluded from the compare, disclosed by
+`klt lvs` itself as `device.parameter_excluded`; the cards state their
+documented `L`/`W`, which are compared instead. The deferral is still
+declined: measured on this cell, it reaches `match` with `R` compared only
+against a one-element reference. The coupling is filed as
+[klayout-tools#9923](https://github.com/2AMLogic/klayout-tools/issues/9923).
+See `layout/matching-plan.md` Section 7nn.
 
 ### The LVS verdict is reproducible on the pinned build — and not on newer ones
 

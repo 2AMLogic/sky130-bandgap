@@ -33,9 +33,9 @@ This harness measures all four combinations against one record's own drawn
 
     variant             extraction offset      klt lvs layout.deck
     ------------------  ---------------------  --------------------
-    primary_nodeck      applied per primitive  absent   <- the shipped flow
-    primary_deck        applied per primitive  present  (double-counts)
-    deferred_nodeck     deferred (omitted)     absent   (body R only)
+    primary_nodeck      applied per primitive  absent   (blind since the 0.8.0 pin: no deck, so the X cards are not recovered)
+    primary_deck        applied per primitive  present  <- the shipped flow since issue #315 (R scoped out of its compare)
+    deferred_nodeck     deferred (omitted)     absent   (body R only, same blindness)
     deferred_deck       deferred (omitted)     present  <- #587's pairing
 
 It is deliberately NOT part of `run-bandgap-routed-flow.sh`'s gate: it
@@ -191,9 +191,14 @@ def _render_record(payload: dict[str, Any]) -> str:
         "",
         "## What this measures",
         "",
-        "- `primary_nodeck` is the shipped flow's own request shape.",
+        "- `primary_deck` is the shipped flow's own request shape since issue",
+        "  #315; the flow scopes the resistor `R` out of its compare, so the `R`",
+        "  column here is what it would read if `R` were compared.",
         "- `primary_deck` double-counts: the extractor already baked the offset",
         "  into every primitive, and `klt lvs` adds it once more post-combine.",
+        "- On `klt` 0.8.0 and later the two `absent` rows do not recover the",
+        "  resistor `X` cards at all (klayout-tools#1157/#3078), so their `R`",
+        "  column reads from abstract circuits, not resistor devices.",
         "- `deferred_nodeck` reports body resistance only (no head/end term).",
         "- `deferred_deck` is klayout-tools#587's intended pairing: defer at",
         "  extraction, apply once per post-combine device.",

@@ -158,6 +158,43 @@ def lvs_findings(
     return lines
 
 
+def resistor_scope_caveat(lvs: dict[str, Any]) -> str | None:
+    """The "does NOT claim" line for a combined compare that scoped a device
+    class by parameter, or None when the run excluded nothing.
+
+    Read from the report's own `device.parameter_excluded` and
+    `device.series_fold_offset_absorbed` entries, so a record never states
+    an exclusion its `lvs.combined.json` does not carry.
+    """
+    folds = sorted(
+        item["details"]["folded_primitives"]
+        for item in lvs.get("mismatches", [])
+        if item["category"] == "device.series_fold_offset_absorbed"
+    )
+    for item in lvs.get("mismatches", []):
+        if item["category"] != "device.parameter_excluded":
+            continue
+        parameter = item["details"]["parameter"]
+        cls = item["device"]["class"]
+        compared = "`, `".join(item["details"]["compared_parameters"])
+        chains = ", ".join(str(n) for n in folds)
+        return (
+            f"**LVS does not verify the `{cls}` value `{parameter}`.** The "
+            "combined compare recovers the bulk-bearing resistor `X` cards "
+            "through `layout.deck` and scopes the class to `"
+            + compared
+            + f"`; `{parameter}` is excluded and disclosed as "
+            "`device.parameter_excluded`, because with the deck present the "
+            "series fold charges one more head term per chain and the layout "
+            "side reads the chained value plus 379.705 ohm. `reference.spice` "
+            "still states the CHAINED value (DR-003). What the compare "
+            "verifies on these devices is their connectivity, total length "
+            "and width, and that the three chains fold "
+            + chains
+            + " primitives."
+        )
+    return None
+
 
 #: The sky130 poly-resistor device class design/bandgap_core.sch specifies
 #: (`sky130_fd_pr__res_high_po`), as the extraction deck's
@@ -497,9 +534,18 @@ def _render_scoreboard(ctx: _RecordContext) -> list[str]:
         "same way: this layout physically pays the head resistance once per "
         "separately-contacted instance, so re-reporting each leg at the "
         "single-device value would state a resistance the fabricated cell "
-        "does not have. See "
-        "layout/generator-notes.md#res-head-resistance-note, DR-003 and "
-        "layout/matching-plan.md Section 7z |"
+        "does not have. **This (forty-second) increment finds the "
+        "pre-extracted `{netlist, top}` shape blind since the 0.8.0 pin**: "
+        "klayout-tools#1157 writes a bulk-bearing resistor as an `X` card, "
+        "which that shape reads back as an undefined subcircuit, so every "
+        "record from `20261028-063447-2c76afb7` on matched 0 of its "
+        "devices. `layout.deck` is back on that request -- the one shape "
+        "that recovers the cards -- and `res_high_po` is scoped to `L`/`W` "
+        "so the chained `R` is excluded and disclosed rather than compared "
+        "against the chained value plus one head term. See "
+        "layout/generator-notes.md#res-head-resistance-note, DR-003, "
+        "layout/matching-plan.md Section 7z (the deferral measurement) and "
+        "Section 7nn (the recovery) |"
     )
     a(
         f"| 6 | Thick-oxide MOS: flavour bound + HV-legal (issue #620) | "
@@ -1390,6 +1436,9 @@ def _render_caveats(ctx: _RecordContext) -> list[str]:
         "dropped this run); see \"Changes in earlier layout records\" above "
         "for both."
     )
+    scope_caveat = resistor_scope_caveat(ctx.lvs)
+    if scope_caveat is not None:
+        a(f"- {scope_caveat}")
     a("")
     return lines
 
