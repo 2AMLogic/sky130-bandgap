@@ -133,12 +133,9 @@ from routed_record import render_record  # noqa: E402
 
 BLOCK_MARGIN_UM = 16.0  # clearance between blocks placed side by side in a row
 #: Clearance between two blocks that declare the same `cluster` (issue #315).
-#: The startup injector's nine row-3 blocks total 71.5 um of devices, so at
-#: BLOCK_MARGIN_UM their eight gaps (128 um) made row 3 the widest row of the
-#: eleven-device table at klt 0.10.0 (387.55 um) on their own. Measured with
-#: the pinned `klt` and PDK: 5.0 is the smallest gap at which the declared
-#: net order still routes 18/18 on the first pass (4.0 and 3.0 close only
-#: through the order search); see matching-plan.md Section 7kk.
+#: On the pre-R1-fold floorplan at klt 0.10.0, 5 um was the smallest
+#: tested injector gap that routed all 18 nets in the first pass.
+#: Row 3 measures 299.55 um at this gap. See matching-plan.md Section 7ll.
 CLUSTER_MARGIN_UM = 5.0
 ROW_MARGIN_UM = 22.0  # clearance between stacked rows
 RING_WIDTH_UM = 2.0

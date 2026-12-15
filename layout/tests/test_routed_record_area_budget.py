@@ -17,6 +17,9 @@ again:
 * 79,999 um^2 passes; 80,000 and 80,001 um^2 fail -- each by the verdict and
   by the checklist mark, which must always agree;
 * the recorded 75,481 um^2 composed bbox still passes;
+* the first record at `klayout-tools==0.10.0` (issue #924), on the floorplan
+  compacted for that pin, marks its 75,813.0936 um^2 passing under the same
+  strict limit -- the block table it replaced measured 100,527.74 um^2 there;
 * the record states one limit, in both units, and never the superseded one.
 
 The limit is transcribed here from
@@ -62,12 +65,29 @@ _RECORDED_RECORD = (
     / "20261124-181030-d436ab4c"
     / "record.md"
 )
+#: The first record made at `klayout-tools==0.10.0` (issue #924), on the
+#: floorplan compacted for that pin's longer resistor unit: the block table
+#: as it stood through the record above measured 100,527.74 um^2 there.
+_COMPACTED_RECORD = (
+    REPO_ROOT
+    / "layout"
+    / "bandgap-core"
+    / "reports"
+    / "20261215-062033-d4a5be64"
+    / "record.md"
+)
+#: The same table, unfolded, at the 0.10.0 block sizes (issue #924's
+#: reproduction): what the compacted record has to be under.
+_UNCOMPACTED_AREA_UM2 = 100_527.7382
 
 _CHECKLIST_LINE = "Composed bbox area"
 _LIMIT_RE = re.compile(
     r"is within the < (\d+(?:\.\d+)?) mm\^2 \(([\d,]+) um\^2\) budget"
 )
 _RECORDED_AREA_RE = re.compile(r"Composed bbox area \(([\d,]+) um\^2\)")
+_RECORDED_AREA_DECIMAL_RE = re.compile(
+    r"Composed bbox area \(([\d,]+(?:\.\d+)?) um\^2\)"
+)
 _SUPERSEDED_RE = re.compile(r"0\.05 mm\^2|50,000 um\^2")
 
 
@@ -214,6 +234,36 @@ class RoutedRecordAreaBudgetTest(unittest.TestCase):
         area_um2 = int(match.group(1).replace(",", ""))
         self.assertEqual(area_um2, 75_481)
         self._assert_verdict_and_mark(area_um2, within=True)
+
+    def test_the_compacted_records_area_passes_and_the_uncompacted_did_not(self) -> None:
+        """Issue #924. The first record at `klayout-tools==0.10.0` is on the
+        compacted floorplan; its checklist must mark the area passing and
+        name the same strict limit, its composed bbox must be under that
+        limit with the full-precision figure printed, and the block table it
+        replaced measured over the limit at the same pin."""
+        recorded = _COMPACTED_RECORD.read_text()
+        line = self._checklist_line(recorded)
+        self.assertTrue(line.startswith("- [x] "), line)
+        self.assertIn(f"< {LIMIT_MM2} mm^2 ({LIMIT_UM2:,} um^2)", line)
+        self.assertIsNone(_SUPERSEDED_RE.search(recorded), recorded)
+        match = _RECORDED_AREA_DECIMAL_RE.search(line)
+        self.assertIsNotNone(match, line)
+        assert match is not None
+        area_um2 = float(match.group(1).replace(",", ""))
+        self.assertLess(area_um2, LIMIT_UM2)
+        self.assertGreater(area_um2, 75_481)
+        self.assertGreater(_UNCOMPACTED_AREA_UM2, LIMIT_UM2)
+        # The record's own provenance pins the tool the figure was measured
+        # at, so the compaction and the unit pitch that forced it stay tied.
+        self.assertIn("`klt 0.10.0`", recorded)
+        # The composed bbox the record's `compose.json` reports, re-scored
+        # by the gate's own function, reproduces the printed figure.
+        bbox = {"x0": -10.125, "y0": -10.125, "x1": 304.635, "y1": 230.735}
+        scored_um2, within = routed_record.area_within_budget(bbox)
+        self.assertTrue(within)
+        self.assertAlmostEqual(scored_um2, area_um2, places=4)
+        result = self._render(0, bbox)
+        self.assertIs(result.within_budget, True)
 
     # --- one limit, both units ----------------------------------------------
 

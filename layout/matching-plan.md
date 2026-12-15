@@ -529,6 +529,8 @@ the fourth increment measures 9/12 and `mismatch_count` 106 -- Section 7b.)*
 | **Routed composed floorplan bbox** (measured, #62 second increment -- includes intra-/inter-block met1 bussing, per-group **and** cell-level guard rings, and the R2A/R2B ladder at its real count) | 40,019 um^2 |
 | **Routed composed floorplan bbox, before `MCC` was drawn** (measured -- adds the met2 escape plane of Section 7q and issue #91's coarse/fine leg decomposition) | 45,968 um^2 (`layout/bandgap-core/reports/20260806-094830-90ef982/record.md`) |
 | **Routed composed floorplan bbox, current** (measured -- adds the `amp_cc` MOS-cap block of Section 7cc) | **75,481 um^2** (`layout/bandgap-core/reports/LATEST/record.md`) |
+| **Routed composed floorplan bbox at `klt` 0.10.0, six devices, after the row-0 compaction** (measured -- Section 7kk) | **75,813 um^2** (`layout/bandgap-core/reports/20261215-062033-d4a5be64/record.md`) |
+| **Routed composed floorplan bbox at `klt` 0.10.0, eleven devices, after the same compaction** (measured -- Section 7kk; **over**, row 3 sets the width) | **98,223 um^2** (`layout/bandgap-core/reports/20261215-063342-e752a1eb/record.md`) |
 | **Budget** | **DR-007's ratified Area limit** (ratified 2026-08-11; `spec/decision-records/DR-007-mcc-area-budget.md`, superseding DR-005's Area row). The one number is `AREA_BUDGET_MM2` in `layout/bin/routed_record.py` -- it feeds both the `within_budget` gate and the figure the record prints, so read it there, not here |
 
 The skeleton's measured footprint (35,763 um^2) was within budget with ~29%
@@ -579,6 +581,22 @@ with margin, and it is the ratified one (2026-08-11). The enforced limit is
 `gen_bandgap_routed.py`'s since-removed hard-coded `budget_um2`. The flow's
 `within_budget` gate passes against it: the current cell is inside DR-007's
 limit.
+
+**Update (Section 7kk, issue #924):** the `klt` pin moved 0.8.0 -> 0.10.0
+(issue #613) without a layout record, and the first run at the new pin put
+the same block table at **100,528 um^2**, over DR-007's limit: 0.10.0's
+`res_array` draws a longer unit, so the three resistor strings grew
++42.48 / +42.48 / +38.94 um in width and took row 0 from 273.22 to 397.12
+um. The budget was not touched. `res_r1` now folds into two rows and sits
+at the east end of row 1 instead of row 0, and record
+`20261215-062033-d4a5be64` measures **75,813 um^2** on the six-device
+table at 0.10.0 with every gate passing. The eleven-device handoff record
+`20261215-063342-e752a1eb` measured **98,223 um^2** with the same R1
+compaction. Row 3 set the width at 387.55 um, including 144 um of
+placement gaps. Section 7kk gives both measurements and a candidate row
+reassignment for #315. `reports/LATEST` still names `20261124-181030-d436ab4c`:
+the routed flow no longer updates it, and both records are store-backed
+(`manifests/artifacts/layout-bandgap-core-<record-id>.manifest.json`).
 
 ## 7. `klt` generator mapping and friction
 
@@ -1493,9 +1511,145 @@ flavour end pads grew 2.16 um along the body axis at 0.10.0 for the PDK's
 0.8.0. Every MOS block grew 0.26 um per side. And `klt lvs` above. Both are
 left as found.
 
-### 7kk. Thirty-ninth increment (issue #315): the injector cluster takes its own placement gap -- row 3 goes 387.55 -> 299.55 um, the widest row the eleven-device table can afford
+### 7kk. Thirty-ninth increment (issue #924): the floorplan is compacted for `klt` 0.10.0's longer resistor unit -- `res_r1` folds into row 1, the six-device cell goes 100,528 -> 75,813 um^2, and the eleven-device cell's remaining overrun is measured down to row 3
 
-Record cited: `20261215-065150-157a80e6`.
+The pin moved to 0.10.0 in issue #613 and no layout record followed it until
+7jj's, which failed `within_budget`: **100,527.74 um^2** against the
+80,000 um^2 limit, on the eleven-device table, and the six-device table the
+budget was last met on gives the identical inner bbox (397.12 x 220.61 um)
+at this pin. The cause is one generator change, not the design: 0.10.0's
+`res_array` draws each `high`-flavour unit's end pads 2.16 um along the body
+axis (the PDK's `licon.1c` + `li.5` precision-resistor contact-extension
+rule; its own `drc_hints.notes` say so), which grows the unit pitch
+6.28 -> 9.82 um at `length_um: 5` and 1.78 -> 5.32 um at `length_um: 0.5`.
+The three resistor strings are the same devices at the same counts and each
+grew only in width:
+
+| block | 0.8.0 | 0.10.0 | delta |
+|---|---:|---:|---:|
+| `res_r2` (98 units, 10 rows) | 75.36 x 26.00 um | 117.84 x 26.00 um | +42.48 um |
+| `res_trim` (40 units, 4 rows) | 21.36 x 10.40 um | 63.84 x 10.40 um | +42.48 um |
+| `res_r1` (7 units, 1 row) | 69.08 x 2.60 um | 108.02 x 2.60 um | +38.94 um |
+
+Row 0 holds all three strings and the two core PNP arrays, so it went from
+273.22 to 397.12 um wide and became the cell's width; the other rows moved
+by at most 0.26 um (the MOS and `bjt_array` blocks). DR-007's budget is
+ratified and was not relaxed.
+
+**The compaction is one block moving rows.** `res_r1` is the shortest
+string (7 units), so it is the one that can afford to fold: its units now
+draw in two rows (`rows: 2`, 58.92 x 5.20 um instead of 108.02 x 2.60),
+and the block sits at the **east end of row 1, bottom-aligned** -- 74.92 um
+with its placement gap, inside the 75.26 um row 1 had spare under row 3,
+and 5.20 um tall inside a row that is already 44.34. Nothing else in the
+table moves -- in particular `res_r2`'s 10-row and `res_trim`'s 4-row folds
+are untouched, since those are the folds every record since issue #62
+routed clean and the fold-turn lanes are not fold-shape-agnostic (the
+`rows` comment on `res_r2`). Every unit size, count, orientation, dummy
+structure and series order is unchanged, and `bus_res_series` still chains
+index `i` into leg `i mod 2`, so the interdigitation of Section 3 is as it
+was. Row 1 is where both of R1's nets want it: `VBQ` approaches `pnp_ptat`
+from above, the only approach a `bjt_array`'s north-facing ports accept,
+and `VB` joins `amp_input_pair`'s comb inside the same row.
+
+**The six-device table this issue was filed against** (the committed table
+without #315's four level-flag blocks, with #285's `su_ref`):
+
+| | 0.8.0 (`20261124-181030-d436ab4c`) | 0.10.0, table unchanged | 0.10.0, compacted (`20261215-062033-d4a5be64`) |
+|---|---:|---:|---:|
+| row 0 / row 1 / row 2 / row 3 width | 273.22 / 218.73 / 274.41 / 293.81 um | 397.12 / 219.25 / 274.67 / 294.51 um | 273.10 / 294.17 / 274.67 / 294.51 um |
+| stacked-row height | 220.09 um | 220.61 um | 220.61 um |
+| placed-block envelope | 293.81 x 220.09 um | 397.12 x 220.61 um | 294.51 x 220.61 um |
+| composed (outer) bbox | -- | 417.37 x 240.86 um | 314.76 x 240.86 um |
+| composed area | 75,481 um^2 | **100,527.74 um^2** (over) | **75,813.09 um^2** (5.2% under) |
+| `within_budget` | pass | fail | **pass** |
+
+Record `20261215-062033-d4a5be64` was made at commit `d4a5be64`, before
+#315 (PR #926) merged, so its tree carries exactly this table: it is the
+record the issue's acceptance criteria name, and checking that commit out
+reproduces it (`klt` 0.10.0, KLayout engine 0.30.14, open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, composed GDS sha256
+`3a45f1fe0df11a6de76bd91de6be88f60e9fd3634329f18b42a70f6751ebe063`).
+The row widths and placed-block envelopes use the measured block sizes
+at each pin. `layout/tests/test_floorplan_compaction.py` reproduces the
+six-device envelopes with `place_blocks` and the historical rows. The
+recorded areas come from the measured compose bboxes. The 0.8.0 column's
+widths come from block placement. The change from 75,481 to 75,813 um^2
+comes from the two measured areas.
+
+**Every gate passes on the compacted six-device cell:** curated DRC 0
+violations; met2 DRC clean (19 via1 cuts, 9 met2 polygons); 15/15 declared
+met1 nets routed on the first order-search pass with 0 drawn-short
+conflicts, 0 split nodes and every fold-turn link drawn (`res_r2` 96/96,
+`res_trim` 38/38, `res_r1` 6/6), 10 hops on the met2 escape plane against
+15 in the 0.8.0 record; flavour census clean (19 NFET / 54 PFET fingers on
+their 5 V wrappers); supply/tie ERC PASS, negative control included; `klt
+lvs` combined recorded at `mismatch_count: 5`, the same count and the same
+device/net tallies as `20261124-181030-d436ab4c` (plain: 414, was 422) --
+recorded, not gated (AC4, Section 8). Extraction is identical to the 0.8.0
+record: `{"nfet": 19, "pfet": 54, "pnp": 24, "res_high_po": 145}`, 13 pins.
+
+**The eleven-device handoff record is over budget.** The recorded
+placement grouped #315's level-flag blocks in row 3. Folding and moving R1
+narrowed row 0 from 397.12 to 273.10 um at the same height, leaving row 3
+as the widest row at 387.55 um. Record `20261215-063342-e752a1eb` (the
+merged tree at `e752a1eb`, same `klt` and PDK, composed GDS sha256
+`7fff88460c77a438ecd9b70f5e34e6fe552f5199d120f6ab4bf7f2760bdd4241`)
+measures it: composed bbox 407.80 x 240.86 um, **98,222.71 um^2**,
+`within_budget` failing and nothing else -- 18/18 declared nets routed on
+the first order-search pass (16/16 schematic nets), 0 drawn-short
+conflicts, 0 split nodes, 22 met2 hops, curated DRC / met2 DRC / HV DRC
+(control passing) / flavour / supply ERC all clean, `klt lvs` at
+`mismatch_count: 5` as in 7jj. That is 2,305 um^2 less than 7jj's record
+and 18,223 um^2 over the limit.
+
+**Candidate row reassignment for #315.** At a placed height of 220.61 um
+and the recorded 20.25 um of ring growth on each axis, the strict budget
+sets a placed-width ceiling of about 311.89315 um. Rows 0, 1 and 2 have
+about 38.79, 17.72 and 37.22 um of spare width, respectively. With the recorded
+block sizes and unchanged gaps, moving `su_nf` to row 0, `su_flag_in` to
+row 1 and `pnp_su` to row 2 gives row widths of 310.30, 311.87, 304.22
+and 303.10 um in `place_blocks`. The resulting 311.87 x 220.61 um
+envelope projects to **79,994.4232 um^2** with the same ring growth,
+about 5.58 um^2 below the limit. With that margin, #315 still needs a
+routed compose run to measure the final bbox and verify routing and
+sign-off checks.
+
+**HV DRC control, and the 0.10.0 re-measure 7jj left open.** 7jj already
+re-derived the negative control for this pin (the raw `su_inj` block with
+its `hvi` marker shrunk, `hv_control_break.py`); this increment leaves it
+as landed. It adds the measurement 7jj notes was not taken: with the FEOL
+deck run on every raw MOS block of the six-device table at 0.10.0 (ten of
+them), all -- the PMOS blocks included -- come back with zero HV-category
+markers, where at 0.8.0 the injector NMOS alone carried `hvdifftap.22`
+and the PMOS blocks `hvdifftap.17`/`.20`. The legality overlay
+(HV_FIXUP_NOTE) is therefore no
+longer what makes the geometry legal at this pin; it is kept unchanged
+rather than retired, since the flow does not branch on the `klt` version
+and the overlay is what kept the cell legal at the earlier pins its
+committed records were made at.
+
+What this does not do: re-fold `res_r2` or `res_trim`. A probe of coarser
+folds on the 0.10.0 unit (`res_r2` at 12/14/16/17/20/25 rows, `res_trim`
+at 8/10/13/20) found that the folds which clear the budget by width alone
+leave the cell over it once the extra rows' height is paid (`res_r2` at 17
+rows, 78.56 x 44.20 um: 89,528 um^2 with the other two strings as they
+were, 81,394 um^2 with `res_r1` folded as here), and most of them leave
+fold-turn links unrouted (`res_r2` at 12/14/16/20 rows loses 5-10 of its
+96 links; `res_trim` at 8 or 20 rows loses 4 or 9). Moving one block
+between rows gets the six-device cell under the limit without touching a
+fold the record had verified, and leaves `BLOCK_MARGIN_UM` and
+`ROW_MARGIN_UM` as they were.
+
+Post-layout simulation is not re-run here: the seven post-layout benches
+and `signoff/pinned-inputs.json` still describe the 0.8.0 GDS of record
+`20261124-181030-d436ab4c`. That sign-off work belongs to #315.
+
+### 7ll. Fortieth increment (issue #315) — the injector cluster narrows row 3 from 387.55 to 299.55 um
+
+Record `20261215-065150-157a80e6` measures the injector spacing on the
+floorplan before the R1 fold. Section 7kk records the fold at the original
+injector spacing.
 
 **Why.** #924 compacts row 0, and that alone cannot bring the eleven-device
 table under DR-007. Measured from the pinned `klt` 0.10.0 gen reports, row 3
@@ -1509,13 +1663,14 @@ and the budget's width ceiling at the committed height is 311.89 um.
 **What.** The nine injector blocks declare `cluster: startup_injector` in
 `bandgap_blocks.py`; `place_blocks` separates two same-cluster neighbours by
 `CLUSTER_MARGIN_UM` (5.0 um) and every other same-row pair by
-`BLOCK_MARGIN_UM` (16.0 um), the cluster's edge to `amp_cc` included. No
-device, guard ring, HV overlay or block geometry changes -- only the x
-position of the row-3 blocks after `su_clamp`. `layout/tests/
-test_cluster_margin.py` pins the gap rule, the nine tagged blocks, and the
+`BLOCK_MARGIN_UM` (16.0 um), the cluster's edge to `amp_cc` included. The row is centered within the widest row. On the former 397.12 um row-0
+floorplan, narrowing row 3 by 88 um moved the left edge of its first block,
+`su_clamp`, from x = 4.785 to 48.785 um. The new gaps also changed the
+remaining blocks' x positions. `layout/tests/test_cluster_margin.py` checks
+the gap rule, the nine tagged blocks and the
 budget arithmetic at both margins from the measured block sizes.
 
-**Gap choice, measured offline** (`build_bus_overlay` on the real gen
+**Gap sweep on the pre-fold floorplan** (`build_bus_overlay` on the real gen
 reports, pinned `klt` 0.10.0 and PDK `f6eeac7`):
 
 | cluster gap (um) | row 3 (um) | declared order, one pass | full order search |
@@ -1528,31 +1683,29 @@ reports, pinned `klt` 0.10.0 and PDK `f6eeac7`):
 | 4 | 291.55 | 17/18 (`GDRV`) | 18/18 in 15 passes, 482 s |
 | 3 | 283.55 | not run | 18/18 in 13 passes, 391 s |
 
-5.0 um is the smallest gap at which the declared net order still closes on
-its first pass; below it the cell depends on the order search, whose winner
+On that floorplan, 5.0 um was the smallest tested gap to close on the
+declared order's first pass; below it the cell depends on the order search, whose winner
 7f showed to move with a floorplan change. `BLOCK_ESCAPE_UM` (4.0 um) is
 unchanged: the stub of a block's east edge lands 1 um short of its cluster
 neighbour's west edge at this gap, and the record's drawn-short check
 reports 0 conflicting pairs on the composed result.
 
-**Record.** `20261215-065150-157a80e6`, same gates as 7jj's record: 18/18
+**Pre-fold record.** `20261215-065150-157a80e6` reproduced 7jj's gate results, with 18/18
 declared nets and 16/16 schematic inter-block nets on the declared order's
 first pass (58 hops, 0 conflicts), curated DRC clean, met2 clean, HV rule
 group 0 with the control passing, supply/tie ERC pass, extraction `nfet` 22
 / `pfet` 56 / `pnp` 24 with 15 pins, `klt lvs` `mismatch_count` 5 unchanged.
 The injector-topology fixture derived from this record's own extraction
-passes `test_injector_extract_topology.py` unchanged. `within_budget` is
-still the only failing gate at 100,527.74 um^2: row 0 (397.12 um) is still
-the widest row, so the composed bbox did not move and this record shows the
-compacted row is legal, not that the budget is met.
+passes `test_injector_extract_topology.py` unchanged. `within_budget` was the sole failing
+gate in that run. Row 0 set the width at 397.12 um and the measured area
+was 100,527.74 um^2.
 
-**What it leaves #924.** At 299.55 um, row 3 composes to 77,027.0 um^2 at
-the committed height, so the eleven-device cell fits DR-007 when row 0 lands
-at or below 299.55 um wide and the compaction adds no more than 9.3 um of
-height (80,000 / 319.80 um = 250.16 um of composed height, 229.9 um of row
-height). At 4.0 um the allowance is 15.7 um, at the cost of the first-pass
-route. Rows 1 (219.25 um) and 2 (274.67 um) are inside every one of these
-ceilings as placed.
+**Combined placement and height allowance.** With R1 folded into row 1,
+rows 0–3 are 273.10, 294.17, 274.67 and 299.55 um wide. At the recorded
+220.61 um placed height and 10.125 um of ring per side, this projects to
+319.80 x 240.86 um. At that width, another 9.29 um of height gives
+79,997.970 um^2, within DR-007. Another 9.30 um gives 80,001.168 um^2
+and exceeds the strict 80,000 um^2 limit.
 
 ## 8. Known limitations / follow-on work
 
@@ -1901,6 +2054,10 @@ ceilings as placed.
   in Section 7 above): `layout/matching-plan-history.md`
 - Current record (read this for the actual pass/fail evidence):
   `layout/bandgap-core/reports/LATEST` -> `layout/bandgap-core/reports/<record-id>/record.md`
+- Records at the pinned `klt` 0.10.0, after the row-0 compaction (issue #924,
+  Section 7kk; store-backed, `reports/LATEST` is not updated for them):
+  six devices, under budget -- `layout/bandgap-core/reports/20261215-062033-d4a5be64/record.md`;
+  eleven devices, over on row 3 -- `layout/bandgap-core/reports/20261215-063342-e752a1eb/record.md`
 - Contributor breakdown: `sim/monte-carlo-untrimmed/records/20260803-142259-544cc5e.md`
 - Amp offset budget: `design/error-amp-offset-budget.md`
 - Device geometry: `design/bandgap_core.sch`, `design/error_amp.sch`

@@ -211,25 +211,6 @@ BLOCKS: list[dict[str, Any]] = [
         "DR-002); drawn 1:1",
     },
     {
-        "id": "res_r1",
-        "row": 0,
-        "align": "top",
-        "generator": "res_array",
-        "params": {
-            "length_um": R_LSEG_UM,
-            "width_um": R_W_UM,
-            "spacing_um": 0.5,
-            "flavor": RES_FLAVOR,
-            "num": N_R1,
-            "dummy": 2,
-            "rows": 1,
-        },
-        "bus": {"kind": "res_series", "legs": 1},
-        "matched_group_label": "R1 (dVBE-to-current leg)",
-        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
-        "drawn 1:1",
-    },
-    {
         "id": "pnp_ptat",
         "row": 0,
         "align": "bottom",
@@ -346,6 +327,25 @@ BLOCKS: list[dict[str, Any]] = [
         "(design/error_amp.sch); drawn 1:1",
     },
     {
+        "id": "res_r1",
+        "row": 1,
+        "align": "bottom",
+        "generator": "res_array",
+        "params": {
+            "length_um": R_LSEG_UM,
+            "width_um": R_W_UM,
+            "spacing_um": 0.5,
+            "flavor": RES_FLAVOR,
+            "num": N_R1,
+            "dummy": 2,
+            "rows": 2,
+        },
+        "bus": {"kind": "res_series", "legs": 1},
+        "matched_group_label": "R1 (dVBE-to-current leg)",
+        "real_target": f"n_r1={N_R1} unit segments (design/bandgap_core.sch); "
+        "drawn 1:1",
+    },
+    {
         "id": "amp_pmirr",
         "row": 2,
         "generator": "diff_pair",
@@ -408,25 +408,14 @@ BLOCKS: list[dict[str, Any]] = [
         "(design/error_amp.sch); drawn 1:1",
     },
     # --- design/startup_injector.sch (issue #285; level flag issue #315) ---
-    # All injector blocks share row 3 with `amp_cc` rather than opening a
-    # row of their own, and that is an AREA decision, not a routing one: row 3
-    # is 63.38 um tall (amp_cc sets it) and, before #315, 102 um narrower than
-    # the widest row, so blocks whose tallest is MNS's 48.82 um fit inside the
-    # height the floorplan already pays for. A sixth row would have cost
-    # ROW_MARGIN_UM + 48.82 um of new height across the cell's full width --
-    # ~21,000 um^2, which lands the composed cell over DR-007's 80,000 um^2
-    # budget. Widening one existing row costs ~4,000 um^2 instead. See
-    # layout/generator-notes.md#startup-injector-note for the generator
-    # choice and layout/generator-notes.md#startup-composed-note for what
-    # drawing them changes about the evidence.
-    #
-    # The nine blocks declare one `cluster` so `place_blocks` separates them
-    # by CLUSTER_MARGIN_UM instead of BLOCK_MARGIN_UM. At klt 0.10.0 the
-    # eleven-device row was 387.55 um wide at the 16 um margin -- 128 um of
-    # it the cluster's own eight gaps against 71.5 um of devices -- which is
-    # over DR-007's budget on its own once #924 compacts row 0 (a 299.55 um
-    # row 3 composes to 77,027 um^2 at the committed height). The cluster's
-    # edge to `amp_cc` keeps BLOCK_MARGIN_UM.
+    # The nine injector blocks fit inside the height set by amp_cc in row 3.
+    # Their eight internal gaps take CLUSTER_MARGIN_UM (5 um); amp_cc keeps
+    # BLOCK_MARGIN_UM (16 um) at the edge of the cluster. At klt 0.10.0
+    # this narrows row 3 from 387.55 to 299.55 um. With res_r1 folded into
+    # row 1, row 3 sets the cell width. See matching-plan.md Sections 7kk
+    # (resistor fold) and 7ll (injector spacing and routing evidence).
+    # See generator-notes.md#startup-injector-note for device generation
+    # and #startup-composed-note for the injector in the composed cell.
     {
         "id": "su_clamp",
         "cluster": "startup_injector",

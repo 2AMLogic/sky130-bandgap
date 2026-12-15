@@ -2,6 +2,24 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-15
+
+- **PR #371**: docs(spec): DR-020 MPC2-on-VSENSE injector screen and mpc2_vs bench variants
+- **PR #365**: docs(sim): shard batch PSRR screen requests and record mngq failing the 60 dB floor
+- **PR #366**: feat(sim): shard batch requests over remote.hosts to fit the fleet job ceiling
+- **Issue #364** (closed): sim: shard PSRR injector screen batch requests across remote hosts (15-unit requests exceed the 3600 s fleet job ceiling)
+- **PR #362**: feat(sim): run the PSRR injector screen on the batch fleet
+- **Issue #361** (closed): Make the PSRR injector candidate screen submittable via the klt sim batch path
+- **PR #360**: docs(sim): record three-high injector stack failing startup-stability at 125C (DR-018)
+- **PR #358**: docs(sim): VBE-raised NG clamp restores window-edge eviction current (DR-017)
+- **PR #357**: docs(sim): record MNG clamp eviction-loss mechanism and add per-node injector probe mode
+- **PR #356**: docs(sim): MNG clamp and weak reference stack fail injector eviction floor at 27C corners (DR-015)
+- **PR #354**: sim: route startup-stability 45-corner matrix through Spot batch; live run 45/45 PASS (#320)
+- **Issue #320** (closed): Route startup-stability’s full 45-corner regression through the Spot batch backend
+- **PR #353**: Bump Repo Skills 0.19.5 -> 0.24.1
+- **PR #352**: loom: unpin verdict-staleness-guard.sh and forge-helpers test (2am#4345 Q7)
+- **PR #351**: ci(pdk-smoke): build xschem 3.4.7 from source -- apt's 3.4.4 leaves sky130 expr() attrs unevaluated (nightly red 74/74)
+
 ### 2026-10-08
 
 - **PR #348**: README: complete Layout tree (#344)
