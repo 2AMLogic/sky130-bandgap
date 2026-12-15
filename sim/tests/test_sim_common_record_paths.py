@@ -480,12 +480,16 @@ class PostLayoutRunnerTests(BrokerFreeBench):
         self.here.mkdir()
         self.out = io.StringIO()
         self.extract = mock.Mock(return_value=(BODY, self.LAYOUT_PROVENANCE))
+        fixture_shutil = SimpleNamespace(
+            which=lambda name: f"/fixture/bin/{name}", copyfile=shutil.copyfile,
+        )
         for patcher in (
             mock.patch.object(plr, "SIM_DIR", self.sim),
             mock.patch.object(plr, "REPO_ROOT", self.root),
-            mock.patch.object(plr, "shutil", SimpleNamespace(
-                which=lambda name: f"/fixture/bin/{name}", copyfile=shutil.copyfile,
-            )),
+            # Both lookups: the runner's `klt` and sim_common's `ngspice`
+            # (`check_pdk_and_ngspice`) -- the headless CI host has neither.
+            mock.patch.object(plr, "shutil", fixture_shutil),
+            mock.patch.object(sim_common, "shutil", fixture_shutil),
             mock.patch.object(plr, "build_extracted_body", self.extract),
             mock.patch.object(cr, "resolve_pdk", lambda pin: fake_pdk(self.root)),
             mock.patch.object(cr, "git_state", lambda: dict(GIT_INFO)),
