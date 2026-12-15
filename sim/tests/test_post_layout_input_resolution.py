@@ -371,6 +371,23 @@ class TestResolveRecordReference(_SyntheticRepo):
 
 
 class TestCommittedRecordReferences(unittest.TestCase):
+    def test_december_records_resolve_the_reference_used_for_their_verdict(self) -> None:
+        layout_dir = SIM_DIR.parent / "layout" / "bandgap-core"
+        previous = "27d7671471cf6ad435eb3ac8aa08f9a04497a55dbf107bf87ea65e22b0158b42"
+        with_geometry = "291a0a5c0bdaa00ce5ade5640e1ff02d35accd3f5ad394d67201e298483630c8"
+        for record_id, expected in (
+            ("20261215-044523-41d3ac6d", previous),
+            ("20261215-063342-e752a1eb", previous),
+            ("20261215-065150-157a80e6", previous),
+            ("20261215-084825-6bf2f3db", previous),
+            ("20261215-112700-c25182b6", with_geometry),
+        ):
+            with self.subTest(record_id=record_id):
+                path, _ = plc.resolve_record_reference(
+                    layout_dir, record_id, layout_dir / "reports" / record_id
+                )
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
+
     def test_november_records_resolve_their_archived_reference(self) -> None:
         layout_dir = SIM_DIR.parent / "layout" / "bandgap-core"
         reports_dir = layout_dir / "reports"

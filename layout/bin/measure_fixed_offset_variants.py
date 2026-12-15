@@ -34,7 +34,7 @@ This harness measures all four combinations against one record's own drawn
     variant             extraction offset      klt lvs layout.deck
     ------------------  ---------------------  --------------------
     primary_nodeck      applied per primitive  absent   (blind since the 0.8.0 pin: no deck, so the X cards are not recovered)
-    primary_deck        applied per primitive  present  <- the shipped flow since issue #315 (R scoped out of its compare)
+    primary_deck        applied per primitive  present  (unscoped control for the shipped L/W-only compare)
     deferred_nodeck     deferred (omitted)     absent   (body R only, same blindness)
     deferred_deck       deferred (omitted)     present  <- #587's pairing
 
@@ -126,7 +126,12 @@ def _run_variant(
     request_path = work / f"lvs.{label}.request.json"
     request_path.write_text(json.dumps(request, indent=2) + "\n")
     report = run_lvs(str(request_path))
+    return _variant_result(label, defer, pass_deck, report)
 
+
+def _variant_result(
+    label: str, defer: bool, pass_deck: bool, report: dict[str, Any]
+) -> dict[str, Any]:
     resistors: dict[str, dict[str, float]] = {}
     for mismatch in report.get("mismatches") or []:
         if mismatch.get("category") != "device.property":
@@ -149,6 +154,12 @@ def _run_variant(
         "devices_matched": (report.get("counts") or {}).get("devices", {}).get("matched"),
         "nets_matched": (report.get("counts") or {}).get("nets", {}).get("matched"),
         "resistor_r": resistors,
+        "resistor_r_matched": report.get("status") == "match" and any(
+            entry["class"].lower() == "res_high_po"
+            and entry["layout_devices"] == entry["reference_devices"] == len(RESISTORS)
+            and "R" in entry["compared"]
+            for entry in report.get("device_parameter_coverage", [])
+        ),
     }
 
 
@@ -167,41 +178,38 @@ def _render_record(payload: dict[str, Any]) -> str:
         "routed flow's gate -- this is evidence for *why* the flow keeps the",
         "per-primitive accounting, per DR-003 (issue #98).",
         "",
-        "| variant | extraction offset | `layout.deck` | `mismatch_count` | `devices.matched` | R2A/R2B `r` (Ω) | R1 `r` (Ω) |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| variant | extraction offset | `layout.deck` | `mismatch_count` | `devices.matched` | R2A `r` (Ω) | R2B `r` (Ω) | R1 `r` (Ω) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in payload["variants"]:
-        r2 = row["resistor_r"].get("R2A", {}).get("layout")
-        r1 = row["resistor_r"].get("R1", {}).get("layout")
+        resistance = []
+        for name in RESISTORS:
+            value = row["resistor_r"].get(name, {}).get("layout")
+            if value is not None:
+                resistance.append(f"{value:,.6f}")
+            else:
+                resistance.append("matched" if row.get("resistor_r_matched") else "unverified")
+        deck = f"`{row['lvs_layout_deck']}`" if row["lvs_layout_deck"] else "absent"
         lines.append(
-            "| `{v}` | {o} | {d} | **{m}** | {dm} | {r2} | {r1} |".format(
-                v=row["variant"],
-                o=row["extraction_fixed_offset"],
-                d=f"`{row['lvs_layout_deck']}`" if row["lvs_layout_deck"] else "absent",
-                m=row["mismatch_count"],
-                dm=row["devices_matched"],
-                r2="matched" if r2 is None else f"{r2:,.6f}",
-                r1="matched" if r1 is None else f"{r1:,.6f}",
-            )
+            f"| `{row['variant']}` | {row['extraction_fixed_offset']} | {deck} | "
+            f"**{row['mismatch_count']}** | {row['devices_matched']} | {' | '.join(resistance)} |"
         )
     lines += [
         "",
-        f"Reference-side values, unchanged across variants: `R2A`/`R2B` = "
-        f"{payload['reference_r'].get('R2A')}, `R1` = {payload['reference_r'].get('R1')}.",
+        "Reference resistances from the reported differences (Ω): "
+        + ", ".join(f"`{name}` = {payload['reference_r'].get(name, 'unreported')}" for name in RESISTORS)
+        + ".",
         "",
         "## What this measures",
         "",
-        "- `primary_deck` is the shipped flow's own request shape since issue",
-        "  #315; the flow scopes the resistor `R` out of its compare, so the `R`",
-        "  column here is what it would read if `R` were compared.",
-        "- `primary_deck` double-counts: the extractor already baked the offset",
-        "  into every primitive, and `klt lvs` adds it once more post-combine.",
-        "- On `klt` 0.8.0 and later the two `absent` rows do not recover the",
-        "  resistor `X` cards at all (klayout-tools#1157/#3078), so their `R`",
-        "  column reads from abstract circuits, not resistor devices.",
-        "- `deferred_nodeck` reports body resistance only (no head/end term).",
-        "- `deferred_deck` is klayout-tools#587's intended pairing: defer at",
-        "  extraction, apply once per post-combine device.",
+        "All four variants use the default parameter comparison. A numeric cell gives",
+        "the layout value from a reported resistance difference. A match requires",
+        "a matching LVS result with all three resistors present and `R` compared.",
+        "Without a layout deck, current extracts lose the resistor `X` cards.",
+        "",
+        "`primary_deck` uses per-primitive offsets. `deferred_deck` defers the",
+        "offset until the series fold. The shipped flow uses per-primitive offsets",
+        "and scopes the resistor comparison to `L` and `W`, excluding `R` (issue #315).",
         "",
         "## Conclusion recorded by this run",
         "",
@@ -212,62 +220,20 @@ def _render_record(payload: dict[str, Any]) -> str:
 
 
 def _conclusion_lines(payload: dict[str, Any]) -> list[str]:
-    """Render the conclusion from THIS run's numbers, not a fixed narrative.
-
-    The measured verdict has changed once already (issue #108's chained-value
-    `reference.spice` convention turned "no variant is a lever" into "only the
-    shipped variant matches"), so the prose is derived rather than asserted --
-    a future re-run that moves the numbers again cannot leave a stale claim
-    behind.
-    """
-    rows = payload["variants"]
-    by_label = {row["variant"]: row for row in rows}
-    shipped = by_label.get("primary_nodeck", {})
-    deferred = by_label.get("deferred_deck", {})
-    shipped_n = shipped.get("mismatch_count")
-    deferred_n = deferred.get("mismatch_count")
-    lines = [
-        f"`mismatch_count` is **{payload['mismatch_counts_summary']}** across the four",
-        f"variants: the shipped `primary_nodeck` shape reports **{shipped_n}** "
-        f"(`devices.matched` = {shipped.get('devices_matched')}), and",
-        f"klayout-tools#587's own `deferred_deck` pairing reports **{deferred_n}** "
-        f"(`devices.matched` = {deferred.get('devices_matched')}).",
-    ]
-    if shipped_n is not None and deferred_n is not None:
-        if deferred_n > shipped_n:
-            lines += [
-                "",
-                "Adopting the deferral would therefore be a **regression**, not a fix:",
-                "`reference.spice` states the CHAINED value (the sum every drawn",
-                "primitive in this repo's own decomposition pays -- issue #108,",
-                "matching-plan Section 7y), which is exactly what the shipped",
-                "per-primitive accounting sums the layout side to. Deferring makes the",
-                "layout report the single-device value instead, which no longer agrees",
-                "with the reference, so the resistor `device.property` mismatches come",
-                "back.",
-            ]
-        elif deferred_n == shipped_n:
-            lines += [
-                "",
-                "The deferral is not a lever on issue #62's AC4 number: adopting it",
-                "would change only *which* resistance `klt lvs` prints.",
-            ]
-        else:
-            lines += [
-                "",
-                "The deferral REDUCES the mismatch count -- re-read DR-003 (issue #98)",
-                "before adopting it: a lower count reached by re-reporting the folded",
-                "array at the single-device value would mask the ratified-real head",
-                "resistance rather than fix it.",
-            ]
-    lines += [
+    """Compare the two deck measurements under the same parameter scope."""
+    variants = {row["variant"]: row for row in payload["variants"]}
+    primary = variants["primary_deck"]
+    deferred = variants["deferred_deck"]
+    return [
+        f"The unscoped `primary_deck` run recorded {primary['mismatch_count']} findings "
+        f"and paired {primary['devices_matched']} devices. The unscoped `deferred_deck` "
+        f"run recorded {deferred['mismatch_count']} findings and paired "
+        f"{deferred['devices_matched']} devices.",
         "",
-        "Either way the choice is a design question, not a tooling one: DR-003",
-        "(issue #98) ratified with independent real-SPICE evidence that this layout",
-        "physically pays the head/end term once per separately contacted instance.",
-        "See `layout/matching-plan.md` Section 7z.",
+        "The shipped L/W-only comparison is recorded in the routed layout record's "
+        "`lvs.combined.json`. DR-003 gives the physical basis for retaining the head "
+        "resistance of every separately contacted primitive.",
     ]
-    return lines
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -159,8 +159,7 @@ def lvs_findings(
 
 
 def resistor_scope_caveat(lvs: dict[str, Any]) -> str | None:
-    """The "does NOT claim" line for a combined compare that scoped a device
-    class by parameter, or None when the run excluded nothing.
+    """Describe a combined compare that excluded resistance on res_high_po.
 
     Read from the report's own `device.parameter_excluded` and
     `device.series_fold_offset_absorbed` entries, so a record never states
@@ -170,28 +169,29 @@ def resistor_scope_caveat(lvs: dict[str, Any]) -> str | None:
         item["details"]["folded_primitives"]
         for item in lvs.get("mismatches", [])
         if item["category"] == "device.series_fold_offset_absorbed"
+        and item["details"]["class"].lower() == "res_high_po"
     )
     for item in lvs.get("mismatches", []):
         if item["category"] != "device.parameter_excluded":
             continue
         parameter = item["details"]["parameter"]
         cls = item["device"]["class"]
-        compared = "`, `".join(item["details"]["compared_parameters"])
-        chains = ", ".join(str(n) for n in folds)
+        if cls.lower() != "res_high_po" or parameter != "R":
+            continue
+        compared = ", ".join(f"`{p}`" for p in item["details"]["compared_parameters"])
+        status = lvs.get("status", "unknown")
+        result = (
+            "Connectivity and the compared parameters agree."
+            if status == "match"
+            else f"The combined LVS result is `{status}`."
+        )
+        chains = f" The chains fold {', '.join(map(str, folds))} primitives." if folds else ""
         return (
             f"**LVS does not verify the `{cls}` value `{parameter}`.** The "
-            "combined compare recovers the bulk-bearing resistor `X` cards "
-            "through `layout.deck` and scopes the class to `"
-            + compared
-            + f"`; `{parameter}` is excluded and disclosed as "
-            "`device.parameter_excluded`, because with the deck present the "
-            "series fold charges one more head term per chain and the layout "
-            "side reads the chained value plus 379.705 ohm. `reference.spice` "
-            "still states the CHAINED value (DR-003). What the compare "
-            "verifies on these devices is their connectivity, total length "
-            "and width, and that the three chains fold "
-            + chains
-            + " primitives."
+            f"combined compare scopes the class to {compared} and reports the "
+            f"exclusion as `device.parameter_excluded`. {result}{chains} "
+            "`reference.spice` retains the chained resistance (DR-003). With "
+            "`layout.deck`, the unscoped comparison charges one extra head term per chain."
         )
     return None
 

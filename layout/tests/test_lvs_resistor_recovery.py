@@ -28,7 +28,6 @@ Run directly, or via::
 from __future__ import annotations
 
 import json
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -39,6 +38,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
 import bandgap_blocks  # noqa: E402
 import layout_common  # noqa: E402
+import measure_fixed_offset_variants as variants  # noqa: E402
 import routed_record  # noqa: E402
 
 REPORTS = REPO_ROOT / "layout" / "bandgap-core" / "reports"
@@ -52,15 +52,11 @@ R2_LENGTH_UM = layout_common.N_R2_COARSE * layout_common.R_LSEG_UM + (
 )
 R1_LENGTH_UM = layout_common.N_R1 * layout_common.R_LSEG_UM
 
-_SCALE = {"T": 1e6, "G": 1e3, "K": 1e-3, "M": 1e-6, "U": 1.0, "N": 1e-3}
-
-
 def _um(token: str) -> float:
-    """`255U` -> 255.0 (microns); a bare number is already um."""
-    m = re.fullmatch(r"([0-9.]+)([A-Za-z]*)", token)
-    if m is None:
-        raise ValueError(token)
-    return float(m.group(1)) * _SCALE.get(m.group(2).upper(), 1.0)
+    """Read a reference geometry explicitly stated in microns, e.g. `255U`."""
+    if not token.upper().endswith("U"):
+        raise ValueError(f"expected a micron suffix in {token!r}")
+    return float(token[:-1])
 
 
 def _resistor_cards(text: str) -> dict[str, dict[str, float]]:
@@ -136,6 +132,12 @@ class TestLatestRecordLvs(unittest.TestCase):
 class TestReferenceResistorGeometry(unittest.TestCase):
     """`reference.spice`'s R cards state the drawn leg geometry the compare reads."""
 
+    def test_geometry_requires_a_micron_suffix(self) -> None:
+        self.assertEqual(_um("35U"), 35)
+        for wrong_units in ("35", "35P"):
+            with self.subTest(wrong_units=wrong_units), self.assertRaises(ValueError):
+                _um(wrong_units)
+
     def test_resistor_cards_carry_the_drawn_length_and_width(self) -> None:
         cards = _resistor_cards(REFERENCE.read_text())
         self.assertEqual(sorted(cards), ["R1", "R2A", "R2B"])
@@ -147,28 +149,9 @@ class TestReferenceResistorGeometry(unittest.TestCase):
             self.assertEqual(card["cls"], "res_high_po", name)
 
 
-def _excluded_response() -> dict[str, object]:
-    return {
-        "mismatches": [
-            {
-                "category": "device.series_fold_offset_absorbed",
-                "details": {"folded_primitives": R2_CHAIN},
-            },
-            {
-                "category": "device.series_fold_offset_absorbed",
-                "details": {"folded_primitives": R1_CHAIN},
-            },
-            {
-                "category": "device.series_fold_offset_absorbed",
-                "details": {"folded_primitives": R2_CHAIN},
-            },
-            {
-                "category": "device.parameter_excluded",
-                "device": {"class": "res_high_po"},
-                "details": {"parameter": "R", "compared_parameters": ["L", "W"]},
-            },
-        ]
-    }
+def _excluded_response() -> dict:
+    path = REPORTS / "20261215-112700-c25182b6" / "lvs.combined.json"
+    return json.loads(path.read_text())
 
 
 class TestResistorScopeCaveat(unittest.TestCase):
@@ -180,11 +163,78 @@ class TestResistorScopeCaveat(unittest.TestCase):
         assert line is not None
         self.assertIn("does not verify the `res_high_po` value `R`", line)
         self.assertIn("scopes the class to `L`, `W`", line)
+        self.assertIn("agree", line)
         self.assertIn(f"fold {R1_CHAIN}, {R2_CHAIN}, {R2_CHAIN} primitives", line)
 
+    def test_length_mismatch_reports_the_scope_and_failed_comparison(self) -> None:
+        response = _excluded_response()
+        response["status"] = "mismatch"
+        response["mismatches"].append({
+            "category": "device.property",
+            "device": {"class": "res_high_po", "reference": "R1"},
+            "property": {"name": "l_um", "layout": 35, "reference": 70},
+        })
+        line = routed_record.resistor_scope_caveat(response)
+        self.assertIn("scopes the class to `L`, `W`", line)
+        self.assertIn("mismatch", line)
+        self.assertNotIn("agree", line)
+        self.assertNotIn("verifies on these devices", line)
+
     def test_no_exclusion_makes_no_claim(self) -> None:
-        for response in ({"mismatches": []}, {"mismatches": _excluded_response()["mismatches"][:3]}):
+        folds = [
+            m for m in _excluded_response()["mismatches"]
+            if m["category"] == "device.series_fold_offset_absorbed"
+        ]
+        for response in ({"mismatches": []}, {"mismatches": folds}):
             self.assertIsNone(routed_record.resistor_scope_caveat(response))
+
+
+class TestFixedOffsetVariants(unittest.TestCase):
+    def test_scoped_match_does_not_verify_resistance(self) -> None:
+        result = variants._variant_result("primary_deck", False, True, _excluded_response())
+        self.assertFalse(result["resistor_r_matched"])
+
+    def test_table_distinguishes_unverified_reported_and_matched_resistances(self) -> None:
+        report = REPORTS / "20261215-084825-6bf2f3db" / "lvs.combined.json"
+        no_deck = json.loads(report.read_text())
+        matched = {
+            "status": "match",
+            "mismatch_count": 0,
+            "counts": {"devices": {"matched": 3}},
+            "device_parameter_coverage": [{
+                "class": "res_high_po", "layout_devices": 3, "reference_devices": 3,
+                "compared": ["R", "L", "W"],
+            }],
+        }
+        one_difference = {
+            **matched,
+            "status": "mismatch",
+            "mismatch_count": 1,
+            "counts": {"devices": {"matched": 2}},
+            "mismatches": [{
+                "category": "device.property",
+                "device": {"reference": "R2B"},
+                "property": {"name": "r", "layout": 109410.31, "reference": 109030.60},
+            }],
+        }
+        rows = [
+            variants._variant_result("primary_nodeck", False, False, no_deck),
+            variants._variant_result("primary_deck", False, True, one_difference),
+            variants._variant_result("deferred_nodeck", True, False, no_deck),
+            variants._variant_result("deferred_deck", True, True, matched),
+        ]
+        record = variants._render_record({
+            "variants": rows, "reference_r": {"R2B": 109030.60}, "record_id": "test",
+            "source_record": "test", "repo_sha": "test", "klt_pin": "test",
+        })
+        table = {line.split("`")[1]: line for line in record.splitlines() if line.startswith("| `")}
+        for label in ("primary_nodeck", "deferred_nodeck"):
+            self.assertIn("| 0 | unverified | unverified | unverified |", table[label])
+        self.assertIn("| 2 | unverified | 109,410.310000 | unverified |", table["primary_deck"])
+        self.assertIn("| 3 | matched | matched | matched |", table["deferred_deck"])
+        conclusion = record.split("## Conclusion recorded by this run")[1]
+        self.assertIn("unscoped `primary_deck`", conclusion)
+        self.assertIn("shipped L/W-only comparison", conclusion)
 
 
 if __name__ == "__main__":
