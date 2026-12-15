@@ -400,7 +400,7 @@ def resolve_record_reference(
     already tracked), so the companion summary's "Not stored" row names the
     tracked path and the sha256 it must hash to -- verified BEFORE the
     injector check reads the file, so a drifted `layout/bandgap-core/
-    reference.spice` cannot silently change what `layout_record_draws_injector`
+    reference.spice` cannot silently change what `reference_states_injector`
     reports about a record.
     """
     in_tree = record_dir / "reference.spice"
@@ -499,24 +499,6 @@ def reference_states_injector(reference: Path) -> bool:
     """
     text = reference.read_text()
     return all(re.search(rf"^{card}\s", text, re.M) for card in _INJECTOR_REFERENCE_CARDS)
-
-
-def layout_record_draws_injector(
-    record_dir: Path, bandgap_core_dir: Path | None = None
-) -> bool:
-    """True if this layout record's own reference netlist carries the startup
-    injector's devices, i.e. the composed cell draws it (issue #285).
-
-    `bandgap_core_dir` defaults to the repo's `layout/bandgap-core/` (the
-    module constant); pass it explicitly when `record_dir` is not under the
-    default one, as the synthetic-record tests do.
-    """
-    if bandgap_core_dir is None:
-        bandgap_core_dir = LAYOUT_BANDGAP_CORE_DIR
-    reference, _source = resolve_record_reference(
-        bandgap_core_dir, record_dir.name, record_dir
-    )
-    return reference_states_injector(reference)
 
 
 def require_layout_draws_injector(slug: str) -> LayoutSelection:

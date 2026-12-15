@@ -22,10 +22,11 @@ injector-equipped. Both guards exist for the same reason -- the failure they
 catch is invisible in the output -- so the refusal is asserted here rather
 than left to a reviewer noticing.
 
-Deliberately exercised against synthetic layout-record directories, not the
-committed ones: the point is the decision function, and pinning it to whatever
-`layout/bandgap-core/reports/LATEST` happens to say today would make this test
-a restatement of the repo's current state instead of a check on the rule.
+Deliberately exercised against synthetic reference netlists and layout-record
+directories, not the committed ones: the point is the decision function, and
+pinning it to whatever `layout/bandgap-core/reports/LATEST` happens to say
+today would make this test a restatement of the repo's current state instead
+of a check on the rule.
 """
 
 from __future__ import annotations
@@ -60,19 +61,23 @@ QQ1 VSS VSS VA  pnp AE=3.6992P PE=21.76U NE=8
 """
 
 
-class TestLayoutRecordDrawsInjector(unittest.TestCase):
-    def _record(self, reference_text: str | None) -> Path:
-        tmp = Path(tempfile.mkdtemp())
-        if reference_text is not None:
-            (tmp / "reference.spice").write_text(reference_text)
-        return tmp
+class TestReferenceStatesInjector(unittest.TestCase):
+    """The card predicate read straight off a reference netlist. A record
+    without a resolvable reference is `resolve_record_reference()`'s error,
+    covered in `test_post_layout_input_resolution.py`; here the reference is
+    always in hand and the question is only what it states."""
 
-    def test_core_only_record_does_not_draw_the_injector(self) -> None:
-        self.assertFalse(plc.layout_record_draws_injector(self._record(CORE_ONLY)))
+    def _reference(self, text: str) -> Path:
+        reference = Path(tempfile.mkdtemp()) / "reference.spice"
+        reference.write_text(text)
+        return reference
 
-    def test_injector_inclusive_record_draws_it(self) -> None:
+    def test_a_core_only_reference_does_not_state_the_injector(self) -> None:
+        self.assertFalse(plc.reference_states_injector(self._reference(CORE_ONLY)))
+
+    def test_an_injector_inclusive_reference_states_it(self) -> None:
         text = CORE_ONLY.replace(".ends bandgap_core", INJECTOR_CARDS + ".ends bandgap_core")
-        self.assertTrue(plc.layout_record_draws_injector(self._record(text)))
+        self.assertTrue(plc.reference_states_injector(self._reference(text)))
 
     def test_a_partial_transcription_is_not_treated_as_drawn(self) -> None:
         """All six cards or none: a reference carrying only some of them is a
@@ -82,7 +87,7 @@ class TestLayoutRecordDrawsInjector(unittest.TestCase):
             ".ends bandgap_core",
             "MMPC1 NC1  NC1  GDRV VDD pfet L=20U  W=1U  m=1\n.ends bandgap_core",
         )
-        self.assertFalse(plc.layout_record_draws_injector(self._record(partial)))
+        self.assertFalse(plc.reference_states_injector(self._reference(partial)))
 
     def test_a_card_name_appearing_only_as_a_substring_does_not_count(self) -> None:
         """`MMNC` must not be matched inside `MMNCX`, and a mention inside a
@@ -92,11 +97,7 @@ class TestLayoutRecordDrawsInjector(unittest.TestCase):
             ".ends bandgap_core",
             "* MMPC1 MMPC2 MMNS MMNI MMNC QQS are not drawn here\n.ends bandgap_core",
         )
-        self.assertFalse(plc.layout_record_draws_injector(self._record(commented)))
-
-    def test_a_record_with_no_reference_netlist_raises(self) -> None:
-        with self.assertRaises(plc.PostLayoutError):
-            plc.layout_record_draws_injector(self._record(None))
+        self.assertFalse(plc.reference_states_injector(self._reference(commented)))
 
 
 INJECTOR_INCLUSIVE = CORE_ONLY.replace(
