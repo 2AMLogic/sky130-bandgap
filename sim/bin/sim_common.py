@@ -422,26 +422,38 @@ def new_record_id() -> tuple[str, dict, datetime]:
     return f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}", git_info, now
 
 
-def setup_record_paths(
-    here: Path, record_id: str, *, with_snapshot: bool = True
+def check_record_paths(
+    here: Path, record_id: str, *, with_snapshot: bool = True, error=None
 ) -> tuple[Path, Path | None, Path, Path, Path, Path | None]:
-    """Record-id path construction + the append-only overwrite guard shared
-    by every bespoke harness script's `main()`/`verify()` (issue #247).
+    """Record-id path construction + the append-only overwrite guard, with no
+    publishing precondition (issue #932): the path-and-collision half of
+    `setup_record_paths()` below, for the two entry points that must run
+    without an artifact broker -- `corner-run.py::main()` (its `--dry-run`
+    preview and the CI `--no-record` liveness check publish nothing) and
+    `post_layout_runner.run_post_layout_experiment()` (same preview), both of
+    which spelled this block out inline until #932.
 
     Returns `(records_dir, snapshots_dir, corners_dir, record_md,
     record_json, snapshot)` -- `snapshots_dir`/`snapshot` are `None` when
     `with_snapshot=False` (the `res-array-resize`/`trim-lsb-chained` shape,
     whose chained-array substitution has no netlist snapshot of its own to
-    write). Raises `cr.HarnessError` if any path that would be written
-    already exists: `sim/` is append-only, so a colliding `record_id` (e.g.
-    from two runs landing in the same wall-clock second) must never
-    silently overwrite prior evidence.
+    write). Raises `error` if any path that would be written already exists,
+    checked in this order: the Markdown record, the JSON record, the netlist
+    snapshot (when requested), then the corner-log directory -- `sim/` is
+    append-only, so a colliding `record_id` (e.g. from two runs landing in
+    the same wall-clock second) must never silently overwrite prior evidence.
+    Nothing is created here.
+
+    `error` is the exception class to raise, the convention of
+    `reject_batch_jobs(args, error)` and `run_cli(..., error=)`: the default
+    is the shared `corner_run` copy's `HarnessError`, and `corner-run.py`
+    passes its own module-level `HarnessError` because, run as a script, that
+    class is a different object from the one `_cr()` would exec and its
+    `__main__` handler catches by identity (#756). `_cr()` is not consulted
+    when `error` is given.
     """
-    cr = _cr()
-    try:
-        require_artifact_store()
-    except EvidenceStoreError as err:
-        raise cr.HarnessError(str(err)) from err
+    if error is None:
+        error = _cr().HarnessError
     records_dir = here / "records"
     corners_dir = here / "corners" / record_id
     record_md = records_dir / f"{record_id}.md"
@@ -456,8 +468,30 @@ def setup_record_paths(
     guarded.append(corners_dir)
     for path in guarded:
         if path.exists():
-            raise cr.HarnessError(f"{path} already exists — sim/ is append-only, refusing to overwrite")
+            raise error(f"{path} already exists — sim/ is append-only, refusing to overwrite")
     return records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot
+
+
+def setup_record_paths(
+    here: Path, record_id: str, *, with_snapshot: bool = True
+) -> tuple[Path, Path | None, Path, Path, Path, Path | None]:
+    """`check_record_paths()` behind the artifact-broker preflight, for every
+    bespoke harness script's `main()`/`verify()` (issue #247).
+
+    A bespoke runner publishes its raw evidence before it writes its record
+    (`write_record()`), so the broker is probed up front:
+    `require_artifact_store()` runs first, an `EvidenceStoreError` is
+    re-raised as `cr.HarnessError`, and only then are the paths checked. The
+    two PVT-matrix entry points can also run without publishing (a `--dry-run`
+    preview, the CI `--no-record` liveness check), so they call
+    `check_record_paths()` directly (#932).
+    """
+    cr = _cr()
+    try:
+        require_artifact_store()
+    except EvidenceStoreError as err:
+        raise cr.HarnessError(str(err)) from err
+    return check_record_paths(here, record_id, with_snapshot=with_snapshot, error=cr.HarnessError)
 
 
 def publish_run_evidence(corners_dir: Path) -> Path | None:
@@ -557,8 +591,8 @@ def run_matrix_and_write_record(
     `post_layout_common.py::run_post_layout_experiment()` used to inline
     identically from "run every corner" through "print the closing summary"
     (issue #277). Both callers keep their own PDK/experiment setup, the
-    append-only overwrite guard (`setup_record_paths()` above, or its inline
-    equivalent), and the `--dry-run` short-circuit -- this only owns the part
+    append-only overwrite guard (`check_record_paths()`, which both reach
+    since #932) and the `--dry-run` short-circuit -- this only owns the part
     that begins once a corner matrix is ready to actually execute.
 
     `exp` is the `Experiment` whose `spread_checks` config applies (the

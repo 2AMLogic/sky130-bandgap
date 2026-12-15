@@ -916,18 +916,9 @@ def main(argv: list[str]) -> int:
     now = datetime.now(timezone.utc)
     record_id = f"{now:%Y%m%d}-{now:%H%M%S}-{git_info['sha']}"
 
-    records_dir = exp.dir / "records"
-    snapshots_dir = exp.dir / "netlist-snapshots"
-    corners_dir = exp.dir / "corners" / record_id
-    record_md = records_dir / f"{record_id}.md"
-    record_json = records_dir / f"{record_id}.json"
-    snapshot = snapshots_dir / f"{record_id}.spice"
-
-    for path in (record_md, record_json, snapshot, corners_dir):
-        if path.exists():
-            raise HarnessError(
-                f"{path} already exists — sim/ is append-only, refusing to overwrite"
-            )
+    records_dir, _, corners_dir, record_md, record_json, snapshot = sim_common.check_record_paths(
+        exp.dir, record_id, error=HarnessError
+    )
 
     run_dir = BUILD_DIR / exp.slug / record_id
     run_dir.mkdir(parents=True, exist_ok=True)
