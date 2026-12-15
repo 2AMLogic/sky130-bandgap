@@ -371,11 +371,7 @@ def samples_from_report(
     drops an incomplete block, and counted so the record can say so."""
     drawn = []
     for kc in report["corners"]:
-        values = {
-            batch_sim.plain_name(m["name"], request): m["value"]
-            for m in kc.get("measurements") or []
-            if m.get("value") is not None
-        }
+        values = batch_sim.corner_values(kc, request)
         idx = (kc.get("monte_carlo") or {}).get("sample_index")
         drawn.append((idx if idx is not None else len(drawn), values))
     drawn.sort(key=lambda t: t[0])

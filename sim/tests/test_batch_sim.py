@@ -853,6 +853,134 @@ class FleetJobIds(unittest.TestCase):
         self.assertIn("  - Job `klt-sim-test-2.97` (supply 2.97 V): klt status pass", text)
 
 
+class CornerValues(unittest.TestCase):
+    """One decoder for a klt corner's measurements (issue #933). The
+    name-to-value map behind `corner_result()`, `collect_values()`,
+    `mc_batch.samples_from_report()` and the native PEX hook was built inline
+    at each of the four sites, so a change in how klt reports a value it
+    could not evaluate had to be made four times over, in step. These pin the
+    treatment the four copies shared, that every consumer reaches the one
+    decoder under its own request, and that no harness keeps a private copy."""
+
+    FLAT = {"analysis": {"kind": "op"}}
+    STEP = {"analysis_steps": [{"name": batch_sim.STEP_NAME}]}
+
+    # --- the map itself --------------------------------------------------
+
+    def test_flat_and_single_step_requests_with_a_zero_and_a_missing_value(self):
+        """The issue's exercise: one corner under each request form, carrying
+        a zero reading and a value klt could not evaluate. klt qualifies the
+        entries of a single-step request; the zero stays, the missing value
+        does not become a reading."""
+        flat = {"measurements": [{"name": "vref", "value": 1.2}, {"name": "iq", "value": 0},
+                                 {"name": "tc", "value": None}]}
+        step = {"measurements": [{"name": f"{batch_sim.STEP_NAME}.{m['name']}", "value": m["value"]}
+                                 for m in flat["measurements"]]}
+        self.assertEqual(batch_sim.corner_values(flat, self.FLAT), {"vref": 1.2, "iq": 0})
+        self.assertEqual(batch_sim.corner_values(step, self.STEP), {"vref": 1.2, "iq": 0})
+
+    def test_a_flat_request_keeps_report_names_in_report_order(self):
+        kc = {"measurements": [{"name": "vref", "value": 1.2}, {"name": "iq", "value": -1e-6}]}
+        self.assertEqual(list(batch_sim.corner_values(kc, self.FLAT).items()),
+                         [("vref", 1.2), ("iq", -1e-6)])
+
+    def test_the_qualifier_is_stripped_only_under_a_single_step_request(self):
+        """`plain_name()`'s rule, one layer up: a `main.` name is klt's
+        step qualifier only when the request was sent as a single step."""
+        kc = {"measurements": [{"name": "main.vref", "value": 1.2},
+                               {"name": "other.iq", "value": 0}]}
+        self.assertEqual(batch_sim.corner_values(kc, self.STEP), {"vref": 1.2, "other.iq": 0})
+        self.assertEqual(batch_sim.corner_values(kc, self.FLAT), {"main.vref": 1.2, "other.iq": 0})
+        # no request at all (`corner_result(..., request=None)`) is a flat request
+        self.assertEqual(batch_sim.corner_values(kc, None),
+                         batch_sim.corner_values(kc, self.FLAT))
+
+    def test_a_missing_value_is_absent_whether_null_or_never_reported(self):
+        kc = {"measurements": [{"name": "null", "value": None}, {"name": "never"},
+                               {"name": "zero_f", "value": 0.0}, {"name": "tail", "value": 3.0}]}
+        for request in (self.FLAT, self.STEP, None):
+            with self.subTest(request=request):
+                vals = batch_sim.corner_values(kc, request)
+                self.assertEqual(vals, {"zero_f": 0.0, "tail": 3.0})
+                self.assertNotIn("null", vals)
+                self.assertNotIn("never", vals)
+
+    def test_an_absent_or_null_measurement_list_is_an_empty_map(self):
+        for kc in ({}, {"measurements": None}, {"measurements": []}):
+            with self.subTest(kc=kc):
+                self.assertEqual(batch_sim.corner_values(kc, self.STEP), {})
+
+    def test_a_duplicate_name_keeps_its_last_value(self):
+        kc = {"measurements": [{"name": "vref", "value": 1.0}, {"name": "vref", "value": 1.1}]}
+        self.assertEqual(batch_sim.corner_values(kc, self.FLAT), {"vref": 1.1})
+
+    # --- the consumers ---------------------------------------------------
+
+    def test_every_consumer_decodes_through_the_one_map_under_its_own_request(self):
+        """Behavioural, not only textual: each consumer hands the decoder
+        its klt corner and the request *it* was sent under, and grades,
+        folds or samples only what the decoder returns."""
+        kc = {"corner_id": "c", "process": "tt", "temperature_c": 27.0, "status": "pass",
+              "measurements": [{"name": "main.vref_dut", "value": 1.2},
+                               {"name": "main.gone", "value": None}]}
+        calls = []
+
+        def decoder(corner, request):
+            calls.append((corner, request))
+            return {"vref_dut": 1.25}
+
+        graded = []
+
+        def evaluate(_exp, values):
+            graded.append(values)
+            return [{"name": "vref_dut", "value": values["vref_dut"], "pass": True}], True
+
+        corner = SimpleNamespace(id="tt_27c_3.30v", process="tt", temp_c=27.0, supply_v=3.3)
+        group = batch_sim.Group(3.3, SIM_DIR, SIM_DIR, SIM_DIR, [corner], request=self.STEP, label="g")
+        report = {"corners": [kc], "corner_count": 1, "environment": {"models_lib_sha256": "a" * 64}}
+        outcome = batch_sim.GroupOutcome(group, "t0", "t1", 1.0, 0, report, None, "", None)
+        with mock.patch.object(batch_sim, "corner_values", side_effect=decoder):
+            res = batch_sim.corner_result(None, corner, kc, 60, evaluate, {}, "", self.STEP)
+            values, klt_corners, blockers, _jobs = batch_sim.collect_values([outcome], "a" * 64)
+            parsed, dropped = mc_batch.samples_from_report({"corners": [kc]}, self.FLAT, ("vref_dut",))
+        self.assertEqual(calls, [(kc, self.STEP), (kc, self.STEP), (kc, self.FLAT)])
+        self.assertEqual(graded, [{"vref_dut": 1.25}])
+        self.assertEqual(res["measurements"], [{"name": "vref_dut", "value": 1.25, "pass": True}])
+        self.assertEqual(values, {("tt", 27.0, 3.3, "g"): {"vref_dut": 1.25}})
+        self.assertIs(klt_corners[("tt", 27.0, 3.3, "g")], kc)
+        self.assertEqual(blockers, [])
+        self.assertEqual((parsed, dropped), ([{"vref_dut": 1.25}], 0))
+
+    # --- no private copy -------------------------------------------------
+
+    #: The inline form the four consumers carried: a dict comprehension keyed
+    #: by `plain_name(<entry>["name"], <request>)`. Right only inside
+    #: `corner_values()` itself.
+    INLINE_DECODER = re.compile(r'plain_name\([^)\n]*\["name"\][^)\n]*\)\s*:\s*\w+\["value"\]')
+    HOME = SIM_DIR / "bin" / "batch_sim.py"
+    CONSUMERS = ("bin/batch_sim.py", "bin/mc_batch.py", "pex-native/measure_command.py")
+
+    def test_no_harness_keeps_a_private_copy_of_the_decoder(self):
+        offenders = {}
+        for path in sorted(SIM_DIR.rglob("*.py")):
+            if path == self.HOME or path.parent == SIM_DIR / "tests":
+                continue
+            hits = self.INLINE_DECODER.findall(path.read_text())
+            if hits:
+                offenders[str(path.relative_to(SIM_DIR))] = hits
+        self.assertEqual(
+            offenders, {},
+            "these harnesses decode a klt corner's measurements themselves instead of calling "
+            "batch_sim.corner_values() -- that is the copy-paste that sat in four consumers "
+            "before issue #933",
+        )
+        self.assertEqual(len(self.INLINE_DECODER.findall(self.HOME.read_text())), 1,
+                         "the inline form belongs inside corner_values() alone")
+        for rel in self.CONSUMERS:
+            with self.subTest(consumer=rel):
+                self.assertIn("corner_values(", (SIM_DIR / rel).read_text(),
+                              f"{rel} does not decode through batch_sim.corner_values()")
+
 
 class NoSilentLocalFallback(unittest.TestCase):
     def setUp(self):

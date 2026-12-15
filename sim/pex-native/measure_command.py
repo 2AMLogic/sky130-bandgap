@@ -99,8 +99,7 @@ def measure_batch(exp, block: str, corners, pdk, workdir: Path) -> list[dict]:
         jobs = (o.report.get("environment") or {}).get("remote") or {}
         print(f"batch group {o.group.describe()}: job {jobs.get('job_id')}", file=sys.stderr)
         for kc in o.report["corners"]:
-            values = {batch_sim.plain_name(m["name"], o.group.request): m["value"]
-                      for m in kc.get("measurements") or [] if m.get("value") is not None}
+            values = batch_sim.corner_values(kc, o.group.request)
             err = None if values else json.dumps(kc.get("diagnostics") or [])
             out.append(doc_corner(exp, sim_common.corner_id(kc["process"], 27.0, o.group.supply_v), values, err))
     return out

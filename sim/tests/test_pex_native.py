@@ -766,6 +766,61 @@ class PexNative(unittest.TestCase):
                         self._below_header(g.netlist_path), self._below_header(committed / "netlist.cir")
                     )
 
+    def test_measure_batch_replays_the_retained_fleet_reports_into_the_recorded_document(self):
+        """Issue #933: a klt corner's measurements are decoded in one place
+        (`batch_sim.corner_values()`, shared with the corner-run, custom-bench
+        and Monte Carlo consumers). Replay the committed record's six retained
+        request/report pairs -- three supplies x two sides -- with `collect`
+        returning the saved reports and no fleet: each side's measurement
+        document must carry exactly the value and pass/fail status klt pex
+        recorded for every corner and observable in `pex-stdout.json`'s
+        `delta` rows, in the record's corner order."""
+        import batch_sim
+        import io
+        import measure_command
+        from contextlib import redirect_stderr, redirect_stdout
+
+        recorded = json.loads((self.RECORD / "pex-stdout.json").read_text())["delta"]
+        corner_order = list(dict.fromkeys(d["corner_id"] for d in recorded))
+        self.assertEqual(len(corner_order), len(pexlib.PROCESSES) * len(pexlib.SUPPLIES))
+        for side, netlist in (("schematic", pexlib.record_reference(self.RECORD)),
+                              ("extracted", self.RECORD / "pex-netlist.spice")):
+            with self.subTest(side=side):
+                expected = {
+                    (d["corner_id"], d["spec_row"]): (d[f"{side}_value"], d[f"{side}_status"])
+                    for d in recorded
+                }
+                saved = self.RECORD / "pex" / "measure" / side / f"measure-{side}"
+
+                def replay(groups):
+                    outs = []
+                    for g in groups:
+                        rep = json.loads((saved / g.dir.name / "klt-report.json").read_text())
+                        self.assertEqual(
+                            g.request, json.loads((saved / g.dir.name / "request.json").read_text()),
+                            f"{side} {g.dir.name}: the rebuilt request is not the saved one")
+                        outs.append(batch_sim.GroupOutcome(g, "t0", "t1", 1.0, 0, rep, None, "", None))
+                    return outs
+
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    env = self._pinned_env(tmp_path, tmp_path / "artifacts")
+                    env["KLT_PEX_SIDE"] = side
+                    out, err = io.StringIO(), io.StringIO()
+                    with mock.patch.dict(os.environ, env), mock.patch.object(
+                        batch_sim, "collect", side_effect=replay
+                    ), redirect_stdout(out), redirect_stderr(err):
+                        self.assertEqual(measure_command.main([str(netlist)]), 0)
+                doc = json.loads(out.getvalue())
+                self.assertEqual([c["corner_id"] for c in doc["corners"]], corner_order)
+                self.assertFalse(any(c.get("error") for c in doc["corners"]))
+                got = {
+                    (c["corner_id"], m["name"]): (m["value"], m["status"])
+                    for c in doc["corners"] for m in c["measurements"]
+                }
+                self.assertEqual(len(got), len(recorded))
+                self.assertEqual(got, expected)
+
     def test_doc_corner_grades_like_corner_run(self):
         """Issue #771: limit grading is `corner-run.evaluate_measurements()`
         mapped onto klt pex's pass|fail|error: a value on the window edge is
