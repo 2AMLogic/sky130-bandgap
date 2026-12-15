@@ -488,6 +488,24 @@ def plain_name(name: str, request: dict) -> str:
     return name
 
 
+def corner_values(kc: dict, request: dict | None) -> dict:
+    """One klt corner entry -> `{measurement name: value}`, in report order
+    and under the manifest's names (`plain_name()`). A measurement klt could
+    not evaluate (`value` null, or no `value` at all) is absent rather than
+    `None`, so no consumer can grade a missing reading as one; a zero is a
+    reading and stays. A missing or null `measurements` list is an empty map.
+
+    This is the one place a batch report's values are decoded: every consumer
+    goes through it -- `corner_result()`, `collect_values()`,
+    `mc_batch.samples_from_report()` and the native PEX hook (issue #933) --
+    while each keeps its own diagnostics, grading and ordering."""
+    return {
+        plain_name(m["name"], request or {}): m["value"]
+        for m in kc.get("measurements") or []
+        if m.get("value") is not None
+    }
+
+
 def build_groups(
     exp,
     pin: dict,
@@ -785,11 +803,7 @@ def corner_result(
     codes = {d.get("code") for d in diags}
     timed_out = bool(codes & TIMEOUT_CODES)
     incomplete = bool(codes & INCOMPLETE_CODES)
-    values = {
-        plain_name(m["name"], request or {}): m["value"]
-        for m in kc.get("measurements") or []
-        if m.get("value") is not None
-    }
+    values = corner_values(kc, request)
     checks, checks_ok = evaluate(exp, values)
     status = kc.get("status")
     ok = (
@@ -1175,11 +1189,7 @@ def collect_values(
             key = _key(kc.get("process"), kc.get("temperature_c"), o.group.supply_v) + (o.group.label,)
             if key in values:
                 blockers.append(f"{o.group.describe()}: duplicate result for {key[:3]}")
-            values[key] = {
-                plain_name(m["name"], o.group.request): m["value"]
-                for m in kc.get("measurements") or []
-                if m.get("value") is not None
-            }
+            values[key] = corner_values(kc, o.group.request)
             klt_corners[key] = kc
     return values, klt_corners, blockers, jobs
 
