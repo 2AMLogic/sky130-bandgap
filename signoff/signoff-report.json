@@ -186,11 +186,11 @@
       },
       "unit": "dB",
       "worst": {
-        "corner_id": "ff_125c_3.63v",
-        "value": 22.14835,
-        "margin": -37.85165,
+        "corner_id": "ss_27c_3.30v",
+        "value": 59.89479,
+        "margin": -0.10520999999999958,
         "reason": "below min 60",
-        "relative_margin": -0.6308608333333333
+        "relative_margin": -0.0017534999999999931
       },
       "verdict": "fail",
       "yield": null,
@@ -786,7 +786,7 @@
           ],
           "status": "unmet",
           "reason": "check_failed",
-          "content_hash": "sha256:fd6cc55d99f2df38be63e84cd437bde8bb580e93dea33f520c7dd131e7188b93",
+          "content_hash": "sha256:ec85d8126f5f8026c6d9d33b4d749b029a6504284392e58f5e1caf1614246aab",
           "input_verified": true
         },
         {
@@ -1023,7 +1023,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:27eda1a525bdd65c56e47b4daf952c1f541231bd57aa68121d631762bb4a0712",
+        "content_hash": "sha256:14bbcd64a2896b41783be912e7e93cc75719bcb442f3e2692413ccfcce66e0f9",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1047,7 +1047,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:e76e47dbb2e6b0bbc479e1101b8f3fe7485bcbb0939f46e9865a482dc4427978",
+        "content_hash": "sha256:c64db7d946581a49c59c33bee549702381c91ee6afb481e02fd24434bedf7ade",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1056,7 +1056,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:e76e47dbb2e6b0bbc479e1101b8f3fe7485bcbb0939f46e9865a482dc4427978",
+          "content_hash": "sha256:c64db7d946581a49c59c33bee549702381c91ee6afb481e02fd24434bedf7ade",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
