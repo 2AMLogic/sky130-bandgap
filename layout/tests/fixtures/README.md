@@ -24,3 +24,19 @@ klt extract <that .gds> --deck sky130 --top bandgap_core_routed \
 Card *models* are stable across hosts; the anonymous `$N` net names are not
 (`klt extract`'s own docs say so) -- which is why the gate counts models
 and never diffs netlist text.
+
+## `20261215-044523-41d3ac6d.extract.spice`
+
+The raw curated-deck extraction (`klt extract --deck sky130 --top
+bandgap_core_routed`) of the committed eleven-device routed record
+`layout/bandgap-core/reports/20261215-044523-41d3ac6d/`, at
+`klayout-tools==0.10.0` and the `sim/pdk.json` PDK pin (sha256
+`e17056a031e14ad03aa101c2f52a6b218af9c9f00adefc166f3100ab124c5d34`).
+Two independent runs of the flow on one host produced byte-identical
+files, so the anonymous `$N` names this copy carries are the ones the
+committed record's own GDS yields. `layout/tests/test_injector_extract_topology.py`
+reads it against `layout/bandgap-core/reference.spice`: at this pin
+`klt lvs` stops at "circuit could not be matched to a counterpart" (on
+the six-device record too), so the injector's connectivity is checked
+card for card here instead. The staging copy is in the artifact store
+(`manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json`).

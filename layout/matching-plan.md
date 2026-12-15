@@ -1426,6 +1426,65 @@ klt 0.8.0 (mismatch_count 5) is out of scope here and is tracked by the
 parent correction (#619); this increment records combined LVS as-measured
 on the new geometry.
 
+### 7jj. Thirty-eighth increment (issue #315): the injector grows to DR-022's eleven devices -- routed 18/18 once the router reserves terminal pads, the HV enclosure control re-derived at `klt` 0.10.0, and the first record at the 0.10.0 pin
+
+Record cited: `20261215-044523-41d3ac6d`.
+
+**Floorplan.** `su_ref` is a three-unit pfet `mos_array` now (U0 MPC1, U1
+MPC2, U2 MFL, one n-well): DR-020 moved MPC2's gate to VOUT, so #285's
+`diff_pair` had no diode-connected pair left to match, and its comb could
+not carry the fourth node of MPC2's 1 um row. The other five new devices
+are four single-unit blocks in row 3 -- `su_flag_in` (MFI),
+`su_flag_inv` (MFN), `su_flag_restore` (MFP, own n-well ring),
+`su_nf` (MNF) -- reached by the general router through contacted li1 pads.
+MFI and MFN are two blocks, not one 1x2 array: an array interleaves their
+S/D pads on one row and leaves FL and VSS as interior pads. FL and FH are
+routed and promoted; NC1 is routed unlabelled. Row 3 still fits inside the
+widest row, so the eleven devices add nothing to the composed bbox over the
+six-device table at the same pin.
+
+**Router.** `build_bus_overlay`'s order search did not close on this
+cluster: more than 50 minutes across 14 passes in the first session, best
+17/18. The cause was the obstacle model, not the order. Every S/D pad of a
+single-unit row sits on one line, so a net routed early was drawn straight
+across a later net's terminal pad -- the wire search sees only drawn metal
+-- and the later net's own via then landed on top of it. `conflicts()`
+reported the short, but only after the pass had been spent.
+`route_inter_block_nets` now contacts every fixed named-pad terminal before
+any net routes (`_reserve_terminal_pads`), so each pad is an obstacle for
+every other net from the start; the via is the same one `_draw_chain` places
+later, so the drawn geometry is unchanged. Measured offline on this
+floorplan: the declared order goes from 15/18 nets with two drawn shorts
+(156 s) to 17/18 with none (8 s), and the search closes 18/18 in 68 s.
+
+**HV control.** `run_hv_drc`'s negative control assumed the raw `su_inj`
+output violates `hvdifftap.22` (7ii: marker 0.15 um off the diffusion at
+`klt` 0.8.0). At 0.10.0 the generator draws it exactly 0.18 um past the
+tap -- the rule's own limit -- so the deck correctly found nothing and the
+step refused to trust its clean verdict (`negative_control_failed`). The
+control the deck sees is now that block with its `hvi` marker shrunk
+0.05 um (`hv_control_break.py`, recorded in `hv-drc.json` under
+`control.derivation`), which produces the marker again. The 0.8.0
+measurements in `HV_FIXUP_NOTE` are labelled as such; the PMOS-side
+thresholds were not re-measured at 0.10.0.
+
+**Result.** 18/18 declared nets, 16/16 schematic inter-block nets, curated
+DRC clean, met2/via1 clean, HV group 0 violations with the control passing,
+supply/tie ERC passing, extraction `nfet` 22 / `pfet` 56 / `pnp` 24 with 15
+promoted pins. `klt lvs` is not clean and was not clean before this change:
+`mismatch_count` 5, "circuit could not be matched to a counterpart", the
+same entries and count as the committed six-device record at 0.8.0. The
+injector's connectivity is therefore checked independently of the comparer:
+`layout/tests/test_injector_extract_topology.py` reads the record's own raw
+extraction (committed as a fixture) against `reference.spice`, card for
+card, and fails on the pre-DR-020 topology.
+
+**Two gates this increment does not close, neither introduced by it.**
+`within_budget` fails: 100,527.74 um^2 against DR-007's 80,000. The
+committed six-device block table gives the identical inner bbox,
+397.12 x 220.61 um, at this pin (#924); the last record under budget was
+made at 0.8.0. And `klt lvs` above. Both are left as found.
+
 ## 8. Known limitations / follow-on work
 
 - **LVS is not clean.** *(Still open; the reason has now changed five
