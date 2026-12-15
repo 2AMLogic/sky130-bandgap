@@ -20,9 +20,10 @@ nothing there imports this module, so the extraction/translation layer's
 other consumers (`sim/pex-native/`, `scripts/ci/tests/test_mos_flavour.py`)
 no longer pull in `argparse` or `batch_sim` to reach it.
 
-Two preconditions are `sim_common`'s single implementations, delegated to
+Three preconditions are `sim_common`'s single implementations, delegated to
 rather than copied: the PDK-pin / `ngspice` check
-(`sim_common.check_pdk_and_ngspice()`, issue #247) and the `__main__` error
+(`sim_common.check_pdk_and_ngspice()`, issue #247), the append-only record-path
+guard (`sim_common.check_record_paths()`, issue #932) and the `__main__` error
 dispatch (`sim_common.run_cli()`, issue #753).
 
 The per-bench CLI is parsed here and only here (issue #884): a bench hands
@@ -450,15 +451,9 @@ def run_post_layout_experiment(
 
     record_id, git_info, now = sim_common.new_record_id()
 
-    records_dir = here / "records"
-    snapshots_dir = here / "netlist-snapshots"
-    corners_dir = here / "corners" / record_id
-    record_md = records_dir / f"{record_id}.md"
-    record_json = records_dir / f"{record_id}.json"
-    snapshot = snapshots_dir / f"{record_id}.spice"
-    for path in (record_md, record_json, snapshot, corners_dir):
-        if path.exists():
-            raise cr.HarnessError(f"{path} already exists — sim/ is append-only, refusing to overwrite")
+    records_dir, _, corners_dir, record_md, record_json, snapshot = sim_common.check_record_paths(
+        here, record_id, error=cr.HarnessError
+    )
 
     run_dir = SIM_DIR / "build" / slug / record_id
     run_dir.mkdir(parents=True, exist_ok=True)
