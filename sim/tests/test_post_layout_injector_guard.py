@@ -243,6 +243,21 @@ class TestRecordInjectorInventory(unittest.TestCase):
         record_dir = self._record(SIX_DEVICE_PINS)
         self.assertEqual(plc.record_injector_inventory(record_dir, "r"), SIX)
 
+    def test_unnamed_promoted_pins_cannot_select_the_six_device_inventory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp)
+            for fields in ({}, {"name": None}, {"name": 0}, {"name": ""}, {"name": "  "}):
+                data = json.loads(extract_json(ELEVEN_DEVICE_PINS))
+                for net in data["nets"]:
+                    if net["name"] in ("FH", "FL"):
+                        del net["name"]
+                        net.update(fields)
+                (record / "extract.json").write_text(json.dumps(data))
+                with self.subTest(fields=fields), self.assertRaisesRegex(
+                    plc.PostLayoutError, "layout record r: .*promoted pin.*name"
+                ):
+                    plc.record_injector_inventory(record, "r")
+
     def test_unordered_pin_entries_are_read_in_pin_order(self) -> None:
         record_dir = self._record(list(reversed(ELEVEN_DEVICE_PINS)))
         nets = json.loads((record_dir / "extract.json").read_text())["nets"]

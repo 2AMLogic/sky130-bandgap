@@ -1,14 +1,14 @@
 # `psrr-dc-post-layout` — divergence finding
 
 Post-layout (`provenance: extracted`) re-run of `sim/psrr-dc`'s power-supply
-rejection ratio claim against the routed, LVS-clean `layout/bandgap-core/`
+rejection ratio claim against the routed `layout/bandgap-core/`
 GDS (issue #62), for issue #16. Records here are append-only and are **new**
 evidence — they neither overwrite nor retire `sim/psrr-dc/`'s schematic-level
 records.
 
 This file exists because issue #16 requires any divergence from the
 schematic-level result to be **documented as a finding, not reconciled
-away**, and the divergence here changes the pass/fail verdict at most
+away**. In the original issue #16 record the divergence changed the pass/fail verdict at most
 corners: 34 of 45 flip from PASS (schematic) to FAIL (post-layout) on the
 `psrr_1k`/`psrr_band_min` DC-1 kHz band-floor measurements. It is written
 alongside the record, not into it, for the same reason
@@ -29,29 +29,34 @@ layout record (18/45, 22.15 dB worst) the injector's collapse is gone: 44
 corners clear 60 dB and the 1 kHz column sits −5.5…+1.1 dB from the
 schematic's row 4d.
 
-**This record is not a DR-006 verdict: its DUT does not sit at the
-bandgap's operating point.** At tt/27 °C/3.30 V the extracted netlist gives
+**DR-006 post-layout qualification remains open because the extracted DUT
+operates below the schematic reference voltage.** At tt/27 °C/3.30 V the extracted netlist gives
 `vref` 0.966 V where the schematic gives 1.210 V, and draws 15.0 µA where
-the schematic draws 29.4 µA; at ss/125 °C it gives 0.873 V. That is the
-"~170 mV shortfall" `sim/output-voltage-tc-post-layout/README.md` records
-as open for layout `20261124-181030-d436ab4c`, and every post-layout record
-made on a thick-oxide layout since `20261121-082021-3f43042b` shares it.
+the schematic draws 29.4 µA. Layout `20261124-181030-d436ab4c` also showed
+a low output after its VDD route was repaired. The earlier layout
+`20261121-082021-3f43042b` had a split VDD route and its output followed the supply.
 
-**Cause, measured on this record's own batch decks** (single-corner local
-probes, ngspice-47 under the harness `sim/spiceinit`, reproducing the
-fleet's numbers at every probed corner):
+The table gives local ngspice-47 probes at **3.30 V** with the pinned sky130A
+models, the bench options and `sim/spiceinit`. The voltage columns are five
+sampled operating points. The 45-corner fleet record grades the PSRR sweep.
 
-| netlist | tt/27 °C `vref` | ss/27 °C | ss/125 °C | ff/125 °C | `psrr_dc` at ss/27 °C/3.30 V |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| as extracted (the record) | 0.966 V | 0.965 V | 0.873 V | 0.876 V | 59.89 dB |
-| all 819 parasitic resistors shorted | 1.211 V | 1.197 V | 1.187 V | 1.187 V | — |
-| non-gate arms scaled to their net's metal share | 1.170 V | 1.170 V | 1.135 V | 1.136 V | 87.21 dB |
-| schematic, row 4d's snapshot | 1.210 V | 1.211 V | — | — | 89.24 dB |
+| netlist | tt/−40 °C `vref` | tt/27 °C | ss/27 °C | ss/125 °C | ff/125 °C | `psrr_dc` at ss/27 °C |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| as extracted | 1.023482 V | 0.966084 V | 0.965400 V | 0.872546 V | 0.875537 V | 59.89 dB |
+| all 819 star arms ideally shorted | 1.216479 V | 1.210337 V | 1.210711 V | 1.186760 V | 1.186570 V | 89.24 dB |
+| non-gate arms scaled to their net's metal share | 1.183970 V | 1.169529 V | 1.169512 V | 1.135001 V | 1.135810 V | 87.21 dB |
+| schematic (row 4d) | 1.216479 V | 1.210337 V | 1.210711 V | 1.186756 V | 1.186566 V | 89.24 dB |
 
-The second row shows the drawn devices and connectivity are right: with
-the parasitic resistors out of the way the extracted cell reproduces the
-schematic's operating point to four digits. The third row is the
-diagnostic that isolates the cause. `klt extract --parasitics` reports one
+For the ideal-short probe, start with the bench's `20261215-091421-17093ac6.spice`
+netlist snapshot. Replace each star-arm terminal node with its hub node and
+remove the 819 corresponding resistor cards. Keep the drawn resistor devices,
+substrate tie and capacitances. The resulting `vref` agrees with row 4d's
+`20261215-004930-7aa95ae9.spice` snapshot to within 4 µV at the five sampled
+points. For the metal-share probe, scale each non-gate arm resistance by the
+fraction of its hub's reported resistance in metal layers and keep gate arms
+at their extracted values.
+
+`klt extract --parasitics` reports one
 series resistance per net and distributes it as a star over the net's
 terminals, and on this layout that resistance is gate poly:
 `parasitics.nets[]` reads poly 50.7 kΩ of 55.5 kΩ on `VB`, 102.0 of
@@ -60,18 +65,14 @@ conductor at DC, but the star partitions the full total over every
 terminal: the R1 head on `VB` gets a 16.3 kΩ arm in series with a 14.0 kΩ
 resistor, and the trim-ladder head 9.6 kΩ. K = R2/R1 follows `vref` down.
 The same `klt` build (0.10.6.dev2) on the thin-oxide record
-`20260923-070209-dbd57a9`, which every passing post-layout record was
-measured on, reports poly 0.43 kΩ on `VB` and 1.14 kΩ on that head.
+`20260923-070209-dbd57a9` reports poly 0.43 kΩ on `VB` and 1.14 kΩ on that head.
 Filed as klayout-tools#9918; the graph-based extraction that would replace
 the star is #613's, and `--resistance-graph` did not finish within 900 s on
 this cell.
 
-Until the extraction stops putting gate-poly resistance on
-current-carrying terminals, a post-layout record on a thick-oxide layout
-measures a DUT with K ≈ 4.2 instead of 7.8. The newest records of rows
-1b, 3b, 4b, 5c, 6b, 8b and 8d all share that DUT, so none of them is a
-post-layout verdict for its spec line. The schematic-level row 4d remains
-the DR-006 evidence for this circuit.
+Qualifying the eleven-device layout requires an extraction that recovers
+the intended operating point and a fresh PSRR matrix on that extraction.
+Schematic row 4d supplies the current DR-006 pass for this circuit.
 
 ## Previous standing result: the thick-oxide layout record (issue #621, superseded)
 

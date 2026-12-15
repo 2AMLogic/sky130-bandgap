@@ -514,9 +514,17 @@ def _record_promoted_pins(record_dir: Path, record_id: str) -> list[str]:
         (net for net in nets if isinstance(net, dict) and net.get("pin")),
         key=lambda net: net.get("pin_index", 0) if isinstance(net.get("pin_index"), int) else 0,
     )
-    names = [str(net.get("name")) for net in pins]
-    if not names:
+    if not pins:
         raise PostLayoutError(f"layout record {record_id}: extract.json promotes no pins")
+    names = []
+    for pin in pins:
+        name = pin.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise PostLayoutError(
+                f"layout record {record_id}: extract.json promoted pin at index "
+                f"{pin.get('pin_index')} needs a nonempty string name"
+            )
+        names.append(name.strip())
     return names
 
 

@@ -51,6 +51,14 @@ class PexNative(unittest.TestCase):
     def test_reference_matches_extracted_pins(self):
         pexlib.check_reference(REF, extracted())
 
+    def test_dr022_reference_matches_wrapped_extracted_header(self):
+        raw = (PEX.parent / "psrr-dc-post-layout/parasitics-snapshot"
+               / "20261215-084825-6bf2f3db-pdk/bandgap_core_routed.pex.spice").read_text()
+        reference = pexlib.pinned_reference(
+            "c178e808b321779b944e36a67588b2ebc4025cec3259727f600639f0838b0854"
+        ).read_text()
+        pexlib.check_reference(reference, raw)
+
     def test_archived_extraction_rejects_changed_mpc2_gate(self):
         record = PEX / "records/20261211-resistance-network"
         cmd = [sys.executable, "-I", str(PEX / "check_inputs.py"), "inputs",

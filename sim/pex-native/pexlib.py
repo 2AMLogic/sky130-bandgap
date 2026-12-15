@@ -37,6 +37,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 # `compose_reference.py` and `grade_deltas.py` already reach them.
 from content_hash import sha256_file, sha256_text  # noqa: E402, F401
 import post_layout_spice  # noqa: E402
+from post_layout_spice import join_continuations as _join_continuations  # noqa: E402
 
 TOP = "bandgap_core_routed"
 #: The four pins the testbench instantiates `bandgap_core` through.
@@ -80,16 +81,6 @@ def corner_ids() -> list[str]:
 # --------------------------------------------------------------------------
 # reference composition
 # --------------------------------------------------------------------------
-
-
-def _join_continuations(text: str) -> list[str]:
-    out: list[str] = []
-    for ln in text.splitlines():
-        if ln.startswith("+") and out:
-            out[-1] += " " + ln[1:].strip()
-        else:
-            out.append(ln)
-    return out
 
 
 def _devices_and_params(lines: list[str]) -> tuple[list[str], list[str]]:

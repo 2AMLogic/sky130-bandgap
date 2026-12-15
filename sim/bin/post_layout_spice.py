@@ -228,7 +228,7 @@ def injector_inventory(promoted_pins) -> tuple[tuple[str, str], ...]:
     must state the original six. Promoting exactly one of the two is a
     malformed cell and is refused rather than graded against either list.
     """
-    promoted = {str(pin).upper() for pin in promoted_pins}
+    promoted = {pin.upper() for pin in promoted_pins}
     level_flag = set(LEVEL_FLAG_PINS) & promoted
     if level_flag == set(LEVEL_FLAG_PINS):
         return INJECTOR_DEVICES_ORIGINAL + INJECTOR_DEVICES_DR022
@@ -253,6 +253,18 @@ def injector_cards(devices, wrapper: str | None = None) -> tuple[str, ...]:
     return tuple(INJECTOR_DEVICE_CLASS_PREFIX[cls] + name for name, cls in devices)
 
 
+def join_continuations(text: str) -> list[str]:
+    """Join SPICE '+' continuation lines to the preceding card."""
+    joined: list[str] = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("+") and joined:
+            joined[-1] += " " + stripped[1:].strip()
+        else:
+            joined.append(line)
+    return joined
+
+
 def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
     """Translate `klt extract --parasitics`'s generic device-class SPICE
     into a directly ngspice-simulatable netlist against the pinned sky130
@@ -267,17 +279,9 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
     left untouched and will fail loudly at ngspice load time, but a SILENT
     undercount would not).
     """
-    lines = text.splitlines()
-    joined: list[str] = []
-    for ln in lines:
-        if ln.startswith("+") and joined:
-            joined[-1] += " " + ln[1:].strip()
-        else:
-            joined.append(ln)
-
     out: list[str] = []
     counts = {"mos": 0, "pnp": 0, "res": 0}
-    for ln in joined:
+    for ln in join_continuations(text):
         s = ln.strip()
 
         m = _M_RE.match(s) or _X_BOUND_M_RE.match(s)
@@ -443,14 +447,11 @@ def parse_subckt_ports(text: str, name: str) -> tuple[str, ...]:
     supply as many actual nodes as the header lists, in the same positions,
     not a de-duplicated set.
     """
-    m = re.search(
-        rf"^\.subckt\s+{re.escape(name)}\s+(.+)$",
-        text,
-        re.I | re.M,
-    )
-    if not m:
-        raise PostLayoutError(f"no .SUBCKT {name} header line found to parse ports from")
-    return tuple(m.group(1).split())
+    for line in join_continuations(text):
+        fields = line.split()
+        if len(fields) > 2 and fields[0].lower() == ".subckt" and fields[1].lower() == name.lower():
+            return tuple(fields[2:])
+    raise PostLayoutError(f"no .SUBCKT {name} header line found to parse ports from")
 
 
 def build_core_wrapper(
