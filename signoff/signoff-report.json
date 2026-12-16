@@ -786,7 +786,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:71d087b1899249b12692041181fed34d65ab58b9d999f1d097d6df27de9254f2",
-          "input_verified": null
+          "input_verified": true
         },
         {
           "citation": "sim/signoff-envelopes/line-regulation.5a.klt-sim.json",
@@ -806,7 +806,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:533ac2723333ce64526022068a9fd28e684892ea15284fd335311c38505a3705",
-          "input_verified": null
+          "input_verified": true
         },
         {
           "citation": "sim/signoff-envelopes/quiescent-current.6a.klt-sim.json",
