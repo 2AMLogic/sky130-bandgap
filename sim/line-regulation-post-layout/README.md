@@ -29,7 +29,56 @@ in the overall verdict alone:
    pin (re-measured at the klt-0.8.0 pin by issue #560 on 2026-11-15, the divergence is now
    −10.5 % mean / −11.5 % at `tt/27 °C/3.30 V`; see that bench's `README.md`).
 
-## Standing result on the thick-oxide layout record (issue #621)
+## Standing result on layout record `20261215-112700-c25182b6` (issue #315, item 4)
+
+Record [`records/20261216-122107-ae4c8352`](records/20261216-122107-ae4c8352.md)
+(supersedes `20261124-181351-d436ab4c`) — measured on layout record
+`20261215-112700-c25182b6`, the DR-022 eleven-device cell named by
+`reports/LATEST` (GDS SHA-256 `bbc68720a98d…`, combined LVS report
+`status: match`). It reuses the parasitics snapshot the PSRR bench extracted
+from that GDS (`sim/psrr-dc-post-layout/parasitics-snapshot/20261215-112700-c25182b6-pdk/`,
+`52318dd5…`, 819 R + 158 C, `parasitics.model_revision` 4), so the two records
+measure the same extracted netlist. **Overall: FAIL 11/15** (the superseded
+record: FAIL 0/15).
+
+| Quantity | Post-layout (extracted) | Limit | Verdict |
+|---|---|---|---|
+| `line_shift_mv` | 0.0263 … 0.2306 mV | ≤ 48 mV | pass, 15/15 |
+| `line_reg_pct_per_v` (informational) | 0.00340 … 0.0306 %/V | none | n/a |
+| `line_psrr_db` (informational) | 69.13 … 87.98 dB | none | n/a |
+| `vref_nom` | 1.13615 … 1.18652 V | 1.14 … 1.26 V | **fail, 4/15** |
+| `sweep_start_v` / `sweep_end_v` / `n_supply_points` (guards) | 2.97 V / 3.63 V / 31 | in-window | pass, 15/15 |
+| `vref_nom` spread check | 0.0504 V observed | ≥ 0.005 V | pass |
+| `line_shift_mv` spread check | 0.2042 mV observed | ≥ 0.005 mV | pass |
+
+**The line-regulation measurement passes at every corner.** The worst is
+`sf, 125 °C, 3.30 V` at 0.231 mV, 208× inside the window. Against the
+superseded record (0.134–23.228 mV on a DUT at 0.920–1.055 V) the shift is
+smaller at every corner and the output is regulating.
+
+**The four failures are the `vref_nom` sanity band, not line regulation.** At
+`tt`, `ss`, `ff` and `fs`, 125 °C, 3.30 V the extracted output reads
+1.13615–1.13721 V, 2.8–3.9 mV under the band's 1.14 V floor; `sf, 125 °C`
+clears it by 0.02 mV at 1.14002 V. The band is a loose ±5 % regulation check on
+the 1.20 V nominal (see the manifest), and the extracted DUT sits 2.5–4.2 %
+below its schematic at every corner, most at 125 °C — the same operating-point
+deficit `sim/psrr-dc-post-layout/README.md` tabulates from this record. Its
+cause is not re-attributed here.
+
+**Against the schematic baseline** (`sim/line-regulation/records/20261112-071544-f9871d93.md`,
+the bare core, full matrix PASS 45/45): `line_shift_mv` 0.0145–0.0348 mV
+schematic → 0.0263–0.2306 mV extracted. At the ten corners at or below 27 °C
+the two agree within 0.010 mV; at 125 °C the extracted shift is 1.5–16× the
+schematic's (0.042–0.231 mV), still under 0.5 % of the window.
+`line_psrr_db` moves 85.6–93.2 → 69.1–88.0 dB. The baseline has no injector and
+the composed cell does, so the comparison is not injector-for-injector; the
+difference at 125 °C is recorded, not attributed.
+
+Every corner reports the informational `dc_homotopy_recovery` diagnostic
+("DC operating point recovered via dynamic gmin stepping") and resolves all
+three sweep guards.
+
+## Previous standing result on the thick-oxide layout record (issue #621), superseded
 
 Record [`records/20261124-153508-39a20d81`](records/20261124-153508-39a20d81.md)
 (supersedes `20261115-185945-d4ae166e`) — measured on layout record

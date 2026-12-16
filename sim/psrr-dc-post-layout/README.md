@@ -15,7 +15,77 @@ alongside the record, not into it, for the same reason
 `sim/quiescent-current-post-layout/README.md` exists: the record format has
 no field for a cross-record investigation.
 
-## Standing result on the eleven-device layout record (issue #315)
+## Standing result on layout record `20261215-112700-c25182b6` (issue #315, item 4)
+
+Record [`records/20261216-121758-ae4c8352`](records/20261216-121758-ae4c8352.md)
+(supersedes `20261215-091421-17093ac6`) — measured on layout record
+`20261215-112700-c25182b6`, the DR-022 eleven-device cell named by
+`reports/LATEST` (GDS SHA-256 `bbc68720a98d…`, the same stream the superseded
+record measured; its combined LVS report is `status: match`, and the
+`mismatch_count: 5` the record carries is the drawn resistors' `R` value,
+which the compare excludes in favour of their documented `L`/`W`
+(klayout-tools#9923)). The parasitics
+snapshot is `52318dd5…` (819 R + 158 C) at `parasitics.model_revision` 4,
+extracted by `klt 0.10.6.dev83+g7c53cedc8851` after klayout-tools#9918 closed
+(PR #9922). **Overall: PASS 45/45.** `psrr_band_min` 66.02–80.13 dB.
+
+| Measurement | Post-layout range | Limit | Corners passing |
+|---|---|---|---|
+| `psrr_dc` (0.1 Hz edge) | 67.44 … 126.82 dB | ≥ 60 dB | 45 / 45 |
+| `psrr_1k` (1 kHz edge) | 66.02 … 80.13 dB | ≥ 60 dB | 45 / 45 |
+| `psrr_band_min` (DC-1 kHz interior floor, issue #127) | 66.02 … 80.13 dB | ≥ 60 dB | 45 / 45 |
+| `psrr_1m` (1 MHz spot, informational) | 13.78 … 14.81 dB | none (stretch) | n/a |
+| `n_ac_points` / `f_dc` / `f_1k` / `f_1m` (index guards) | all in-window | — | 45 / 45 |
+
+The binding corner is `sf, 125 °C, 3.63 V` at 66.02 dB, 6.02 dB above DR-006's
+floor; next are `sf, 125 °C, 3.30 V` (66.96 dB) and `sf, 125 °C, 2.97 V`
+(67.77 dB). `psrr_1k` equals `psrr_band_min` at 44 of the 45 corners; at
+`ss, 125 °C, 3.63 V` the band minimum (74.73 dB) sits 0.07 dB below the 1 kHz
+edge, an interior dip the band guard catches and the edge measurement does not.
+
+**Against the superseded record**, every corner is higher: +0.28 to +18.28 dB
+(median +1.62). `ss, 27 °C, 3.30 V`, the one miss, moves 59.89 → 78.17 dB. It is
+the only verdict that changes.
+
+**Against schematic row 4d** (`sim/psrr-dc-with-injector/records/20261215-033954-f5ce18be.md`,
+the same circuit with no extraction step): post-layout is higher at every
+corner, by 0.38 to 5.60 dB (median 2.13). No corner differs in verdict and the
+binding corner is the same one (65.64 dB schematic, 66.02 dB post-layout). The
+extracted DUT therefore no longer loses rejection relative to its schematic;
+what it still carries is a lower operating point, below.
+
+**What the fixed extraction changed on this GDS.** Between the superseded
+record's snapshot (`e8e827f8…`, revision 3) and this one (`52318dd5…`,
+revision 4), the 819 resistors, 380 capacitors and 247 device cards are the
+same cards with the same count, every net total is unchanged
+(`total_resistance_ohm` 956 081.2388, `total_capacitance_ff` 2290.262409), and
+135 of the 819 star-leg resistors take a new value on 10 nets (`D1`, `D2`,
+`FH`, `FL`, `GDRV`, `NG`, `PN`, `VB`, `VOUT`, `$179`). The gate-poly share of a
+net's resistance now stays on its gate legs: R1's head on `VB` (`VB__t9`) reads
+16.28 → 1.42 kΩ and the resistor array's other `VB` terminal 9.64 → 0.84 kΩ,
+while the eight gate legs on `VB` rise to 3.2–10.7 kΩ.
+
+**The extracted DUT now regulates near its intended point, and still below it.**
+`vref_nom` at 3.30 V, from `sim/line-regulation-post-layout/records/20261216-122107-ae4c8352.md`
+and its bare-core schematic baseline `sim/line-regulation/records/20261112-071544-f9871d93.md`:
+
+| corner | post-layout `vref_nom` | schematic | difference |
+| --- | ---: | ---: | ---: |
+| tt, −40 °C, 3.30 V | 1.18551 V | 1.2165 V | −2.55 % |
+| tt, 27 °C, 3.30 V | 1.17100 V | 1.2103 V | −3.25 % |
+| ss, 27 °C, 3.30 V | 1.17098 V | 1.2107 V | −3.28 % |
+| ss, 125 °C, 3.30 V | 1.13633 V | 1.1867 V | −4.24 % |
+| ff, 125 °C, 3.30 V | 1.13721 V | 1.1862 V | −4.13 % |
+| sf, 125 °C, 3.30 V | 1.14002 V | 1.1891 V | −4.12 % |
+
+Across the 15 corners the deficit is 2.52–4.24 %, smallest at −40 °C and
+largest at 125 °C. That is where the earlier "non-gate arms scaled to their
+net's metal share" probe (next section) landed: within 1.5 mV at its four
+probed corners and 1.0 dB on `psrr_dc` at `ss, 27 °C` (87.21 dB probed, 86.18 dB
+recorded). The residual is the metal routing resistance the star model still
+places in series with the drawn resistors, not a collapsed DUT.
+
+## Previous standing result on the eleven-device layout record (issue #315): extraction superseded
 
 Record [`records/20261215-091421-17093ac6`](records/20261215-091421-17093ac6.md)
 (supersedes `20261124-181909-d436ab4c`) — measured on layout record

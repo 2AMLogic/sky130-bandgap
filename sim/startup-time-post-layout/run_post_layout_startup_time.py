@@ -55,8 +55,12 @@ SIM_DIR = HERE.parent
 sys.path.insert(0, str(SIM_DIR / "bin"))
 from sim_common import load_corner_run  # noqa: E402
 import post_layout_runner as plr  # noqa: E402
+import post_layout_spice  # noqa: E402
 
 cr = load_corner_run()
+
+INJECTOR_INVENTORY = post_layout_spice.injector_inventory(post_layout_spice.LEVEL_FLAG_PINS)
+INJECTOR_DEVICE_LIST = ", ".join(name for name, _cls in INJECTOR_INVENTORY)
 
 SLUG = "startup-time-post-layout"
 WRAPPED_EXPERIMENT = "startup-time"  # manifest (corners/measurements/deck) reused unchanged
@@ -78,8 +82,8 @@ CLAIM_TAIL = (
     "netlist (sim/bin/post_layout_common.py) -- NOT design/bandgap_core.sch directly; "
     "see 'Netlist provenance' below. NOTE: the no-injector caveat the schematic-level "
     "manifest carries does NOT apply to this record any more (issue #285). The "
-    "composed cell now DRAWS design/startup_injector.sch -- six devices (MPC1, MPC2, "
-    "MNS, MNI, MNC, QS), LVS-matched against a reference netlist that carries them "
+    f"composed cell now DRAWS design/startup_injector.sch -- {len(INJECTOR_INVENTORY)} devices "
+    f"({INJECTOR_DEVICE_LIST}), LVS-matched against a reference netlist that carries them "
     "too -- so this bench measures the extracted core AS DRAWN, injector included, "
     "while the wrapped schematic bench stays the bare core. The two halves of this "
     "spec line therefore measure DIFFERENT circuits on purpose: schematic = the "
