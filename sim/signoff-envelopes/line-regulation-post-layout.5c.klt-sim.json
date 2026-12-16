@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "pass",
-  "netlist": "sim/line-regulation-post-layout/netlist-snapshots/20261124-181351-d436ab4c.spice",
+  "netlist": "sim/line-regulation-post-layout/netlist-snapshots/20261216-122107-ae4c8352.spice",
   "corner_count": 15,
   "passed": 15,
   "failed": 0,
@@ -24,8 +24,8 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/line-regulation-post-layout/records/20261124-181351-d436ab4c.json",
-        "sha256": "1c7479caf2823d168094f432c5814145d1fe48e15a24e6052f9e3a890e9304a9"
+        "file": "sim/line-regulation-post-layout/records/20261216-122107-ae4c8352.json",
+        "sha256": "37f9bb226b9d8a5b615697f123b07a1b64736b833a1816c180bc8168d9938c21"
       }
     ],
     "excluded_measurements": {
@@ -37,10 +37,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:f4b30d2f0ac98e415c3415defa7397c1b16e14c4d9f23c5a7db23a7e6e7b862a",
+      "content_hash": "sha256:533ac2723333ce64526022068a9fd28e684892ea15284fd335311c38505a3705",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/line-regulation-post-layout/netlist-snapshots/20261124-181351-d436ab4c.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/line-regulation-post-layout/netlist-snapshots/20261216-122107-ae4c8352.spice)"
   },
   "measurements": [
     {
@@ -51,9 +51,9 @@
         "max": 48.0
       },
       "worst_case": {
-        "corner_id": "ff_125c_3.30v",
-        "value": 23.22816,
-        "margin": 24.77184
+        "corner_id": "sf_125c_3.30v",
+        "value": 0.2305941,
+        "margin": 47.7694059
       },
       "status": "pass"
     },
@@ -101,9 +101,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.3600825,
+          "value": 0.03430675,
           "status": "pass",
-          "margin": 47.6399175
+          "margin": 47.96569325
         },
         {
           "name": "sweep_start_v",
@@ -133,9 +133,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.3345173,
+          "value": 0.0293394,
           "status": "pass",
-          "margin": 47.6654827
+          "margin": 47.9706606
         },
         {
           "name": "sweep_start_v",
@@ -165,9 +165,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 6.726254,
+          "value": 0.06678553,
           "status": "pass",
-          "margin": 41.273746
+          "margin": 47.93321447
         },
         {
           "name": "sweep_start_v",
@@ -197,9 +197,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.1527023,
+          "value": 0.03561943,
           "status": "pass",
-          "margin": 47.8472977
+          "margin": 47.96438057
         },
         {
           "name": "sweep_start_v",
@@ -229,9 +229,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.1342483,
+          "value": 0.03386161,
           "status": "pass",
-          "margin": 47.8657517
+          "margin": 47.96613839
         },
         {
           "name": "sweep_start_v",
@@ -261,9 +261,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 1.764122,
+          "value": 0.05724226,
           "status": "pass",
-          "margin": 46.235878
+          "margin": 47.94275774
         },
         {
           "name": "sweep_start_v",
@@ -293,9 +293,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 1.165289,
+          "value": 0.03584215,
           "status": "pass",
-          "margin": 46.834711
+          "margin": 47.96415785
         },
         {
           "name": "sweep_start_v",
@@ -325,9 +325,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 1.755351,
+          "value": 0.03298766,
           "status": "pass",
-          "margin": 46.244649
+          "margin": 47.96701234
         },
         {
           "name": "sweep_start_v",
@@ -357,9 +357,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 23.22816,
+          "value": 0.1309969,
           "status": "pass",
-          "margin": 24.77184
+          "margin": 47.8690031
         },
         {
           "name": "sweep_start_v",
@@ -389,9 +389,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 3.840783,
+          "value": 0.03254745,
           "status": "pass",
-          "margin": 44.159217
+          "margin": 47.96745255
         },
         {
           "name": "sweep_start_v",
@@ -421,9 +421,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 1.812739,
+          "value": 0.02634818,
           "status": "pass",
-          "margin": 46.187261
+          "margin": 47.97365182
         },
         {
           "name": "sweep_start_v",
@@ -453,9 +453,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 2.554915,
+          "value": 0.2305941,
           "status": "pass",
-          "margin": 45.445085
+          "margin": 47.7694059
         },
         {
           "name": "sweep_start_v",
@@ -485,9 +485,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.2405545,
+          "value": 0.03692484,
           "status": "pass",
-          "margin": 47.7594455
+          "margin": 47.96307516
         },
         {
           "name": "sweep_start_v",
@@ -517,9 +517,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 0.2373822,
+          "value": 0.03495543,
           "status": "pass",
-          "margin": 47.7626178
+          "margin": 47.96504457
         },
         {
           "name": "sweep_start_v",
@@ -549,9 +549,9 @@
         {
           "name": "line_shift_mv",
           "unit": "mV",
-          "value": 5.067129,
+          "value": 0.04193936,
           "status": "pass",
-          "margin": 42.932871
+          "margin": 47.95806064
         },
         {
           "name": "sweep_start_v",

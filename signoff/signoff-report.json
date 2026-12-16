@@ -186,13 +186,12 @@
       },
       "unit": "dB",
       "worst": {
-        "corner_id": "ss_27c_3.30v",
-        "value": 59.89479,
-        "margin": -0.10520999999999958,
-        "reason": "below min 60",
-        "relative_margin": -0.0017534999999999931
+        "corner_id": "sf_125c_3.63v",
+        "value": 66.01813,
+        "margin": 6.018129999999999,
+        "relative_margin": 0.10030216666666665
       },
-      "verdict": "fail",
+      "verdict": "pass",
       "yield": null,
       "sources": [
         {
@@ -784,10 +783,10 @@
           "rows": [
             "4b"
           ],
-          "status": "unmet",
-          "reason": "check_failed",
-          "content_hash": "sha256:ec85d8126f5f8026c6d9d33b4d749b029a6504284392e58f5e1caf1614246aab",
-          "input_verified": true
+          "status": "met",
+          "reason": null,
+          "content_hash": "sha256:71d087b1899249b12692041181fed34d65ab58b9d999f1d097d6df27de9254f2",
+          "input_verified": null
         },
         {
           "citation": "sim/signoff-envelopes/line-regulation.5a.klt-sim.json",
@@ -806,8 +805,8 @@
           ],
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:f4b30d2f0ac98e415c3415defa7397c1b16e14c4d9f23c5a7db23a7e6e7b862a",
-          "input_verified": true
+          "content_hash": "sha256:533ac2723333ce64526022068a9fd28e684892ea15284fd335311c38505a3705",
+          "input_verified": null
         },
         {
           "citation": "sim/signoff-envelopes/quiescent-current.6a.klt-sim.json",
@@ -896,14 +895,12 @@
           "sim/signoff-envelopes/output-voltage-tc.3a.klt-sim.json",
           "sim/signoff-envelopes/output-voltage-tc-post-layout.1b.klt-sim.json",
           "sim/signoff-envelopes/output-voltage-tc-post-layout.3b.klt-sim.json",
-          "sim/signoff-envelopes/psrr-dc-post-layout.4b.klt-sim.json",
           "sim/signoff-envelopes/startup-ramp-post-layout.8d.klt-sim.json"
         ],
         "failed_rows": [
           "1b",
           "3a",
           "3b",
-          "4b",
           "8d"
         ],
         "uncovered_rows": [],
@@ -925,6 +922,7 @@
         "row_sources": {
           "1a": "derived",
           "4a": "derived",
+          "4b": "derived",
           "5a": "derived",
           "5c": "derived",
           "6a": "derived",
@@ -1023,7 +1021,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:937de6fb996e06a4bb40b04a68cfac17ee5bce6e11540806653f09a40fd16561",
+        "content_hash": "sha256:b40c7cd5b2635bd949776cdec9772f3dc0703991a67553fc9a3f99ebb26cdef9",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1047,7 +1045,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:1b7aa194594a7a71bbb9a8106bfec4512fba3515e5c8df8c8004fbb8f65c9699",
+        "content_hash": "sha256:bc50849e05e6d183c5aabc2e62e02a5a1fa1a48b23f6eb6a0479a1095999f785",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1056,7 +1054,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:1b7aa194594a7a71bbb9a8106bfec4512fba3515e5c8df8c8004fbb8f65c9699",
+          "content_hash": "sha256:bc50849e05e6d183c5aabc2e62e02a5a1fa1a48b23f6eb6a0479a1095999f785",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
@@ -1078,7 +1076,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c",
+        "content_hash": "sha256:2eaecefbdff4eb0276a835119cc6b814ea376c54827dc248a2bf123858131cae",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1087,7 +1085,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:cffb968887f267bdf24184655158fc7c2d6414c1f5a7aae3f47c3f3713a1ff7c",
+          "content_hash": "sha256:2eaecefbdff4eb0276a835119cc6b814ea376c54827dc248a2bf123858131cae",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"
