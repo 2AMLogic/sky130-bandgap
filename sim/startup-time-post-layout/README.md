@@ -2,7 +2,81 @@
 
 See [`sim/README.md`](../README.md) for the harness; this file carries the per-bench description and record history.
 
-## Standing result on the thick-oxide layout record (issue #621)
+## Standing result on layout record `20261215-112700-c25182b6` (issue #315, item 4)
+
+Record [`records/20261216-122308-ae4c8352`](records/20261216-122308-ae4c8352.md)
+(supersedes `20261124-181351-d436ab4c`) — measured on layout record
+`20261215-112700-c25182b6`, the DR-022 eleven-device cell named by
+`reports/LATEST` (GDS SHA-256 `bbc68720a98d…`, combined LVS report
+`status: match`). It reuses the parasitics snapshot the PSRR bench extracted
+from that GDS (`sim/psrr-dc-post-layout/parasitics-snapshot/20261215-112700-c25182b6-pdk/`,
+`52318dd5…`, 819 R + 158 C, `parasitics.model_revision` 4). **Overall: FAIL
+44/45.** The superseded record read FAIL 30/45.
+
+`vref_final` 1.1361–1.1865 V and `gdrv_final` 1.588–2.605 V at all 45 corners:
+the drawn cell reaches and holds its operating point everywhere, and the
+degenerate-state guards pass 45/45. `t_start_ms` is 0.075–0.691 ms at 44
+corners. The one miss is **`sf, −40 °C, 2.97 V` at 1.4075 ms** against the
+1 ms limit.
+
+**That corner is a per-corner regression, disclosed rather than netted
+against the 14 gains.** It passed on both six-device layouts: 0.085 ms on the
+thin-oxide record `20261113-111050-7efdcf3b` (PASS 45/45) and 0.096 ms on the
+superseded thick-oxide record. Every 2.97 V, −40 °C corner except `fs` is
+slower than on the thick-oxide six-device cell:
+
+| corner, 2.97 V, −40 °C | `t_start_ms`, `20261124-181351-d436ab4c` | this record |
+| --- | ---: | ---: |
+| tt | 0.1625 | 0.3425 |
+| ss | 0.3661 | 0.6914 |
+| ff | 0.1075 | 0.2439 |
+| sf | 0.0958 | **1.4075** |
+| fs | 0.2467 | 0.1458 |
+
+The 14-corner gain is at 125 °C: all fifteen 125 °C corners failed on the
+six-device cell (14 never crossed the threshold and read the 1 s sentinel,
+`vref_final` 0.920–0.947 V) and all fifteen pass here, 0.075–0.215 ms.
+
+**Cause of the miss: the `GDRV` net's parasitic capacitance.** A single-corner
+local probe of this deck (the record's own
+[`netlist-snapshots/20261216-122308-ae4c8352.spice`](netlist-snapshots/20261216-122308-ae4c8352.spice),
+`sf`, −40 °C, 2.97 V, 100 µs ramp, 1.08 V threshold) reproduces the fleet's
+1.4075 ms, then removes one parasitic class at a time:
+
+| body | `t_start_ms` | `vref_final` |
+| --- | ---: | ---: |
+| as extracted (819 star arms, 380 capacitors) | 1.4075 | 1.18614 V |
+| 819 star arms ideally shorted, capacitors kept | 1.3875 | 1.21703 V |
+| arms shorted, every capacitor except `GDRV`'s | 0.7825 | 1.21681 V |
+| arms shorted, only `GDRV`'s capacitors, as extracted | 1.0675 | 1.21733 V |
+| arms shorted, only `GDRV`'s capacitors, at half value | 0.8064 | 1.21659 V |
+| arms shorted, only `GDRV`'s capacitors, at quarter value | 0.7025 | 1.21644 V |
+| arms shorted, no parasitic capacitors | 0.6125 | 1.21680 V |
+
+Series resistance is not the cause: shorting all 819 arms moves the start by
+0.02 ms. The capacitors are: with none, the cell starts in 0.61 ms; with
+`GDRV`'s alone it already misses the limit. `GDRV` carries 237.9 fF to `VSS`
+and coupling to `VDD` (99.5 fF), `VSS` (75.1 fF), `PN` (33.4 fF), `VOUT`
+(13.2 fF) and four smaller nets, the largest net capacitance in the
+extraction. No other net's capacitors alone take the start past 0.74 ms
+(`NE` 11.1 fF → 0.7325 ms, `NG` 15.6 fF → 0.7013 ms, every other net ≤
+0.631 ms).
+
+As extracted, the trajectory shows a slow release, not a late glitch. At the
+end of the 100 µs ramp VREF is 0.70 V with `GDRV` at 2.92 V (the PMOS power
+devices off) and the level flag at `FL` high, `FH` low. VREF decays to 0.55 V
+over the next 0.9 ms while `GDRV` stays near `VDD`; `GDRV` then falls (2.53 V
+at 1.0 ms, 1.82 V at 1.4 ms), VREF crosses 1.08 V at 1.41 ms, and by 1.6 ms
+the flag has flipped (`FL` 0.02 V, `FH` 2.97 V) with VREF at its final value.
+
+**Not reconciled here.** `sim/startup-ramp`'s schematic record
+`20261215-031003-e2b3227c` passes the same corner at `t_start_s` 0.430 ms and
+`t_start_f` 0.590 ms. That bench ramps in 1 ms or 1 µs from `uic` and times
+from `VDD` = 2.90 V to `VREF` = 1.05 V; this deck ramps in 100 µs and times
+from t = 0 to `VREF` = 1.08 V. The probes above are single-corner orientation
+on the dispatch host's ngspice-47, not evidence; the record is.
+
+## Previous standing result on the thick-oxide layout record (issue #621), superseded
 
 Record [`records/20261124-154028-39a20d81`](records/20261124-154028-39a20d81.md)
 (supersedes `20261113-111050-7efdcf3b`) — measured on layout record
