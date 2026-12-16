@@ -307,5 +307,40 @@ class TestTheTwoRestructuredBenchesUseTheOwnManifestShape(unittest.TestCase):
                 self.assertEqual(names & dropped, set())
 
 
+class TestStartupTimeClaimNamesTheDrawnInjector(unittest.TestCase):
+    """`sim/startup-time-post-layout`'s claim states which injector devices the
+    composed cell draws, and a claim is frozen into an append-only record. The
+    list is rendered from the one inventory the guards check against, not
+    hand-kept: a hand-kept one read "six devices" while the cell drew eleven."""
+
+    def _expected(self) -> list[str]:
+        import post_layout_spice
+
+        return [
+            name
+            for name, _cls in post_layout_spice.injector_inventory(
+                post_layout_spice.LEVEL_FLAG_PINS
+            )
+        ]
+
+    def test_the_runner_renders_the_claim_from_the_inventory(self) -> None:
+        sys.path.insert(0, str(SIM_DIR / "startup-time-post-layout"))
+        import run_post_layout_startup_time as bench
+
+        expected = self._expected()
+        head, _sep, tail = bench.CLAIM_TAIL.partition("design/startup_injector.sch -- ")
+        self.assertTrue(_sep, "claim no longer names the injector schematic")
+        listed = tail.split("),", 1)[0] + ")"
+        self.assertEqual(listed, f"{len(expected)} devices ({', '.join(expected)})")
+
+    def test_the_newest_record_carries_every_inventory_device(self) -> None:
+        records = sorted((SIM_DIR / "startup-time-post-layout" / "records").glob("*.json"))
+        claim = json.loads(records[-1].read_text())["experiment"]["claim"]
+        for name in self._expected():
+            with self.subTest(device=name):
+                self.assertIn(name, claim)
+        self.assertNotIn("six devices", claim)
+
+
 if __name__ == "__main__":
     unittest.main()
