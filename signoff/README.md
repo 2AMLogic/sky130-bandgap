@@ -15,7 +15,7 @@ re-read cannot even enumerate today's row set.
 |---|---|
 | `block-manifest.json` | The block manifest: this block's declared `kind` and, per T1 item, the evidence envelope cited behind it, each pinned to a `content_hash` of the committed artifact it grades. This is the file the fleet roll-up (2AMLogic/2am#956) consumes. |
 | `signoff-report.json` | The committed `klt signoff --manifest block-manifest.json --format json` output — the graded per-item `met`/`unmet` table with a `reason` on every `unmet` row. Regenerate with `./signoff/regenerate.sh`. |
-| `regenerate.sh` | Refreshes the item-8 evidence pin, rebuilds the item 1/2/9/10 attestations, re-grades the manifest with the pinned released klt (overwriting `signoff-report.json`), and re-verifies every pin against the artifact it describes. |
+| `regenerate.sh` | Refreshes the item-8 evidence pin, rebuilds the item 1/2/9/10 attestations, re-mints the item-5 envelopes, re-grades the manifest with the pinned released klt (overwriting `signoff-report.json`), and re-verifies every pin against the artifact it describes. Stage the item-5 inputs before running it — see "Regenerating the evidence record". |
 | `pinned-inputs.json` | Per pinned citation, **where in this repo the artifact that pin describes actually lives**. Neither the manifest nor the evidence envelopes hold that: a `content_hash` is the hash of the artifact the envelope *describes*, and the envelope's own path field may be absolute and machine-local (item 3's is). `scripts/ci/check_signoff_pins.py` needs it to re-hash the artifact — see "What `klt signoff` cannot check" below. |
 | (item 6's citation) | Lives outside this directory, under [`sim/monte-carlo-untrimmed/records/`](../sim/monte-carlo-untrimmed/records/), because it is produced by a simulation harness (`sim/monte-carlo-untrimmed/emit_klt_yield.py`) rather than hand-assembled here. Its pinned `content_hash` is the hash of the **sample-set document** the report names in its own `samples` field, not of the report file — that is the input hash `klt signoff` computes for a `klt yield` envelope, which carries no `provenance` block of its own, so `pinned-inputs.json` names that same sample-set document. |
 | (item 11's citation) | Lives outside this directory, under [`layout/bandgap-core/erc/`](../layout/bandgap-core/erc/README.md), because it is produced by a layout flow (`layout/bin/run-erc-supply-flow.sh`) rather than hand-assembled here. That flow re-points this manifest's item-11 entry at each new record it writes (`layout/bin/erc_signoff_citation.py`); re-grading is still `./signoff/regenerate.sh`'s job. Item 11 is the one T1 item whose `evidence` entry is a JSON **array** — the `klt erc` supply run plus item 4's own LVS report. |
@@ -30,10 +30,12 @@ CI checks this directory in **two** places, and they catch different things:
 | `signoff` | `scripts/ci/check-signoff-freshness.sh` — re-grades the manifest with the pinned released klt and requires byte-identical output to the committed `signoff-report.json` | an edited/re-pointed evidence envelope, a manifest or vendored-checklist edit, a grader that renders differently |
 | `checks` | `scripts/ci/check_signoff_pins.py` (via `npm run check:ci`; stdlib-only, no klt/PDK) — re-hashes the committed artifact behind every `content_hash` | **a change to the artifact a pin describes** (the routed GDS behind items 3/11, the characterization report behind item 8) |
 
-The fix for either is the same one-liner: `./signoff/regenerate.sh`, then
-commit the refreshed report. A *merge* conflict in the pinned files is the one
-case the one-liner cannot run through on its own — see "Resolving a pin
-conflict" below.
+The fix for either is the same: stage the inputs the report pins,
+`./signoff/regenerate.sh`, then commit the refreshed report together with
+those inputs — the order is load-bearing, see "Regenerating the evidence
+record" below. A *merge* conflict in the pinned files is the one case that
+sequence cannot run through on its own — see "Resolving a pin conflict"
+below.
 
 ### What `klt signoff` cannot check, and why the pin check exists
 
@@ -215,9 +217,41 @@ the inventory: its envelope pins the routed GDS, which `check_signoff_pins.py` r
 
 ## Regenerating the evidence record
 
+The order is **stage the inputs, regenerate, then stage the generated files
+and commit them together with the inputs**:
+
 ```sh
+git add sim/<bench>/records/<record>.json sim/<bench>/netlist-snapshots/<snapshot>.spice
 ./signoff/regenerate.sh
+git add signoff/ sim/signoff-envelopes/
+git commit
 ```
+
+**Stage the item-5 inputs before running `./signoff/regenerate.sh`**: every
+new or changed corner record (`sim/<bench>/records/*.json`) and the netlist
+snapshot it references (`sim/<bench>/netlist-snapshots/*.spice`). Step 1c
+re-mints the item-5 envelopes from the newest records **in the working
+tree**, but step 2's `klt signoff` judges each citation's input by the **git
+index** (klayout-tools#5857): an input the index does not track grades
+`citation.input_verified: null` even while the file sits on disk. The index
+must hold the same input bytes the envelopes pin. A new record and snapshot
+left unstaged therefore re-grade `true` once they are committed, and the
+committed report is no longer byte-identical. An unstaged *edit* to a
+tracked snapshot fails from the other side: the envelope pins bytes the
+commit does not contain, and CI re-grades the citation `false`.
+
+Neither case shows up in the local freshness check before the commit — it
+re-grades your own index and working tree, which still match the stale
+report — only in CI's checkout, which holds the committed inputs and nothing
+else. Its `signoff` job then fails the byte-compare with
+`T1 item 5 (Full corner verification vs a ratified spec): same verdict,
+citation drifted` (issue #941, reproduced in PR #939). **If the freshness
+check reports citation drift after a regeneration, check the index**: an
+item-5 record or netlist snapshot that `git status` lists as untracked or
+not staged is the cause. **Stage the intended inputs, run
+`./signoff/regenerate.sh` again**, then stage the report and commit it.
+Inputs already committed beside the stale report are in the index already,
+so only the re-run is needed.
 
 Exit code 3 (`tier: null`, some item `unmet`) is a **successful grader
 run** — it is not an error; only exit 1 (manifest/doc/flag parse failure)
@@ -228,6 +262,8 @@ Regenerate whenever:
 
 - a citation is added, removed, or its pinned artifact changes (the
   committed record and the manifest must tell the same story),
+- a corner bench lands a new record (item 5 re-mints from the newest one:
+  stage the record and its netlist snapshot first, as above),
 - the klt pin is bumped,
 - an inventoried file changes (a schematic, testbench, `sim/pdk.json`, the README, the CI workflow), or
 - `design/netlist/` is refreshed after a schematic edit (`scripts/ci/design_netlists.py --write`, needs xschem 3.4.7 and the pinned PDK, then `./signoff/regenerate.sh`).

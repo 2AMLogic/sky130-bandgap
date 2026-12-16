@@ -3,8 +3,26 @@
 # --manifest` tier-verdict report this repo treats as the verdict of record
 # for its T1 checklist state (issue #282).
 #
-# Run from the repo root:
+# Run from the repo root, in this order (stage the inputs, regenerate, then
+# stage the generated files and commit them together with the inputs):
+#     git add sim/<bench>/records/<record>.json sim/<bench>/netlist-snapshots/<snapshot>.spice
 #     ./signoff/regenerate.sh
+#     git add signoff/ sim/signoff-envelopes/
+#     git commit
+#
+# Stage the item-5 inputs BEFORE running this script (issue #941): every
+# new or changed corner record (sim/<bench>/records/*.json) and the netlist
+# snapshot it references (sim/<bench>/netlist-snapshots/*.spice). Step 1c
+# re-mints the item-5 envelopes from the newest records in the working
+# tree, but step 2's `klt signoff` judges each citation's input by the git
+# index (klayout-tools#5857): an input the index does not track grades
+# `citation.input_verified: null` even while the file sits on disk, so the
+# index must hold the same input bytes the envelopes pin. The local
+# freshness check passes either way; CI's `signoff` job then fails the
+# byte-compare with `T1 item 5: same verdict, citation drifted`. If it
+# does, check the index, stage the intended inputs and run this script
+# again. Full order and why: signoff/README.md, "Regenerating the evidence
+# record".
 #
 # Grader distribution discipline (load-bearing, see signoff/README.md
 # "Grader distribution discipline"): this script grades with a throwaway
@@ -62,13 +80,18 @@ python3 scripts/ci/attest_inventories.py --write
 # 1c. Re-mint the T1 item-5 `klt sim` envelopes (sim/signoff-envelopes/*) from
 #     the newest multi-point corner records, plus item 5's manifest citations,
 #     `spec_rows."5"` and pinned-inputs entries (issue #434). Pure derivation
-#     from committed records and netlist snapshots; no simulation.
+#     from the records and netlist snapshots in the working tree; no
+#     simulation. Step 2 grades their inputs by the git index, so those files
+#     must already be staged -- see the header (issue #941).
 python3 sim/signoff-envelopes/emit_klt_sim_envelopes.py --write
 
 # 2. Grade the block manifest with the pinned registry wheel. Exit code 3 is
 #    `klt signoff`'s documented "ran successfully, but at least one T1 item
 #    is unmet" -- expected for this block today -- so only the other exit
 #    codes (1 = bad manifest/unparseable doc, 2 = usage error) are failures.
+#    The grader judges each citation's input by the git index, not the
+#    working tree (klayout-tools#5857): an unstaged item-5 input grades
+#    `input_verified: null` here and `true` once committed, see the header.
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet "klayout-tools==$KLT_VERSION"
 
