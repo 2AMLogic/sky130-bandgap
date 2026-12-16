@@ -10,19 +10,15 @@
 #     git add signoff/ sim/signoff-envelopes/
 #     git commit
 #
-# Stage the item-5 inputs BEFORE running this script (issue #941): every
-# new or changed corner record (sim/<bench>/records/*.json) and the netlist
-# snapshot it references (sim/<bench>/netlist-snapshots/*.spice). Step 1c
-# re-mints the item-5 envelopes from the newest records in the working
-# tree, but step 2's `klt signoff` judges each citation's input by the git
-# index (klayout-tools#5857): an input the index does not track grades
-# `citation.input_verified: null` even while the file sits on disk, so the
-# index must hold the same input bytes the envelopes pin. The local
-# freshness check passes either way; CI's `signoff` job then fails the
-# byte-compare with `T1 item 5: same verdict, citation drifted`. If it
-# does, check the index, stage the intended inputs and run this script
-# again. Full order and why: signoff/README.md, "Regenerating the evidence
-# record".
+# Before running this script, stage every new or changed item-5 corner
+# record (sim/<bench>/records/*.json) and its referenced netlist snapshot
+# (sim/<bench>/netlist-snapshots/*.spice). The Git index tells `klt signoff`
+# whether the snapshot path is tracked. A new, untracked snapshot grades
+# `input_verified: null`. For a tracked path the grader hashes the working-tree
+# bytes, so even an unstaged edit can verify locally. Staging the inputs first
+# puts the bytes used for regeneration in the commit for CI to verify.
+# If CI reports citation drift, check the index, stage the intended inputs
+# and regenerate again (see "Regenerating the evidence record" in signoff/README.md).
 #
 # Grader distribution discipline (load-bearing, see signoff/README.md
 # "Grader distribution discipline"): this script grades with a throwaway
@@ -80,18 +76,17 @@ python3 scripts/ci/attest_inventories.py --write
 # 1c. Re-mint the T1 item-5 `klt sim` envelopes (sim/signoff-envelopes/*) from
 #     the newest multi-point corner records, plus item 5's manifest citations,
 #     `spec_rows."5"` and pinned-inputs entries (issue #434). Pure derivation
-#     from the records and netlist snapshots in the working tree; no
-#     simulation. Step 2 grades their inputs by the git index, so those files
-#     must already be staged -- see the header (issue #941).
+#     from the records and netlist snapshots in the working tree. Stage both
+#     first so the commit includes the inputs used here (issue #941).
 python3 sim/signoff-envelopes/emit_klt_sim_envelopes.py --write
 
 # 2. Grade the block manifest with the pinned registry wheel. Exit code 3 is
 #    `klt signoff`'s documented "ran successfully, but at least one T1 item
 #    is unmet" -- expected for this block today -- so only the other exit
 #    codes (1 = bad manifest/unparseable doc, 2 = usage error) are failures.
-#    The grader judges each citation's input by the git index, not the
-#    working tree (klayout-tools#5857): an unstaged item-5 input grades
-#    `input_verified: null` here and `true` once committed, see the header.
+#    For item 5, a new snapshot path absent from the Git index grades
+#    `input_verified: null`. For a tracked path the grader compares the
+#    working-tree file's hash to the envelope's pin (klayout-tools#5857).
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet "klayout-tools==$KLT_VERSION"
 
@@ -111,12 +106,10 @@ if [ "$SIGNOFF_RC" -ne 0 ] && [ "$SIGNOFF_RC" -ne 3 ]; then
     exit "$SIGNOFF_RC"
 fi
 
-# 3. Re-verify every manifest pin against the artifact it describes. `klt
-#    signoff` never opens those artifacts (it compares the pin against the
-#    hash the cited envelope recorded, so `citation.input_verified` is null
-#    on every row) -- so a pin can keep grading `met` while the committed
-#    artifact behind it has moved on. Catch that here, at the desk, rather
-#    than in CI. See scripts/ci/check_signoff_pins.py (issue #292).
+# 3. Re-verify every manifest pin against the artifact it describes. For
+#    citations where `klt signoff` only compares the manifest pin to the
+#    hash recorded in the envelope, this catches changes to the artifact
+#    itself. See scripts/ci/check_signoff_pins.py (issue #292).
 python3 scripts/ci/check_signoff_pins.py
 
 python3 - "$KLT_VERSION" <<'EOF'

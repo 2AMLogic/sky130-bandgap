@@ -61,12 +61,10 @@ re-grade renders byte-identically:
   grading time. Edit `design/block-characterization-report.md` and, again, the
   render does not change.
 
-**Item 6 is the exception, and it runs the other way.** A `klt yield` report
+**Item 6** cites a `klt yield` report. This report
 carries no `provenance` block *at all*, so there is no recorded hash to
 compare against — `klt signoff` opens and hashes the sample-set document the
-report names in its own `samples` field instead. That is precisely the leg the
-paragraph above says never happens, and the committed report shows it
-happening: item 6 is the one row whose `citation.input_verified` is `true`.
+report names in its own `samples` field instead.
 
 What a re-grade does and does not catch therefore **inverts** for item 6. The
 manifest pins
@@ -227,31 +225,32 @@ git add signoff/ sim/signoff-envelopes/
 git commit
 ```
 
-**Stage the item-5 inputs before running `./signoff/regenerate.sh`**: every
-new or changed corner record (`sim/<bench>/records/*.json`) and the netlist
-snapshot it references (`sim/<bench>/netlist-snapshots/*.spice`). Step 1c
-re-mints the item-5 envelopes from the newest records **in the working
-tree**, but step 2's `klt signoff` judges each citation's input by the **git
-index** (klayout-tools#5857): an input the index does not track grades
-`citation.input_verified: null` even while the file sits on disk. The index
-must hold the same input bytes the envelopes pin. A new record and snapshot
-left unstaged therefore re-grade `true` once they are committed, and the
-committed report is no longer byte-identical. An unstaged *edit* to a
-tracked snapshot fails from the other side: the envelope pins bytes the
-commit does not contain, and CI re-grades the citation `false`.
+**Stage every new or changed item-5 corner record** (`sim/<bench>/records/*.json`)
+**and its referenced netlist snapshot** (`sim/<bench>/netlist-snapshots/*.spice`)
+before regeneration. Step 1c reads the newest corner records and pins the
+snapshot bytes in the working tree. In step 2, `klt signoff` uses the Git
+index to determine whether the snapshot path is tracked (klayout-tools#5857).
 
-Neither case shows up in the local freshness check before the commit — it
-re-grades your own index and working tree, which still match the stale
-report — only in CI's checkout, which holds the committed inputs and nothing
-else. Its `signoff` job then fails the byte-compare with
-`T1 item 5 (Full corner verification vs a ratified spec): same verdict,
-citation drifted` (issue #941, reproduced in PR #939). **If the freshness
-check reports citation drift after a regeneration, check the index**: an
-item-5 record or netlist snapshot that `git status` lists as untracked or
-not staged is the cause. **Stage the intended inputs, run
-`./signoff/regenerate.sh` again**, then stage the report and commit it.
-Inputs already committed beside the stale report are in the index already,
-so only the re-run is needed.
+- A new, untracked snapshot grades `input_verified: null`. If you then
+  commit that snapshot with the report, CI can verify the pin and grades it
+  `true`.
+- For a tracked snapshot, the grader hashes the working-tree bytes. An
+  unstaged edit grades `true` if you re-mint the envelope against it.
+  If you omit that edit from the commit, CI hashes the older bytes and
+  grades the same citation `false`.
+
+The local freshness check can pass in both cases because it sees the same
+files and index as regeneration. Staging the intended record and snapshot
+first puts those bytes in the commit with the generated files, so CI can
+reproduce the local result.
+
+If the freshness check reports `T1 item 5 (Full corner verification vs a
+ratified spec): same verdict, citation drifted` after regeneration, use
+`git status` and `git diff --cached` to check which inputs are staged
+(issue #941, PR #939). Stage any missing inputs or edits, run
+`./signoff/regenerate.sh` again, then stage and commit the generated files
+with the inputs. If the intended inputs are already committed, start at
+the regeneration step.
 
 Exit code 3 (`tier: null`, some item `unmet`) is a **successful grader
 run** — it is not an error; only exit 1 (manifest/doc/flag parse failure)
