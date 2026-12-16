@@ -59,7 +59,6 @@ cr = load_corner_run()
 
 SLUG = "psrr-dc-post-layout"
 WRAPPED_EXPERIMENT = "psrr-dc"  # manifest (corners/measurements/deck) reused unchanged
-WRAPPED_SCHEMATIC = "sim/psrr-dc/testbench/tb_vref_psrr.sch"
 
 CLAIM_TAIL = (
     "Measures the AC supply-to-VREF transfer function (1 V AC magnitude on the supply, "
@@ -80,7 +79,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=WRAPPED_EXPERIMENT,
-        wrapped_schematic=WRAPPED_SCHEMATIC,
         claim_tail=CLAIM_TAIL,
         argv=argv,
         # No axis collapsed: the AC sweep lives entirely inside the deck's

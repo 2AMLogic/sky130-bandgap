@@ -253,7 +253,6 @@ def run_post_layout_experiment(
     here: Path,
     slug: str,
     wrapped_experiment: str,
-    wrapped_schematic: str,
     claim_tail: str | None,
     argv: list[str],
     temp_override: list[float] | None = None,
@@ -269,8 +268,12 @@ def run_post_layout_experiment(
     `here` is the `sim/<slug>/` directory of the POST-LAYOUT experiment (the
     caller's own `Path(__file__).parent`); `wrapped_experiment` is the slug
     under `sim/` whose `experiment.json` supplies the corner matrix, deck
-    options and measurement limits, and `wrapped_schematic` is the testbench
-    netlisted to carry them.
+    options and measurement limits. The testbench netlisted to carry them is
+    that manifest's own `schematic` (issue #942): the runner takes no
+    separate path, so a wrapper cannot pair a manifest's measurements with a
+    testbench other than the one the manifest declares. The same
+    repository-relative path goes to `build_extracted_body()`, the record's
+    `links.testbench` and its `provenance_source` sentence.
 
     Two shapes, both supported here:
 
@@ -423,7 +426,11 @@ def run_post_layout_experiment(
     if not shutil.which("klt"):
         raise cr.HarnessError("klt (klayout-tools) not found on PATH")
 
-    exp = cr.load_experiment(SIM_DIR / wrapped_experiment)
+    wrapped_dir = SIM_DIR / wrapped_experiment
+    exp = cr.load_experiment(wrapped_dir)
+    # The testbench is the manifest's `schematic`, cited repository-relative
+    # like the manifest link below (#942).
+    wrapped_schematic = str((wrapped_dir / exp.raw["schematic"]).relative_to(REPO_ROOT))
     claim_text, title, owns_its_manifest = resolve_record_claim_and_title(
         slug=slug,
         wrapped_experiment=wrapped_experiment,
@@ -564,7 +571,7 @@ def run_post_layout_experiment(
         experiment_fields=experiment_fields,
         links={
             "testbench": wrapped_schematic,
-            "manifest": str((SIM_DIR / wrapped_experiment / "experiment.json").relative_to(REPO_ROOT)),
+            "manifest": str((wrapped_dir / "experiment.json").relative_to(REPO_ROOT)),
         },
         record_extra={"layout_provenance": layout_provenance},
         execute_matrix=execute_matrix,

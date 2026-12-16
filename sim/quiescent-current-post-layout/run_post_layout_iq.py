@@ -55,7 +55,6 @@ cr = load_corner_run()
 
 SLUG = "quiescent-current-post-layout"
 WRAPPED_EXPERIMENT = "quiescent-current"  # manifest (corners/measurements/deck) reused unchanged
-WRAPPED_SCHEMATIC = "sim/quiescent-current/testbench/tb_vref_iq.sch"
 
 CLAIM_TAIL = (
     "Measures the total current out of the single supply source feeding the ROUTED "
@@ -76,7 +75,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=WRAPPED_EXPERIMENT,
-        wrapped_schematic=WRAPPED_SCHEMATIC,
         claim_tail=CLAIM_TAIL,
         argv=argv,
         # No axis collapsed: the full 45-point matrix, same as the

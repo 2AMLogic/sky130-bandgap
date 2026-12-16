@@ -94,7 +94,6 @@ SLUG = "startup-ramp-post-layout"
 # measurements are readings on a bare-core control copy the drawn cell cannot
 # express.
 EXPERIMENT = SLUG
-SCHEMATIC = "sim/startup-ramp-post-layout/testbench/tb_startup_ramp_pl.sch"
 
 
 def run(argv: list[str]) -> int:
@@ -108,7 +107,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=EXPERIMENT,
-        wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
         requires_drawn_injector=True,

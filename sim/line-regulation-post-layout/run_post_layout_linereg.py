@@ -57,7 +57,6 @@ cr = load_corner_run()
 
 SLUG = "line-regulation-post-layout"
 WRAPPED_EXPERIMENT = "line-regulation"  # manifest (corners/measurements/deck) reused unchanged
-WRAPPED_SCHEMATIC = "sim/line-regulation/testbench/tb_vref_linereg.sch"
 
 CLAIM_TAIL = (
     "Measures the large-signal DC output shift of the ROUTED bandgap-core "
@@ -91,7 +90,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=WRAPPED_EXPERIMENT,
-        wrapped_schematic=WRAPPED_SCHEMATIC,
         claim_tail=CLAIM_TAIL,
         argv=argv,
         supply_override=SUPPLY_OVERRIDE,
