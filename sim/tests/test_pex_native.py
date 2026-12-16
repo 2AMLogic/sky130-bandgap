@@ -355,7 +355,10 @@ class PexNative(unittest.TestCase):
                     if six_device
                     else pexlib.HERE / "reference" / "bandgap_core_composed.spice"
                 )
-                bindings.write_text(json.dumps({pexlib.sha256_file(gds): pexlib.sha256_file(reference)}))
+                reference_digest = pexlib.sha256_file(reference)
+                # The synthetic GDS needs a content-addressed snapshot in the fixture.
+                shutil.copyfile(reference, bindings.parent / f"{reference_digest}.spice")
+                bindings.write_text(json.dumps({pexlib.sha256_file(gds): reference_digest}))
 
         pin = json.loads((fixture / "sim" / "pdk.json").read_text())
         pdk_root = tmp_path / "pdk-root"
