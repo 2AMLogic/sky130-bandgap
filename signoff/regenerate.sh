@@ -3,8 +3,22 @@
 # --manifest` tier-verdict report this repo treats as the verdict of record
 # for its T1 checklist state (issue #282).
 #
-# Run from the repo root:
+# Run from the repo root, in this order (stage the inputs, regenerate, then
+# stage the generated files and commit them together with the inputs):
+#     git add sim/<bench>/records/<record>.json sim/<bench>/netlist-snapshots/<snapshot>.spice
 #     ./signoff/regenerate.sh
+#     git add signoff/ sim/signoff-envelopes/
+#     git commit
+#
+# Before running this script, stage every new or changed item-5 corner
+# record (sim/<bench>/records/*.json) and its referenced netlist snapshot
+# (sim/<bench>/netlist-snapshots/*.spice). The Git index tells `klt signoff`
+# whether the snapshot path is tracked. A new, untracked snapshot grades
+# `input_verified: null`. For a tracked path the grader hashes the working-tree
+# bytes, so even an unstaged edit can verify locally. Staging the inputs first
+# puts the bytes used for regeneration in the commit for CI to verify.
+# If CI reports citation drift, check the index, stage the intended inputs
+# and regenerate again (see "Regenerating the evidence record" in signoff/README.md).
 #
 # Grader distribution discipline (load-bearing, see signoff/README.md
 # "Grader distribution discipline"): this script grades with a throwaway
@@ -62,13 +76,17 @@ python3 scripts/ci/attest_inventories.py --write
 # 1c. Re-mint the T1 item-5 `klt sim` envelopes (sim/signoff-envelopes/*) from
 #     the newest multi-point corner records, plus item 5's manifest citations,
 #     `spec_rows."5"` and pinned-inputs entries (issue #434). Pure derivation
-#     from committed records and netlist snapshots; no simulation.
+#     from the records and netlist snapshots in the working tree. Stage both
+#     first so the commit includes the inputs used here (issue #941).
 python3 sim/signoff-envelopes/emit_klt_sim_envelopes.py --write
 
 # 2. Grade the block manifest with the pinned registry wheel. Exit code 3 is
 #    `klt signoff`'s documented "ran successfully, but at least one T1 item
 #    is unmet" -- expected for this block today -- so only the other exit
 #    codes (1 = bad manifest/unparseable doc, 2 = usage error) are failures.
+#    For item 5, a new snapshot path absent from the Git index grades
+#    `input_verified: null`. For a tracked path the grader compares the
+#    working-tree file's hash to the envelope's pin (klayout-tools#5857).
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet "klayout-tools==$KLT_VERSION"
 
@@ -88,12 +106,10 @@ if [ "$SIGNOFF_RC" -ne 0 ] && [ "$SIGNOFF_RC" -ne 3 ]; then
     exit "$SIGNOFF_RC"
 fi
 
-# 3. Re-verify every manifest pin against the artifact it describes. `klt
-#    signoff` never opens those artifacts (it compares the pin against the
-#    hash the cited envelope recorded, so `citation.input_verified` is null
-#    on every row) -- so a pin can keep grading `met` while the committed
-#    artifact behind it has moved on. Catch that here, at the desk, rather
-#    than in CI. See scripts/ci/check_signoff_pins.py (issue #292).
+# 3. Re-verify every manifest pin against the artifact it describes. For
+#    citations where `klt signoff` only compares the manifest pin to the
+#    hash recorded in the envelope, this catches changes to the artifact
+#    itself. See scripts/ci/check_signoff_pins.py (issue #292).
 python3 scripts/ci/check_signoff_pins.py
 
 python3 - "$KLT_VERSION" <<'EOF'
