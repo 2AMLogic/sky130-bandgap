@@ -642,6 +642,39 @@ class SampleProvenanceTests(unittest.TestCase):
         self.assertEqual(str(via_collect.exception), str(direct.exception))
         self.assertIn("missing corner log", str(via_collect.exception))
 
+    def test_corner_file_replaced_after_its_parse_does_not_reach_the_digest(self) -> None:
+        """The digest covers the bytes the draws were parsed from (issue #944).
+
+        `collect()` parsed a corner file, then opened it again to hash it, so
+        a file replaced in the working tree between the two reads left an
+        append-only record citing the replacement's digest beside the
+        original's draws. Here the cold corner's sidecar is replaced on disk
+        the moment its original bytes have been parsed; the record must still
+        cite the original, and the replacement must differ from it."""
+        for t in eky.TEMPS_C:
+            self._write(t, "batch")
+        path = self._corner_file(-40.0, "batch")
+        original = digest(path)
+        replacement = json.dumps({"samples": [{"vout": v, "vgdrv": 2.0} for v in spread(1.3, self.N)]})
+        real_loads = json.loads
+
+        def loads_then_replace(text: str):
+            parsed = real_loads(text)
+            path.write_text(replacement)
+            return parsed
+
+        with mock.patch.object(q.klt_yield_common, "json", wraps=json) as loader_json:
+            loader_json.loads.side_effect = loads_then_replace
+            per_temp, src = q.collect(self.RID)
+        self.assertEqual(path.read_text(), replacement)
+        cid = eky.corner_id_for(-40.0)
+        self.assertEqual(src["logs"][cid]["path"],
+                         f"sim/monte-carlo-untrimmed/corners/{self.RID}/{path.name}")
+        self.assertEqual(src["logs"][cid]["sha256"], original)
+        self.assertNotEqual(src["logs"][cid]["sha256"], digest(path))
+        self._assert_provenance(src, {27.0: "batch", 125.0: "batch"})
+        self._assert_draws(per_temp, {t: "batch" for t in eky.TEMPS_C})
+
 
 class CommittedRecordTests(unittest.TestCase):
     RID = "20260817-121131-d7d85b6"
