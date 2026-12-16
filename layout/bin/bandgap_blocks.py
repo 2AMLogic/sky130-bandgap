@@ -61,8 +61,8 @@ SU_W_REF_UM = 1.0
 SU_L_REF_UM = 20.0
 M_SU_REF = 1
 #: MNS, the sense NMOS whose gate is the core's own VOUT (`.param
-#: m_sense=1`, W=48 L=0.5).
-SU_W_SENSE_UM = 48.0
+#: m_sense=1`, W=12 L=0.5).
+SU_W_SENSE_UM = 12.0
 SU_L_SENSE_UM = 0.5
 M_SU_SENSE = 1
 #: MNI, the injector NMOS that evicts the degenerate state by pulling GDRV
