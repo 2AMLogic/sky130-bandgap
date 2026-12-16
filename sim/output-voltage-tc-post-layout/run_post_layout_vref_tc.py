@@ -56,7 +56,6 @@ cr = load_corner_run()
 
 SLUG = "output-voltage-tc-post-layout"
 WRAPPED_EXPERIMENT = "output-voltage-tc"  # manifest (corners/measurements/deck) reused unchanged
-WRAPPED_SCHEMATIC = "sim/output-voltage-tc/testbench/tb_vref_tc.sch"
 
 CLAIM_TAIL = (
     "Measures the ROUTED bandgap-core layout (issue #62, thick-oxide geometry per "
@@ -86,7 +85,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=WRAPPED_EXPERIMENT,
-        wrapped_schematic=WRAPPED_SCHEMATIC,
         claim_tail=CLAIM_TAIL,
         argv=argv,
         temp_override=TEMP_OVERRIDE,

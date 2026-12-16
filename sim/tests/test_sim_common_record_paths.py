@@ -461,7 +461,6 @@ class PostLayoutRunnerTests(BrokerFreeBench):
 
     SLUG = "psrr-dc-post-layout"
     WRAPPED = "psrr-dc"
-    WRAPPED_SCHEMATIC = "sim/psrr-dc/testbench/tb_vref_psrr.sch"
     CLAIM_TAIL = "Measures the fixture claim against the routed layout."
     LAYOUT_PROVENANCE = {
         "layout_record_id": "20260101-000000-abcdef12",
@@ -504,7 +503,7 @@ class PostLayoutRunnerTests(BrokerFreeBench):
         with contextlib.redirect_stdout(self.out):
             return plr.run_post_layout_experiment(
                 cr, here=self.here, slug=self.SLUG, wrapped_experiment=self.WRAPPED,
-                wrapped_schematic=self.WRAPPED_SCHEMATIC, claim_tail=self.CLAIM_TAIL,
+                claim_tail=self.CLAIM_TAIL,
                 argv=argv, temp_override=None, subset_reason="",
             )
 

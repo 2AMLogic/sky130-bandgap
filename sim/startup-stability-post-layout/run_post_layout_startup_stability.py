@@ -88,7 +88,6 @@ SLUG = "startup-stability-post-layout"
 # measurements are differences against a bare-core control instance the drawn
 # cell cannot express.
 EXPERIMENT = SLUG
-SCHEMATIC = "sim/startup-stability-post-layout/testbench/tb_startup_stability_pl.sch"
 
 # Worst-corner subset (see module docstring): ff/ss process x -40/125 C x
 # 2.97/3.63 V supply extremes.
@@ -134,7 +133,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=EXPERIMENT,
-        wrapped_schematic=SCHEMATIC,
         claim_tail=None,  # this bench's manifest claim is already post-layout
         argv=argv,
         requires_drawn_injector=True,

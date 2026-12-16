@@ -324,7 +324,6 @@ class MatrixRunnerDelegationTests(unittest.TestCase):
                 here=SIM_DIR / "does-not-exist-post-layout",
                 slug="does-not-exist-post-layout",
                 wrapped_experiment="does-not-exist",
-                wrapped_schematic="sim/does-not-exist/testbench/tb.sch",
                 claim_tail=None,
                 argv=["--backend", "batch", "--jobs", "2"],
             )

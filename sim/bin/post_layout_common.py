@@ -139,8 +139,9 @@ without re-deriving any of the above.
    the chaining itself, the record minting, the append-only refusal, the
    corner loop and the `provenance: extracted` record schema are IDENTICAL
    for every bench -- the only per-bench variables are the experiment slug,
-   its testbench, the claim sentence and whether that bench's own manifest
-   matrix is collapsed on an axis the deck sweeps internally. So each
+   the claim sentence and whether that bench's own manifest matrix is
+   collapsed on an axis the deck sweeps internally; the testbench is the
+   selected manifest's own `schematic` (issue #942). So each
    `sim/<slug>-post-layout/run_*.py` is a ~40-line declaration of those
    variables, not a copy of the runner (`sim/README.md`'s "copy this script"
    note predates this distillation; copying is no longer the pattern).

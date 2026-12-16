@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Coverage for the post-layout benches' `--backend batch` path (issue #396):
-`batch_sim.build_groups(..., gate_slug=<post-layout slug>)` and the
-`post_layout_runner` flag set. Needs no PDK, ngspice, klt or network: the
-requests are built from each bench's manifest and a stand-in extracted body.
+`batch_sim.build_groups(..., gate_slug=<post-layout slug>)`, the
+`post_layout_runner` flag set, and the runner's testbench selection (issue
+#942). Needs no PDK, ngspice, klt or network: the requests are built from each
+bench's manifest and a stand-in extracted body.
 """
 
 from __future__ import annotations
 
 import ast
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -335,7 +337,6 @@ class PostLayoutBatchWiring(unittest.TestCase):
 
     SLUG = "psrr-dc-post-layout"
     WRAPPED = "psrr-dc"
-    WRAPPED_SCHEMATIC = "sim/psrr-dc/testbench/tb_vref_psrr.sch"
     CLAIM_TAIL = "Measures the fixture claim against the routed layout."
     LAYOUT_PROVENANCE = {
         "layout_record_id": "20260101-000000-abcdef12",
@@ -392,7 +393,7 @@ class PostLayoutBatchWiring(unittest.TestCase):
         with contextlib.redirect_stdout(self.out):
             return plr.run_post_layout_experiment(
                 cr, here=self.here, slug=self.SLUG, wrapped_experiment=self.WRAPPED,
-                wrapped_schematic=self.WRAPPED_SCHEMATIC, claim_tail=self.CLAIM_TAIL,
+                claim_tail=self.CLAIM_TAIL,
                 argv=argv, temp_override=None, subset_reason="",
             )
 
@@ -483,6 +484,150 @@ class PostLayoutBatchWiring(unittest.TestCase):
             "check_pdk_and_ngspice", plr.run_post_layout_experiment.__code__.co_names
         )
         self.assertIn("run_cli", plr.main_wrapper.__code__.co_names)
+
+
+class PostLayoutTestbenchSelection(unittest.TestCase):
+    """Issue #942: the testbench an extracted run netlists is the selected
+    manifest's own `schematic` -- what `build_extracted_body()` receives, what
+    the record cites under `links.testbench`, and what its `provenance_source`
+    sentence names -- for both manifest shapes. The runner takes no schematic
+    argument, so a wrapper has nothing to hand it beside a manifest that was
+    re-pointed.
+
+    The seven real wrappers are driven through their own `run()`, the way
+    their `__main__` dispatches, with the layout inputs stubbed and the
+    runner's module-level `SIM_DIR` / `REPO_ROOT` stood in for by a scratch
+    tree (the `PostLayoutBatchWiring` technique).
+    """
+
+    LAYOUT_PROVENANCE = {
+        "layout_record_id": "20260101-000000-abcdef12",
+        "layout_gds_source": {"kind": "fixture"},
+        "layout_gds": "layout/fixture.gds",
+        "parasitics_snapshot": {"source": "fixture"},
+        "layout_lvs": {},
+    }
+    #: `provenance_source` up to the phrase that names the testbench.
+    PROVENANCE_HEAD = (
+        "layout/fixture.gds via `klt extract --parasitics` "
+        "(layout record 20260101-000000-abcdef12), translated by "
+        "sim/bin/post_layout_common.py, "
+    )
+    WRAPPED_TAIL = "wrapped over the unmodified "
+    OWN_TAIL = "over this bench's own "
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sim = self.tmp / "sim"
+        self.sim.mkdir()
+        shutil.copyfile(SIM_DIR / "spiceinit", self.sim / "spiceinit")
+        self.pdk = SimpleNamespace(
+            matches_pin=True, variant="sky130A", dir=self.tmp / "pdk" / "sky130A",
+            installed_commit=PIN["open_pdks_commit"],
+        )
+        self.extract = mock.Mock(return_value=(BODY, self.LAYOUT_PROVENANCE))
+        self.captured = {}
+
+        def fake_record(module, **kwargs):
+            self.captured.update(kwargs)
+            return {}, True
+
+        fixture_shutil = SimpleNamespace(
+            which=lambda name: f"/fixture/bin/{name}", copyfile=shutil.copyfile,
+        )
+        for patcher in (
+            mock.patch.object(plr, "SIM_DIR", self.sim),
+            mock.patch.object(plr, "REPO_ROOT", self.tmp),
+            # Both lookups: the runner's `klt` and sim_common's `ngspice`.
+            mock.patch.object(plr, "shutil", fixture_shutil),
+            mock.patch.object(sim_common, "shutil", fixture_shutil),
+            mock.patch.object(plr, "build_extracted_body", self.extract),
+            # the two own-manifest benches declare `requires_drawn_injector`
+            mock.patch.object(plr, "require_layout_draws_injector", lambda slug: None),
+            mock.patch.object(cr, "resolve_pdk", lambda pin: self.pdk),
+            mock.patch.object(cr, "git_state", lambda: {"sha": "abc1234", "branch": "t", "dirty": False}),
+            mock.patch.object(cr, "tool_versions", lambda: {"ngspice": "fixture"}),
+            mock.patch.object(cr, "first_line", lambda cmd: f"fixture {cmd[0]}"),
+            mock.patch.object(sim_common, "run_matrix_and_write_record", fake_record),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def wrapper(slug: str):
+        """The bench's own `sim/<slug>/run_*.py`, loaded as a module."""
+        (path,) = (SIM_DIR / slug).glob("run_*.py")
+        spec = importlib.util.spec_from_file_location(f"wrapper_{slug.replace('-', '_')}", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def run_bench(self, slug: str) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return self.wrapper(slug).run([])
+
+    def link_manifest(self, name: str) -> None:
+        """Stand the real `sim/<name>/` in for the scratch tree's copy."""
+        (self.sim / name).symlink_to(SIM_DIR / name, target_is_directory=True)
+
+    def netlisted(self) -> str:
+        """The repository-relative testbench the runner handed `build_extracted_body()`."""
+        return self.extract.call_args.args[4]
+
+    def assertTestbench(self, path: str, tail: str) -> None:
+        self.assertEqual(self.netlisted(), path)
+        self.assertEqual(self.captured["links"]["testbench"], path)
+        provenance = self.captured["experiment_fields"]["provenance_source"]
+        self.assertEqual(provenance, self.PROVENANCE_HEAD + tail + path)
+
+    def test_a_wrapped_bench_netlists_and_cites_its_manifests_testbench(self):
+        self.link_manifest("psrr-dc")
+        self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
+        self.assertTestbench("sim/psrr-dc/testbench/tb_vref_psrr.sch", self.WRAPPED_TAIL)
+        self.assertEqual(self.captured["links"]["manifest"], "sim/psrr-dc/experiment.json")
+
+    def test_an_own_manifest_bench_netlists_and_cites_its_own_testbench(self):
+        self.link_manifest("startup-ramp-post-layout")
+        self.assertEqual(self.run_bench("startup-ramp-post-layout"), 0)
+        self.assertTestbench(
+            "sim/startup-ramp-post-layout/testbench/tb_startup_ramp_pl.sch", self.OWN_TAIL
+        )
+        self.assertEqual(
+            self.captured["links"]["manifest"], "sim/startup-ramp-post-layout/experiment.json"
+        )
+
+    def test_every_bench_hands_over_the_testbench_its_manifest_resolves_to(self):
+        """All seven manifests, resolved paths compared: what each wrapper's
+        run hands `build_extracted_body()` resolves to its manifest's own
+        `exp.schematic`, and the record cites the same path."""
+        for slug, manifest in MANIFEST.items():
+            with self.subTest(bench=slug):
+                self.link_manifest(manifest)
+                self.assertEqual(self.run_bench(slug), 0)
+                exp = cr.load_experiment(SIM_DIR / manifest)
+                handed = self.netlisted()
+                self.assertEqual(handed, str(exp.schematic.relative_to(SIM_DIR.parent)))
+                self.assertEqual((SIM_DIR.parent / handed).resolve(), exp.schematic)
+                self.assertEqual(self.captured["links"]["testbench"], handed)
+                self.assertTrue(
+                    self.captured["experiment_fields"]["provenance_source"].endswith(handed)
+                )
+
+    def test_a_manifest_re_pointed_at_another_testbench_is_what_gets_netlisted(self):
+        """The manifest is the only declaration left: re-pointing it at
+        another existing testbench moves the netlisted file and the record
+        with it, so nothing can stay behind on the old one."""
+        manifest_dir = self.sim / "psrr-dc"
+        (manifest_dir / "testbench").mkdir(parents=True)
+        raw = json.loads((SIM_DIR / "psrr-dc" / "experiment.json").read_text())
+        raw["schematic"] = "testbench/tb_repointed.sch"
+        (manifest_dir / "experiment.json").write_text(json.dumps(raw))
+        (manifest_dir / "testbench" / "tb_repointed.sch").write_text(
+            "XBG VREF GDRV VDD 0 bandgap_core\n"
+        )
+        self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
+        self.assertTestbench("sim/psrr-dc/testbench/tb_repointed.sch", self.WRAPPED_TAIL)
 
 
 class ModuleBoundaryTest(unittest.TestCase):
