@@ -12,11 +12,13 @@ once instead of hand-mirrored in two or three places:
      `measurement_name()`. `emit_klt_yield.py` carried a copy of the four
      constants "kept in sync by hand" with the runner's own; the runner now
      imports them from here too.
-  2. The sample-file selector and loader: `resolve_sample_file()` and
-     `load_vout_samples()`. The selector is the ONE rule for
-     `<corner_id>.log` vs `<corner_id>.samples.json`; `qualify_dr005.py`
-     kept a second copy of it so its digest could name the file the loader
-     read (issue #738).
+  2. The sample-file selector and loaders: `resolve_sample_file()`,
+     `read_sample_file()` and `load_vout_samples()`. The selector is the
+     ONE rule for `<corner_id>.log` vs `<corner_id>.samples.json`;
+     `qualify_dr005.py` kept a second copy of it so its digest could name
+     the file the loader read (issue #738), and now digests the one byte
+     buffer `read_sample_file()` parsed instead of opening the file again
+     (issue #944).
   3. The `klt yield` artifact resolvers: `klt_yield_paths()`,
      `klt_yield_source()`, `complete_pair()`, `klt_yield_pair()`,
      `latest_prior_envelope()`, `klt_yield_links()` and
@@ -38,6 +40,7 @@ request/collection code and the emitter the `klt` subprocess -- so importing
 from __future__ import annotations
 
 import json
+import locale
 import re
 import sys
 from pathlib import Path
@@ -84,8 +87,10 @@ def resolve_sample_file(log_path: Path) -> Path:
     `<corner_id>.log` path: the log when it exists, else the
     `<corner_id>.samples.json` a `--backend batch` record wrote beside it;
     `SystemExit` when neither exists. An existing file resolves to itself,
-    so `load_vout_samples(resolve_sample_file(log))` reads -- and a caller
-    may digest -- exactly the path resolved here (issue #738)."""
+    so `load_vout_samples(resolve_sample_file(log))` reads exactly the path
+    resolved here (issue #738); a caller that also needs that file's digest
+    takes it from `read_sample_file()` rather than opening the path again
+    (issue #944)."""
     if log_path.is_file():
         return log_path
     batch_path = log_path.with_suffix(".samples.json")
@@ -94,19 +99,36 @@ def resolve_sample_file(log_path: Path) -> Path:
     raise SystemExit(f"error: missing corner log: {log_path}")
 
 
-def load_vout_samples(log_path: Path) -> list[float]:
-    """Converged `vout` draws for one point, from whichever file
-    `resolve_sample_file()` picks (a local `<corner_id>.log` parsed with
-    `parse_samples`, or a batch record's `<corner_id>.samples.json`)."""
+def read_sample_file(log_path: Path) -> tuple[Path, bytes, list[float]]:
+    """The file `resolve_sample_file()` picks for a point, its raw bytes and
+    the converged `vout` draws parsed from *those* bytes, in that order.
+
+    One resolution and one read (issue #944): a caller that digests the
+    buffer -- `qualify_dr005.py`'s `source.logs` -- cites the very bytes its
+    draws came from, where hashing a second read of the path (issue #738)
+    cited whatever a working directory held by then. The buffer is decoded
+    as `Path.read_text()` decodes a file, so the draws are those the
+    sample-only loader has always returned. `SystemExit` when no sample
+    parsed."""
     source = resolve_sample_file(log_path)
+    data = source.read_bytes()
+    text = data.decode(locale.getpreferredencoding(False))
     if source.suffix == ".log":
-        parsed = parse_samples(source.read_text(), ("vout", "vgdrv"))
+        parsed = parse_samples(text, ("vout", "vgdrv"))
     else:
-        parsed = json.loads(source.read_text())["samples"]
+        parsed = json.loads(text)["samples"]
     if not parsed:
         raise SystemExit(f"error: no Monte Carlo samples parsed from {source}")
     converged, _excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
-    return [s["vout"] for s in converged]
+    return source, data, [s["vout"] for s in converged]
+
+
+def load_vout_samples(log_path: Path) -> list[float]:
+    """Converged `vout` draws for one point, from whichever file
+    `resolve_sample_file()` picks (a local `<corner_id>.log` parsed with
+    `parse_samples`, or a batch record's `<corner_id>.samples.json`).
+    The draws of `read_sample_file()`, without the file they came from."""
+    return read_sample_file(log_path)[2]
 
 
 # --------------------------------------------------------------------------

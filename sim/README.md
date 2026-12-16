@@ -394,10 +394,14 @@ corner loop, record schema — is
 `sim/bin/post_layout_runner.run_post_layout_experiment()` (the per-bench runner,
 split out of `sim/bin/post_layout_common.py` by issue #803); a new bench is a
 ~40-line file declaring its slug, the schematic-level experiment it wraps,
-that experiment's testbench, and its claim sentence (see
+and its claim sentence (see
 `sim/quiescent-current-post-layout/run_post_layout_iq.py`, the shortest
-example). Only pass `temp_override`/`supply_override`/`subset_reason` if the
-bench's own deck sweeps that axis internally. Pass
+example). The testbench is not declared separately: the runner netlists the
+`schematic` the selected `experiment.json` names, for a wrapped manifest and
+for a bench's own alike (issue #942), so the record's `links.testbench` and
+provenance sentence always name the testbench the manifest's measurements
+were written for. Only pass `temp_override`/`supply_override`/`subset_reason`
+if the bench's own deck sweeps that axis internally. Pass
 `requires_drawn_injector=True` only for a bench whose DUT must be the composed
 cell (the two startup benches): the runner then runs
 `post_layout_common.require_layout_draws_injector()` itself, right after its

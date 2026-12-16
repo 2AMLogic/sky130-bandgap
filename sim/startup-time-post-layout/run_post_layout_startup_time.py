@@ -64,7 +64,6 @@ INJECTOR_DEVICE_LIST = ", ".join(name for name, _cls in INJECTOR_INVENTORY)
 
 SLUG = "startup-time-post-layout"
 WRAPPED_EXPERIMENT = "startup-time"  # manifest (corners/measurements/deck) reused unchanged
-WRAPPED_SCHEMATIC = "sim/startup-time/testbench/tb_vref_startup.sch"
 
 # sim/startup-time's claim turns to provenance at "Ramps the supply feeding
 # design/bandgap_core.sch ..."; everything from there describes the schematic
@@ -99,7 +98,6 @@ def run(argv: list[str]) -> int:
         here=HERE,
         slug=SLUG,
         wrapped_experiment=WRAPPED_EXPERIMENT,
-        wrapped_schematic=WRAPPED_SCHEMATIC,
         claim_tail=CLAIM_TAIL,
         argv=argv,
         claim_split=CLAIM_SPLIT,

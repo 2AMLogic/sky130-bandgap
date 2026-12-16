@@ -86,10 +86,9 @@ import klt_yield_common  # noqa: E402
 from klt_yield_common import (  # noqa: E402
     TEMPS_C,
     corner_id_for,
-    load_vout_samples,
-    resolve_sample_file,
+    read_sample_file,
 )
-from content_hash import sha256_file  # noqa: E402
+from content_hash import sha256_bytes, sha256_file  # noqa: E402
 from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
 N_REQUIRED = 300
@@ -247,12 +246,12 @@ def collect(record_id: str) -> tuple[list[dict], dict]:
     per_temp = []
     logs = {}
     for t in TEMPS_C:
-        # One resolution, used for both the draws and their digest: the
-        # digest names the very file the loader read (issue #738).
-        source = resolve_sample_file(HERE / "corners" / record_id / f"{corner_id_for(t)}.log")
-        samples = load_vout_samples(source)
+        # One resolution, one read: the draws and their digest both come
+        # from the same byte buffer, so the digest names the very bytes the
+        # loader parsed (issues #738, #944).
+        source, data, samples = read_sample_file(HERE / "corners" / record_id / f"{corner_id_for(t)}.log")
         per_temp.append({"temperature_c": t, "requested_n": reqs.get(t), "samples": samples})
-        logs[corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_file(source)}
+        logs[corner_id_for(t)] = {"path": _rel(source), "sha256": sha256_bytes(data)}
     return per_temp, {"source_record": _rel(src), "source_sha256": sha256_file(src), "logs": logs}
 
 
