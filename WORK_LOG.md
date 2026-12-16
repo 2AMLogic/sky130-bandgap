@@ -10,12 +10,28 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-16
+
+- **PR #943**: docs: document staging item-5 inputs before signoff regeneration
+- **PR #939**: feat(sim): post-layout benches on the revision-4 parasitics extraction
+- **PR #921**: chore(loom): resync installed Loom to v0.20.136
+- **Issue #941** (closed): signoff/regenerate.sh produces a stale report when its new records are not yet in the git index
+- **Issue #306** (closed): Reduce the startup injector's supply-dependent GDRV load so PSRR clears DR-006's 60 dB floor (design cause confirmed by #300)
+- **Issue #315** (closed): Complete #306's circuit fix (startup injector PSRR) and the post-fix layout cycle
+
 ### 2026-12-15
 
+- **PR #936**: refactor: route four batch report decoders through corner_values
+- **PR #935**: fix(layout): recover resistor devices in the combined LVS compare
+- **PR #934**: refactor(sim): share the append-only record-path guard across CLIs
+- **PR #931**: feat(layout): record the eleven-device cell and its post-layout PSRR evidence
+- **PR #929**: feat(layout): give the startup-injector cluster its own placement gap
 - **PR #928**: fix(layout): fold R1 into row 1 to fit the 0.10.0 resistor unit
 - **PR #926**: feat(layout): draw the eleven-device level-flag startup injector in the composed cell
 - **PR #927**: refactor: drop test-only post-layout injector lookup wrapper
 - **PR #922**: feat: land the level-flag startup injector with 45/45 PSRR
+- **Issue #933** (closed): Decode klt batch corner measurements in one place
+- **Issue #932** (closed): Share the append-only simulation record path checks across CLI runners
 - **Issue #924** (closed): layout: composed cell exceeds DR-007's area budget at klayout-tools 0.10.0 (within_budget fails on the committed block table)
 - **Issue #923** (closed): Remove the test-only post-layout injector lookup wrapper
 
@@ -556,8 +572,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **Issue #384** (closed): Break gen_bandgap_routed <-> bus_routing import cycle: drop sys.modules alias and deferred imports
 - **PR #380**: refactor(sim): share corner_id/matrix/band-min loader/run_all across psrr-injector scripts
 - **Issue #379** (closed): Dedup corner_id/matrix/band-min loader/run_all between the two psrr-injector sim scripts
-
-### 2026-10-16
-
-- **PR #375**: Bump Repo Skills 0.24.1 -> 0.24.3
 
