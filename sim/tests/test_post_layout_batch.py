@@ -684,6 +684,14 @@ class ModuleBoundaryTest(unittest.TestCase):
         imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
         self.assertNotIn("mos_flavour", imported)
 
+    def test_the_extraction_layer_does_not_import_the_sim_harness(self) -> None:
+        """Issue #938: the snapshot resolver takes the caller's resolved
+        open_pdks revision as a required keyword, so the layout-input layer
+        no longer reaches into `sim_common` for the harness's `SOURCES`
+        reader."""
+        imported = self._imports(SIM_DIR / "bin" / "post_layout_common.py")
+        self.assertNotIn("sim_common", imported)
+
     def test_the_extraction_layer_takes_exactly_the_spice_layers_seam(self) -> None:
         tree = ast.parse((SIM_DIR / "bin" / "post_layout_common.py").read_text())
         (seam,) = [
@@ -742,6 +750,15 @@ class ModuleBoundaryTest(unittest.TestCase):
         `content_hash` -- only the shared flavour gate beside itself."""
         loaded = self._fresh_import_loads("post_layout_spice", SIM_DIR / "bin")
         self.assertEqual(loaded, {"post_layout_spice", "mos_flavour"})
+
+    def test_importing_the_extraction_layer_loads_no_sim_harness_module(self) -> None:
+        """`import post_layout_common` loads the SPICE leaf, the shared
+        flavour gate and `content_hash` only -- not `sim_common`, nor the
+        artifact-store and script-module helpers it pulls in (issue #938)."""
+        loaded = self._fresh_import_loads("post_layout_common", SIM_DIR / "bin")
+        self.assertEqual(
+            loaded, {"post_layout_common", "post_layout_spice", "mos_flavour", "content_hash"}
+        )
 
     def test_importing_measure_command_loads_neither_post_layout_module(self) -> None:
         """`sim/pex-native/measure_command.py` reaches the translator through

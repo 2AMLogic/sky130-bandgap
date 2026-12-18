@@ -103,6 +103,13 @@ SNAPSHOT_PDK = (
     / "20260923-070209-dbd57a9-pdk"
     / "bandgap_core_routed.pex.spice"
 )
+# The open_pdks revision `sim/pdk.json` pins (the one the committed bound
+# snapshot's provenance records) and a stand-in for any other install. The
+# resolver takes the caller's resolved revision as a required keyword
+# (issue #938): it never reads `<pdk_root>/<variant>/SOURCES` itself, so no
+# fixture below needs a PDK tree on disk.
+PINNED_REV = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+SCRATCH_REV = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 
 
 class ResistorDialects(unittest.TestCase):
@@ -324,6 +331,7 @@ class StartupSnapshotResolution(unittest.TestCase):
         directory, summary, source = plc.resolve_parasitics_snapshot(
             SNAPSHOT_050.parent.parent, Path("unused.gds"), record_id,
             pdk_variant="sky130A", legacy_layout_record_id=record_id,
+            pdk_commit=PINNED_REV,
         )
         self.assertEqual((directory, source), (SNAPSHOT_050.parent, "local"))
         self.assertEqual(summary["provenance"]["klt_version"], "0.5.0")
@@ -333,6 +341,7 @@ class StartupSnapshotResolution(unittest.TestCase):
             directory, summary, source = plc.resolve_parasitics_snapshot(
                 Path(tmp), Path("unused.gds"), SNAPSHOT_050.parent.name,
                 pdk_variant="sky130A", legacy_layout_record_id=SNAPSHOT_050.parent.name,
+                pdk_commit=PINNED_REV,
             )
         self.assertEqual(directory, SNAPSHOT_PDK.parent)
         self.assertTrue(source.startswith("reused:"))
@@ -353,6 +362,7 @@ class StartupSnapshotResolution(unittest.TestCase):
                 directory, _, source = plc.resolve_parasitics_snapshot(
                     local, gds, "new-layout", pdk_variant="sky130A",
                     pdk_root="/test/pdks", legacy_layout_record_id=SNAPSHOT_050.parent.name,
+                    pdk_commit=PINNED_REV,
                 )
             self.assertEqual((directory, source), (bound, "extracted"))
             extract.assert_called_once_with(
@@ -373,6 +383,7 @@ class AlternatePdkVariant(unittest.TestCase):
                 directory, _, source = plc.resolve_parasitics_snapshot(
                     local, Path("x.gds"), record_id, pdk_variant="sky130B",
                     pdk_root="/pdks", pinned_variant="sky130A",
+                    pdk_commit=PINNED_REV,
                 )
             self.assertEqual((directory, source), (bound, "extracted"))
             extract.assert_called_once_with(
@@ -384,7 +395,7 @@ class AlternatePdkVariant(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             directory, summary, source = plc.resolve_parasitics_snapshot(
                 Path(tmp), Path("x.gds"), record_id, pdk_variant="sky130A",
-                pinned_variant="sky130A",
+                pinned_variant="sky130A", pdk_commit=PINNED_REV,
             )
         self.assertTrue(source.startswith("reused:"))
         self.assertEqual(summary["provenance"]["pdk"]["name"], "sky130A")
@@ -400,16 +411,14 @@ class AlternatePdkVariant(unittest.TestCase):
                 with self.assertRaises(plc.PostLayoutError):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "rid", pdk_variant="sky130B",
+                        pdk_commit=PINNED_REV,
                     )
                 extract.assert_not_called()
 
 
 class PdkRevisionProvenance(unittest.TestCase):
-    """Cached bound snapshots must match the resolved open_pdks revision as
-    well as the variant across both local and sibling lookups."""
-
-    PINNED_REV = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-    SCRATCH_REV = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+    """Cached bound snapshots must match the caller's resolved open_pdks
+    revision as well as the variant across both local and sibling lookups."""
 
     @staticmethod
     def _write_snapshot(snap_dir: Path, variant: str, version: str | None) -> None:
@@ -422,28 +431,40 @@ class PdkRevisionProvenance(unittest.TestCase):
             json.dumps({"provenance": {"pdk": pdk_meta}})
         )
 
-    @staticmethod
-    def _make_pdk_root(root: Path, variant: str, sources: str | None) -> Path:
-        pdk_dir = root / variant
-        pdk_dir.mkdir(parents=True, exist_ok=True)
-        if sources is not None:
-            (pdk_dir / "SOURCES").write_text(sources)
-        return root
+    def test_omitting_the_revision_is_refused_even_with_a_pdk_tree_on_disk(self):
+        """Issue #938: the revision is a required keyword. A PDK tree whose
+        `SOURCES` names the pin, sitting right where `pdk_root` points, is
+        not consulted -- the call never gets as far as reusing the matching
+        local snapshot, extracting, or creating anything."""
+        with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)):
+            local = Path(tmp) / "bench-a" / "parasitics-snapshot"
+            snap = local / "rid-pdk"
+            self._write_snapshot(snap, "sky130A", f"open_pdks {PINNED_REV}")
+            before_json = (snap / plc.PEX_JSON_NAME).read_text()
+            pdk_dir = Path(tmp) / "pdks" / "sky130A"
+            pdk_dir.mkdir(parents=True)
+            (pdk_dir / "SOURCES").write_text(f"open_pdks {PINNED_REV}\n")
+            with patch.object(plc, "run_klt_extract_parasitics") as extract:
+                with self.assertRaises(TypeError):
+                    plc.resolve_parasitics_snapshot(
+                        local, Path("x.gds"), "rid",
+                        pdk_variant="sky130A", pdk_root=str(pdk_dir.parent),
+                    )
+                extract.assert_not_called()
+            self.assertEqual((snap / plc.PEX_JSON_NAME).read_text(), before_json)
+            self.assertEqual(sorted(p.name for p in local.iterdir()), ["rid-pdk"])
 
     def test_local_lookup_rejects_mismatched_revision_and_preserves_snapshot(self):
         with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)):
             local = Path(tmp) / "bench-a" / "parasitics-snapshot"
             snap = local / "rid-pdk"
-            self._write_snapshot(snap, "sky130A", f"open_pdks {self.SCRATCH_REV}")
+            self._write_snapshot(snap, "sky130A", f"open_pdks {SCRATCH_REV}")
             before_json = (snap / plc.PEX_JSON_NAME).read_text()
-            pdk_root = self._make_pdk_root(
-                Path(tmp) / "pdk-pinned", "sky130A", f"open_pdks {self.PINNED_REV}\n"
-            )
             with patch.object(plc, "run_klt_extract_parasitics") as extract:
                 with self.assertRaises(plc.PostLayoutError):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "rid",
-                        pdk_variant="sky130A", pdk_root=str(pdk_root),
+                        pdk_variant="sky130A", pdk_commit=PINNED_REV,
                     )
                 extract.assert_not_called()
             self.assertEqual((snap / plc.PEX_JSON_NAME).read_text(), before_json)
@@ -453,28 +474,25 @@ class PdkRevisionProvenance(unittest.TestCase):
                 patch.object(plc, "SIM_DIR", Path(tmp)), \
                 patch.object(plc, "REPO_ROOT", Path(tmp)):
             sibling_snap = Path(tmp) / "bench-a" / "parasitics-snapshot" / "rid-pdk"
-            self._write_snapshot(sibling_snap, "sky130A", f"open_pdks {self.SCRATCH_REV}")
+            self._write_snapshot(sibling_snap, "sky130A", f"open_pdks {SCRATCH_REV}")
             before_json = (sibling_snap / plc.PEX_JSON_NAME).read_text()
 
             local = Path(tmp) / "bench-b" / "parasitics-snapshot"
             bound = local / "rid-pdk"
-            pdk_root = self._make_pdk_root(
-                Path(tmp) / "pdk-pinned", "sky130A", f"open_pdks {self.PINNED_REV}\n"
-            )
             expected_summary = {
-                "provenance": {"pdk": {"name": "sky130A", "version": f"open_pdks {self.PINNED_REV}"}}
+                "provenance": {"pdk": {"name": "sky130A", "version": f"open_pdks {PINNED_REV}"}}
             }
             with patch.object(plc, "run_klt_extract_parasitics") as extract:
                 extract.return_value = (bound / plc.PEX_SPICE_NAME, expected_summary)
                 directory, summary, source = plc.resolve_parasitics_snapshot(
                     local, Path("x.gds"), "rid",
-                    pdk_variant="sky130A", pdk_root=str(pdk_root),
+                    pdk_variant="sky130A", pdk_root="/pdks", pdk_commit=PINNED_REV,
                 )
             self.assertEqual((directory, source), (bound, "extracted"))
             self.assertEqual(summary, expected_summary)
             extract.assert_called_once_with(
                 Path("x.gds"), bound, top=plc.PEX_TOP,
-                pdk_variant="sky130A", pdk_root=str(pdk_root),
+                pdk_variant="sky130A", pdk_root="/pdks",
             )
             self.assertEqual((sibling_snap / plc.PEX_JSON_NAME).read_text(), before_json)
 
@@ -484,35 +502,31 @@ class PdkRevisionProvenance(unittest.TestCase):
                 patch.object(plc, "REPO_ROOT", Path(tmp)):
             bad_sib = Path(tmp) / "bench-a" / "parasitics-snapshot" / "rid-pdk"
             good_sib = Path(tmp) / "bench-b" / "parasitics-snapshot" / "rid-pdk"
-            self._write_snapshot(bad_sib, "sky130A", f"open_pdks {self.SCRATCH_REV}")
+            self._write_snapshot(bad_sib, "sky130A", f"open_pdks {SCRATCH_REV}")
             self._write_snapshot(
-                good_sib, "sky130A", f"magic abc; open_pdks {self.PINNED_REV}"
+                good_sib, "sky130A", f"magic abc; open_pdks {PINNED_REV}"
             )
             local = Path(tmp) / "bench-c" / "parasitics-snapshot"
             directory, summary, source = plc.resolve_parasitics_snapshot(
                 local, Path("x.gds"), "rid",
-                pdk_variant="sky130A", pdk_commit=self.PINNED_REV,
+                pdk_variant="sky130A", pdk_commit=PINNED_REV,
             )
             self.assertEqual(directory, good_sib)
             self.assertEqual(source, "reused:bench-b/parasitics-snapshot/rid-pdk")
-            self.assertIn(self.PINNED_REV, summary["provenance"]["pdk"]["version"])
+            self.assertIn(PINNED_REV, summary["provenance"]["pdk"]["version"])
 
     def test_unpinned_revision_uses_distinct_key_without_polluting_pinned_cache(self):
         with TemporaryDirectory() as tmp, \
                 patch.object(plc, "SIM_DIR", Path(tmp)), \
                 patch.object(plc, "REPO_ROOT", Path(tmp)):
             local = Path(tmp) / "bench-a" / "parasitics-snapshot"
-            scratch_dir = local / f"rid-pdk-{self.SCRATCH_REV}"
+            scratch_dir = local / f"rid-pdk-{SCRATCH_REV}"
             pinned_dir = local / "rid-pdk"
-            scratch_root = self._make_pdk_root(
-                Path(tmp) / "pdk-scratch", "sky130A", f"open_pdks {self.SCRATCH_REV}\n"
-            )
-            pinned_root = self._make_pdk_root(
-                Path(tmp) / "pdk-pinned", "sky130A", f"open_pdks {self.PINNED_REV}\n"
-            )
+            scratch_root = Path(tmp) / "pdk-scratch"
+            pinned_root = Path(tmp) / "pdk-pinned"
 
             def fake_extract(gds, out_dir, **kw):
-                rev = self.SCRATCH_REV if kw["pdk_root"] == str(scratch_root) else self.PINNED_REV
+                rev = SCRATCH_REV if kw["pdk_root"] == str(scratch_root) else PINNED_REV
                 self._write_snapshot(out_dir, "sky130A", f"open_pdks {rev}")
                 return out_dir / plc.PEX_SPICE_NAME, json.loads(
                     (out_dir / plc.PEX_JSON_NAME).read_text()
@@ -522,23 +536,26 @@ class PdkRevisionProvenance(unittest.TestCase):
                 d1, s1, src1 = plc.resolve_parasitics_snapshot(
                     local, Path("x.gds"), "rid",
                     pdk_variant="sky130A", pdk_root=str(scratch_root),
-                    pinned_variant="sky130A", pinned_commit=self.PINNED_REV,
+                    pinned_variant="sky130A", pinned_commit=PINNED_REV,
+                    pdk_commit=SCRATCH_REV,
                 )
                 d2, s2, src2 = plc.resolve_parasitics_snapshot(
                     local, Path("x.gds"), "rid",
                     pdk_variant="sky130A", pdk_root=str(pinned_root),
-                    pinned_variant="sky130A", pinned_commit=self.PINNED_REV,
+                    pinned_variant="sky130A", pinned_commit=PINNED_REV,
+                    pdk_commit=PINNED_REV,
                 )
                 d3, _, src3 = plc.resolve_parasitics_snapshot(
                     Path(tmp) / "bench-b" / "parasitics-snapshot", Path("x.gds"), "rid",
                     pdk_variant="sky130A", pdk_root=str(pinned_root),
-                    pinned_variant="sky130A", pinned_commit=self.PINNED_REV,
+                    pinned_variant="sky130A", pinned_commit=PINNED_REV,
+                    pdk_commit=PINNED_REV,
                 )
 
             self.assertEqual((d1, src1), (scratch_dir, "extracted"))
-            self.assertIn(self.SCRATCH_REV, s1["provenance"]["pdk"]["version"])
+            self.assertIn(SCRATCH_REV, s1["provenance"]["pdk"]["version"])
             self.assertEqual((d2, src2), (pinned_dir, "extracted"))
-            self.assertIn(self.PINNED_REV, s2["provenance"]["pdk"]["version"])
+            self.assertIn(PINNED_REV, s2["provenance"]["pdk"]["version"])
             self.assertEqual(d3, pinned_dir)
             self.assertTrue(src3.startswith("reused:"))
             self.assertTrue((scratch_dir / plc.PEX_JSON_NAME).is_file())
@@ -552,7 +569,7 @@ class PdkRevisionProvenance(unittest.TestCase):
                 with self.assertRaises(plc.PostLayoutError):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "rid",
-                        pdk_variant="sky130A", pdk_commit=self.PINNED_REV,
+                        pdk_variant="sky130A", pdk_commit=PINNED_REV,
                     )
                 with self.assertRaises(plc.PostLayoutError):
                     plc.resolve_parasitics_snapshot(
@@ -566,12 +583,12 @@ class PdkRevisionProvenance(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             directory, summary, source = plc.resolve_parasitics_snapshot(
                 Path(tmp), Path("x.gds"), record_id,
-                pdk_variant="sky130A", pdk_commit=self.PINNED_REV,
-                pinned_variant="sky130A", pinned_commit=self.PINNED_REV,
+                pdk_variant="sky130A", pdk_commit=PINNED_REV,
+                pinned_variant="sky130A", pinned_commit=PINNED_REV,
             )
         self.assertEqual(directory, SNAPSHOT_PDK.parent)
         self.assertTrue(source.startswith("reused:"))
-        self.assertEqual(plc._recorded_pdk_commit(summary), self.PINNED_REV)
+        self.assertEqual(plc._recorded_pdk_commit(summary), PINNED_REV)
 
 
 class StagedExtractionRetry(unittest.TestCase):
@@ -588,6 +605,7 @@ class StagedExtractionRetry(unittest.TestCase):
                 with self.assertRaisesRegex(plc.PostLayoutError, "klt not found"):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "fresh-id", pdk_variant="sky130A",
+                        pdk_commit="abc123",
                     )
             self.assertFalse(bound.exists())
             self.assertEqual(list(local.iterdir()) if local.exists() else [], [])
@@ -625,6 +643,7 @@ class StagedExtractionRetry(unittest.TestCase):
                 with self.assertRaisesRegex(plc.PostLayoutError, "valid JSON"):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "fresh-id", pdk_variant="sky130A",
+                        pdk_commit="abc123",
                     )
             self.assertFalse(bound.exists())
             self.assertEqual(list(local.iterdir()), [])
@@ -647,6 +666,7 @@ class StagedExtractionRetry(unittest.TestCase):
             with patch.object(plc.subprocess, "run", side_effect=ok_klt):
                 directory, _, source = plc.resolve_parasitics_snapshot(
                     local, Path("x.gds"), "empty-id", pdk_variant="sky130A",
+                    pdk_commit="abc123",
                 )
             self.assertEqual((directory, source), (bound, "extracted"))
 
@@ -658,6 +678,7 @@ class StagedExtractionRetry(unittest.TestCase):
                 with self.assertRaisesRegex(plc.PostLayoutError, "append-only"):
                     plc.resolve_parasitics_snapshot(
                         local, Path("x.gds"), "occupied-id", pdk_variant="sky130A",
+                        pdk_commit="abc123",
                     )
                 run_mock.assert_not_called()
             self.assertEqual((occupied / "existing.txt").read_text(), "keep")

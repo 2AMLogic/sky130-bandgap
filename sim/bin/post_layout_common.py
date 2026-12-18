@@ -183,7 +183,6 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 from content_hash import sha256_file  # noqa: E402
 
-import sim_common
 from post_layout_spice import (  # noqa: E402  (importers put sim/bin on sys.path first)
     PostLayoutError,
     bound_mos_wrapper_census,
@@ -829,8 +828,9 @@ def resolve_parasitics_snapshot(
     pdk_root: str | None = None,
     legacy_layout_record_id: str | None = None,
     pinned_variant: str | None = None,
-    pdk_commit: str | None = None,
     pinned_commit: str | None = None,
+    *,
+    pdk_commit: str,
 ) -> tuple[Path, dict, str]:
     """Find (or produce) the `klt extract --parasitics --pdk` snapshot for one
     layout record. Returns (snapshot_dir, summary, source).
@@ -838,6 +838,15 @@ def resolve_parasitics_snapshot(
     Startup passes its committed klt-0.5.0 layout record ID to reuse that
     specific local snapshot. A missing snapshot or a different layout ID
     follows the normal PDK-bound resolution below.
+
+    `pdk_commit` is REQUIRED (keyword-only, issue #938): the open_pdks
+    revision the caller already resolved from the installed PDK tree
+    (`corner-run.resolve_pdk(...).installed_commit`, `"unknown"` when its
+    `SOURCES` is missing or unparseable). This module never reads the tree
+    itself, so the layout-input layer does not import the sim harness. The
+    revision selects the cache key and validates provenance below; a caller
+    that has not resolved the PDK has no business looking for a PDK-bound
+    snapshot.
 
     Default resolution order, per module docstring point 5, over the PDK-BOUND
     snapshot key `<layout_record_id>-pdk` (issue #614):
@@ -866,36 +875,27 @@ def resolve_parasitics_snapshot(
             summary = json.loads((local / PEX_JSON_NAME).read_text())
             return local, summary, "local"
 
-    resolved_commit = pdk_commit
-    if resolved_commit is None and pdk_variant and pdk_root:
-        pdk_dir = Path(pdk_root).expanduser() / pdk_variant
-        if pdk_dir.is_dir():
-            resolved_commit = sim_common.load_corner_run().installed_commit(pdk_dir)
-
     # The default key `<id>-pdk` belongs to the PINNED variant and PINNED
     # revision. A snapshot is only reusable when its recorded provenance.pdk
-    # matches both the variant and the resolved open_pdks revision; under a
-    # `PDK=<other>` or `--allow-pdk-mismatch` override the lookup moves to a
-    # distinct key so committed pinned snapshots stay put and unpinned runs
-    # never populate `<id>-pdk` for a later graded run.
+    # matches both the variant and the caller's resolved open_pdks revision;
+    # under a `PDK=<other>` or `--allow-pdk-mismatch` override the lookup
+    # moves to a distinct key so committed pinned snapshots stay put and
+    # unpinned runs never populate `<id>-pdk` for a later graded run.
     default_key = f"{layout_record_id}-pdk"
     key_parts = [default_key]
     if pdk_variant and pinned_variant and pdk_variant != pinned_variant:
         key_parts.append(_snapshot_key_tag(pdk_variant))
-    if resolved_commit and pinned_commit and resolved_commit != pinned_commit:
-        key_parts.append(_snapshot_key_tag(resolved_commit))
+    if pdk_commit and pinned_commit and pdk_commit != pinned_commit:
+        key_parts.append(_snapshot_key_tag(pdk_commit))
     bound_key = "-".join(key_parts)
 
     def _pdk_ok(summary: dict) -> bool:
         pdk_meta = (summary.get("provenance") or {}).get("pdk") or {}
         if pdk_variant and pdk_meta.get("name") != pdk_variant:
             return False
-        if resolved_commit is not None:
-            if resolved_commit == "unknown":
-                return False
-            if _recorded_pdk_commit(summary) != resolved_commit:
-                return False
-        return True
+        if pdk_commit == "unknown":
+            return False
+        return _recorded_pdk_commit(summary) == pdk_commit
 
     local = local_snapshot_root / bound_key
     if (local / PEX_SPICE_NAME).is_file() and (local / PEX_JSON_NAME).is_file():
@@ -917,9 +917,7 @@ def resolve_parasitics_snapshot(
             "with --pdk so device cards bind to the PDK models)"
         )
     if _has_existing_snapshot_target(local):
-        expected_pdk = (
-            f"{pdk_variant}@{resolved_commit}" if resolved_commit else pdk_variant
-        )
+        expected_pdk = f"{pdk_variant}@{pdk_commit}" if pdk_commit else pdk_variant
         raise PostLayoutError(
             f"{local} exists but does not match expected PDK provenance "
             f"({expected_pdk}); snapshots are append-only, refusing to extract over it"
