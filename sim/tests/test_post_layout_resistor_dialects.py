@@ -454,6 +454,21 @@ class PdkRevisionProvenance(unittest.TestCase):
             self.assertEqual((snap / plc.PEX_JSON_NAME).read_text(), before_json)
             self.assertEqual(sorted(p.name for p in local.iterdir()), ["rid-pdk"])
 
+    def test_none_revision_is_rejected_with_a_versionless_snapshot(self):
+        with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)), \
+                patch.object(plc, "REPO_ROOT", Path(tmp)), \
+                patch.object(plc, "run_klt_extract_parasitics") as extract:
+            bench_a = Path(tmp) / "bench-a" / "parasitics-snapshot"
+            bench_b = Path(tmp) / "bench-b" / "parasitics-snapshot"
+            self._write_snapshot(bench_a / "rid-pdk", "sky130A", None)
+
+            for source, local in (("local", bench_a), ("sibling", bench_b)):
+                with self.subTest(source=source), self.assertRaisesRegex(TypeError, "pdk_commit"):
+                    plc.resolve_parasitics_snapshot(
+                        local, Path("x.gds"), "rid", pdk_variant="sky130A", pdk_commit=None,
+                    )
+            extract.assert_not_called()
+
     def test_local_lookup_rejects_mismatched_revision_and_preserves_snapshot(self):
         with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)):
             local = Path(tmp) / "bench-a" / "parasitics-snapshot"

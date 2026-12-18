@@ -869,6 +869,9 @@ def resolve_parasitics_snapshot(
     resistor cards from an unbound netlist. The pre-#614 unbound snapshots stay where they are:
     the committed records that measured them keep pointing at them.
     """
+    if not isinstance(pdk_commit, str):
+        raise TypeError("pdk_commit must be a string (use 'unknown' for an unresolved revision)")
+
     if layout_record_id == legacy_layout_record_id:
         local = local_snapshot_root / layout_record_id
         if (local / PEX_SPICE_NAME).is_file() and (local / PEX_JSON_NAME).is_file():
