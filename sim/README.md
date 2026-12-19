@@ -690,17 +690,74 @@ all 14 points. The 05:30 UTC `--batch-resume` saved the draws as
 [Attended launch report on #444](https://github.com/2AMLogic/sky130-bandgap/issues/444#issuecomment-7688479512)
 
 The saved record has empty job-ID fields at all 14 points and an empty
-`execution.worker_environments` table. The original launch job IDs could not be
-recovered from the available evidence, so the job-ID requirement in #444 AC1
-remains open.
+`execution.worker_environments` table, and stays that way: the 05:30
+`--batch-resume` restored every unit from klt's checkpoint, so its reports
+carry a `run` block and no `fleet[]` entries, and the record is append-only.
+The original launch job IDs were recovered on 2026-12-15 from the fleet's own
+launch ledger, read-only. Every launch writes
+`_records/<job-id>/start-<stamp>.json` beside the job's `jobs/<job-id>/` prefix
+(`BATCH_RECORDS_PREFIX` and `BATCH_JOBS_PREFIX` in 2am's
+`infra/aws/batch-fleet.env`), and those objects expire 30 days after the run.
+The ledger holds exactly 28 `klt-sim-*` launches that day before the record's
+own timestamp, 05:14:33 to 05:16:58 UTC: two 10-sample shard jobs per point, as
+the requests' `remote.hosts: 2` asks, staged by the client from 05:14:22 UTC.
+
+| point | shard, samples 0-9 | shard, samples 10-19 |
+|---|---|---|
+| `tt_mm_all_-40c_3.30v` | `klt-sim-411be6033816` | `klt-sim-f4782bba06fe` |
+| `tt_mm_pnp_-40c_3.30v` | `klt-sim-269e133daae4` | `klt-sim-68a33d318cba` |
+| `tt_mm_resistor_-40c_3.30v` | `klt-sim-cbc98f09577e` | `klt-sim-1072fb468c95` |
+| `tt_mm_mos_-40c_3.30v` | `klt-sim-51819f170f7a` | `klt-sim-1649fcbbb8ce` |
+| `tt_mm_all_27c_3.30v` | `klt-sim-74c696e82e6c` | `klt-sim-4f027b8c2d39` |
+| `tt_mm_pnp_27c_3.30v` | `klt-sim-462c0e4ffc7e` | `klt-sim-cf3ed03c0fd4` |
+| `tt_mm_resistor_27c_3.30v` | `klt-sim-4fbff1a2aed0` | `klt-sim-c542f2183092` |
+| `tt_mm_mos_27c_3.30v` | `klt-sim-6f7060609ee2` | `klt-sim-1bf4a18d4796` |
+| `tt_mm_all_125c_3.30v` | `klt-sim-2196f5b124b0` | `klt-sim-6cdaec70e6ff` |
+| `tt_mm_pnp_125c_3.30v` | `klt-sim-c4e74ccd54ff` | `klt-sim-641ef25f8e7d` |
+| `tt_mm_resistor_125c_3.30v` | `klt-sim-93a995723f25` | `klt-sim-93e6edc043f4` |
+| `tt_mm_mos_125c_3.30v` | `klt-sim-8a450fc0293d` | `klt-sim-7a7d519ea23b` |
+| `tt_27c_3.30v_mm-off` | `klt-sim-c07d9b1d40ec` | `klt-sim-3cde945cff37` |
+| `tt_mm_all_27c_3.30v_seed-b` | `klt-sim-c81b8ee50f26` | `klt-sim-3ca8b5f5e389` |
+
+All 28 ended `done` with exit 0 after one launch each, each on its own Spot
+`c7i.4xlarge` (05:14:52 to 05:17:37 UTC), and every job's `runner_identity.json`
+reads klt 0.10.0 for runner and client alike: the version match the attended
+report described. Each job is tied to its point by what the fleet kept. Its
+staged `netlist.cir` hashes to the record's `netlist_sha256` for that point.
+The `vout` and `vgdrv` of its 10 draws, read from its `report.json` by
+`sample_index`, equal the record's stored samples draw for draw (280 of 280).
+Its draws' runtimes sum to the record's `corner_runtime_*`. The fleet's copies
+expire, so the launch ledger records, status, runner identity, worker
+environment, report, request and netlist of all 28 jobs are stored verbatim in
+the artifact store under
+`manifests/artifacts/monte-carlo-untrimmed-20261214-053054-83424b7a-launch-ledger.manifest.json`.
+The launch reports and shard maps on the attended checkout were not readable
+from a fleet worker; the ledger made them unnecessary.
 
 At `tt_mm` / all / 27C / 3.30 V, the mean is 1.212271 V and sigma is 8.2768 mV.
 The local N = 300 record `20260817-121131-d7d85b6` gives 1.211172 V and
 7.1449 mV, a 1.099 mV mean difference and a sigma ratio of 1.158 within the
 ±16 % standard-error band. The N = 20 figures match the local 2026-10-21 check
-above. The record is graded FAIL because at -40C only 11 of 20 `mos` draws
-reach the operating solution. Of those 11 draws, 5 land in the window (45.5 %),
-below the 50 % sanity floor. This record is smoke-test evidence only.
+above.
+
+The record is graded FAIL and stays FAIL: at -40C only 11 of 20 `mos` draws
+reach the operating solution, and 5 of those 11 land in the window (45.5 %),
+below the 50 % sanity floor. The `all` point at -40C reaches the operating
+solution in 12 of 20 draws, 7 of them in the window. The
+[local convergence check](https://github.com/2AMLogic/sky130-bandgap/issues/444#issuecomment-7689453027)
+supplies the context: run locally at N = 300, the same -40C `tt_mm` / all
+point reaches the operating solution in 226 to 238 draws in three local runs, a
+rate at which 12 or fewer of 20 happens about 7 % of the time, and `mos` shares
+the seed and most of its failing draws, so the two points are one observation.
+That check did not reproduce the fleet's draws (15 of its first 20 converged),
+and the platform and ngspice differences (ngspice-46 on a Mac against the
+fleet's ngspice-47) are not separated. The count is therefore neither evidence
+of a fleet fault nor a cold-start yield figure; it is an open question that only
+a larger fleet run answers. This record is smoke-test evidence for the batch
+route, never a yield-campaign input, and it changes no ratified limit. The
+N >= 300 campaign (#435) should report -40C as two counts, draws reaching the
+operating solution and draws landing in the window, and judge its result from
+its own record.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route
