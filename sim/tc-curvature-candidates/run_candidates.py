@@ -2,7 +2,8 @@
 """Screen one TC variant with the pinned output-voltage-tc bench on batch.
 
 Run each variant once. For survivors, repeat with --bench psrr-dc and
---bench startup-stability. --dry-run prepares requests without submitting.
+--bench startup-stability. --dry-run prepares requests without submitting;
+--wait-for-capacity SECONDS lengthens the per-job wait on a saturated fleet.
 Exit 0 means the selected bench passed, 2 a measured failure, 1 a run error.
 """
 
