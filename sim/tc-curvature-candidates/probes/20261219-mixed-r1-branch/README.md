@@ -1,11 +1,11 @@
 # mixed-r1 branch probes, 2026-12-19
 
-Six single-corner ngspice runs that explain the failing corners of the
+Six single-corner ngspice runs that investigate three failing 2.97 V sweeps in the
 `mixed-r1` record
 [20261219-223436-efe6d058-mixed-r1-output-voltage-tc](../../records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.md).
 They are a builder diagnosis, not a graded record: each deck is one corner run
 by hand on the dispatch host, which the shared-host rule allows for a debug
-probe. No figure in DR-025's candidate table comes from this directory.
+probe. DR-026's candidate table uses the batch records.
 
 `netlist.cir` is not committed: its bytes are the 2.97 V request netlist of
 that record's `mixed-r1` run, which lives in the fleet artifact store (sha256
@@ -60,20 +60,20 @@ at -29 C to 1.2054 V at 92 C and 1.2076 V at 125 C; `sf` 1.2111 V at -40 C,
 | `ss_125_op.cir` | `op` at 125 C instead of the sweep | 1.203642 V | -33.411 uA |
 | `sf_4c_steps.cir` | starts at -7 C and takes two 5.5 C steps to 4 C | -1.5 C: 1.213254 V; 4 C: -461.107 V | -1.5 C: -23.742 uA; 4 C: -3.763 mA |
 
-- `tt`, -40 C: the branch continues below -40 C, at the voltage the -29 C
-  point predicts.
-- `ss`, 125 C: the branch is there when it is asked for directly.
+- `tt`, -40 C: the continuation finds physical voltages at -40.5 C and
+  -52 C. It skips the failed temperature of exactly -40 C.
+- `ss`, 125 C: the separate operating-point solve recovers this exact point.
+  It does not test the other failed sweep points at 92, 103 and 114 C.
 - `sf`, 4 C: not established. The neighbours at -1.5 C and 15 C are on-branch
-  and bracket about 1.213 V, but nothing converged at 4.0 C itself: 1.1 C
+  and bracket about 1.213 V. The continuation returns -461.107 V at 4 C. Finer 1.1 C
   steps reach 2.9 C (1.213174 V) and fail at 4.0 C, an 11 C step from 15 C
   fails, and `op` at 4 C fails from the testbench seed and with
   `.option itl1=1000`. Those three extra tries are not kept as files.
 
-Reading: the record's `tt` and `ss` failures at 2.97 V are a property of how
-the pinned sweep finds a point on this netlist, not a missing operating point.
-The `sf` failure may be. This directory does not establish whether the
-physical solution is unique anywhere (a startup testbench would), and it does
-not re-grade the record.
+The probes establish that the pinned sweep missed a physical operating
+point at `ss` / 125 C / 2.97 V. The causes of the other failed points,
+including the unprobed `ss` sweep at 3.30 V, remain open. All 12 failing
+corners keep their batch grades.
 
 Two further probes that are not kept as files: the same `tt` corner swept
 from 125 C down to -40 C in one step also lands on -978.144 V, and a plain
