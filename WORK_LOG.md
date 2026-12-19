@@ -10,8 +10,24 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-19
+
+- **PR #925**: docs(sim): record the smoke run's original fleet launch job IDs
+- **Issue #444** (closed): monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
+
+### 2026-12-18
+
+- **PR #951**: refactor(sim): require PDK revision in post-layout snapshot lookup
+- **Issue #938** (closed): Require the resolved PDK revision for post-layout snapshot lookup
+
 ### 2026-12-16
 
+- **PR #950**: Bump Repo Skills 0.27.8 -> 0.29.20
+- **PR #949**: chore(loom): resync installed Loom to v0.20.144
+- **PR #947**: refactor: select post-layout testbench from the experiment manifest
+- **PR #946**: fix(sim): read each DR-005 corner file once for draws and digest
+- **Issue #942** (closed): Use the experiment manifest for post-layout testbench selection
+- **Issue #944** (closed): Read Monte Carlo corner evidence once for DR-005 qualification
 - **PR #943**: docs: document staging item-5 inputs before signoff regeneration
 - **PR #939**: feat(sim): post-layout benches on the revision-4 parasitics extraction
 - **PR #921**: chore(loom): resync installed Loom to v0.20.136
