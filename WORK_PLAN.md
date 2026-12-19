@@ -1,26 +1,25 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T14:08:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-19T15:44:42Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#925**: docs(sim): record the smoke run's original fleet launch job IDs *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
 - **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(held)*
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control *(held)*
-- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches *(held)*
+- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control
+- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
 
 ## Ready
@@ -39,37 +38,35 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
-- **#942**: Use the experiment manifest for post-layout testbench selection
-- **#944**: Read Monte Carlo corner evidence once for DR-005 qualification
+- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control
+- **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#948**: fix: narrow the startup sense transistor for cold acquisition *(held)*
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#925**: docs(sim): record the smoke run's original fleet launch job IDs — closes #444 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#370**: Re-qualify reference records under open_pdks f6eeac7 (follow-up to #369) *(curated)* *(held)*
-- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control *(curated)* *(held)*
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437) *(curated)*
-- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches *(curated)* *(held)*
+- **#370**: Re-qualify reference records under open_pdks f6eeac7 (follow-up to #369) *(curated)*
+- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control *(curated)*
+- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches *(curated)*
 - **#615**: T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first") *(curated)* *(held)*
 - **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(curated)* *(held)*
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#938**: Require the resolved PDK revision for post-layout snapshot lookup *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -79,15 +76,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
-| Very important | 2 |
+| Operator merge-risk holds | 0 |
+| Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 7 |
-| Architect / Hermit proposals | 1 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 6 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

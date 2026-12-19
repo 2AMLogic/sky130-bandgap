@@ -566,10 +566,3 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **PR #373**: build(sim): re-pin PDK to open_pdks f6eeac7 via ciel with SOURCES revision check
 - **Issue #369** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 
-### 2026-10-17
-
-- **PR #385**: refactor(layout): move shared constants to layout_common to break bus_routing import cycle
-- **Issue #384** (closed): Break gen_bandgap_routed <-> bus_routing import cycle: drop sys.modules alias and deferred imports
-- **PR #380**: refactor(sim): share corner_id/matrix/band-min loader/run_all across psrr-injector scripts
-- **Issue #379** (closed): Dedup corner_id/matrix/band-min loader/run_all between the two psrr-injector sim scripts
-
