@@ -1,0 +1,7155 @@
+{
+  "author": "313063438+loom-fleet-dispatch[bot]@users.noreply.github.com",
+  "bench": "output-voltage-tc",
+  "corners": [
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "fail"
+      },
+      "corner_id": "tt_-40c_2.97v",
+      "elapsed_s": 3.676,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210206
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -978.144
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212162
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 4904532.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 21.307
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.94736
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.71401
+        },
+        {
+          "expr": "iq_cold_ua - 20.6297 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 3505.28926
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_-40c_3.30v",
+      "elapsed_s": 3.526,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210212
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205389
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212172
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.96852
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.96454
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "iq_cold_ua - 20.651 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.29743999999999815
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_-40c_3.63v",
+      "elapsed_s": 3.173,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210231
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205407
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212191
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.97428
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97091
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "iq_cold_ua - 20.6591 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.2976599999999969
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "fail"
+      },
+      "corner_id": "tt_27c_2.97v",
+      "elapsed_s": 3.675,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210206
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -978.144
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212162
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 4904532.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 21.307
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.94736
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.71401
+        },
+        {
+          "expr": "iq_27_ua - 25.9539 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006520000000001858
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_27c_3.30v",
+      "elapsed_s": 3.525,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210212
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205389
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212172
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.96852
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.96454
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "iq_27_ua - 25.9711 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006520000000001858
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_27c_3.63v",
+      "elapsed_s": 3.173,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210231
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205407
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212191
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.97428
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97091
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "iq_27_ua - 25.9774 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006529999999997926
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "fail"
+      },
+      "corner_id": "tt_125c_2.97v",
+      "elapsed_s": 3.727,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210206
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -978.144
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212162
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 4904532.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 21.307
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 3525.919
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.94736
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.71401
+        },
+        {
+          "expr": "iq_hot_ua - 32.6628 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0512300000000039
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_125c_3.30v",
+      "elapsed_s": 3.524,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210212
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205389
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212172
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.96852
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.35361
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.96454
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72269
+        },
+        {
+          "expr": "iq_hot_ua - 32.6713 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0513400000000033
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_125c_3.63v",
+      "elapsed_s": 3.172,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/tt_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210231
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205407
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212191
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 33.97428
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.36147
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97091
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.72424
+        },
+        {
+          "expr": "iq_hot_ua - 32.673 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0512599999999992
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_-40c_2.97v",
+      "elapsed_s": 3.674,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207386
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.202255
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": false,
+          "reason": "above max 1.224",
+          "unit": "V",
+          "value": 4.130922
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 14700.77
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 29.85123
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": false,
+          "reason": "below min 1",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.06385
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.6407
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "iq_cold_ua - 20.4944 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.4305400000000006
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_-40c_3.30v",
+      "elapsed_s": 3.524,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207389
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -46.893
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209796
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 241456.7
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 4256.691
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.40564
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.15235
+        },
+        {
+          "expr": "iq_cold_ua - 20.2951 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.4278000000000013
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_-40c_3.63v",
+      "elapsed_s": 3.171,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20741
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.201835
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209967
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 40.8221
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.15816
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "iq_cold_ua - 20.0764 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.4239299999999986
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_27c_2.97v",
+      "elapsed_s": 3.675,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207386
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.202255
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": false,
+          "reason": "above max 1.224",
+          "unit": "V",
+          "value": 4.130922
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 14700.77
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 29.85123
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": false,
+          "reason": "below min 1",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.06385
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.6407
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "iq_27_ua - 25.8143 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.17357000000000156
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_27c_3.30v",
+      "elapsed_s": 3.524,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207389
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -46.893
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209796
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 241456.7
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 4256.691
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.40564
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.15235
+        },
+        {
+          "expr": "iq_27_ua - 25.5783 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.172620000000002
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_27c_3.63v",
+      "elapsed_s": 3.172,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20741
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.201835
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209967
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 40.8221
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.15816
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "iq_27_ua - 25.3294 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.17128000000000299
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_125c_2.97v",
+      "elapsed_s": 3.674,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207386
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.202255
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": false,
+          "reason": "above max 1.224",
+          "unit": "V",
+          "value": 4.130922
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 14700.77
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 29.85123
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": false,
+          "reason": "below min 1",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.06385
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.6407
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -3436.6
+        },
+        {
+          "expr": "iq_hot_ua - 32.5544 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -3469.15444
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "fail"
+      },
+      "corner_id": "ss_125c_3.30v",
+      "elapsed_s": 3.523,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207389
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -46.893
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209796
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 241456.7
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 4256.691
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.8673
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.40564
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.15235
+        },
+        {
+          "expr": "iq_hot_ua - 32.2985 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 0.8538700000000006
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_125c_3.63v",
+      "elapsed_s": 3.172,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ss_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20741
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.201835
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209967
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 40.8221
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 19.65247
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.15816
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 32.88635
+        },
+        {
+          "expr": "iq_hot_ua - 32.0371 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 0.849260000000001
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_2.97v",
+      "elapsed_s": 3.724,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213197
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209131
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214711
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.87632
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.87535
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "iq_cold_ua - 20.4371 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.16347999999999985
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_3.30v",
+      "elapsed_s": 3.474,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213204
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20913
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214722
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.93313
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.88868
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "iq_cold_ua - 20.4543 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.16369999999999862
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_3.63v",
+      "elapsed_s": 3.172,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213226
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209152
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214743
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.92768
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.89271
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "iq_cold_ua - 20.46 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.1637999999999984
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_2.97v",
+      "elapsed_s": 3.723,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213197
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209131
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214711
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.87632
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.87535
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "iq_27_ua - 25.7163 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 0.15907000000000338
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_3.30v",
+      "elapsed_s": 3.474,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213204
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20913
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214722
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.93313
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.88868
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "iq_27_ua - 25.7295 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 0.15918999999999883
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_3.63v",
+      "elapsed_s": 3.17,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213226
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209152
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214743
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.92768
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.89271
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "iq_27_ua - 25.7335 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 0.1592400000000005
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_2.97v",
+      "elapsed_s": 3.32,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213197
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209131
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214711
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.87632
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.27362
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.87535
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61211
+        },
+        {
+          "expr": "iq_hot_ua - 32.36 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.252130000000001
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_3.30v",
+      "elapsed_s": 3.071,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213204
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.20913
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214722
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.93313
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.88868
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61674
+        },
+        {
+          "expr": "iq_hot_ua - 32.3647 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.2520299999999978
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_3.63v",
+      "elapsed_s": 2.671,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/ff_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213226
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.209152
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.214743
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 27.92768
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.29622
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.89271
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.61574
+        },
+        {
+          "expr": "iq_hot_ua - 32.3639 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.251800000000003
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "fail"
+      },
+      "corner_id": "sf_-40c_2.97v",
+      "elapsed_s": 3.272,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211962
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -461.107
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213274
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 2311903.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3762.653
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.06154
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.84927
+        },
+        {
+          "expr": "iq_cold_ua - 20.697 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.2978500000000004
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_-40c_3.30v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211966
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207953
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213282
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.64924
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.08627
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "iq_cold_ua - 20.7263 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.29849000000000103
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_-40c_3.63v",
+      "elapsed_s": 2.672,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211981
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207965
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213299
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.67052
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.09703
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "iq_cold_ua - 20.7387 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.29879999999999995
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "fail"
+      },
+      "corner_id": "sf_27c_2.97v",
+      "elapsed_s": 3.274,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211962
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -461.107
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213274
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 2311903.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3762.653
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.06154
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.84927
+        },
+        {
+          "expr": "iq_27_ua - 26.0681 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006579999999999586
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_27c_3.30v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211966
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207953
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213282
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.64924
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.08627
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "iq_27_ua - 26.0929 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006600000000002382
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_27c_3.63v",
+      "elapsed_s": 2.67,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211981
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207965
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213299
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.67052
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.09703
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "iq_27_ua - 26.1036 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006599999999998829
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "fail"
+      },
+      "corner_id": "sf_125c_2.97v",
+      "elapsed_s": 3.219,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211962
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": false,
+          "reason": "below min 1.176",
+          "unit": "V",
+          "value": -461.107
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213274
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "ppm/degC",
+          "value": 2311903.0
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": false,
+          "reason": "above max 50",
+          "unit": "uA",
+          "value": 3762.653
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39916
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.06154
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.84927
+        },
+        {
+          "expr": "iq_hot_ua - 32.7946 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0546999999999969
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": false,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_125c_3.30v",
+      "elapsed_s": 3.12,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211966
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207953
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213282
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.64924
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.42777
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.08627
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.86546
+        },
+        {
+          "expr": "iq_hot_ua - 32.8103 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0551499999999976
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_125c_3.63v",
+      "elapsed_s": 2.671,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/sf_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.211981
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.207965
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.213299
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 26.67052
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.43986
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 26.09703
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.87157
+        },
+        {
+          "expr": "iq_hot_ua - 32.8163 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.055259999999997
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_2.97v",
+      "elapsed_s": 3.271,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21044
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205177
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21288
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.57108
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97892
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "iq_cold_ua - 20.6899 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.29782000000000153
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_3.30v",
+      "elapsed_s": 3.07,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210448
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205178
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212892
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.62671
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.98961
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "iq_cold_ua - 20.7046 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.2981599999999993
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_3.63v",
+      "elapsed_s": 2.67,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210472
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205203
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212914
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.60882
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.99214
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "iq_cold_ua - 20.7089 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.29831000000000074
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_2.97v",
+      "elapsed_s": 3.271,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21044
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205177
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21288
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.57108
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97892
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "iq_27_ua - 25.9854 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006500000000002615
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_3.30v",
+      "elapsed_s": 3.071,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210448
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205178
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212892
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.62671
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.98961
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "iq_27_ua - 25.9961 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006510000000002236
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_3.63v",
+      "elapsed_s": 2.67,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210472
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205203
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212914
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.60882
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.99214
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "iq_27_ua - 25.9987 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": -0.006520000000001858
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_2.97v",
+      "elapsed_s": 3.272,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21044
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205177
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21288
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.57108
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.39211
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.97892
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.7308
+        },
+        {
+          "expr": "iq_hot_ua - 32.6788 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0520400000000052
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_3.30v",
+      "elapsed_s": 3.069,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210448
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205178
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212892
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.62671
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.40642
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.98961
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73286
+        },
+        {
+          "expr": "iq_hot_ua - 32.681 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.051870000000001
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_3.63v",
+      "elapsed_s": 2.671,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/fs_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "vref27",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_27",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210472
+        },
+        {
+          "expr": "minimum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_min",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.205203
+        },
+        {
+          "expr": "maximum(v(vref))",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_max",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212914
+        },
+        {
+          "expr": "(maximum(v(vref))-minimum(v(vref)))/(vref27*vspan)*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "tc_ppm",
+          "pass": true,
+          "reason": "",
+          "unit": "ppm/degC",
+          "value": 38.60882
+        },
+        {
+          "expr": "length(v(vref))",
+          "max": 16,
+          "min": 16,
+          "name": "n_temp_points",
+          "pass": true,
+          "reason": "",
+          "unit": "",
+          "value": 16.0
+        },
+        {
+          "expr": "-minimum(i(v1))*1e6",
+          "max": 49.99999999999999,
+          "min": null,
+          "name": "iq_peak_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "-maximum(i(v1))*1e6",
+          "max": null,
+          "min": 1,
+          "name": "iq_floor_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-i(v1)[0]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_cold_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 20.41059
+        },
+        {
+          "expr": "-supply27*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_27_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 25.99214
+        },
+        {
+          "expr": "-i(v1)[15]*1e6",
+          "max": null,
+          "min": null,
+          "name": "iq_hot_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 33.73037
+        },
+        {
+          "expr": "iq_hot_ua - 32.6788 uA (archived stock operating point)",
+          "max": null,
+          "min": null,
+          "name": "iq_delta_ua",
+          "pass": true,
+          "reason": "",
+          "unit": "uA",
+          "value": 1.0516100000000037
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 150
+    }
+  ],
+  "execution": {
+    "backend": "batch",
+    "blockers": [],
+    "collected_at": "2026-12-19T23:26:52Z",
+    "corner_runtime_max_s": 3.7,
+    "corner_runtime_median_s": 3.2,
+    "corner_runtime_min_s": 2.7,
+    "corner_runtime_sum_s": 146.3,
+    "jobs": [
+      {
+        "collected_at": "2026-12-19T22:36:47Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.7,
+        "corner_runtime_min_s": 3.2,
+        "corner_runtime_sum_s": 52.4,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 18,
+        "job_id": "klt-sim-0e2f724157be",
+        "job_ids": [
+          "klt-sim-0e2f724157be"
+        ],
+        "klt_client_version": "0.10.8.dev196+g9f3d9b03a87f",
+        "klt_exit_code": 3,
+        "klt_status": "fail",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "3977137a2af6d184e74dca1965543e9f1081d033d2edfac317dfc1e09fb05d00",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:37Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 111.6,
+        "remote": {
+          "capacity_wait": {
+            "attempts": 2,
+            "requested_s": 4800.0,
+            "source": "flag",
+            "waited_s": 53.824
+          },
+          "client_collected_at": "2026-12-19T22:36:47.627068Z",
+          "client_klt_version": "0.10.8.dev196+g9f3d9b03a87f",
+          "client_launched_at": "2026-12-19T22:36:15.044880Z",
+          "client_status_terminal_at": "2026-12-19T22:36:46.672688Z",
+          "client_submitted_at": "2026-12-19T22:34:39.768689Z",
+          "concurrency": "1",
+          "elapsed_seconds": 18,
+          "exit_code": "3",
+          "exit_reason": {
+            "exit_code": 3,
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "report_status": "fail",
+            "units": {
+              "by_status": {
+                "fail": 9,
+                "pass": 6
+              },
+              "first_not_passed": [
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "tt/novdd/-40C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "tt/novdd/27C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "tt/novdd/125C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "ss/novdd/-40C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "ss/novdd/27C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                }
+              ],
+              "total": 15
+            }
+          },
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 2370.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-0e2f724157be",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3977137a2af6d184e74dca1965543e9f1081d033d2edfac317dfc1e09fb05d00"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "failed",
+          "worker_environment_ref": "8ab82618f867ccf7b828d22086def6ccae4a723940279131f8f39901c4e8f539"
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-615/sim/build/tc-curvature-candidates/runs/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/v2.97/klt-report.json",
+        "submit_to_collect_wall_s": 129.6,
+        "submitted_at": "2026-12-19T22:34:38Z",
+        "supply_v": 2.97
+      },
+      {
+        "collected_at": "2026-12-19T22:36:52Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.5,
+        "corner_runtime_min_s": 3.1,
+        "corner_runtime_sum_s": 49.7,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 17,
+        "job_id": "klt-sim-dd29ba0def47",
+        "job_ids": [
+          "klt-sim-dd29ba0def47"
+        ],
+        "klt_client_version": "0.10.8.dev196+g9f3d9b03a87f",
+        "klt_exit_code": 3,
+        "klt_status": "fail",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "eb1aa55d302a3e5dd95ab7051e2d8008afb1a8a0c73715e377c1280dcaf5b293",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:37Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 117.3,
+        "remote": {
+          "capacity_wait": {
+            "attempts": 2,
+            "requested_s": 4800.0,
+            "source": "flag",
+            "waited_s": 59.155
+          },
+          "client_collected_at": "2026-12-19T22:36:52.367457Z",
+          "client_klt_version": "0.10.8.dev196+g9f3d9b03a87f",
+          "client_launched_at": "2026-12-19T22:36:19.775061Z",
+          "client_status_terminal_at": "2026-12-19T22:36:51.404607Z",
+          "client_submitted_at": "2026-12-19T22:34:39.657840Z",
+          "concurrency": "1",
+          "elapsed_seconds": 17,
+          "exit_code": "3",
+          "exit_reason": {
+            "exit_code": 3,
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "report_status": "fail",
+            "units": {
+              "by_status": {
+                "fail": 3,
+                "pass": 12
+              },
+              "first_not_passed": [
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "ss/novdd/-40C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "ss/novdd/27C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                },
+                {
+                  "code": "dc_homotopy_recovery",
+                  "corner_id": "ss/novdd/125C",
+                  "message": "DC operating point recovered via dynamic gmin stepping",
+                  "status": "fail"
+                }
+              ],
+              "total": 15
+            }
+          },
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 2370.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-dd29ba0def47",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "eb1aa55d302a3e5dd95ab7051e2d8008afb1a8a0c73715e377c1280dcaf5b293"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "failed",
+          "worker_environment_ref": "8ab82618f867ccf7b828d22086def6ccae4a723940279131f8f39901c4e8f539"
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-615/sim/build/tc-curvature-candidates/runs/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/v3.30/klt-report.json",
+        "submit_to_collect_wall_s": 134.3,
+        "submitted_at": "2026-12-19T22:34:38Z",
+        "supply_v": 3.3
+      },
+      {
+        "collected_at": "2026-12-19T23:26:52Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.2,
+        "corner_runtime_min_s": 2.7,
+        "corner_runtime_sum_s": 44.1,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 17,
+        "job_id": "klt-sim-1600124cd6c6",
+        "job_ids": [
+          "klt-sim-1600124cd6c6"
+        ],
+        "klt_client_version": "0.10.8.dev196+g9f3d9b03a87f",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "e59d003ed398ff55efaea012646021f06bec79376f36f9cc46ad8d0c971e2ad1",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:37Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 3117.1,
+        "remote": {
+          "capacity_wait": {
+            "attempts": 10,
+            "requested_s": 4800.0,
+            "source": "flag",
+            "waited_s": 3009.508
+          },
+          "client_collected_at": "2026-12-19T23:26:52.116709Z",
+          "client_klt_version": "0.10.8.dev196+g9f3d9b03a87f",
+          "client_launched_at": "2026-12-19T23:26:19.518046Z",
+          "client_status_terminal_at": "2026-12-19T23:26:51.115512Z",
+          "client_submitted_at": "2026-12-19T22:34:39.761777Z",
+          "concurrency": "1",
+          "elapsed_seconds": 17,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "c7i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 2370.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-1600124cd6c6",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "e59d003ed398ff55efaea012646021f06bec79376f36f9cc46ad8d0c971e2ad1"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "49086482b5c94d9d5cf4930ffd2c873671106355ccb4edcf3e283cf1cc8696f7"
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-615/sim/build/tc-curvature-candidates/runs/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/v3.63/klt-report.json",
+        "submit_to_collect_wall_s": 3134.1,
+        "submitted_at": "2026-12-19T22:34:38Z",
+        "supply_v": 3.63
+      }
+    ],
+    "klt_client": "klt 0.10.8.dev196+g9f3d9b03a87f",
+    "local_pinned_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "mechanism": "klt sim --backend batch (2am EDA batch fleet, Spot)",
+    "remote_ami_ids": [
+      "None"
+    ],
+    "remote_engine_versions": [
+      "47"
+    ],
+    "remote_instance_types": [
+      "c7i.4xlarge",
+      "m6i.4xlarge"
+    ],
+    "remote_pdk_matches_pin": true,
+    "submit_to_collect_wall_s": 3134.1,
+    "submitted_at": "2026-12-19T22:34:38Z",
+    "timing_note": "elapsed_s per corner is the remote engine wall clock reported by klt (runtime_s). job_elapsed_s is the fleet harness's own job time. queue_provision_and_transfer_s = submit-to-collect wall minus job_elapsed_s (S3 upload, Spot acquisition/boot, polling granularity, download).",
+    "worker_environments": {
+      "49086482b5c94d9d5cf4930ffd2c873671106355ccb4edcf3e283cf1cc8696f7": {
+        "capture": "ok",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "diagnostics": [],
+        "engine_build_comparison": {
+          "digest": "mismatch",
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run"
+        },
+        "image_manifest": null,
+        "model_inputs": null,
+        "ngspice_init": {
+          "lines": [
+            "set num_threads=1",
+            "set ngbehavior=hsa",
+            "set skywaterpdk",
+            "set ng_nomodcheck",
+            "option noinit",
+            "option klu"
+          ],
+          "sha256": "sha256:806d838b1b8fd2e7816b4c70bfea015065614b274b3dd02eb85b89cad43e0c19",
+          "source": "request"
+        },
+        "omp_num_threads": null,
+        "pdk": {
+          "install": null,
+          "models_staged": false,
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_scope": "executed",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "store_layout": "flat",
+          "variant": "sky130A"
+        },
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "simulator": {
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+          "binary_source": "PATH",
+          "requested_binary": "ngspice",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok"
+        },
+        "threads_per_worker": 1
+      },
+      "8ab82618f867ccf7b828d22086def6ccae4a723940279131f8f39901c4e8f539": {
+        "capture": "ok",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "diagnostics": [],
+        "engine_build_comparison": {
+          "digest": "mismatch",
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run"
+        },
+        "image_manifest": null,
+        "model_inputs": null,
+        "ngspice_init": {
+          "lines": [
+            "set num_threads=1",
+            "set ngbehavior=hsa",
+            "set skywaterpdk",
+            "set ng_nomodcheck",
+            "option noinit",
+            "option klu"
+          ],
+          "sha256": "sha256:806d838b1b8fd2e7816b4c70bfea015065614b274b3dd02eb85b89cad43e0c19",
+          "source": "request"
+        },
+        "omp_num_threads": null,
+        "pdk": {
+          "install": null,
+          "models_staged": false,
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_scope": "executed",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "store_layout": "flat",
+          "variant": "sky130A"
+        },
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "simulator": {
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+          "binary_source": "PATH",
+          "requested_binary": "ngspice",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok"
+        },
+        "threads_per_worker": 1
+      }
+    }
+  },
+  "experiment": {
+    "claim": "Candidate mixed-r1 measured on the output-voltage-tc bench",
+    "provenance": "schematic-level SPICE variant of the archived netlist",
+    "provenance_source": "sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice",
+    "slug": "tc-curvature-candidates",
+    "statistical_convention": "N/A (corner-matrix claim, not a distribution claim -- untrimmed spread from local mismatch is issue #12's Monte Carlo)",
+    "title": "mixed-r1 on output-voltage-tc"
+  },
+  "git": {
+    "branch": "feature/issue-615",
+    "dirty": true,
+    "sha": "efe6d058"
+  },
+  "iq_baseline_record": "sim/quiescent-current/records/20261112-074405-f9871d93.json",
+  "jobs": null,
+  "links": {
+    "artifact_manifest": "manifests/artifacts/tc-curvature-candidates-20261219-223436-efe6d058-mixed-r1-output-voltage-tc.manifest.json",
+    "corners_dir": "sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-mixed-r1-output-voltage-tc/",
+    "json": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.json",
+    "manifest": "sim/output-voltage-tc/experiment.json",
+    "netlist_snapshot": "sim/tc-curvature-candidates/netlist-snapshots/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.spice",
+    "record": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.md",
+    "testbench": "sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice"
+  },
+  "matrix": {
+    "is_subset": false,
+    "n_points": 45,
+    "point_ids": [
+      "tt_-40c_2.97v",
+      "tt_-40c_3.30v",
+      "tt_-40c_3.63v",
+      "tt_27c_2.97v",
+      "tt_27c_3.30v",
+      "tt_27c_3.63v",
+      "tt_125c_2.97v",
+      "tt_125c_3.30v",
+      "tt_125c_3.63v",
+      "ss_-40c_2.97v",
+      "ss_-40c_3.30v",
+      "ss_-40c_3.63v",
+      "ss_27c_2.97v",
+      "ss_27c_3.30v",
+      "ss_27c_3.63v",
+      "ss_125c_2.97v",
+      "ss_125c_3.30v",
+      "ss_125c_3.63v",
+      "ff_-40c_2.97v",
+      "ff_-40c_3.30v",
+      "ff_-40c_3.63v",
+      "ff_27c_2.97v",
+      "ff_27c_3.30v",
+      "ff_27c_3.63v",
+      "ff_125c_2.97v",
+      "ff_125c_3.30v",
+      "ff_125c_3.63v",
+      "sf_-40c_2.97v",
+      "sf_-40c_3.30v",
+      "sf_-40c_3.63v",
+      "sf_27c_2.97v",
+      "sf_27c_3.30v",
+      "sf_27c_3.63v",
+      "sf_125c_2.97v",
+      "sf_125c_3.30v",
+      "sf_125c_3.63v",
+      "fs_-40c_2.97v",
+      "fs_-40c_3.30v",
+      "fs_-40c_3.63v",
+      "fs_27c_2.97v",
+      "fs_27c_3.30v",
+      "fs_27c_3.63v",
+      "fs_125c_2.97v",
+      "fs_125c_3.30v",
+      "fs_125c_3.63v"
+    ],
+    "points": [
+      [
+        "tt",
+        -40.0,
+        2.97
+      ],
+      [
+        "tt",
+        -40.0,
+        3.3
+      ],
+      [
+        "tt",
+        -40.0,
+        3.63
+      ],
+      [
+        "tt",
+        27.0,
+        2.97
+      ],
+      [
+        "tt",
+        27.0,
+        3.3
+      ],
+      [
+        "tt",
+        27.0,
+        3.63
+      ],
+      [
+        "tt",
+        125.0,
+        2.97
+      ],
+      [
+        "tt",
+        125.0,
+        3.3
+      ],
+      [
+        "tt",
+        125.0,
+        3.63
+      ],
+      [
+        "ss",
+        -40.0,
+        2.97
+      ],
+      [
+        "ss",
+        -40.0,
+        3.3
+      ],
+      [
+        "ss",
+        -40.0,
+        3.63
+      ],
+      [
+        "ss",
+        27.0,
+        2.97
+      ],
+      [
+        "ss",
+        27.0,
+        3.3
+      ],
+      [
+        "ss",
+        27.0,
+        3.63
+      ],
+      [
+        "ss",
+        125.0,
+        2.97
+      ],
+      [
+        "ss",
+        125.0,
+        3.3
+      ],
+      [
+        "ss",
+        125.0,
+        3.63
+      ],
+      [
+        "ff",
+        -40.0,
+        2.97
+      ],
+      [
+        "ff",
+        -40.0,
+        3.3
+      ],
+      [
+        "ff",
+        -40.0,
+        3.63
+      ],
+      [
+        "ff",
+        27.0,
+        2.97
+      ],
+      [
+        "ff",
+        27.0,
+        3.3
+      ],
+      [
+        "ff",
+        27.0,
+        3.63
+      ],
+      [
+        "ff",
+        125.0,
+        2.97
+      ],
+      [
+        "ff",
+        125.0,
+        3.3
+      ],
+      [
+        "ff",
+        125.0,
+        3.63
+      ],
+      [
+        "sf",
+        -40.0,
+        2.97
+      ],
+      [
+        "sf",
+        -40.0,
+        3.3
+      ],
+      [
+        "sf",
+        -40.0,
+        3.63
+      ],
+      [
+        "sf",
+        27.0,
+        2.97
+      ],
+      [
+        "sf",
+        27.0,
+        3.3
+      ],
+      [
+        "sf",
+        27.0,
+        3.63
+      ],
+      [
+        "sf",
+        125.0,
+        2.97
+      ],
+      [
+        "sf",
+        125.0,
+        3.3
+      ],
+      [
+        "sf",
+        125.0,
+        3.63
+      ],
+      [
+        "fs",
+        -40.0,
+        2.97
+      ],
+      [
+        "fs",
+        -40.0,
+        3.3
+      ],
+      [
+        "fs",
+        -40.0,
+        3.63
+      ],
+      [
+        "fs",
+        27.0,
+        2.97
+      ],
+      [
+        "fs",
+        27.0,
+        3.3
+      ],
+      [
+        "fs",
+        27.0,
+        3.63
+      ],
+      [
+        "fs",
+        125.0,
+        2.97
+      ],
+      [
+        "fs",
+        125.0,
+        3.3
+      ],
+      [
+        "fs",
+        125.0,
+        3.63
+      ]
+    ],
+    "process": [
+      "tt",
+      "ss",
+      "ff",
+      "sf",
+      "fs"
+    ],
+    "subset_reason": "",
+    "supply_v": [
+      2.97,
+      3.3,
+      3.63
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ]
+  },
+  "overall_blockers": [],
+  "overall_pass": false,
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib_file": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice",
+    "matches_pin": true,
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "root": "/home/ubuntu/.ciel",
+    "variant": "sky130A"
+  },
+  "record_id": "20261219-223436-efe6d058-mixed-r1-output-voltage-tc",
+  "spread_checks": [
+    {
+      "measurement": "vref_27",
+      "min_spread": 0.0001,
+      "n": 45,
+      "note": "VREF(27 degC) must move by at least 0.1 mV across the process/supply matrix. A dead-flat result across 15 corner points means the corner include or the supply param is not reaching the simulator.",
+      "observed_spread": 0.005839999999999845,
+      "pass": true,
+      "reason": ""
+    }
+  ],
+  "supersedes": null,
+  "timestamp": "2026-12-19T22:34:36Z",
+  "tools": {
+    "klt": "klt 0.10.8.dev196+g9f3d9b03a87f",
+    "ngspice": "ngspice-47 (remote, batch fleet c7i.4xlarge/m6i.4xlarge; not the dispatch host's ngspice)",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  },
+  "variant": "mixed-r1"
+}
