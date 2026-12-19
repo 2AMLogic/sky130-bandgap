@@ -171,7 +171,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:a35395ea1feb76c4477bd496f4f89f21a5a042c4e189918ddab145a42a0325b4"
+          "content_hash": "sha256:62f7a4df809dfb665526229d8b9c50926409b3bc47f48559599f35170f6b86fa"
         }
       ]
     },

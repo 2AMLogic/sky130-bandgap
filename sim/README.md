@@ -533,7 +533,7 @@ to override on either backend.
 | `line-regulation-post-layout` | yes (issue #510) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `output-voltage-tc-post-layout` | yes (issue #510) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `error-amp-offset-mc` | yes (issue #514) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
-| `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point); the `config` axis rides in the netlist as `.param <coeff>=0` |
+| `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point; 6 under `--yield-campaign`: the three `all` points and a negative control beside each); the `config` axis rides in the netlist as `.param <coeff>=0` |
 | `psrr-injector-attribution` | yes (`--dry-run` prints the requests) | variant set, not Monte Carlo: per variant x supply, one `ac` and one `op` request over the 5 x 3 process x temperature cross product, each variant's netlist from `variant_body()` (30 requests for the full run); same shape as `psrr-injector-candidates` |
 
 The four `meas` benches (issue #398) are **translated, and enabled since
@@ -789,6 +789,45 @@ draws as `censored`: `klt yield` keeps them out of numerator and denominator
 alike, as every record of this bench always has, and says so in its own
 warnings, so an envelope carries both counts -- draws reaching the operating
 solution (`n` plus `censored`) and draws landing in the window.
+
+The T1 item 6 campaign is record `20261219-163028-d45bfd82` (2026-12-19, 16:30-17:25 UTC; `--samples 5000
+--samples-at=-40=13000 --negative-control-samples 300 --batch-max-concurrent-jobs 3
+--batch-capacity-wait-s 1800`, at runner commit `d45bfd82` with a clean tree). Its sizing follows
+the superseded envelope's own `required_n` -- 6 281 / 1 593 / 2 391 converged draws at -40 / 27 /
+125 C at the pass rates it observed -- with margin for the cold corner's solve rate (about 77 % in
+the local records) and for `required_n` growing if the pass rate came out lower. 80 shard jobs
+(43 / 17 / 17 for the `all` points at -40 / 27 / 125 C, one per control), every one `done` with
+`runner_compatibility: match` (runner klt 0.10.0, client 0.10.7), each on its own `m6i.4xlarge`,
+ngspice-47; 0 draws dropped; 23 900 draws totalling 21.1 CPU-hours, the slowest sample
+5.5 s. Job ids are in the record's `execution.jobs[].job_ids`; the raw outputs are in the
+artifact store under
+`manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`.
+
+| T | drawn | reached the operating solution | in the window | yield of those (95 % CI) | 1 σ | `required_n` | `sample_size` |
+|---|---|---|---|---|---|---|---|
+| -40 | 13 000 | 9 710 (74.7%) | 7 864 | 80.99% [80.19%, 81.76%] | 6.660 mV | 5 915 | sufficient |
+| 27 | 5 000 | 5 000 (100.0%) | 4 860 | 97.20% [96.70%, 97.64%] | 7.111 mV | 1 046 | sufficient |
+| 125 | 5 000 | 5 000 (100.0%) | 4 596 | 91.92% [91.13%, 92.66%] | 7.394 mV | 2 854 | sufficient |
+
+The negative control landed at 49.00% of 251 at -40 C; 63.67% of 300 at 27 C; 65.67% of 300 at 125 C converged draws (σ 3.33 / 2.94 / 2.93 times the nominal σ at
+-40 / 27 / 125 C), `detected` at every temperature: each control's interval ([42.66%, 55.37%]; [57.94%, 69.12%]; [59.99%, 71.03%]) is clear of
+its nominal's. The control was not adjusted after seeing a result; this is the first and only
+scale it was run at. Read -40 C as two counts, as #444's handoff asked: 9 710 of
+13 000 draws reached the operating solution and 7 864 landed in the window. The
+other 3 290 are declared `censored` in the envelope and are a startup observation (issue #10:
+the core has no startup circuit and the testbench `.nodeset` is a solver hint), not a mismatch one;
+at 27 C and 125 C every draw reached the operating solution. The cold control reached the
+operating solution in 251 of 300 draws, a higher rate than the nominal point's 74.7% although the
+two decks differ only in mismatch scale. That is reported, not interpreted: which branch the
+solver settles on is evidently not independent of the device draws, and neither rate is a
+startup-yield prediction for silicon. `klt yield` also reports the -40 C set as not consistent
+with a normal distribution
+(Anderson-Darling), so its parametric yield and Cpk there are indicative only and the empirical
+estimate is the figure to read; the envelope carries that warning verbatim. With this envelope T1
+item 6 re-grades `met` (`signoff/README.md`), which says the Monte Carlo evidence is sufficiently
+sized and detects a degraded design. It is not an accuracy-conformance verdict: the DR-005
+qualification (`records/20260817-121131-d7d85b6-dr005-qualification.json`, mean ± 3σ against the
+window) is a separate record, unchanged by this campaign, and no ratified limit moved.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route

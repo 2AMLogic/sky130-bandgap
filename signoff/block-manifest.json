@@ -119,8 +119,8 @@
       }
     ],
     "6": {
-      "file": "sim/monte-carlo-untrimmed/records/20260923-062524-1e38c62-klt-yield.json",
-      "content_hash": "sha256:0b01d0dd123b8fae9bbb8044263f00c2f14fc8e1d9afea6e8856a712421b1694"
+      "file": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield.json",
+      "content_hash": "sha256:e7cfcec46d8eee0b9d4d7ab8d3d3c46c16a33eeeb7af47659dfd9df1c1c4f443"
     },
     "7": {
       "file": "sim/pex-native/records/20261120-pdk-bound/pex-stdout.json",
@@ -132,11 +132,11 @@
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",
-      "content_hash": "sha256:1d298ddcd237bf80da14d81493120200802d8d86be873a83a4c52ff54502b674"
+      "content_hash": "sha256:1a21bd35d8c12910fca571f4cdbf0d32e795e278a1e51cf59db2026032006835"
     },
     "10": {
       "file": "signoff/attest/item-10.evidence.json",
-      "content_hash": "sha256:2eaecefbdff4eb0276a835119cc6b814ea376c54827dc248a2bf123858131cae"
+      "content_hash": "sha256:c7b79eb9526ac9f6a59373bcb43abb60042d37cd206a0026998539eeff2b6384"
     },
     "11": [
       {

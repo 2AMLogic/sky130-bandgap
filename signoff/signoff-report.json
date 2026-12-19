@@ -581,10 +581,9 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 8,
+  "t1_met_count": 9,
   "unmet_reason_counts": {
-    "check_failed": 2,
-    "undersized_sample": 1
+    "check_failed": 2
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca",
@@ -943,28 +942,25 @@
         "**Add the missing statistical row(s)** to the block's spec through a decision record the operator ratifies, then supply Monte Carlo evidence (`klt yield`) for them. Where the PDK has no mismatch models, assumed mismatch is acceptable, labelled as such in the evidence.",
         "**Declare item 6 a gap** for the analog partition. The digital partition of the same block may still use `not_applicable`. **Declared gaps keep blocking T1** (issue #5858, operator ruling 2026-11-17): a settled, hash-justified gap does *not* satisfy the roll-up, on any item or partition. `_T1_SATISFIED_STATUSES` is not widened and ruling #4183 above is untouched, so `tier: \"T1\"` still means every *applicable* row is evidenced. A gap is not a permanent state: a row that cannot be evidenced today is a statement about today's tools and inputs, and a request to build what is missing, either a klayout-tools feature or a new EDA project. A declared gap therefore names the open issue that would close it, and a gap with no such link is a signoff finding. A row that is unevidenceable for a reason no tool could ever fix is a different case, closer to `not_applicable`, and goes back to the operator rather than being declared a gap. The hash-justified declaration and the separate count and listing of declared gaps belong to #5599. **Several statistical rows, only some evidenced** (issue #2908): item 6 is a claim about *every* statistical row, so a manifest may declare the row set under `spec_rows.\"6\"` and cite one `klt yield` report per row set (`rows` on each citation). Item 6 grades `met` only when every declared row is covered by a passing citation against a ratified target. A row with no citation (`uncovered_rows`), a row declared a `gap` (`declared_gaps` \u2014 pending work that a named issue should close, never a permanent pass; issue #5599 adds a justified form carrying a hash-bound rationale artifact and the issue that would close the gap, and an operator ruling on #5858, 2026-11-17 settled that a gap keeps blocking T1), or a row declared `ratified: false` (`unratified_rows`, evidence against a proposed limit is provisional) grades `unmet` / `partial_coverage`, never `met`. Without a declaration the item grades as before; a `not_applicable` entry contradicts a declared row set and is `invalid_evidence`."
       ],
-      "status": "unmet",
-      "reason": "undersized_sample",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null,
-      "detail": {
+      "citation": {
+        "file": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield.json",
+        "command": null,
+        "kind": "yield",
+        "check_status": "reported",
+        "content_hash": "sha256:e7cfcec46d8eee0b9d4d7ab8d3d3c46c16a33eeeb7af47659dfd9df1c1c4f443",
+        "input_verified": true,
+        "exit_status": 0,
         "yield_campaign": {
-          "sample_size": "insufficient",
-          "undersized_measurements": [
-            "vout_all_m40c",
-            "vout_all_27c",
-            "vout_all_125c"
-          ],
-          "negative_control": "not_declared",
-          "measurements_without_negative_control": [
-            "vout_all_m40c",
-            "vout_all_27c",
-            "vout_all_125c"
-          ],
+          "sample_size": "sufficient",
+          "undersized_measurements": [],
+          "negative_control": "detected",
+          "measurements_without_negative_control": [],
           "undetected_negative_controls": [],
           "not_applicable_negative_controls": []
-        },
-        "content_hash_pin": "verified"
+        }
       }
     },
     {
@@ -1045,7 +1041,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:1d298ddcd237bf80da14d81493120200802d8d86be873a83a4c52ff54502b674",
+        "content_hash": "sha256:1a21bd35d8c12910fca571f4cdbf0d32e795e278a1e51cf59db2026032006835",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1054,7 +1050,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:1d298ddcd237bf80da14d81493120200802d8d86be873a83a4c52ff54502b674",
+          "content_hash": "sha256:1a21bd35d8c12910fca571f4cdbf0d32e795e278a1e51cf59db2026032006835",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
@@ -1076,7 +1072,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:2eaecefbdff4eb0276a835119cc6b814ea376c54827dc248a2bf123858131cae",
+        "content_hash": "sha256:c7b79eb9526ac9f6a59373bcb43abb60042d37cd206a0026998539eeff2b6384",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1085,7 +1081,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:2eaecefbdff4eb0276a835119cc6b814ea376c54827dc248a2bf123858131cae",
+          "content_hash": "sha256:c7b79eb9526ac9f6a59373bcb43abb60042d37cd206a0026998539eeff2b6384",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"
