@@ -128,7 +128,7 @@
     },
     "8": {
       "file": "signoff/evidence/characterization.generic.json",
-      "content_hash": "sha256:17024df102485cc98bf990b10fefa5596d0e6e706f0e937e866adc2884894b9b"
+      "content_hash": "sha256:f10f65ed8a3e9a42158b97ae139d4d09a828891a36a2699ae965f76ddbdbce7a"
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",

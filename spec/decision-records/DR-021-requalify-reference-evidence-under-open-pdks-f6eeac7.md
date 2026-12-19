@@ -786,7 +786,7 @@ edited; no second campaign was run.
 | Deck provenance | The committed snapshot `20261219-163028-d45bfd82.spice` differs from the reference's `20260817-121131-d7d85b6.spice` only in `**` provenance-comment lines (path headers), so DUT and testbench are the same deck one pin later. A local `--dry-run` of the campaign flags (`--yield-campaign --samples 5000 --samples-at=-40=13000 --negative-control-samples 300`) at `000e727a` re-netlists the current tree and reproduces all six `request.json` files byte for byte, and the `netlist_sha256` each fleet worker verified (`7569afd0…` nominal, `804b89bf…` negative control). The control's netlist differs from the nominal by exactly one line, `.param mismatch_factor=3`. |
 | Jobs | 80 of 80 shard jobs `done`, exit 0, `runner_compatibility: match` (runner klt 0.10.0, client 0.10.7, ngspice-47, `m6i.4xlarge` Spot), `capacity_wait` 0 s and 0 attempts on every job, none resumed, `samples_dropped: 0`; each nominal request reports `completed_units == total_units`. |
 | Counts | Per `all` point, draws returned = draws requested (13 000 / 5 000 / 5 000); converged 9 710 / 5 000 / 5 000; in window 7 864 / 4 860 / 4 596. Every count, mean, sigma, minimum, maximum and yield was recomputed from the raw per-draw files and equals the record's to the printed digit. |
-| Raw files | The 12 raw outputs are in the artifact store under `manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`. `klt artifact get --all` restored them and `klt artifact verify` passed both against the store and `--local`. The committed `20261219-163028-d45bfd82-klt-yield-input.json` carries the same converged draws as the raw files, list for list, with the same `censored` counts. |
+| Raw files | The 12 raw outputs are in the artifact store under `manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`. All 12 were restored and verified against the store and the local files. The pinned-client restore commands are below. The committed `20261219-163028-d45bfd82-klt-yield-input.json` carries the same converged draws as the raw files, list for list, with the same `censored` counts. |
 | Seed convention | Every point uses `seed_a` 20260803, as the reference does. klt derives each sample's seed from `monte_carlo.seed` (`mc_batch.seed_convention`), not from a replayed `setseed` loop, so the draws are a different stream from the reference's on any platform. `seed_b` 20260804 is listed in `statistics` but no point uses it. |
 | Supersession | `supersedes` is empty. The campaign was not declared to supersede `20260817-121131-d7d85b6` and does not replace that record whole; supersession is recorded by this index's row, for the three `all` points only. |
 
@@ -887,26 +887,37 @@ window [1.176, 1.224] V and the same N >= 300:
 | DR-005 spec (mean +/- 3 sigma in window) | FAIL | FAIL |
 | converged N against 300 | 238 / 300 / 300 -- short at -40 C | 9 710 / 5 000 / 5 000 -- sufficient at every temperature |
 
-The one thing that moved is the N clause: the superseded determination reads
-"Below the required converged N: -40 C (238)"; the new one has no short-N
-clause. The spec verdict, FAIL at all three temperatures, is unchanged -- it
-remains the open row 1c finding tracked in #334 -- and DR-005 is not relaxed.
+The superseded qualification had only 238 converged draws at -40 C. The new
+qualification meets the sample requirement at all three temperatures, and
+mean ± 3σ still crosses a DR-005 limit at each one. Issue #334 established
+the qualification method. [#956](https://github.com/2AMLogic/sky130-bandgap/issues/956)
+tracks remediation of the row 1c accuracy failure.
 
 The new qualification's `source.logs` name the three `.samples.json` files at
 their manifest paths with the manifest's sha256 (`f2ae3a45…`, `4532bf55…`,
-`8ef69401…`). Those files are deliberately not in git --
-`scripts/ci/check_artifact_manifests.py` rule 4 fails a manifest whose bytes
-are also committed, and `sim/*/corners/` is gitignored -- so they are restored
-on demand:
+`8ef69401…` at -40, 27 and 125 C). To restore all 12 campaign files, run
+this from the repository root with the pinned `klayout-tools==0.10.0`, `jq`
+and access to the fleet store through `KLT_ARTIFACT_BROKER`.
 
 ```bash
-klt artifact get --all manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json -o "$(git rev-parse --show-toplevel)"
+(
+  set -euo pipefail
+  manifest=manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json
+  jq -r '.entries[].name' "$manifest" | while IFS= read -r name; do
+    if [[ ! -f "$name" ]]; then
+      mkdir -p "$(dirname "$name")"
+      klt artifact get "$manifest#$name" -o "$name"
+    fi
+  done
+  klt artifact verify "$manifest" --local --root .
+)
 ```
 
-The converged draws the qualification grades are also in git, in
-`20261219-163028-d45bfd82-klt-yield-input.json` (the file T1 item 6 pins), so
-its statistics are recomputable from the tree alone; only the `censored` counts
-need the raw files.
+The committed `20261219-163028-d45bfd82-klt-yield-input.json` contains the
+converged draws and the nominal `censored` counts of 3,290 / 0 / 0 at -40 /
+27 / 125 C. A reviewer can reproduce the qualification statistics from that
+file alone. The restored samples allow an independent count of draws that
+missed the operating solution and a byte-level check against the cited digests.
 
 #### Disposition
 
