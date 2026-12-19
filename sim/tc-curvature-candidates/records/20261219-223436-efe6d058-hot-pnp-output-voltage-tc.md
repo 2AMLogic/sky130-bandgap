@@ -1,0 +1,82 @@
+# Record 20261219-223436-efe6d058-hot-pnp-output-voltage-tc
+
+- **Record ID**: 20261219-223436-efe6d058-hot-pnp-output-voltage-tc
+- **Experiment**: `tc-curvature-candidates` — hot-pnp on output-voltage-tc
+- **Claim**: Candidate hot-pnp measured on the output-voltage-tc bench
+- **Netlist provenance**: schematic-level SPICE variant of the archived netlist (`sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice`)
+- **PDK**: sky130A @ open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (matches sim/pdk.json pin); models `/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice`
+- **Tools**: ngspice-47 (remote, batch fleet m6i.4xlarge; not the dispatch host's ngspice); XSCHEM V3.4.7; Linux 7.0.0-1018-aws x86_64
+- **Jobs**: n/a (corners executed on the batch fleet; see Execution)
+- **Repo state**: `efe6d058` on `feature/issue-615` (working tree dirty at run time)
+- **Corner matrix run**:
+  - Process: tt, ss, ff, sf, fs
+  - Temperature: -40 °C, 27 °C, 125 °C
+  - Supply: 2.97 V, 3.30 V, 3.63 V
+  - 45 corner point(s) executed
+  - Full PVT matrix declared in `experiment.json` (−40/27/125 °C × ±10 % supply × process corners)
+- **Statistical convention**: N/A (corner-matrix claim, not a distribution claim -- untrimmed spread from local mismatch is issue #12's Monte Carlo)
+- **Result**:
+  - tt_-40c_2.97v: FAIL (vref_27=1.21032V; vref_min=1.19252V; vref_max=2.10525V; tc_ppm=4570.48ppm/degC; n_temp_points=16; iq_peak_ua=360.778uA; iq_floor_ua=20.6297uA; iq_cold_ua=20.6297uA; iq_27_ua=25.9534uA; iq_hot_ua=360.778uA; iq_delta_ua=3.55271e-15uA) — above max 1.224; above max 50; above max 50
+  - tt_-40c_3.30v: FAIL (vref_27=1.21032V; vref_min=1.19251V; vref_max=1.2169V; tc_ppm=122.136ppm/degC; n_temp_points=16; iq_peak_ua=43.9787uA; iq_floor_ua=20.6511uA; iq_cold_ua=20.6511uA; iq_27_ua=25.9706uA; iq_hot_ua=43.9787uA; iq_delta_ua=3.55271e-15uA) — above max 50
+  - tt_-40c_3.63v: FAIL (vref_27=1.21034V; vref_min=1.19253V; vref_max=1.21692V; tc_ppm=122.144ppm/degC; n_temp_points=16; iq_peak_ua=43.9894uA; iq_floor_ua=20.6591uA; iq_cold_ua=20.6591uA; iq_27_ua=25.9769uA; iq_hot_ua=43.9894uA; iq_delta_ua=3.55271e-15uA) — above max 50
+  - tt_27c_2.97v: FAIL (vref_27=1.21032V; vref_min=1.19252V; vref_max=2.10525V; tc_ppm=4570.48ppm/degC; n_temp_points=16; iq_peak_ua=360.778uA; iq_floor_ua=20.6297uA; iq_cold_ua=20.6297uA; iq_27_ua=25.9534uA; iq_hot_ua=360.778uA; iq_delta_ua=-0.00051uA) — above max 1.224; above max 50; above max 50
+  - tt_27c_3.30v: FAIL (vref_27=1.21032V; vref_min=1.19251V; vref_max=1.2169V; tc_ppm=122.136ppm/degC; n_temp_points=16; iq_peak_ua=43.9787uA; iq_floor_ua=20.6511uA; iq_cold_ua=20.6511uA; iq_27_ua=25.9706uA; iq_hot_ua=43.9787uA; iq_delta_ua=-0.0005uA) — above max 50
+  - tt_27c_3.63v: FAIL (vref_27=1.21034V; vref_min=1.19253V; vref_max=1.21692V; tc_ppm=122.144ppm/degC; n_temp_points=16; iq_peak_ua=43.9894uA; iq_floor_ua=20.6591uA; iq_cold_ua=20.6591uA; iq_27_ua=25.9769uA; iq_hot_ua=43.9894uA; iq_delta_ua=-0.00051uA) — above max 50
+  - tt_125c_2.97v: FAIL (vref_27=1.21032V; vref_min=1.19252V; vref_max=2.10525V; tc_ppm=4570.48ppm/degC; n_temp_points=16; iq_peak_ua=360.778uA; iq_floor_ua=20.6297uA; iq_cold_ua=20.6297uA; iq_27_ua=25.9534uA; iq_hot_ua=360.778uA; iq_delta_ua=328.115uA) — above max 1.224; above max 50; above max 50
+  - tt_125c_3.30v: FAIL (vref_27=1.21032V; vref_min=1.19251V; vref_max=1.2169V; tc_ppm=122.136ppm/degC; n_temp_points=16; iq_peak_ua=43.9787uA; iq_floor_ua=20.6511uA; iq_cold_ua=20.6511uA; iq_27_ua=25.9706uA; iq_hot_ua=43.9787uA; iq_delta_ua=11.3073uA) — above max 50
+  - tt_125c_3.63v: FAIL (vref_27=1.21034V; vref_min=1.19253V; vref_max=1.21692V; tc_ppm=122.144ppm/degC; n_temp_points=16; iq_peak_ua=43.9894uA; iq_floor_ua=20.6591uA; iq_cold_ua=20.6591uA; iq_27_ua=25.9769uA; iq_hot_ua=43.9894uA; iq_delta_ua=11.3165uA) — above max 50
+  - ss_-40c_2.97v: FAIL (vref_27=1.2107V; vref_min=1.19217V; vref_max=2.19991V; tc_ppm=5044.63ppm/degC; n_temp_points=16; iq_peak_ua=387.205uA; iq_floor_ua=20.4944uA; iq_cold_ua=20.4944uA; iq_27_ua=25.8138uA; iq_hot_ua=387.205uA; iq_delta_ua=0uA) — above max 1.224; above max 50; above max 50
+  - ss_-40c_3.30v: FAIL (vref_27=1.2107V; vref_min=1.19215V; vref_max=1.21746V; tc_ppm=126.669ppm/degC; n_temp_points=16; iq_peak_ua=43.0284uA; iq_floor_ua=20.2951uA; iq_cold_ua=20.2951uA; iq_27_ua=25.5778uA; iq_hot_ua=43.0284uA; iq_delta_ua=0uA) — above max 50
+  - ss_-40c_3.63v: FAIL (vref_27=1.21072V; vref_min=1.19217V; vref_max=1.21748V; tc_ppm=126.662ppm/degC; n_temp_points=16; iq_peak_ua=42.6773uA; iq_floor_ua=20.0764uA; iq_cold_ua=20.0764uA; iq_27_ua=25.329uA; iq_hot_ua=42.6773uA; iq_delta_ua=0uA) — above max 50
+  - ss_27c_2.97v: FAIL (vref_27=1.2107V; vref_min=1.19217V; vref_max=2.19991V; tc_ppm=5044.63ppm/degC; n_temp_points=16; iq_peak_ua=387.205uA; iq_floor_ua=20.4944uA; iq_cold_ua=20.4944uA; iq_27_ua=25.8138uA; iq_hot_ua=387.205uA; iq_delta_ua=-0.0005uA) — above max 1.224; above max 50; above max 50
+  - ss_27c_3.30v: FAIL (vref_27=1.2107V; vref_min=1.19215V; vref_max=1.21746V; tc_ppm=126.669ppm/degC; n_temp_points=16; iq_peak_ua=43.0284uA; iq_floor_ua=20.2951uA; iq_cold_ua=20.2951uA; iq_27_ua=25.5778uA; iq_hot_ua=43.0284uA; iq_delta_ua=-0.00048uA) — above max 50
+  - ss_27c_3.63v: FAIL (vref_27=1.21072V; vref_min=1.19217V; vref_max=1.21748V; tc_ppm=126.662ppm/degC; n_temp_points=16; iq_peak_ua=42.6773uA; iq_floor_ua=20.0764uA; iq_cold_ua=20.0764uA; iq_27_ua=25.329uA; iq_hot_ua=42.6773uA; iq_delta_ua=-0.00046uA) — above max 50
+  - ss_125c_2.97v: FAIL (vref_27=1.2107V; vref_min=1.19217V; vref_max=2.19991V; tc_ppm=5044.63ppm/degC; n_temp_points=16; iq_peak_ua=387.205uA; iq_floor_ua=20.4944uA; iq_cold_ua=20.4944uA; iq_27_ua=25.8138uA; iq_hot_ua=387.205uA; iq_delta_ua=354.65uA) — above max 1.224; above max 50; above max 50
+  - ss_125c_3.30v: FAIL (vref_27=1.2107V; vref_min=1.19215V; vref_max=1.21746V; tc_ppm=126.669ppm/degC; n_temp_points=16; iq_peak_ua=43.0284uA; iq_floor_ua=20.2951uA; iq_cold_ua=20.2951uA; iq_27_ua=25.5778uA; iq_hot_ua=43.0284uA; iq_delta_ua=10.7299uA) — above max 50
+  - ss_125c_3.63v: FAIL (vref_27=1.21072V; vref_min=1.19217V; vref_max=1.21748V; tc_ppm=126.662ppm/degC; n_temp_points=16; iq_peak_ua=42.6773uA; iq_floor_ua=20.0764uA; iq_cold_ua=20.0764uA; iq_27_ua=25.329uA; iq_hot_ua=42.6773uA; iq_delta_ua=10.6402uA) — above max 50
+  - ff_-40c_2.97v: FAIL (vref_27=1.21007V; vref_min=1.19269V; vref_max=2.30257V; tc_ppm=5558.84ppm/degC; n_temp_points=16; iq_peak_ua=427.439uA; iq_floor_ua=20.4371uA; iq_cold_ua=20.4371uA; iq_27_ua=25.7158uA; iq_hot_ua=365.383uA; iq_delta_ua=0uA) — above max 1.224; above max 50; above max 50
+  - ff_-40c_3.30v: FAIL (vref_27=1.21008V; vref_min=1.19268V; vref_max=1.2165V; tc_ppm=119.257ppm/degC; n_temp_points=16; iq_peak_ua=44.113uA; iq_floor_ua=20.4543uA; iq_cold_ua=20.4543uA; iq_27_ua=25.729uA; iq_hot_ua=44.113uA; iq_delta_ua=0uA) — above max 50
+  - ff_-40c_3.63v: FAIL (vref_27=1.2101V; vref_min=1.19271V; vref_max=1.21652V; tc_ppm=119.25ppm/degC; n_temp_points=16; iq_peak_ua=44.1214uA; iq_floor_ua=20.46uA; iq_cold_ua=20.46uA; iq_27_ua=25.733uA; iq_hot_ua=44.1214uA; iq_delta_ua=0uA) — above max 50
+  - ff_27c_2.97v: FAIL (vref_27=1.21007V; vref_min=1.19269V; vref_max=2.30257V; tc_ppm=5558.84ppm/degC; n_temp_points=16; iq_peak_ua=427.439uA; iq_floor_ua=20.4371uA; iq_cold_ua=20.4371uA; iq_27_ua=25.7158uA; iq_hot_ua=365.383uA; iq_delta_ua=-0.0005uA) — above max 1.224; above max 50; above max 50
+  - ff_27c_3.30v: FAIL (vref_27=1.21008V; vref_min=1.19268V; vref_max=1.2165V; tc_ppm=119.257ppm/degC; n_temp_points=16; iq_peak_ua=44.113uA; iq_floor_ua=20.4543uA; iq_cold_ua=20.4543uA; iq_27_ua=25.729uA; iq_hot_ua=44.113uA; iq_delta_ua=-0.0005uA) — above max 50
+  - ff_27c_3.63v: FAIL (vref_27=1.2101V; vref_min=1.19271V; vref_max=1.21652V; tc_ppm=119.25ppm/degC; n_temp_points=16; iq_peak_ua=44.1214uA; iq_floor_ua=20.46uA; iq_cold_ua=20.46uA; iq_27_ua=25.733uA; iq_hot_ua=44.1214uA; iq_delta_ua=-0.0005uA) — above max 50
+  - ff_125c_2.97v: FAIL (vref_27=1.21007V; vref_min=1.19269V; vref_max=2.30257V; tc_ppm=5558.84ppm/degC; n_temp_points=16; iq_peak_ua=427.439uA; iq_floor_ua=20.4371uA; iq_cold_ua=20.4371uA; iq_27_ua=25.7158uA; iq_hot_ua=365.383uA; iq_delta_ua=333.023uA) — above max 1.224; above max 50; above max 50
+  - ff_125c_3.30v: FAIL (vref_27=1.21008V; vref_min=1.19268V; vref_max=1.2165V; tc_ppm=119.257ppm/degC; n_temp_points=16; iq_peak_ua=44.113uA; iq_floor_ua=20.4543uA; iq_cold_ua=20.4543uA; iq_27_ua=25.729uA; iq_hot_ua=44.113uA; iq_delta_ua=11.7483uA) — above max 50
+  - ff_125c_3.63v: FAIL (vref_27=1.2101V; vref_min=1.19271V; vref_max=1.21652V; tc_ppm=119.25ppm/degC; n_temp_points=16; iq_peak_ua=44.1214uA; iq_floor_ua=20.46uA; iq_cold_ua=20.46uA; iq_27_ua=25.733uA; iq_hot_ua=44.1214uA; iq_delta_ua=11.7575uA) — above max 50
+  - sf_-40c_2.97v: FAIL (vref_27=1.21208V; vref_min=1.19706V; vref_max=1.21756V; tc_ppm=102.516ppm/degC; n_temp_points=16; iq_peak_ua=47.1906uA; iq_floor_ua=20.697uA; iq_cold_ua=20.697uA; iq_27_ua=26.0676uA; iq_hot_ua=47.1906uA; iq_delta_ua=0uA) — above max 50
+  - sf_-40c_3.30v: FAIL (vref_27=1.21208V; vref_min=1.19705V; vref_max=1.21757V; tc_ppm=102.633ppm/degC; n_temp_points=16; iq_peak_ua=47.2185uA; iq_floor_ua=20.7263uA; iq_cold_ua=20.7263uA; iq_27_ua=26.0924uA; iq_hot_ua=47.2185uA; iq_delta_ua=0uA) — above max 50
+  - sf_-40c_3.63v: FAIL (vref_27=1.21209V; vref_min=1.19706V; vref_max=1.21759V; tc_ppm=102.662ppm/degC; n_temp_points=16; iq_peak_ua=47.2366uA; iq_floor_ua=20.7387uA; iq_cold_ua=20.7387uA; iq_27_ua=26.1031uA; iq_hot_ua=47.2366uA; iq_delta_ua=0uA) — above max 50
+  - sf_27c_2.97v: FAIL (vref_27=1.21208V; vref_min=1.19706V; vref_max=1.21756V; tc_ppm=102.516ppm/degC; n_temp_points=16; iq_peak_ua=47.1906uA; iq_floor_ua=20.697uA; iq_cold_ua=20.697uA; iq_27_ua=26.0676uA; iq_hot_ua=47.1906uA; iq_delta_ua=-0.00048uA) — above max 50
+  - sf_27c_3.30v: FAIL (vref_27=1.21208V; vref_min=1.19705V; vref_max=1.21757V; tc_ppm=102.633ppm/degC; n_temp_points=16; iq_peak_ua=47.2185uA; iq_floor_ua=20.7263uA; iq_cold_ua=20.7263uA; iq_27_ua=26.0924uA; iq_hot_ua=47.2185uA; iq_delta_ua=-0.00049uA) — above max 50
+  - sf_27c_3.63v: FAIL (vref_27=1.21209V; vref_min=1.19706V; vref_max=1.21759V; tc_ppm=102.662ppm/degC; n_temp_points=16; iq_peak_ua=47.2366uA; iq_floor_ua=20.7387uA; iq_cold_ua=20.7387uA; iq_27_ua=26.1031uA; iq_hot_ua=47.2366uA; iq_delta_ua=-0.00049uA) — above max 50
+  - sf_125c_2.97v: FAIL (vref_27=1.21208V; vref_min=1.19706V; vref_max=1.21756V; tc_ppm=102.516ppm/degC; n_temp_points=16; iq_peak_ua=47.1906uA; iq_floor_ua=20.697uA; iq_cold_ua=20.697uA; iq_27_ua=26.0676uA; iq_hot_ua=47.1906uA; iq_delta_ua=14.396uA) — above max 50
+  - sf_125c_3.30v: FAIL (vref_27=1.21208V; vref_min=1.19705V; vref_max=1.21757V; tc_ppm=102.633ppm/degC; n_temp_points=16; iq_peak_ua=47.2185uA; iq_floor_ua=20.7263uA; iq_cold_ua=20.7263uA; iq_27_ua=26.0924uA; iq_hot_ua=47.2185uA; iq_delta_ua=14.4082uA) — above max 50
+  - sf_125c_3.63v: FAIL (vref_27=1.21209V; vref_min=1.19706V; vref_max=1.21759V; tc_ppm=102.662ppm/degC; n_temp_points=16; iq_peak_ua=47.2366uA; iq_floor_ua=20.7387uA; iq_cold_ua=20.7387uA; iq_27_ua=26.1031uA; iq_hot_ua=47.2366uA; iq_delta_ua=14.4203uA) — above max 50
+  - fs_-40c_2.97v: FAIL (vref_27=1.21055V; vref_min=1.19071V; vref_max=2.32551V; tc_ppm=5681.35ppm/degC; n_temp_points=16; iq_peak_ua=437.867uA; iq_floor_ua=20.6899uA; iq_cold_ua=20.6899uA; iq_27_ua=25.9849uA; iq_hot_ua=43.1162uA; iq_delta_ua=0uA) — above max 1.224; above max 50; above max 50
+  - fs_-40c_3.30v: FAIL (vref_27=1.21056V; vref_min=1.19071V; vref_max=1.21778V; tc_ppm=135.539ppm/degC; n_temp_points=16; iq_peak_ua=43.1252uA; iq_floor_ua=20.7046uA; iq_cold_ua=20.7046uA; iq_27_ua=25.9956uA; iq_hot_ua=43.1252uA; iq_delta_ua=0uA) — above max 50
+  - fs_-40c_3.63v: FAIL (vref_27=1.21058V; vref_min=1.19073V; vref_max=1.2178V; tc_ppm=135.525ppm/degC; n_temp_points=16; iq_peak_ua=43.1312uA; iq_floor_ua=20.7089uA; iq_cold_ua=20.7089uA; iq_27_ua=25.9981uA; iq_hot_ua=43.1312uA; iq_delta_ua=0uA) — above max 50
+  - fs_27c_2.97v: FAIL (vref_27=1.21055V; vref_min=1.19071V; vref_max=2.32551V; tc_ppm=5681.35ppm/degC; n_temp_points=16; iq_peak_ua=437.867uA; iq_floor_ua=20.6899uA; iq_cold_ua=20.6899uA; iq_27_ua=25.9849uA; iq_hot_ua=43.1162uA; iq_delta_ua=-0.0005uA) — above max 1.224; above max 50; above max 50
+  - fs_27c_3.30v: FAIL (vref_27=1.21056V; vref_min=1.19071V; vref_max=1.21778V; tc_ppm=135.539ppm/degC; n_temp_points=16; iq_peak_ua=43.1252uA; iq_floor_ua=20.7046uA; iq_cold_ua=20.7046uA; iq_27_ua=25.9956uA; iq_hot_ua=43.1252uA; iq_delta_ua=-0.0005uA) — above max 50
+  - fs_27c_3.63v: FAIL (vref_27=1.21058V; vref_min=1.19073V; vref_max=1.2178V; tc_ppm=135.525ppm/degC; n_temp_points=16; iq_peak_ua=43.1312uA; iq_floor_ua=20.7089uA; iq_cold_ua=20.7089uA; iq_27_ua=25.9981uA; iq_hot_ua=43.1312uA; iq_delta_ua=-0.00051uA) — above max 50
+  - fs_125c_2.97v: FAIL (vref_27=1.21055V; vref_min=1.19071V; vref_max=2.32551V; tc_ppm=5681.35ppm/degC; n_temp_points=16; iq_peak_ua=437.867uA; iq_floor_ua=20.6899uA; iq_cold_ua=20.6899uA; iq_27_ua=25.9849uA; iq_hot_ua=43.1162uA; iq_delta_ua=10.4374uA) — above max 1.224; above max 50; above max 50
+  - fs_125c_3.30v: FAIL (vref_27=1.21056V; vref_min=1.19071V; vref_max=1.21778V; tc_ppm=135.539ppm/degC; n_temp_points=16; iq_peak_ua=43.1252uA; iq_floor_ua=20.7046uA; iq_cold_ua=20.7046uA; iq_27_ua=25.9956uA; iq_hot_ua=43.1252uA; iq_delta_ua=10.4442uA) — above max 50
+  - fs_125c_3.63v: FAIL (vref_27=1.21058V; vref_min=1.19073V; vref_max=1.2178V; tc_ppm=135.525ppm/degC; n_temp_points=16; iq_peak_ua=43.1312uA; iq_floor_ua=20.7089uA; iq_cold_ua=20.7089uA; iq_27_ua=25.9981uA; iq_hot_ua=43.1312uA; iq_delta_ua=10.4524uA) — above max 50
+  - corner-sensitivity check on `vref_27`: PASS (observed spread 0.002025 over 45 points, required ≥ 0.0001)
+  - **Overall: FAIL**
+- **Execution**: klt sim --backend batch (2am EDA batch fleet, Spot); submitted 2026-12-19T22:34:38Z, collected 2026-12-19T22:48:26Z; submit-to-collect wall **828.5 s**
+  - Remote engine: ngspice 47 on m6i.4xlarge (AMI None); remote model library matches the pinned local library: **yes** (sha256 `48de7c677e2c6e7d...`)
+  - Per-corner remote engine time: min 3.1 s, median 3.6 s, max 4.1 s, sum 158.1 s (compute cost, not wall time)
+  - Job `klt-sim-6b46017fe995` (supply 2.97 V): klt status fail, m6i.4xlarge spot None, wall 828.5 s = job 19 s + queue/provision/transfer 809.5 s
+  - Job `klt-sim-8051d70bacf5` (supply 3.30 V): klt status fail, m6i.4xlarge spot None, wall 137.6 s = job 18 s + queue/provision/transfer 119.6 s
+  - Job `klt-sim-68b3f7f9ce18` (supply 3.63 V): klt status fail, m6i.4xlarge spot None, wall 124.3 s = job 18 s + queue/provision/transfer 106.3 s
+  - elapsed_s per corner is the remote engine wall clock reported by klt (runtime_s). job_elapsed_s is the fleet harness's own job time. queue_provision_and_transfer_s = submit-to-collect wall minus job_elapsed_s (S3 upload, Spot acquisition/boot, polling granularity, download).
+- **Links**:
+  - Testbench: `sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice`
+  - Netlist snapshot: `sim/tc-curvature-candidates/netlist-snapshots/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.spice`
+  - Raw per-corner logs: `sim/tc-curvature-candidates/corners/20261219-223436-efe6d058-hot-pnp-output-voltage-tc/`
+  - Machine-readable record: `sim/tc-curvature-candidates/records/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.json`
+  - Experiment manifest: `sim/output-voltage-tc/experiment.json`
+- **Timestamp / author**: 2026-12-19T22:34:36Z, 313063438+loom-fleet-dispatch[bot]@users.noreply.github.com
+- **Supersedes**: (none)
+
+Written by `sim/bin/corner-run.py`. Append-only: never edit this file — a correction is a new record with a `Supersedes` field (see `sim/README.md`).
