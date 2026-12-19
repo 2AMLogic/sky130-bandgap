@@ -36,7 +36,14 @@ R1 = "XR1 R1_HD2 VB VSS sky130_fd_pr__res_high_po W='r_w' L='r_lseg*n_r1-n_r1_ov
 IQ_RECORD = SIM / "quiescent-current/records/20261112-074405-f9871d93.json"
 WAIT_S = 600
 TIMEOUT_S = 150  # baseline worst engine times: 20.7 s TC, 26.8 s startup
-submit = partial(batch_sim.run_klt, wait_for_capacity=WAIT_S)
+
+
+def submit_for(wait_s):
+    """The `klt sim` runner for one capacity-wait budget, in seconds."""
+    return partial(batch_sim.run_klt, wait_for_capacity=wait_s)
+
+
+submit = submit_for(WAIT_S)
 
 
 def snapshot(bench):
@@ -100,7 +107,7 @@ def experiment(bench):
     return exp, matrix
 
 
-def requests(exp, matrix, body, path):
+def requests(exp, matrix, body, path, wait_s=WAIT_S):
     return batch_sim.build_groups(
         exp,
         cr.load_pin(),
@@ -109,7 +116,7 @@ def requests(exp, matrix, body, path):
         cr.SPICEINIT_FILE.read_text(),
         path,
         TIMEOUT_S,
-        capacity_wait_s=WAIT_S,
+        capacity_wait_s=wait_s,
         runner_version_check="enforce",
         poll_interval_s=30,
         enforce_job_ceiling=True,
@@ -142,6 +149,14 @@ def main(argv):
     parser.add_argument("variant", choices=VARIANTS)
     parser.add_argument("--bench", choices=SNAPSHOTS, default="output-voltage-tc")
     parser.add_argument("--backend", choices=["batch"], default="batch")
+    parser.add_argument(
+        "--wait-for-capacity",
+        type=int,
+        default=WAIT_S,
+        metavar="SECONDS",
+        help="per-job wait for fleet capacity (default: %(default)s; a saturated "
+        "shared fleet refused 8 of 9 jobs after it on 2026-12-19)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     exp, matrix = experiment(args.bench)
@@ -153,7 +168,7 @@ def main(argv):
         cr.BUILD_DIR / HERE.name / ("preview" if args.dry_run else "runs") / record_id
     )
     if args.dry_run:
-        for group in requests(exp, matrix, body, work):
+        for group in requests(exp, matrix, body, work, wait_s=args.wait_for_capacity):
             print(f"{group.request_path} ({len(group.corners)} corners)")
         return 0
 
@@ -177,9 +192,9 @@ def main(argv):
             TIMEOUT_S,
             cr.evaluate_measurements,
             local_tools,
-            capacity_wait_s=WAIT_S,
+            capacity_wait_s=args.wait_for_capacity,
             enforce_job_ceiling=True,
-            runner=submit,
+            runner=submit_for(args.wait_for_capacity),
         )
 
         if args.bench == "output-voltage-tc":

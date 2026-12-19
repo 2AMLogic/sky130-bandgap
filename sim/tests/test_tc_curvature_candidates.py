@@ -86,13 +86,32 @@ class CandidateTests(unittest.TestCase):
         )
         seen = []
         with patch.object(screen.sim_common, "new_record_id", lambda: stamp), patch.object(
-            screen, "requests", lambda exp, matrix, body, work: seen.append(work) or []
+            screen, "requests", lambda exp, matrix, body, work, **kwargs: seen.append(work) or []
         ):
             rc = screen.main(["unit-pair", "--bench", "output-voltage-tc", "--dry-run"])
         self.assertEqual(rc, 0)
         self.assertEqual(
             [work.name for work in seen], ["20261129-012345-abc1234-unit-pair-output-voltage-tc"]
         )
+
+    def test_capacity_wait_option_reaches_the_request_and_the_cli_flag(self):
+        """A saturated fleet outlives the 600 s default (1 of 9 jobs admitted
+        on 2026-12-19), so the wait is a knob: one value drives both the
+        request's `batch.capacity_wait_s` and `--wait-for-capacity`."""
+        exp, matrix = screen.experiment("output-voltage-tc")
+        body = screen.variant_body(
+            screen.cr.netlist_body(screen.snapshot(exp.slug)), "unit-pair"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            groups = screen.requests(exp, matrix, body, Path(tmp), wait_s=4800)
+            for group in groups:
+                self.assertEqual(group.request["batch"]["capacity_wait_s"], 4800)
+            with patch.object(
+                screen.batch_sim.subprocess, "run", side_effect=OSError
+            ) as run:
+                screen.submit_for(4800)(groups[0])
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[cmd.index("--wait-for-capacity") + 1], "4800")
 
     def test_current_delta_uses_the_matching_temperature_and_baseline_corner(self):
         results = [
