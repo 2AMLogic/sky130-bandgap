@@ -1,6 +1,10 @@
-# DR-021: Re-qualify reference evidence under open_pdks f6eeac7 (index, in progress)
+# DR-021: Re-qualify reference evidence under open_pdks f6eeac7 (index, final)
 
-- **Status**: proposed
+- **Status**: proposed (evidence index, not a spec change: no spec row is
+  changed, so there is nothing to ratify). **Complete 2026-12-19**: every
+  reference bench has a disposition; nineteen are fully re-qualified and
+  `monte-carlo-untrimmed` is re-qualified on its three `all` points only
+  (slice H).
 - **Date**: 2026-11-12
 - **Decided by**: Builder (issue #370); no spec row is changed by this record
 
@@ -14,8 +18,9 @@ is the single index; later slices append to it. Existing records are not edited.
 ## Decision
 
 Re-qualified records are indexed here as old -> new. Every bench in the
-2026-11-11 Revision table that is not yet re-run is listed with its status.
-No spec relaxation is made or implied.
+2026-11-11 Revision table has either an index row or a row in the
+"Not re-qualified" table below with its reason; after slice H (2026-12-19) none
+waits on anything. No spec relaxation is made or implied.
 
 ### Old -> new index
 
@@ -40,18 +45,20 @@ No spec relaxation is made or implied.
 | `startup-ramp-post-layout` | `20260924-041313-999407b` | `20261113-111230-7efdcf3b` | 45/45 | FAIL 13/45 (`vref_spread`), same as old |
 | `psrr-injector-attribution` | `20261002-070506-29da08e` | `20261113-111649-7efdcf3b` | 45/45 x 5 variants (225 points), no subset | Overall FAIL, same as old (the same 4 of 429 checks; all 225 points bit-identical) |
 | `error-amp-offset-mc` | `20260817-130441-aa5324e` | `20261113-140022-64c42cad` | 5 MC points (3x300 + 30 control + 300 second seed = 1 230 samples), same seeds and N as the old record, 0 excluded | PASS, same as old (6/6 cross-point checks, `budget_closure` holds at all three temperatures); the mismatch *draws* are not bit-identical -- see below |
+| `monte-carlo-untrimmed` (`all` points only) | `20260817-121131-d7d85b6` | `20261219-163028-d45bfd82` (#435's campaign, reused and not re-run here; it declares no `Supersedes`) | 3 `all` points: 13 000 / 5 000 / 5 000 draws, 9 710 / 5 000 / 5 000 converged, 0 dropped; plus 3 x 300 negative controls. Partial: 11 of the old record's 14 points are not in it | PASS 6/6 points; sigma within 1.7 % of old at every temperature; DR-005 spec FAIL 3/3, same as old. Supersedes the old record on the three `all` points only -- see slice H |
 
-### Not yet re-qualified (as of slice G, 2026-11-13)
+### Not re-qualified (as of slice H, 2026-12-19)
 
 Every bench of the 2026-11-11 Revision table has a disposition: either a row
-in the index above, or a reason here. None is left as "not attempted". After
-slice G exactly **one** bench is not re-qualified, and it is also stated in
+in the index above, or a reason here. None is left as "not attempted", and none
+waits on anything. After slice H **no bench is wholly un-re-qualified**; one
+bench is re-qualified in part, and the part that is not is stated in
 `design/block-characterization-report.md` itself (row 1c and section 3 item 6),
 so a reader who starts there is not left to infer the gap from a date.
 
 | Bench | Status |
 |---|---|
-| `monte-carlo-untrimmed` | **Not re-qualified: batch collector loses samples.** `--backend batch` exists (#437) but has never produced a usable record; all three attempts on disk report `klt_status: "error"` on every job and parse back fewer samples than requested. A partial-sample MC record cannot be comparable evidence. Blocked on #444 (open, `loom:operator`). Old record `20260817-121131-d7d85b6` remains the evidence. See "Slice D3 dispositions" below, and "Slice G" for the measured cause of the sample loss (one Spot host per sample, from the runner's default per-unit budget; code half filed as #528). |
+| `monte-carlo-untrimmed`, 11 of its 14 reference points | **Partly not re-qualified: the #435 campaign drew the three `all` points only.** Those three are re-qualified (index row above; slice H). Not drawn, and therefore still measured under the old pin `c6d73a35`: the nine `pnp` / `resistor` / `mos` isolation points, the MC-off control and the second-seed point, with their `decomposition_closure`, `isolation_bounded`, `seed_sigma_stable` and `seed_sample_differs` checks. `20260817-121131-d7d85b6` remains the cited evidence for them. Closing the gap is one default-mode `run_mc_untrimmed.py --backend batch` submit at N=300 (3 930 draws), and this issue authorizes no fleet submit. See slice H. |
 | layout reports | **Re-qualification does not apply.** The cited DRC/LVS/extraction verdicts come from KLayout's curated sky130 deck at a pinned klt/KLayout version, not from the open_pdks ngspice model cards `f6eeac7` changed. No new report is minted or needed. See "Slice D3 dispositions" below. |
 
 ### Per-row old/new deltas, `startup-stability` (worst case over 45 corners)
@@ -181,6 +188,12 @@ submit needs an operator ruling, so it is not this slice's to force.
 
 **Old record `20260817-121131-d7d85b6` remains the evidence.** Re-qualifying
 it depends on #444.
+
+**Superseded on 2026-12-19 by slice H.** #444 closed with a complete smoke run
+(all 280 draws returned) and #435 supplied the sized campaign
+`20261219-163028-d45bfd82`. The three `all` points are re-qualified from it;
+the other 11 points of this record are dispositioned, not re-qualified, because
+the campaign did not draw them. The measured cause below stands as written.
 
 #### `error-amp-offset-mc` — not re-qualified: no fleet run has minted a record
 
@@ -742,6 +755,183 @@ the bench, for two reasons that are not this record's to overrule:
   small-N submit at a sized budget -- 14 hosts instead of 280 -- and
   authorising that submit is #444's.
 
+  **Outcome (recorded 2026-12-19 with slice H): the sized-budget diagnosis is
+  confirmed.** #444's smoke run went out with `--batch-max-concurrent-jobs 1`
+  and returned all 280 draws, and #435's campaign went out at `--timeout 90`,
+  where its three nominal requests asked the fleet for 43 / 17 / 17 hosts
+  (about 300 samples per host) instead of one host per sample, and came back
+  with 80 of 80 shard jobs `done`, no `lost_shard`, no `batch_no_capacity` and
+  no capacity wait. The disposition above ("still not re-qualified", "waits on
+  #444") is superseded by slice H.
+
+### Slice H -- `monte-carlo-untrimmed`: the `all` points re-qualified from the #435 campaign, the other 11 reference points dispositioned (2026-12-19)
+
+No simulation, no fleet submit, no local grid, no code change. #444's N=20
+smoke run of 2026-12-14 (`20261214-053054-83424b7a`) returned all 280 draws and
+that issue closed on 2026-12-19; #435 then minted the sized yield campaign
+`20261219-163028-d45bfd82` on the fleet (PR #953, merged 2026-12-19). This
+issue's 2026-12-19
+Revision made that campaign the bench's evidence source -- "#435 owns the
+larger run; #370 waits for its evidence rather than commissioning a second
+campaign" -- so this slice verifies that evidence against the reference
+matrix, compares what is comparable, records exactly what is not, and mints
+the DR-005 qualification from it. The campaign record is #435's and is not
+edited; no second campaign was run.
+
+#### What was verified, and how
+
+| Check | Result |
+|---|---|
+| Pin | Every one of the 80 fleet jobs carries the worker stamp `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`pdk_stamp_comparison: match`). The runner's models library hashes to `48de7c67…` on every job (`models_lib_comparison: match`), which is the sha256 of the pinned `sky130.lib.spice` on this host. |
+| Deck provenance | The committed snapshot `20261219-163028-d45bfd82.spice` differs from the reference's `20260817-121131-d7d85b6.spice` only in `**` provenance-comment lines (path headers), so DUT and testbench are the same deck one pin later. A local `--dry-run` of the campaign flags (`--yield-campaign --samples 5000 --samples-at=-40=13000 --negative-control-samples 300`) at `000e727a` re-netlists the current tree and reproduces all six `request.json` files byte for byte, and the `netlist_sha256` each fleet worker verified (`7569afd0…` nominal, `804b89bf…` negative control). The control's netlist differs from the nominal by exactly one line, `.param mismatch_factor=3`. |
+| Jobs | 80 of 80 shard jobs `done`, exit 0, `runner_compatibility: match` (runner klt 0.10.0, client 0.10.7, ngspice-47, `m6i.4xlarge` Spot), `capacity_wait` 0 s and 0 attempts on every job, none resumed, `samples_dropped: 0`; each nominal request reports `completed_units == total_units`. |
+| Counts | Per `all` point, draws returned = draws requested (13 000 / 5 000 / 5 000); converged 9 710 / 5 000 / 5 000; in window 7 864 / 4 860 / 4 596. Every count, mean, sigma, minimum, maximum and yield was recomputed from the raw per-draw files and equals the record's to the printed digit. |
+| Raw files | The 12 raw outputs are in the artifact store under `manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`. `klt artifact get --all` restored them and `klt artifact verify` passed both against the store and `--local`. The committed `20261219-163028-d45bfd82-klt-yield-input.json` carries the same converged draws as the raw files, list for list, with the same `censored` counts. |
+| Seed convention | Every point uses `seed_a` 20260803, as the reference does. klt derives each sample's seed from `monte_carlo.seed` (`mc_batch.seed_convention`), not from a replayed `setseed` loop, so the draws are a different stream from the reference's on any platform. `seed_b` 20260804 is listed in `statistics` but no point uses it. |
+| Supersession | `supersedes` is empty. The campaign was not declared to supersede `20260817-121131-d7d85b6` and does not replace that record whole; supersession is recorded by this index's row, for the three `all` points only. |
+
+#### Coverage against the reference matrix
+
+The reference draws 14 points. The campaign draws 6: the three `all` points --
+`--yield-campaign` runs "what a `klt yield` envelope needs and nothing else" --
+and a 300-draw negative control beside each.
+
+| Reference point | Reference N | In `20261219-163028-d45bfd82` | Disposition |
+|---|---|---|---|
+| `tt_mm_all_{-40,27,125}c_3.30v` (3 points) | 300 | yes: 13 000 / 5 000 / 5 000, same section, supply and seed | **re-qualified** (next table) |
+| `tt_mm_pnp_{-40,27,125}c_3.30v` (3 points) | 300 | no | **not re-qualified** |
+| `tt_mm_resistor_{-40,27,125}c_3.30v` (3 points) | 300 | no | **not re-qualified** |
+| `tt_mm_mos_{-40,27,125}c_3.30v` (3 points) | 300 | no | **not re-qualified** |
+| `tt_27c_3.30v_mm-off` (MC-off control) | 30 | no | **not re-qualified** |
+| `tt_mm_all_27c_3.30v_seed-b` (second seed) | 300 | no | **not re-qualified** |
+| `tt_mm_all_{-40,27,125}c_3.30v_negctl` | -- | 300 each, `mismatch_factor=3` | new in the campaign; not a reference point |
+
+**3 of the reference's 14 points are re-qualified and 11 are not.** The
+effect on the bench's cross-point checks is exact, not approximate:
+`decomposition_closure` (3), `isolation_bounded` (9), `seed_sigma_stable` and
+`seed_sample_differs` cannot be evaluated on the campaign record and still
+rest on the reference. `sample_count_sufficient` is in both records (11.9 % at
+N = 15 vs 20 in the reference, 6.0 % in the campaign, tolerance 20 %). The
+campaign's three `negative_control_degraded` checks are new and replace
+neither control: a 3x-mismatch variant at the same seed shows the statistic
+responds to a known-bad design, which is neither "sigma is exactly 0 with the
+switch off" (the MC-off control) nor "sigma holds under another seed" (the
+seed check).
+
+#### Old/new deltas on the three `all` points
+
+Reference `20260817-121131-d7d85b6` (pin `c6d73a35`, Darwin arm64, a `setseed`
+loop) against campaign `20261219-163028-d45bfd82` (pin `f6eeac7`, the fleet's
+Linux x86_64, klt per-sample seeds). "SE" is the standard error of the quoted
+difference and is dominated by the reference's N = 300.
+
+| T | Converged, old -> new | Mean, old -> new (difference, SE) | Sigma, old -> new (ratio) | Mean +/- 3 sigma, old -> new | In-window yield, old -> new [CP 95 %] (difference, SE) |
+|---|---|---|---|---|---|
+| -40 C | 238/300 -> 9 710/13 000 | 1.218840 -> 1.218468 V (-0.37 mV, 0.44) | 6.771 -> 6.660 mV (0.984) | [1.19853, 1.23915] -> [1.19849, 1.23845] V; upper bound outside by 15.2 -> 14.4 mV | 79.41 % [73.71, 84.36] -> 80.99 % [80.19, 81.76] (+1.6 pp, 2.7) |
+| 27 C | 300/300 -> 5 000/5 000 | 1.211172 -> 1.210449 V (-0.72 mV, 0.42) | 7.145 -> 7.111 mV (0.995) | [1.18974, 1.23261] -> [1.18912, 1.23178] V; upper bound outside by 8.6 -> 7.8 mV | 95.67 % [92.70, 97.67] -> 97.20 % [96.70, 97.64] (+1.5 pp, 1.2) |
+| 125 C | 300/300 -> 5 000/5 000 | 1.187144 -> 1.186413 V (-0.73 mV, 0.44) | 7.347 -> 7.394 mV (1.007) | [1.16510, 1.20918] -> [1.16423, 1.20860] V; lower bound outside by 10.9 -> 11.8 mV | 93.33 % [89.89, 95.88] -> 91.92 % [91.13, 92.66] (-1.4 pp, 1.5) |
+
+How to read it:
+
+- **Sigma did not move.** The ratios are 0.984 / 0.995 / 1.007, each within
+  0.4 standard errors of 1 (SE 4.65 % / 4.21 % / 4.21 %, almost all of it the
+  reference's: at N = 300 a sigma estimate carries about +/-4.1-4.6 %, against
+  +/-0.7-1.0 % at N = 9 710 / 5 000). The only tolerance this bench states for
+  a sigma comparison is the +/-25 % `seed_sigma_stable` band, and every ratio
+  is far inside it. **No result is outside its tolerance because of the
+  re-pin.**
+- **The means differ by -0.37 / -0.72 / -0.73 mV, each within two standard
+  errors of zero** (z -0.84 / -1.70 / -1.67). That is the scatter N = 300
+  gives: the reference's own two 27 C seeds differ by 1.02 mV in mean. The
+  campaign's 27 C mean sits 0.08 mV from the reference's MC-off control value
+  (1.210372 V; SE of the campaign mean 0.10 mV), which is consistent with an
+  unchanged nominal operating point but is an inference from a mismatch
+  distribution's mean, not a control -- the campaign has no MC-off point.
+- **The yields differ by +1.6 / +1.5 / -1.4 percentage points, each within 1.3
+  standard errors.** The campaign's intervals are 4 to 7 times narrower.
+- **The DR-005 verdict is FAIL at all three temperatures in both records, on
+  the same violated bound at each** (upper at -40 C and 27 C, lower at 125 C),
+  and that bound's margin moved by at most 0.9 mV.
+- **Reported, not interpreted: the operating-solution rate at -40 C reads
+  74.69 % [73.94, 75.44] against the reference's 79.33 % [74.30, 83.77]**, a
+  difference of -4.6 pp (SE 2.4, z -1.96). Which branch the solver settles on
+  is a startup observation (issue #10), sensitive to platform, build and draw
+  stream; the local N = 300 runs read 226-238 of 300 and the smoke run 12 of
+  20. It is not a mismatch datum and is excluded from sigma and yield in both
+  records.
+- **Not separable here:** four things changed between the records -- the pin,
+  the platform, the seeding scheme, and the ngspice build (the reference ran a
+  Darwin arm64 ngspice-47, the campaign the fleet's Linux x86_64 build of the
+  same version; the record's own `engine_build_comparison` warns that a
+  differing build can change derived results). This comparison cannot attribute
+  the residuals among them, and nothing depends on the attribution, because no
+  verdict, check or violated bound changes.
+- **Informational only:** the campaign's sigma(all) divided by the reference's
+  root-sum-square of isolated family sigmas is 0.966 / 0.974 / 0.977, against
+  the reference's own closure ratios 0.982 / 0.979 / 0.971 (band 0.75-1.35).
+  That bounds the family *sum*, not each family: it is consistent with an
+  unchanged contributor mix and does not re-qualify the breakdown.
+
+#### DR-005 qualification minted from the campaign
+
+`qualify_dr005.py 20261219-163028-d45bfd82 --supersedes
+20260817-121131-d7d85b6-dr005-qualification` wrote
+`20261219-163028-d45bfd82-dr005-qualification.{json,md}` from the campaign's
+own converged draws -- no new simulation -- graded against the same ratified
+window [1.176, 1.224] V and the same N >= 300:
+
+| Verdict | Superseded qualification | New qualification |
+|---|---|---|
+| evidence existence | PRESENT | PRESENT |
+| harness sanity (>= 50 % in window) | PASS | PASS |
+| DR-005 spec (mean +/- 3 sigma in window) | FAIL | FAIL |
+| converged N against 300 | 238 / 300 / 300 -- short at -40 C | 9 710 / 5 000 / 5 000 -- sufficient at every temperature |
+
+The one thing that moved is the N clause: the superseded determination reads
+"Below the required converged N: -40 C (238)"; the new one has no short-N
+clause. The spec verdict, FAIL at all three temperatures, is unchanged -- it
+remains the open row 1c finding tracked in #334 -- and DR-005 is not relaxed.
+
+The new qualification's `source.logs` name the three `.samples.json` files at
+their manifest paths with the manifest's sha256 (`f2ae3a45…`, `4532bf55…`,
+`8ef69401…`). Those files are deliberately not in git --
+`scripts/ci/check_artifact_manifests.py` rule 4 fails a manifest whose bytes
+are also committed, and `sim/*/corners/` is gitignored -- so they are restored
+on demand:
+
+```bash
+klt artifact get --all manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json -o "$(git rev-parse --show-toplevel)"
+```
+
+The converged draws the qualification grades are also in git, in
+`20261219-163028-d45bfd82-klt-yield-input.json` (the file T1 item 6 pins), so
+its statistics are recomputable from the tree alone; only the `censored` counts
+need the raw files.
+
+#### Disposition
+
+- Row 1c and section 3 item 6 of `design/block-characterization-report.md`
+  cite `20261219-163028-d45bfd82` and its qualification for the `all`-family
+  distribution at each temperature, which is the claim the spec row makes.
+- `20260817-121131-d7d85b6` remains the cited evidence for the contributor
+  breakdown, the MC-off control and the second-seed check, and is now the only
+  part of the reference set still measured under `c6d73a35`.
+- The smoke run `20261214-053054-83424b7a` and the three 2026-11 smoke attempts
+  stay on disk as batch-route evidence and are cited by no row.
+- **The 11-point gap is recorded, not closed.** It would take one default-mode
+  `run_mc_untrimmed.py --backend batch` submit at N=300 (3 930 draws, the same
+  request shape as the campaign's control jobs). This issue authorizes no fleet
+  submit -- #444's one-submit authorization was consumed by the smoke run --
+  so that is left to whoever authorizes it, and is not a wait on anything.
+- **One consumer of the old record is left as is:** `sim/trim-lsb-chained/run_trim_lsb_chained.py`
+  pins `WORST_CASE_3SIGMA_CURRENT_V = 3 * 0.0073466`, the reference's 125 C
+  `all` sigma (22.04 mV). The campaign reads 7.3942 mV there, 22.18 mV, +0.65 %.
+  Re-pointing the constant would re-mint the trim records, which is outside
+  this issue's affected files, and it cannot flip a verdict: the trim row's
+  1.5 x 3 sigma span requirement moves from 33.06 to 33.27 mV against a
+  measured 38.46 mV, and its DR-005 range FAIL (3.2 % against 5 %) does not
+  involve the constant.
+
 ## Alternatives considered
 
 - **Run non-batch / local grids for the remaining benches** - rejected: host
@@ -790,6 +980,24 @@ the bench, for two reasons that are not this record's to overrule:
   item-5 outputs are regenerated here, because they are mechanically derived
   and `sim/tests/test_emit_klt_sim_envelopes.py` fails if they are not --
   see Consequences.
+- **Re-run the bench's full 14-point matrix here, to close slice H's 11-point
+  gap** - rejected: a fleet submit for this bench needs an operator's
+  authorization, #444's one-submit authorization was consumed by the smoke run,
+  and this issue's 2026-12-19 Revision states that no additional fleet submit
+  or local grid is part of it. The cost is known and small (3 930 draws, the
+  request shape the campaign's control jobs already ran), so it is recorded as
+  a disposition rather than forced from here.
+- **Treat the #435 campaign as superseding the whole reference record** -
+  rejected: it carries 3 of the reference's 14 points, so
+  `decomposition_closure`, `isolation_bounded`, `seed_sigma_stable` and
+  `seed_sample_differs` have no data in it, and its `supersedes` field is
+  empty. Supersession is claimed for the `all` points only; the old record
+  stays cited for the rest.
+- **Commit the campaign's raw sample files so the new DR-005 qualification is
+  self-contained in git** - rejected: `scripts/ci/check_artifact_manifests.py`
+  rule 4 fails a manifest whose bytes are also tracked, and
+  `sim/*/corners/` is gitignored. The committed `klt-yield-input.json` already
+  carries every converged draw the qualification grades.
 
 ## Spec lines affected
 
@@ -834,6 +1042,11 @@ evidence:
 |---|---|---|
 | `monte-carlo-untrimmed` | #444 (open, `loom:operator`) | yes — the batch collector loses samples; cause measured in slice G, code half filed as #528 |
 
+**Superseded 2026-12-19 (slice H).** #444 closed with a complete smoke run, the
+batch path has produced a complete record (#435's campaign), and no bench of
+this record waits on anything; the closing paragraph below states the final
+disposition.
+
 With slice E the derived artifacts are current, and with slice F the last
 bench that needed only a fleet submission has one. **#370's remaining work is
 exactly #444's**, which is an operator-held issue, not a scheduling matter.
@@ -871,3 +1084,25 @@ backend's seeding scheme -- a different draw stream by construction, not a
 moved measurement -- and every check, the verdict and the budget closure are
 unchanged. See slice F for why the pin, the platform and the seeding scheme
 cannot be separated by this run, and for the fact that they do not need to be.
+
+**Final state (slice H, 2026-12-19).** The paragraph and table above ("exactly
+one is not", "waits on #444") describe slice G and are superseded. Nineteen
+reference benches are fully re-qualified under `f6eeac7`. The twentieth,
+`monte-carlo-untrimmed`, is re-qualified on the three `all` points its spec
+claim rests on, from #435's campaign `20261219-163028-d45bfd82`: sigma within
+1.7 % of the superseded record at every temperature, means and yields within
+sampling noise of an N = 300 reference, DR-005 FAIL 3/3 in both records and now
+with N >= 300 converged at every temperature. The eleven points the campaign
+did not draw -- the PNP / resistor / MOS isolation points, the MC-off control
+and the second-seed point -- keep the 2026-08-17 record as their evidence and
+are the only part of the reference set still measured under `c6d73a35`. That
+is a recorded disposition, not a wait: closing it needs one operator-authorized
+fleet submit, which this issue does not carry. No bench of this record is
+gated on code, fleet budget or an open issue any more.
+
+Slice H's 19 710 converged `all` draws are a second exception to
+"bit-identical or last-digit", of the same kind as slice F's: a different draw
+stream by construction. Their sigmas reproduce the superseded record's to
+within 1.7 %, their per-point checks and the DR-005 verdict are unchanged, and
+the only clause that moved is the one the larger N retired (the -40 C
+short-N disclosure).

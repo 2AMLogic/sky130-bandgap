@@ -86,8 +86,8 @@ item 6 is verified on two of the three legs below rather than three.
 envelope exists. The native envelope declares no `target_yield`, so its status can only be `reported`, never
 failed, and `met` says nothing about accuracy conformance. Output-accuracy conformance is graded separately by the
 derived DR-005 qualification
-`sim/monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.json`
-(issue #334; mean ± 3σ against the ratified window, currently **FAIL**), and the ≥50 % harness sanity floor is a
+`sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json`
+(issue #334; mean ± 3σ against the ratified window, on the cited campaign's converged draws — currently **FAIL**, and it supersedes `20260817-121131-d7d85b6-dr005-qualification.json`, which stays committed), and the ≥50 % harness sanity floor is a
 third, weaker verdict. None of the three substitutes for another.
 
 **What the cited envelope declares about itself.** Since issue #435 the citation is the campaign

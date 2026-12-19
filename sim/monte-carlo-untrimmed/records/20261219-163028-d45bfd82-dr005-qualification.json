@@ -1,0 +1,133 @@
+{
+  "author": "loom-builder (issue #370)",
+  "conventions": [
+    "Mean and sample standard deviation (n-1) of the converged draws; 3-sigma bounds are mean +/- 3 sigma; a bound exactly on a window limit passes.",
+    "A 3-sigma calculation is parametric (presumes near-normal draws). It is not an empirical confidence guarantee; the empirical in-window fraction and its exact Clopper-Pearson 95 % interval are reported beside it and are never merged with it. The two can disagree (yield above 50 % while mean +/- 3 sigma is outside the window).",
+    "tt_mm is LOCAL MISMATCH at the nominal (tt) process point only. It is not full process-plus-mismatch coverage. The process-corner matrix (report row 1a) is deterministic, mismatch-free evidence; its extrema are not combined with the MC spread because summing unrelated extrema is not a supported statistical claim.",
+    "Joint process x mismatch coverage is UNAVAILABLE in the committed evidence (joint_process_mismatch_available = False); a spec PASS is therefore unreachable on this evidence even if every temperature's 3-sigma bounds fit.",
+    "DR-005 requires N >= 300; applied to CONVERGED draws (non-converged startup artifacts, issue #10, are not mismatch data). Short N cannot PASS but can FAIL."
+  ],
+  "determination": "DR-005 spec verdict on the committed evidence: **FAIL**. Mean +/- 3 sigma extends outside the window at -40 C, 27 C, 125 C. The >=50 % harness sanity floor and the T1 item 6 evidence-existence verdict are unchanged and do not imply spec conformance. Circuit correction or broader Monte Carlo (joint process x mismatch, more converged draws) is separate follow-up work; DR-005 is not relaxed by this record.",
+  "git_sha": "000e727a",
+  "kind": "derived-qualification",
+  "qualification": {
+    "confidence": 0.95,
+    "joint_process_mismatch_available": false,
+    "n_required_converged": 300,
+    "sanity_floor": 0.5,
+    "sigmas": 3.0,
+    "temperatures": [
+      {
+        "converged_n": 9710,
+        "harness_sanity": "PASS",
+        "in_window_n": 7864,
+        "lower_3sigma_v": 1.1984882199419824,
+        "margin_lower_mv": 22.488219941982468,
+        "margin_upper_mv": -14.44797964607103,
+        "mean_v": 1.2184680997940267,
+        "n_sufficient": true,
+        "reason": "mean +/- 3 sigma extends outside the window",
+        "requested_n": 13000,
+        "sample_max_v": 1.241119,
+        "sample_min_v": 1.187975,
+        "sigma_v": 0.006659959950681398,
+        "spec": "FAIL",
+        "temperature_c": -40.0,
+        "three_sigma_inside_window": false,
+        "upper_3sigma_v": 1.238447979646071,
+        "yield_ci95": [
+          0.8019380113681667,
+          0.8176490950120621
+        ],
+        "yield_empirical": 0.8098867147270855
+      },
+      {
+        "converged_n": 5000,
+        "harness_sanity": "PASS",
+        "in_window_n": 4860,
+        "lower_3sigma_v": 1.1891170537423101,
+        "margin_lower_mv": 13.117053742310203,
+        "margin_upper_mv": -7.78178025768983,
+        "mean_v": 1.210449417,
+        "n_sufficient": true,
+        "reason": "mean +/- 3 sigma extends outside the window",
+        "requested_n": 5000,
+        "sample_max_v": 1.234777,
+        "sample_min_v": 1.183017,
+        "sigma_v": 0.007110787752563243,
+        "spec": "FAIL",
+        "temperature_c": 27.0,
+        "three_sigma_inside_window": false,
+        "upper_3sigma_v": 1.2317817802576898,
+        "yield_ci95": [
+          0.9670426175896565,
+          0.9763954463062516
+        ],
+        "yield_empirical": 0.972
+      },
+      {
+        "converged_n": 5000,
+        "harness_sanity": "PASS",
+        "in_window_n": 4596,
+        "lower_3sigma_v": 1.1642306622996812,
+        "margin_lower_mv": -11.769337700318738,
+        "margin_upper_mv": 15.404052299681004,
+        "mean_v": 1.186413305,
+        "n_sufficient": true,
+        "reason": "mean +/- 3 sigma extends outside the window",
+        "requested_n": 5000,
+        "sample_max_v": 1.213928,
+        "sample_min_v": 1.160255,
+        "sigma_v": 0.007394214233439615,
+        "spec": "FAIL",
+        "temperature_c": 125.0,
+        "three_sigma_inside_window": false,
+        "upper_3sigma_v": 1.208595947700319,
+        "yield_ci95": [
+          0.9112988048561768,
+          0.9266075577151194
+        ],
+        "yield_empirical": 0.9192
+      }
+    ],
+    "verdicts": {
+      "evidence_existence": "PRESENT",
+      "harness_sanity": "PASS",
+      "spec": "FAIL"
+    },
+    "window_v": [
+      1.176,
+      1.224
+    ]
+  },
+  "record_id": "20261219-163028-d45bfd82-dr005-qualification",
+  "source": {
+    "klt_yield_envelope": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield.json",
+      "sha256": "301bd1224a974c4ace84a0d68813bd2f56d866187c19b41eb704570c7f2ac119"
+    },
+    "klt_yield_input": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield-input.json",
+      "sha256": "e7cfcec46d8eee0b9d4d7ab8d3d3c46c16a33eeeb7af47659dfd9df1c1c4f443"
+    },
+    "logs": {
+      "tt_mm_all_-40c_3.30v": {
+        "path": "sim/monte-carlo-untrimmed/corners/20261219-163028-d45bfd82/tt_mm_all_-40c_3.30v.samples.json",
+        "sha256": "f2ae3a4571f989330fa27628f5a87af90c4286d4de0171af27f89ab1202efe41"
+      },
+      "tt_mm_all_125c_3.30v": {
+        "path": "sim/monte-carlo-untrimmed/corners/20261219-163028-d45bfd82/tt_mm_all_125c_3.30v.samples.json",
+        "sha256": "8ef694015c41efe5d3d6bfe379aebac1aab902731ac7c75769bf16f29fdf1a09"
+      },
+      "tt_mm_all_27c_3.30v": {
+        "path": "sim/monte-carlo-untrimmed/corners/20261219-163028-d45bfd82/tt_mm_all_27c_3.30v.samples.json",
+        "sha256": "4532bf55e9e0bd88adc8f02f462d867f3dffe58ed98f683639c8a6c0b4f6d92f"
+      }
+    },
+    "record_id": "20261219-163028-d45bfd82",
+    "source_record": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82.json",
+    "source_sha256": "9539fdf0740abe44edf8c61bde7de1b7dc121870756bd83161f1d4c340054be1"
+  },
+  "supersedes": "20260817-121131-d7d85b6-dr005-qualification",
+  "timestamp": "2026-12-19T18:21:36Z"
+}
