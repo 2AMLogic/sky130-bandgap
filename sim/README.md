@@ -304,7 +304,7 @@ experiments ship a bespoke run script next to their testbench instead of an
 |---|---|---|
 | `sim/pnp-mismatch/` | `run_pnp_mismatch.py` | N = 300 Monte Carlo samples per point; the PDK's `MC_MM_SWITCH` mismatch terms are re-drawn on each ngspice `reset` |
 | `sim/error-amp-offset-mc/` | `run_amp_offset_mc.py` | N = 300 Monte Carlo samples per point of the error amplifier's input-referred offset; same `MC_MM_SWITCH` resampling-per-`reset` need as `sim/pnp-mismatch/` |
-| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two |
+| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two. `--yield-campaign` instead runs the `all` points only, sized per temperature and each beside a seeded negative control, for T1 item 6's `klt yield` envelope (issue #435) |
 | `sim/trim-range-monotonicity/` | `run_trim_sweep.py` | Sweeps `design/bandgap_core.sch`'s own `n_r2_trim` trim-code parameter (issue #13); wraps `sim/output-voltage-tc`'s bench unmodified but needs a different value of a `.subckt`-internal `L=` parameter per run, which the corner runner's manifest-level `deck.params` cannot override (they land before the netlisted body; SPICE resolves that expression at `.subckt` definition time) — this script edits the netlisted body's own default line in place instead |
 | `sim/res-array-resize/` | `run_res_array_resize.py` | Re-derives and PVT-verifies `n_r1`/`n_r2` against the routed layout's real *chained*-array R1/R2A/R2B topology (issue #99, DR-003 follow-up); a *body-substitution* claim, not a `deck.params` override — it replaces each single `res_high_po` device line with a chain of separately-instantiated unit devices at the layout's own decomposition, parameterized on arbitrary `n_r1`/`n_r2`/trim code, extending `sim/res-array-head-resistance`'s Phase B pattern |
 | `sim/trim-lsb-chained/` | `run_trim_lsb_chained.py` | Re-derives DR-002's monotonic/span/LSB trim criteria against the chained fine-trim topology at the adopted `n_r1=7`/`n_r2=50` sizing, and verifies a fine-unit-length (`r_lseg_trim`) fix (issue #106, DR-002 revision); extends `sim/res-array-resize`'s body-substitution pattern with one more axis (candidate fine-trim unit length) it did not sweep |
@@ -758,6 +758,37 @@ route, never a yield-campaign input, and it changes no ratified limit. The
 N >= 300 campaign (#435) should report -40C as two counts, draws reaching the
 operating solution and draws landing in the window, and judge its result from
 its own record.
+
+`run_mc_untrimmed.py --yield-campaign` (issue #435) runs what a `klt yield`
+envelope needs and nothing else: the `all` point at each temperature -- none of
+the `pnp` / `resistor` / `mos` isolation points, the MC-off control or the
+second-seed point, which would otherwise be drawn at the campaign's full N for a
+breakdown the records above already report -- with `--samples-at TEMP=N` sizing
+each temperature separately (`--samples` is the default for the rest), and a
+**negative control** beside each `all` point (`--negative-control-samples`,
+default 300). The control is the same deck, section, supply and seed with one
+trailing `.param mismatch_factor=3`: in the pinned PDK every local-mismatch term
+of the three families this circuit uses -- PNP, `res_high_po` and its contact
+head, the `g5v0d10v5` FETs -- reads
+`<sw_mm_*> * mismatch_factor * MC_MM_SWITCH * AGAUSS(...)`, so that one line is
+a known-bad variant whose every-device spread is 3x the PDK's (the spread of
+devices at 1/9 their area), and no PDK coefficient is copied into this repo.
+The control points are ordinary points of the record (`role: negative-control`,
+each carrying its `mismatch_factor`), held to the `sample_count`,
+`mc_solve_yield` and `sigma_nonzero` checks but not to the 50 % yield floor --
+a low yield is what they are for -- and compared with their nominal point by
+one `negative_control_degraded[vout,T]` cross-point check each. The record
+declares the campaign in `experiment.yield_campaign`; `emit_klt_yield.py`
+reads that block back (`klt_yield_common.negative_control_points()`) and emits
+each control as its measurement's `negative_control`, refusing a record that
+declares a campaign without the control points to match. Whether the drop is
+statistically real is `klt yield`'s verdict (`detected` needs the control's
+yield lower with an exact confidence interval clear of the nominal's), not the
+record's check. The same emission declares each measurement's non-converged
+draws as `censored`: `klt yield` keeps them out of numerator and denominator
+alike, as every record of this bench always has, and says so in its own
+warnings, so an envelope carries both counts -- draws reaching the operating
+solution (`n` plus `censored`) and draws landing in the window.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route

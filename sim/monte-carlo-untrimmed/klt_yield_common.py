@@ -13,8 +13,8 @@ once instead of hand-mirrored in two or three places:
      constants "kept in sync by hand" with the runner's own; the runner now
      imports them from here too.
   2. The sample-file selector and loaders: `resolve_sample_file()`,
-     `read_sample_file()` and `load_vout_samples()`. The selector is the
-     ONE rule for `<corner_id>.log` vs `<corner_id>.samples.json`;
+     `read_draws()`, `read_sample_file()` and `load_vout_samples()`. The
+     selector is the ONE rule for `<corner_id>.log` vs `<corner_id>.samples.json`;
      `qualify_dr005.py` kept a second copy of it so its digest could name
      the file the loader read (issue #738), and now digests the one byte
      buffer `read_sample_file()` parsed instead of opening the file again
@@ -25,6 +25,12 @@ once instead of hand-mirrored in two or three places:
      `render_klt_yield_section()`. Path building, the `Source record` note
      regex and the re-mint envelope/pair resolution were each written out two
      or three times across the three scripts.
+   4. The yield campaign's negative control (issue #435): `NEGATIVE_CONTROL_*`,
+      `negative_control_corner_id_for()`, `negative_control_description()` and
+      `negative_control_points()`. The runner writes the control's points and
+      its declaration into the record; the emitter reads both back to declare
+      the control on the sample set, so the two never disagree on what the
+      seeded known-bad variant is.
 
 Every resolver takes the `records/` directory it reads (and, for the links,
 the `REPO_ROOT` it relativizes against) as an argument rather than reading a
@@ -78,6 +84,107 @@ def measurement_name(temp_c: float) -> str:
 
 
 # --------------------------------------------------------------------------
+# the yield campaign's negative control (issue #435)
+# --------------------------------------------------------------------------
+#
+# `klt yield` grades a campaign's own self-report, and a yield statistic that
+# has never been shown to detect a bad design is not evidence (klayout-tools
+# `docs/cli/yield.md#negative-control`). A `--yield-campaign` record therefore
+# carries, per temperature, a *known-bad variant's own draws*: the nominal
+# `all` deck with one deliberate defect injected, at the same seed, so the
+# envelope can show the statistics flag it (`negative_control.verdict`).
+
+#: Role of the negative-control points in a `--yield-campaign` record.
+NEGATIVE_CONTROL_ROLE = "negative-control"
+
+#: Appended to the nominal `all` corner id: the control is the same point.
+NEGATIVE_CONTROL_SUFFIX = "_negctl"
+
+#: The deliberate defect: every device family's local mismatch at this multiple
+#: of the PDK sigma. In the pinned PDK every local-mismatch term of the three
+#: families this circuit is built from is
+#: ``<sw_mm_*> * mismatch_factor * MC_MM_SWITCH * AGAUSS(0,1,1)/sqrt(<area>)``
+#: -- PNP (`continuous/models_bjt.spice`), `res_high_po` / its contact head
+#: (`continuous/models_resistors.spice`) and the `g5v0d10v5` FETs
+#: (`continuous/models_fet/sky130_fd_pr__{n,p}fet_g5v0d10v5.spice`); verified
+#: by grep against the pinned tree, not assumed -- and every `.lib` section
+#: declares `mismatch_factor=1`. A trailing `.param mismatch_factor=<K>` is the
+#: same last-definition-wins lever the runner's `config` axis uses, and scales
+#: all three families at once, so no PDK coefficient value is copied into this
+#: repo. Matching sigma scales as 1/sqrt(area) (Pelgrom), so K x mismatch is
+#: the spread of every device drawn at 1/K^2 its area: a layout-matching
+#: failure, the failure mode this untrimmed accuracy row is exposed to.
+NEGATIVE_CONTROL_MISMATCH_FACTOR = 3.0
+
+
+def negative_control_corner_id_for(temp_c: float) -> str:
+    return corner_id_for(temp_c) + NEGATIVE_CONTROL_SUFFIX
+
+
+def negative_control_description() -> str:
+    """What the control is, for the record's control points and for the
+    `description` the sample set declares beside their draws."""
+    k = NEGATIVE_CONTROL_MISMATCH_FACTOR
+    return (
+        f"the same deck, section, supply and seed with every device family's local "
+        f"mismatch at {k:g}x the PDK sigma (`.param mismatch_factor={k:g}`), i.e. the "
+        f"spread of every device drawn at 1/{k * k:g} its area"
+    )
+
+
+def negative_control_points(record: dict) -> tuple[dict, dict[str, dict]]:
+    """``(declaration, {corner_id: point})`` for a yield-campaign record's
+    negative control.
+
+    ``record`` is the parsed record JSON. A record that declares no campaign
+    (every record before issue #435, and a default run) returns ``({}, {})``:
+    the emitter then declares no control, exactly as before. A record that
+    does declare one must carry, in ``experiment.yield_campaign``, a
+    ``negative_control`` declaration scaling mismatch by more than 1 and one
+    ``points[]`` entry of role `NEGATIVE_CONTROL_ROLE` per temperature with
+    that same scale -- anything else is a `ValueError`, because an envelope
+    minted from it would either silently drop the control or declare as
+    known-bad a variant that is not degraded.
+    """
+    campaign = (record.get("experiment") or {}).get("yield_campaign")
+    if campaign is None:
+        return {}, {}
+    declaration = campaign.get("negative_control")
+    if not isinstance(declaration, dict) or not declaration.get("description"):
+        raise ValueError(
+            "the record declares experiment.yield_campaign but no negative_control "
+            "description; the envelope cannot name a control the record does not state"
+        )
+    scale = declaration.get("mismatch_factor")
+    if not isinstance(scale, (int, float)) or not scale > 1.0:
+        raise ValueError(
+            "the record's negative control scales mismatch by "
+            f"{scale!r}; a known-bad variant must scale it by more than 1"
+        )
+    points = {}
+    for point in record.get("points") or []:
+        if point.get("role") != NEGATIVE_CONTROL_ROLE:
+            continue
+        if point.get("mismatch_factor") != scale:
+            raise ValueError(
+                f"negative-control point {point.get('corner_id')!r} scaled mismatch by "
+                f"{point.get('mismatch_factor')!r} but the record declares {scale!r}"
+            )
+        points[point["corner_id"]] = point
+    missing = [
+        negative_control_corner_id_for(t)
+        for t in TEMPS_C
+        if negative_control_corner_id_for(t) not in points
+    ]
+    if missing:
+        raise ValueError(
+            "the record declares a yield campaign but has no "
+            f"{NEGATIVE_CONTROL_ROLE} point for: {', '.join(missing)}"
+        )
+    return declaration, points
+
+
+# --------------------------------------------------------------------------
 # sample files
 # --------------------------------------------------------------------------
 
@@ -99,9 +206,10 @@ def resolve_sample_file(log_path: Path) -> Path:
     raise SystemExit(f"error: missing corner log: {log_path}")
 
 
-def read_sample_file(log_path: Path) -> tuple[Path, bytes, list[float]]:
-    """The file `resolve_sample_file()` picks for a point, its raw bytes and
-    the converged `vout` draws parsed from *those* bytes, in that order.
+def read_draws(log_path: Path) -> tuple[Path, bytes, list[float], int]:
+    """The file `resolve_sample_file()` picks for a point, its raw bytes, the
+    converged `vout` draws parsed from *those* bytes and the number of draws
+    that did not converge, in that order.
 
     One resolution and one read (issue #944): a caller that digests the
     buffer -- `qualify_dr005.py`'s `source.logs` -- cites the very bytes its
@@ -109,7 +217,12 @@ def read_sample_file(log_path: Path) -> tuple[Path, bytes, list[float]]:
     cited whatever a working directory held by then. The buffer is decoded
     as `Path.read_text()` decodes a file, so the draws are those the
     sample-only loader has always returned. `SystemExit` when no sample
-    parsed."""
+    parsed.
+
+    The fourth element is the count `read_sample_file()` used to discard: the
+    draws outside `OPERATING_VOUT_V`. A `klt yield` sample set declares it as
+    the measurement's `censored` count (issue #435), so the envelope discloses
+    how many draws reached the operating solution beside how many passed."""
     source = resolve_sample_file(log_path)
     data = source.read_bytes()
     text = data.decode(locale.getpreferredencoding(False))
@@ -119,8 +232,16 @@ def read_sample_file(log_path: Path) -> tuple[Path, bytes, list[float]]:
         parsed = json.loads(text)["samples"]
     if not parsed:
         raise SystemExit(f"error: no Monte Carlo samples parsed from {source}")
-    converged, _excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
-    return source, data, [s["vout"] for s in converged]
+    converged, excluded = partition_by_window(parsed, "vout", OPERATING_VOUT_V)
+    return source, data, [s["vout"] for s in converged], len(excluded)
+
+
+def read_sample_file(log_path: Path) -> tuple[Path, bytes, list[float]]:
+    """The first three elements of `read_draws()`: the file
+    `resolve_sample_file()` picks for a point, its raw bytes and the
+    converged `vout` draws parsed from *those* bytes."""
+    source, data, converged, _censored = read_draws(log_path)
+    return source, data, converged
 
 
 def load_vout_samples(log_path: Path) -> list[float]:
@@ -288,6 +409,7 @@ def render_klt_yield_section(records_dir: Path, record_id: str) -> list[str]:
             f"[{ci.get('low', float('nan')):.4f}, {ci.get('high', float('nan')):.4f}] | "
             f"{cap.get('cpk', float('nan')):.4f} | {size.get('verdict', '?')} |"
         )
+    L.extend(render_negative_control_rows(payload))
     warnings = [w for m in payload.get("measurements", []) for w in m.get("warnings", [])]
     if warnings:
         add("")
@@ -296,4 +418,61 @@ def render_klt_yield_section(records_dir: Path, record_id: str) -> list[str]:
             + " ".join(warnings)
         )
     add("")
+    return L
+
+
+def render_negative_control_rows(payload: dict) -> list[str]:
+    """The negative-control table of `render_klt_yield_section()`: one row per
+    measurement whose envelope declares a control, each with the verdict `klt
+    yield` gave it. Empty for an envelope that declares none, so a record
+    minted before a control existed re-renders exactly as it was written.
+
+    `klt yield` reports `detected` only when the control's empirical yield is
+    lower than the nominal's *and* the two exact confidence intervals do not
+    overlap; the point estimates are shown beside the verdict so a
+    `not_detected` reads as what it is -- intervals that overlap -- and not
+    as a pass. `not_applicable` is a measurement's own declared exemption and
+    carries no yield, so its reason is printed in place of the figures."""
+    declared = [
+        (m, m["negative_control"])
+        for m in payload.get("measurements", [])
+        if m.get("negative_control")
+        and isinstance(m["negative_control"], dict)
+        and m["negative_control"].get("verdict")
+    ]
+    if not declared:
+        return []
+    L: list[str] = []
+    # A blank line first: this block follows the measurement table's last row.
+    L.append("")
+    L.append(
+        "Negative control: each temperature's seeded known-bad variant, drawn by this "
+        "same record and graded by `klt yield` against the same limits. `detected` means "
+        "the control's yield is lower with a confidence interval clear of the nominal's."
+    )
+    L.append("")
+    L.append("| measurement | control n | control yield | 95% CI | nominal yield | negative-control verdict |")
+    L.append("|---|---|---|---|---|---|")
+    for m, control in declared:
+        name = f"| `{m.get('name')}` |"
+        if control.get("verdict") == "not_applicable":
+            L.append(f"{name} not applicable | | | | not_applicable |")
+            continue
+        emp = (control.get("yield") or {}).get("empirical", {}) or {}
+        ci = emp.get("confidence_interval", {}) or {}
+        L.append(
+            f"{name} {control.get('n')} | "
+            f"{emp.get('estimate', float('nan')):.4f} | "
+            f"[{ci.get('low', float('nan')):.4f}, {ci.get('high', float('nan')):.4f}] | "
+            f"{control.get('nominal_empirical_estimate', float('nan')):.4f} | "
+            f"{control.get('verdict', '?')} |"
+        )
+    for m, control in declared:
+        if control.get("verdict") == "not_applicable" and control.get("reason"):
+            L.append("")
+            L.append(f"- `{m.get('name')}` is exempt because: {control['reason']}")
+    descriptions = sorted({str(c.get("description")) for _m, c in declared if c.get("description")})
+    for description in descriptions:
+        L.append("")
+        L.append(f"- Control variant: {description}.")
     return L

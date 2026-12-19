@@ -28,6 +28,22 @@ Usage
     sim/monte-carlo-untrimmed/run_mc_untrimmed.py --samples 20    # quick smoke
     sim/monte-carlo-untrimmed/run_mc_untrimmed.py --dry-run       # print the plan
 
+    # T1 item 6's yield campaign (issue #435): the `all` points only, sized
+    # per temperature, each with a seeded negative control
+    sim/monte-carlo-untrimmed/run_mc_untrimmed.py --yield-campaign \
+        --samples 4000 --samples-at=-40=11000 --samples-at=125=5000
+
+`--yield-campaign` runs what a `klt yield` envelope needs and nothing else:
+the spec-relevant `all` point at each temperature, drawn as many times as
+`--samples` / `--samples-at TEMP=N` ask, plus a negative-control point per
+temperature (`--negative-control-samples`, default 300). The `pnp` /
+`resistor` / `mos` isolation points, the MC-off control and the second-seed
+point stay with the default run: a campaign sized for `klt yield`'s +/-0.01
+confidence half-width would run them at full N for a breakdown they already
+record. The control is the same deck with `.param mismatch_factor=3` -- every
+device family's mismatch at 3x the PDK sigma -- at the same seed, so
+`emit_klt_yield.py` can show the statistics detect a degraded design.
+
 Exit status: 0 every check passed, 2 a record was written but a check failed,
 1 harness/setup error (no record written) -- same convention as corner-run.py.
 """
@@ -58,9 +74,14 @@ import mc_common  # noqa: E402
 import klt_yield_common  # noqa: E402
 from klt_yield_common import (  # noqa: E402
     MM_SECTION,
+    NEGATIVE_CONTROL_MISMATCH_FACTOR,
+    NEGATIVE_CONTROL_ROLE,
     OPERATING_VOUT_V,
     SUPPLY_V,
     TEMPS_C,
+    corner_id_for,
+    negative_control_corner_id_for,
+    negative_control_description,
 )
 from mc_common import (  # noqa: E402
     MismatchPoint,
@@ -229,6 +250,10 @@ class Point(MismatchPoint):
     local subclass field rather than added to the shared base."""
 
     config: str = ""
+    #: The PDK's own per-instance mismatch scale (`mismatch_factor`, declared
+    #: 1 by every `.lib` section). 1.0 leaves the deck as the PDK declares it;
+    #: a yield campaign's negative-control points carry the known-bad scale.
+    mismatch_factor: float = 1.0
 
 
 def build_points(samples: int) -> list[Point]:
@@ -287,6 +312,56 @@ def build_points(samples: int) -> list[Point]:
     return points
 
 
+def build_campaign_points(samples_by_temp: dict[float, int], control_samples: int) -> list[Point]:
+    """The `--yield-campaign` point list (issue #435): the spec-relevant `all`
+    point at each temperature, then a negative-control point beside each.
+
+    Same corner ids, section, supply and seed as `build_points()`'s `all`
+    points, so every reader of this bench (`emit_klt_yield.py`,
+    `qualify_dr005.py`) resolves a campaign record's nominal draws exactly as
+    it resolves a default record's. `samples_by_temp` maps each temperature of
+    `TEMPS_C` to that point's draw count; the control points all draw
+    `control_samples`."""
+    points: list[Point] = []
+    for t in TEMPS_C:
+        points.append(
+            Point(
+                corner_id=corner_id_for(t),
+                section=MM_SECTION,
+                config="all",
+                temp_c=t,
+                seed=SEED_A,
+                samples=samples_by_temp[t],
+                role="mismatch",
+                purpose=(
+                    "local-mismatch distribution, all families (the spec claim), at the "
+                    "nominal process point"
+                ),
+                mismatch_factor=1.0,
+            )
+        )
+    for t in TEMPS_C:
+        points.append(
+            Point(
+                corner_id=negative_control_corner_id_for(t),
+                section=MM_SECTION,
+                config="all",
+                temp_c=t,
+                seed=SEED_A,
+                samples=control_samples,
+                role=NEGATIVE_CONTROL_ROLE,
+                purpose=(
+                    "negative control for the `klt yield` envelope: "
+                    + negative_control_description()
+                    + ". Its yield must fall below the nominal point's, or the statistics "
+                    "cannot tell a degraded design from this one"
+                ),
+                mismatch_factor=NEGATIVE_CONTROL_MISMATCH_FACTOR,
+            )
+        )
+    return points
+
+
 # --------------------------------------------------------------------------
 # deck generation and ngspice
 # --------------------------------------------------------------------------
@@ -310,6 +385,17 @@ def control_block(point: Point) -> str:
     return mc_control_block(point, loop_body, prints)
 
 
+def deck_param_overrides(point: Point) -> list[str]:
+    """The `.param` lines that must land AFTER the PDK's own declarations for
+    `point`: its `config`'s zeroed mismatch coefficients, then the negative
+    control's mismatch scale. Both decks place them last, where ngspice's
+    last-definition-wins makes each an override of the `.lib` section's value."""
+    lines = [f".param {name}=0" for name in CONFIGS[point.config]]
+    if point.mismatch_factor != 1.0:
+        lines.append(f".param mismatch_factor={point.mismatch_factor:g}")
+    return lines
+
+
 def build_deck(pdk, point: Point, body: list[str]) -> str:
     head = [
         f"* {SLUG} Monte Carlo deck (config={point.config}) -- generated by "
@@ -320,9 +406,7 @@ def build_deck(pdk, point: Point, body: list[str]) -> str:
         f".param vsup={SUPPLY_V}",
         f'.lib "{pdk.lib_file}" {point.section}',
     ]
-    for name in CONFIGS[point.config]:
-        head.append(f".param {name}=0")
-    return "\n".join(head + body) + "\n" + control_block(point)
+    return "\n".join(head + deck_param_overrides(point) + body) + "\n" + control_block(point)
 
 
 # --------------------------------------------------------------------------
@@ -347,8 +431,7 @@ def batch_netlist(point: Point, body: list[str]) -> str:
         f".param vsup={SUPPLY_V}",
     ]
     kept = [ln for ln in body if not ln.lstrip().lower().startswith(".save")]
-    overrides = [f".param {name}=0" for name in CONFIGS[point.config]]
-    return "\n".join(head + kept + overrides + [""])
+    return "\n".join(head + kept + deck_param_overrides(point) + [""])
 
 
 def build_batch_groups(pin, body, points, spiceinit_text, out_dir, args) -> list:
@@ -372,7 +455,8 @@ def write_log(corners_dir, point, pdk, record_id, stamp, deck, raw, rc, timed_ou
         f"# record: {record_id}",
         f"# role: {point.role} -- {point.purpose}",
         f"# config={point.config} section={point.section} temp={point.temp_c:g}C "
-        f"supply={SUPPLY_V:.2f}V seed={point.seed} samples={point.samples}",
+        f"supply={SUPPLY_V:.2f}V seed={point.seed} samples={point.samples} "
+        f"mismatch_factor={point.mismatch_factor:g}",
     ]
     return write_corner_log(
         corners_dir, point.corner_id, header, deck_sections(deck), pdk, rc, timed_out, stamp, raw
@@ -428,7 +512,7 @@ def collect_batch(pin, pdk, body, points, args, corners_dir) -> tuple[dict[str, 
     try:
         return mc_batch.collect_mc_batch(
             groups, points, batch_sim.sha256_file(pdk.lib_file), VECTORS, corners_dir,
-            extra_fields=lambda p: {"config": p.config},
+            extra_fields=lambda p: {"config": p.config, "mismatch_factor": p.mismatch_factor},
         )
     except batch_sim.BatchError as exc:
         raise cr.HarnessError(str(exc)) from exc
@@ -523,6 +607,13 @@ def evaluate(point: Point, samples: list[dict[str, float]], excluded: list[dict[
     )
 
     spec_y = spec_yield(vout_vals)
+    if point.role == NEGATIVE_CONTROL_ROLE:
+        # No `yield_ge_50pct` floor on a control: a low yield is what it is
+        # for. Whether it is low enough to be told apart from the nominal
+        # point is `negative_control_degraded[...]` below, and `klt yield`'s
+        # own `negative_control.verdict` in the envelope.
+        return _wrap(point, samples, excluded, stats, checks, spec_y, total)
+
     add(
         "yield_ge_50pct",
         spec_y >= 0.5,
@@ -542,6 +633,7 @@ def _wrap(point, samples, excluded, stats, checks, spec_y, total) -> dict:
         "corner_id": point.corner_id,
         "role": point.role,
         "config": point.config,
+        "mismatch_factor": point.mismatch_factor,
         "purpose": point.purpose,
         "section": point.section,
         "temperature_c": point.temp_c,
@@ -624,6 +716,51 @@ def seed_stability(results: dict[str, dict]) -> list[dict]:
     )
 
 
+def negative_control_checks(results: dict[str, dict]) -> list[dict]:
+    """One `negative_control_degraded[vout,T]` check per temperature a yield
+    campaign's control shares with a nominal `all` point (issue #435).
+
+    The control is the nominal deck with its mismatch scaled by
+    `NEGATIVE_CONTROL_MISMATCH_FACTOR`, at the same seed, so its spread should
+    scale with it and its in-window yield should fall. The pass condition is
+    the yield ordering only -- a control that is not even lower is a defect
+    that did not reach the models; whether the drop is statistically
+    distinguishable from sampling noise is left to `klt yield`, whose exact
+    interval test is the graded verdict. The spread ratio is reported beside
+    it as evidence that the scale took, not graded: at a few hundred draws
+    sigma's own standard error is several percent."""
+    out = []
+    for t in TEMPS_C:
+        nominal = results.get(corner_id_for(t))
+        control = results.get(negative_control_corner_id_for(t))
+        if not nominal or not control:
+            continue
+        nominal_yield, control_yield = nominal["spec_yield"], control["spec_yield"]
+        nominal_sigma = nominal["stats"]["vout"]["sigma"]
+        control_sigma = control["stats"]["vout"]["sigma"]
+        ratio = control_sigma / nominal_sigma if nominal_sigma else float("nan")
+        out.append(
+            {
+                "name": f"negative_control_degraded[vout,{t:g}C]",
+                "pass": control_yield < nominal_yield,
+                "detail": (
+                    f"with every device family's mismatch at "
+                    f"{NEGATIVE_CONTROL_MISMATCH_FACTOR:g}x the PDK sigma "
+                    f"(`.param mismatch_factor={NEGATIVE_CONTROL_MISMATCH_FACTOR:g}`, same seed), "
+                    f"{control_yield:.2%} of {control['converged_samples']} converged draws land "
+                    f"in the window against the nominal point's {nominal_yield:.2%} of "
+                    f"{nominal['converged_samples']}; the control must fall below the nominal. "
+                    f"sigma {control_sigma * 1e3:.4f} mV vs {nominal_sigma * 1e3:.4f} mV "
+                    f"(ratio {ratio:.3f}; the scale took if it reads near "
+                    f"{NEGATIVE_CONTROL_MISMATCH_FACTOR:g}). Whether the drop is "
+                    "distinguishable from sampling noise is `klt yield`'s "
+                    "`negative_control.verdict` on the envelope, not this check."
+                ),
+            }
+        )
+    return out
+
+
 def convergence_sequence_clause(execution: dict | None, n: int, k: int) -> str:
     """The parenthetical inside the `sample_count_sufficient` check detail.
 
@@ -702,11 +839,163 @@ def render_klt_yield_section(record_id: str) -> list[str]:
     the runner's own `HERE` (see `klt_yield_common.render_klt_yield_section`)."""
     return klt_yield_common.render_klt_yield_section(HERE / "records", record_id)
 
+
+def campaign_of(r: dict) -> dict | None:
+    """A yield-campaign record's own `experiment.yield_campaign` block, or
+    `None` for a default (contributor-breakdown) record. Every campaign-only
+    branch of `render_record()` keys off this, so a record written before the
+    mode existed re-renders exactly as it was written."""
+    return (r.get("experiment") or {}).get("yield_campaign") or None
+
+
+def render_contributor_section(mm_points: list[dict], by_temp: dict[float, dict[str, dict]]) -> list[str]:
+    """The `## Contributor breakdown` section of a default record: the three
+    isolated-family sigmas against their root-sum-square and σ(`all`)."""
+    L: list[str] = []
+    add = L.append
+    add("## Contributor breakdown (PNP vs. resistor vs. amp/mirror mismatch)")
+    add("")
+    add("| T (°C) | PNP array 1 σ (mV) | resistor network 1 σ (mV) | amp/mirror MOS 1 σ (mV) | RSS of the three (mV) | measured σ(all) (mV) | closure ratio |")
+    add("|---|---|---|---|---|---|---|")
+    for t in TEMPS_C:
+        cfgs = by_temp.get(t, {})
+        if not all(c in cfgs for c in ("all", "pnp", "resistor", "mos")):
+            continue
+        s_pnp = cfgs["pnp"]["stats"]["vout"]["sigma"]
+        s_res = cfgs["resistor"]["stats"]["vout"]["sigma"]
+        s_mos = cfgs["mos"]["stats"]["vout"]["sigma"]
+        s_all = cfgs["all"]["stats"]["vout"]["sigma"]
+        rss = math.sqrt(s_pnp**2 + s_res**2 + s_mos**2)
+        add(
+            f"| {t:g} | {mv(s_pnp)} | {mv(s_res)} | {mv(s_mos)} | {mv(rss)} | {mv(s_all)} | "
+            f"{s_all / rss if rss else float('nan'):.3f} |"
+        )
+    add("")
+    dominant_note = ""
+    all27 = by_temp.get(27.0, {})
+    if all(c in all27 for c in ("all", "pnp", "resistor", "mos")):
+        sigmas = {
+            "PNP array": all27["pnp"]["stats"]["vout"]["sigma"],
+            "resistor network": all27["resistor"]["stats"]["vout"]["sigma"],
+            "amp/mirror MOS": all27["mos"]["stats"]["vout"]["sigma"],
+        }
+        total_sigma_27c = all27["all"]["stats"]["vout"]["sigma"]
+        dominant = max(sigmas, key=lambda k: sigmas[k])
+        dominant_note = (
+            f"At 27 °C the dominant term is **{dominant}** "
+            f"({mv(sigmas[dominant])} mV of {mv(total_sigma_27c)} mV measured σ(all)) — "
+            f"this is the term issue #15's layout matching priority and issue #13's "
+            f"trim-range scoping should target first."
+        )
+    add(dominant_note)
+    add("")
+    return L
+
+
+def render_negative_control_section(
+    campaign: dict, ctl_points: list[dict], by_temp: dict[float, dict[str, dict]]
+) -> list[str]:
+    """A yield campaign's counterpart of the contributor section: what the
+    negative control did at each temperature, from this record's own points.
+
+    `klt yield`'s verdict on the control is not this section's to state: it
+    is computed from the envelope, so it is rendered by
+    `render_klt_yield_section()` once `emit_klt_yield.py` has minted one."""
+    control = campaign["negative_control"]
+    scale = control["mismatch_factor"]
+    L: list[str] = []
+    add = L.append
+    add("## Negative control (the seeded known-bad variant `klt yield` grades)")
+    add("")
+    add(
+        "A yield statistic that has never been shown to detect a bad design is not "
+        "evidence. Each `all` point therefore has a control drawn by this same run: "
+        + control["description"]
+        + f", at N = {control['samples']}. `emit_klt_yield.py` declares those draws beside "
+        "the nominal samples of the same temperature, and `klt yield` reads `detected` "
+        "only when the control's yield is lower *and* its exact confidence interval is "
+        "clear of the nominal's (its verdict is in the `klt yield envelope` section below)."
+    )
+    add("")
+    add(
+        f"| T (°C) | nominal 1 σ (mV) | control 1 σ (mV) | σ ratio (scale: {scale:g}) "
+        "| nominal yield | control yield | control converged/total |"
+    )
+    add("|---|---|---|---|---|---|---|")
+    for p in ctl_points:
+        nominal = by_temp.get(p["temperature_c"], {}).get("all")
+        if nominal is None:
+            continue
+        s_nominal = nominal["stats"]["vout"]["sigma"]
+        s_control = p["stats"]["vout"]["sigma"]
+        add(
+            f"| {p['temperature_c']:g} | {mv(s_nominal)} | {mv(s_control)} | "
+            f"{s_control / s_nominal if s_nominal else float('nan'):.3f} | "
+            f"{nominal['spec_yield']:.2%} | {p['spec_yield']:.2%} | "
+            f"{p['converged_samples']}/{p['parsed_samples']} |"
+        )
+    add("")
+    add(
+        "The σ ratio is evidence that the scale reached the models (it reads near the "
+        "scale if it did), not a graded figure: at a few hundred draws σ's own standard "
+        "error is several percent. The graded outcomes are the `negative_control_degraded` "
+        "checks below and `klt yield`'s verdict on the envelope."
+    )
+    add("")
+    return L
+
+
+def render_negative_control_bullets(
+    ctl_points: list[dict], by_temp: dict[float, dict[str, dict]], cross_checks: list[dict]
+) -> list[str]:
+    """The `## Controls` bullets of a yield-campaign record: one per
+    negative-control point, its outcome clause read off the recorded
+    `negative_control_degraded[...]` check -- so a control that did not
+    degrade never renders as a confirmation above a failing `## Checks` row."""
+    L: list[str] = []
+    for p in ctl_points:
+        t = p["temperature_c"]
+        nominal = by_temp.get(t, {}).get("all")
+        name = f"negative_control_degraded[vout,{t:g}C]"
+        check = next((c for c in cross_checks if c["name"] == name), None)
+        if nominal is None or check is None:
+            outcome = (
+                "not evaluated here (no nominal `all` point or no "
+                "`negative_control_degraded` check was recorded; see `## Checks` below)."
+            )
+        elif check["pass"]:
+            outcome = (
+                f"its yield, {p['spec_yield']:.2%}, is below the nominal point's "
+                f"{nominal['spec_yield']:.2%}, so the defect shows."
+            )
+        else:
+            outcome = (
+                f"**FAIL**: its yield, {p['spec_yield']:.2%}, is not below the nominal "
+                f"point's {nominal['spec_yield']:.2%} (see `## Checks` below)."
+            )
+        sig = f"σ(vout) = {mv(p['stats']['vout']['sigma'])} mV"
+        if nominal is not None:
+            sig += f" against the nominal {mv(nominal['stats']['vout']['sigma'])} mV"
+        L.append(
+            f"- **Negative control** (`{p['corner_id']}`, "
+            f"`.param mismatch_factor={p['mismatch_factor']:g}`, N = {p['parsed_samples']}): "
+            f"{sig} — {outcome} Whether the drop is statistically distinguishable is "
+            "`klt yield`'s `negative_control.verdict` in the envelope section."
+        )
+    return L
+
+
 def render_record(r: dict) -> str:
     L: list[str] = []
     add = L.append
     mm_points = [p for p in r["points"] if p["role"] == "mismatch"]
+    campaign = campaign_of(r)
+    ctl_points = [p for p in r["points"] if p["role"] == NEGATIVE_CONTROL_ROLE]
     n = r["statistics"]["n_samples"]
+    if campaign:
+        # A campaign draws a different N per temperature; `n` is the 27 °C
+        # `all` point's, the one the sample-count section below describes.
+        n = next(p["requested_samples"] for p in mm_points if abs(p["temperature_c"] - 27.0) < 1e-9)
 
     add(f"# Record {r['record_id']}")
     add("")
@@ -747,28 +1036,59 @@ def render_record(r: dict) -> str:
         f"that justification is stated here rather than via `--subset-reason` (see "
         f"`sim/README.md`)."
     )
-    add(
-        f"  - Contributor isolation: 4 configs per temperature — {CONFIG_LABELS['all']}, "
-        f"{CONFIG_LABELS['pnp']}, {CONFIG_LABELS['resistor']}, {CONFIG_LABELS['mos']} — by "
-        f"zeroing the PDK's own `sw_mm_*` coefficients for the two families NOT under test "
-        f"(see the runner script header for the exact mechanism and the coefficient names)."
-    )
-    add(
-        f"  - {len(r['points'])} ngspice points executed: {len(mm_points)} Monte Carlo "
-        f"points (N = {n} each, 3 temperatures x 4 configs), one MC-off control point, one "
-        f"second-seed point."
-    )
+    if campaign:
+        control = campaign["negative_control"]
+        add(
+            "  - Points: the `all` config only — the spec-relevant row `klt yield` grades — "
+            "with none of the `pnp` / `resistor` / `mos` isolation points, the MC-off control "
+            "or the second-seed point: those belong to the contributor-breakdown records and "
+            "would otherwise be drawn at this campaign's full N for a breakdown they already "
+            "report. Beside each `all` point stands a **negative control**, "
+            + control["description"]
+            + ", so the envelope can show its statistics detect a degraded design."
+        )
+        draws = ", ".join(
+            f"N = {p['requested_samples']} at {p['temperature_c']:g} °C" for p in mm_points
+        )
+        add(
+            f"  - {len(r['points'])} Monte Carlo points executed: {len(mm_points)} `all` "
+            f"points ({draws}) and {len(ctl_points)} negative-control points "
+            f"(N = {control['samples']} each)."
+        )
+    else:
+        add(
+            f"  - Contributor isolation: 4 configs per temperature — {CONFIG_LABELS['all']}, "
+            f"{CONFIG_LABELS['pnp']}, {CONFIG_LABELS['resistor']}, {CONFIG_LABELS['mos']} — by "
+            f"zeroing the PDK's own `sw_mm_*` coefficients for the two families NOT under test "
+            f"(see the runner script header for the exact mechanism and the coefficient names)."
+        )
+        add(
+            f"  - {len(r['points'])} ngspice points executed: {len(mm_points)} Monte Carlo "
+            f"points (N = {n} each, 3 temperatures x 4 configs), one MC-off control point, one "
+            f"second-seed point."
+        )
     comparable_clause = (
         " N matches `sim/pnp-mismatch` and `sim/error-amp-offset-mc`, so σ figures are "
         "directly comparable across all three."
-        if n == N_SAMPLES
+        if n == N_SAMPLES and not campaign
         else ""
     )
+    per_point = (
+        "as listed per point above"
+        if campaign
+        else f"**N = {n}** Monte Carlo samples per point"
+    )
+    sigma_se = (
+        f"at 27 °C / `all` (N = {n}), σ's own relative standard error is ≈ "
+        if campaign
+        else "σ's own relative standard error is ≈ "
+    )
     add(
-        f"- **Statistical convention**: **N = {n}** Monte Carlo samples per point, local "
+        f"- **Statistical convention**: {per_point}, local "
         f"mismatch only (section `{MM_SECTION}`: `MC_MM_SWITCH=1`, `MC_PR_SWITCH=0`). Spread "
         f"is the sample standard deviation (N−1) reported as **1 σ**, with 3 σ alongside; "
-        f"σ's own relative standard error is ≈ {100 / math.sqrt(2 * (n - 1)):.1f} %. "
+        f"{sigma_se}"
+        f"{100 / math.sqrt(2 * (n - 1)):.1f} %. "
         f"Reproducible: {mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
         f"{comparable_clause} See 'Sample-count justification' below for the "
         f"empirical convergence check."
@@ -789,60 +1109,40 @@ def render_record(r: dict) -> str:
     add("")
     add("| T (°C) | config | mean VOUT (V) | 1 σ (mV) | 3 σ (% of 1.20 V) | converged/total | yield (of converged) |")
     add("|---|---|---|---|---|---|---|")
-    for p in mm_points:
+    for p in mm_points + ctl_points:
         st = p["stats"]["vout"]
+        config = p["config"]
+        if p["role"] == NEGATIVE_CONTROL_ROLE:
+            config = f"{config} (negative control, mismatch x{p['mismatch_factor']:g})"
         add(
-            f"| {p['temperature_c']:g} | {p['config']} | {st['mean']:.6f} | {mv(st['sigma'])} | "
+            f"| {p['temperature_c']:g} | {config} | {st['mean']:.6f} | {mv(st['sigma'])} | "
             f"{3 * st['sigma'] / VOUT_NOMINAL_V:.3%} | {p['converged_samples']}/"
             f"{p['parsed_samples']} | {p['spec_yield']:.2%} |"
         )
     add("")
-    add(
-        "The `all` row at each temperature is the spec-relevant number; the `pnp` / "
-        "`resistor` / `mos` rows are the isolated single-family runs used for the "
-        "contributor breakdown directly below, not independent yield claims of their own."
-    )
+    if campaign:
+        scale = campaign["negative_control"]["mismatch_factor"]
+        add(
+            "The `all` row at each temperature is the spec-relevant number. The "
+            f"`all (negative control, mismatch x{scale:g})` rows are the seeded known-bad "
+            "variant's own draws, shown for comparison and never a yield claim; see "
+            "'Negative control' below."
+        )
+    else:
+        add(
+            "The `all` row at each temperature is the spec-relevant number; the `pnp` / "
+            "`resistor` / `mos` rows are the isolated single-family runs used for the "
+            "contributor breakdown directly below, not independent yield claims of their own."
+        )
     add("")
 
-    add("## Contributor breakdown (PNP vs. resistor vs. amp/mirror mismatch)")
-    add("")
-    add("| T (°C) | PNP array 1 σ (mV) | resistor network 1 σ (mV) | amp/mirror MOS 1 σ (mV) | RSS of the three (mV) | measured σ(all) (mV) | closure ratio |")
-    add("|---|---|---|---|---|---|---|")
     by_temp: dict[float, dict[str, dict]] = {}
     for p in mm_points:
         by_temp.setdefault(p["temperature_c"], {})[p["config"]] = p
-    for t in TEMPS_C:
-        cfgs = by_temp.get(t, {})
-        if not all(c in cfgs for c in ("all", "pnp", "resistor", "mos")):
-            continue
-        s_pnp = cfgs["pnp"]["stats"]["vout"]["sigma"]
-        s_res = cfgs["resistor"]["stats"]["vout"]["sigma"]
-        s_mos = cfgs["mos"]["stats"]["vout"]["sigma"]
-        s_all = cfgs["all"]["stats"]["vout"]["sigma"]
-        rss = math.sqrt(s_pnp**2 + s_res**2 + s_mos**2)
-        add(
-            f"| {t:g} | {mv(s_pnp)} | {mv(s_res)} | {mv(s_mos)} | {mv(rss)} | {mv(s_all)} | "
-            f"{s_all / rss if rss else float('nan'):.3f} |"
-        )
-    add("")
-    dominant_note = ""
-    all27 = by_temp.get(27.0, {})
-    if all(c in all27 for c in ("all", "pnp", "resistor", "mos")):
-        sigmas = {
-            "PNP array": all27["pnp"]["stats"]["vout"]["sigma"],
-            "resistor network": all27["resistor"]["stats"]["vout"]["sigma"],
-            "amp/mirror MOS": all27["mos"]["stats"]["vout"]["sigma"],
-        }
-        total_sigma_27c = all27["all"]["stats"]["vout"]["sigma"]
-        dominant = max(sigmas, key=lambda k: sigmas[k])
-        dominant_note = (
-            f"At 27 °C the dominant term is **{dominant}** "
-            f"({mv(sigmas[dominant])} mV of {mv(total_sigma_27c)} mV measured σ(all)) — "
-            f"this is the term issue #15's layout matching priority and issue #13's "
-            f"trim-range scoping should target first."
-        )
-    add(dominant_note)
-    add("")
+    if campaign:
+        L.extend(render_negative_control_section(campaign, ctl_points, by_temp))
+    else:
+        L.extend(render_contributor_section(mm_points, by_temp))
 
     add("## Sample-count justification (empirical convergence check)")
     add("")
@@ -929,19 +1229,26 @@ def render_record(r: dict) -> str:
             ctrl_deck_note="identical deck, no coefficient overrides, `MC_MM_SWITCH=0`",
         )
     )
-    add(
-        "- **Isolation-bounded check**: every isolated-family σ (`pnp`, `resistor`, `mos`) "
-        "must not exceed σ(`all`) by more than 15 % at each temperature — catches a "
-        "coefficient-override that silently failed to isolate anything (see "
-        "`isolation_bounded` checks below)."
-    )
-    add(
-        "- **Decomposition closure**: σ(`all`) is compared against the root-sum-square of "
-        "the three isolated σ's at each temperature — the three families' mismatch draws "
-        "are statistically independent (different device parameters, different `AGAUSS()` "
-        "terms per instance), so the total is expected to reproduce the RSS of the parts "
-        "(see `decomposition_closure` checks below)."
-    )
+    if campaign:
+        L.extend(
+            render_negative_control_bullets(
+                ctl_points, by_temp, r.get("cross_point_checks", [])
+            )
+        )
+    else:
+        add(
+            "- **Isolation-bounded check**: every isolated-family σ (`pnp`, `resistor`, `mos`) "
+            "must not exceed σ(`all`) by more than 15 % at each temperature — catches a "
+            "coefficient-override that silently failed to isolate anything (see "
+            "`isolation_bounded` checks below)."
+        )
+        add(
+            "- **Decomposition closure**: σ(`all`) is compared against the root-sum-square of "
+            "the three isolated σ's at each temperature — the three families' mismatch draws "
+            "are statistically independent (different device parameters, different `AGAUSS()` "
+            "terms per instance), so the total is expected to reproduce the RSS of the parts "
+            "(see `decomposition_closure` checks below)."
+        )
     excl = sum(p["excluded_samples"] for p in r["points"])
     tot = sum(p["parsed_samples"] for p in r["points"])
     add(
@@ -970,14 +1277,23 @@ def render_record(r: dict) -> str:
         "this record's yield figure can still miss ±2 % from global corner shift alone, "
         "and vice versa."
     )
-    add(
-        "2. **Contributor breakdown is by isolated re-run, not simultaneous internal "
-        "probing.** Each family's σ comes from a separate MC run with the other two "
-        "families' PDK mismatch coefficients set to zero, not from decomposing a single "
-        "run's internal nodes (that approach is `sim/error-amp-offset-mc`'s, for issue #9's "
-        "amplifier-offset budget specifically). The two approaches are cross-checked by the "
-        "decomposition-closure band, not required to match exactly."
-    )
+    if campaign:
+        add(
+            "2. **No contributor breakdown in this record.** It runs the `all` config only. "
+            "The per-family σ's (isolated re-runs with the other two families' PDK mismatch "
+            "coefficients zeroed) and the decomposition-closure cross-check are in this "
+            "bench's contributor-breakdown records; this record's control is the opposite "
+            "kind of experiment, the same deck with every family's mismatch scaled up."
+        )
+    else:
+        add(
+            "2. **Contributor breakdown is by isolated re-run, not simultaneous internal "
+            "probing.** Each family's σ comes from a separate MC run with the other two "
+            "families' PDK mismatch coefficients set to zero, not from decomposing a single "
+            "run's internal nodes (that approach is `sim/error-amp-offset-mc`'s, for issue #9's "
+            "amplifier-offset budget specifically). The two approaches are cross-checked by the "
+            "decomposition-closure band, not required to match exactly."
+        )
     add(
         "3. **No supply sweep.** Justified above as a deterministic axis already covered "
         "by issue #11; if a future revision finds supply-dependent mismatch coupling "
@@ -994,6 +1310,17 @@ def render_record(r: dict) -> str:
         "left implicit — closing it is issue #13's job (does the design need a trim "
         "network, and what range) once that network exists to sample."
     )
+    if campaign:
+        add(
+            "5. **Every yield here is of draws that reached the operating solution.** A "
+            "draw that settled on the core's other stable branch (issue #10) is a startup "
+            "datum, not a mismatch one, and is excluded from σ and from the yield's numerator "
+            "and denominator alike. The `klt yield` envelope declares each temperature's "
+            "count of such draws as `censored`, so its yield is conditional in the same way "
+            "and `klt yield` says so in its own warnings. Read each row as two counts — "
+            "draws reaching the operating solution (`converged/total` above) and draws "
+            "landing in the window — and do not read the yield as a fraction of all draws."
+        )
     add("")
 
     L.extend(render_klt_yield_section(r["record_id"]))
@@ -1033,7 +1360,82 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         "checkpoint under sim/build/monte-carlo-untrimmed/batch/<point>/"
                         "klt-out/ and runs only the shards an earlier attempt did not "
                         "finish; with no matching checkpoint klt does a full submit")
+    p.add_argument("--yield-campaign", action="store_true",
+                   help="run only what the `klt yield` envelope needs (issue #435): the "
+                        "`all` point per temperature -- no pnp/resistor/mos isolation "
+                        "points, MC-off control or second-seed point -- each beside a "
+                        "seeded negative control")
+    p.add_argument("--samples-at", action="append", default=[], metavar="TEMP=N",
+                   help="with --yield-campaign: draw N samples at temperature TEMP C, "
+                        "repeatable; temperatures not named use --samples. A negative "
+                        "temperature needs the = form (--samples-at=-40=11000)")
+    p.add_argument("--negative-control-samples", type=int, default=None, metavar="N",
+                   help="with --yield-campaign: draws per negative-control point "
+                        f"(default {N_SAMPLES})")
     return mc_batch.parse_mc_args(p, argv, local_timeout_s=LOCAL_TIMEOUT_S)
+
+
+def check_campaign_flags(args) -> tuple[dict[float, int], int]:
+    """Validate the `--yield-campaign` flag block: ``({temperature: samples},
+    control samples)`` for a campaign, ``({}, N_SAMPLES)`` without one.
+
+    `--samples-at` and `--negative-control-samples` mean nothing to a default
+    run, so they are refused rather than silently ignored (the rule
+    `check_batch_only_flags()` applies to `--batch-resume`). Every count must
+    clear the same floor as `--samples`, so the convergence checkpoints and
+    the control's own statistics have data."""
+    min_samples = max(CONVERGENCE_CHECKPOINTS)
+    if not args.yield_campaign:
+        if args.samples_at or args.negative_control_samples is not None:
+            raise cr.HarnessError(
+                "--samples-at and --negative-control-samples need --yield-campaign"
+            )
+        return {}, N_SAMPLES
+    by_temp = {t: args.samples for t in TEMPS_C}
+    axis = ", ".join(f"{a:g}" for a in TEMPS_C)
+    for item in args.samples_at:
+        temp, sep, count = item.partition("=")
+        try:
+            t, n = float(temp), int(count)
+        except ValueError:
+            raise cr.HarnessError(f"--samples-at expects TEMP=N; got {item!r}") from None
+        if not sep or not any(abs(t - known) < 1e-9 for known in TEMPS_C):
+            raise cr.HarnessError(
+                f"--samples-at {item!r}: {temp!r} is not on this bench's temperature "
+                f"axis ({axis} C)"
+            )
+        if n < min_samples:
+            raise cr.HarnessError(f"--samples-at {item!r}: N must be at least {min_samples}")
+        by_temp[t] = n
+    control = args.negative_control_samples
+    if control is None:
+        control = N_SAMPLES
+    elif control < min_samples:
+        raise cr.HarnessError(f"--negative-control-samples must be at least {min_samples}")
+    return by_temp, control
+
+
+def yield_campaign_block(samples_by_temp: dict[float, int], control_samples: int) -> dict:
+    """`experiment.yield_campaign` of a `--yield-campaign` record: what was
+    drawn per temperature, and the negative control's declaration -- the block
+    `emit_klt_yield.py` reads back through `negative_control_points()`."""
+    return {
+        "purpose": (
+            "T1 item 6's Monte Carlo evidence: the `all` point at each temperature drawn "
+            "enough times for `klt yield`'s sample_size.verdict to read sufficient against "
+            "its default +/-0.01 confidence half-width, each beside a seeded negative "
+            "control that the envelope declares"
+        ),
+        "samples_by_temperature": {f"{t:g}": n for t, n in samples_by_temp.items()},
+        "negative_control": {
+            "role": NEGATIVE_CONTROL_ROLE,
+            "mismatch_factor": NEGATIVE_CONTROL_MISMATCH_FACTOR,
+            "description": negative_control_description(),
+            "samples": control_samples,
+            "seed": SEED_A,
+            "corner_ids": [negative_control_corner_id_for(t) for t in TEMPS_C],
+        },
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -1048,11 +1450,15 @@ def main(argv: list[str]) -> int:
 
     batch = args.backend == "batch"
     check_batch_only_flags(args)
+    samples_by_temp, control_samples = check_campaign_flags(args)
 
     pin = cr.load_pin()
     pdk = check_pdk_and_ngspice(pin, args.allow_pdk_mismatch, require_ngspice=not batch)
 
-    points = build_points(args.samples)
+    if args.yield_campaign:
+        points = build_campaign_points(samples_by_temp, control_samples)
+    else:
+        points = build_points(args.samples)
     record_id, git_info, now = new_record_id()
 
     records_dir, snapshots_dir, corners_dir, record_md, record_json, snapshot = setup_record_paths(
@@ -1060,14 +1466,22 @@ def main(argv: list[str]) -> int:
     )
 
     print(f"experiment      : {SLUG}")
+    if args.yield_campaign:
+        print("campaign        : yield -- `all` points per temperature, each with a negative control")
     print(f"record id       : {record_id}")
     print(f"PDK             : {pdk.dir} (open_pdks {pdk.installed_commit})")
     print(f"testbench       : {SCHEMATIC.relative_to(REPO_ROOT)} (wrapped, unmodified)")
-    print(f"points          : {len(points)} ({args.samples} samples per MC point)")
+    if args.yield_campaign:
+        draws = ", ".join(f"{samples_by_temp[t]} at {t:g} C" for t in TEMPS_C)
+        print(f"points          : {len(points)} (`all` draws: {draws}; control draws: "
+              f"{control_samples})")
+    else:
+        print(f"points          : {len(points)} ({args.samples} samples per MC point)")
     for p in points:
         print(
             f"  {p.corner_id:<38} config={p.config:<9} section={p.section:<6} "
             f"T={p.temp_c:>5g}C seed={p.seed} N={p.samples}"
+            + (f" mismatch_factor={p.mismatch_factor:g}" if p.mismatch_factor != 1.0 else "")
         )
 
     netlist = cr.netlist_with_xschem(SCHEMATIC, BUILD_DIR / "xschem", pdk)
@@ -1121,6 +1535,7 @@ def main(argv: list[str]) -> int:
 
     cross = decomposition_checks(results)
     cross += seed_stability(results)
+    cross += negative_control_checks(results)
     all_27c = results.get(f"{MM_SECTION}_all_27c_{SUPPLY_V:.2f}v")
     cross += convergence_check(all_27c, execution)
     overall = all(r["pass"] for r in ordered) and all(c["pass"] for c in cross)
@@ -1128,23 +1543,35 @@ def main(argv: list[str]) -> int:
     snapshots_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(netlist, snapshot)
 
+    if args.yield_campaign:
+        convention = (
+            "N as listed per `all` point (experiment.yield_campaign."
+            "samples_by_temperature), local mismatch only "
+            f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
+            f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
+        )
+    else:
+        convention = (
+            f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
+            f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
+            f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
+        )
+    experiment = {
+        "slug": SLUG,
+        "title": TITLE,
+        "claim": CLAIM,
+        "provenance": "schematic",
+        "provenance_source": str(SCHEMATIC.relative_to(REPO_ROOT)),
+        "statistical_convention": convention,
+    }
+    if args.yield_campaign:
+        experiment["yield_campaign"] = yield_campaign_block(samples_by_temp, control_samples)
     record = {
         "record_id": record_id,
         "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "author": args.author or cr.default_author(),
         "supersedes": args.supersedes,
-        "experiment": {
-            "slug": SLUG,
-            "title": TITLE,
-            "claim": CLAIM,
-            "provenance": "schematic",
-            "provenance_source": str(SCHEMATIC.relative_to(REPO_ROOT)),
-            "statistical_convention": (
-                f"N = {args.samples} Monte Carlo samples per point, local mismatch only "
-                f"(section {MM_SECTION}: MC_MM_SWITCH=1, MC_PR_SWITCH=0); 1 sigma sample "
-                f"standard deviation (N-1), {mc_batch.seed_convention(execution, SEED_A)}"
-            ),
-        },
+        "experiment": experiment,
         "mismatch_model": {
             "switch": "MC_MM_SWITCH (set by the .lib section: 0 in tt/ss/ff/sf/fs, 1 in *_mm)",
             "sections": {"mismatch": MM_SECTION, "control": OFF_SECTION},
