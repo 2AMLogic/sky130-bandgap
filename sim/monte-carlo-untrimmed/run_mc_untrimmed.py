@@ -1083,13 +1083,15 @@ def render_record(r: dict) -> str:
         if campaign
         else "σ's own relative standard error is ≈ "
     )
+    seed_a = mm_points[0]["seed"]
+    seed_b = next((p["seed"] for p in r["points"] if p["role"] == "seed-check"), None)
     add(
         f"- **Statistical convention**: {per_point}, local "
         f"mismatch only (section `{MM_SECTION}`: `MC_MM_SWITCH=1`, `MC_PR_SWITCH=0`). Spread "
         f"is the sample standard deviation (N−1) reported as **1 σ**, with 3 σ alongside; "
         f"{sigma_se}"
         f"{100 / math.sqrt(2 * (n - 1)):.1f} %. "
-        f"Reproducible: {mc_batch.seed_mechanism(r.get('execution'), SEED_A, SEED_B)}."
+        f"Reproducible: {mc_batch.seed_mechanism(r.get('execution'), seed_a, seed_b)}."
         f"{comparable_clause} See 'Sample-count justification' below for the "
         f"empirical convergence check."
     )
@@ -1098,13 +1100,17 @@ def render_record(r: dict) -> str:
 
     add("## Output-voltage distribution and yield against the +/-2 % window")
     add("")
+    yield_definition = (
+        "**Yield** is the fraction of converged draws whose output voltage landed inside that window."
+        if campaign
+        else "**Yield** below is the fraction of MC draws that (a) converged to the core's real "
+        "operating solution (excludes the issue #10 startup artifact — see "
+        "'mc_solve_yield' in the Checks section) and (b) landed inside that window."
+    )
     add(
         f"Window: [{RATIFIED_VREF_WINDOW_V[0]}, {RATIFIED_VREF_WINDOW_V[1]}] V around the ratified spec's "
         f"{VOUT_NOMINAL_V:.2f} V nominal (README.md 'Target specification (ratified -- see "
-        f"DR-005, issue #1)'). "
-        f"**Yield** below is the fraction of MC draws that (a) converged to the core's real "
-        f"operating solution (excludes the issue #10 startup artifact — see "
-        f"'mc_solve_yield' in the Checks section) and (b) landed inside that window."
+        f"DR-005, issue #1)'). {yield_definition}"
     )
     add("")
     add("| T (°C) | config | mean VOUT (V) | 1 σ (mV) | 3 σ (% of 1.20 V) | converged/total | yield (of converged) |")
@@ -1157,7 +1163,7 @@ def render_record(r: dict) -> str:
     elif conv:
         add(
             "Running σ(VOUT) at increasing sample counts, computed from the SAME "
-            f"N={n}, seed={SEED_A} draw sequence at 27 °C / `all` config "
+            f"N={n}, seed={seed_a} draw sequence at 27 °C / `all` config "
             f"({convergence_sequence_note(r.get('execution'))}):"
         )
         add("")
@@ -1225,7 +1231,7 @@ def render_record(r: dict) -> str:
             r,
             ctrl_vectors=(("vout", "VOUT"),),
             seed_vectors=(("vout", "VOUT"),),
-            seed_label=mc_batch.seed_label(r.get("execution"), SEED_B),
+            seed_label=mc_batch.seed_label(r.get("execution"), seed_b) if seed_b is not None else "",
             ctrl_deck_note="identical deck, no coefficient overrides, `MC_MM_SWITCH=0`",
         )
     )
@@ -1394,19 +1400,20 @@ def check_campaign_flags(args) -> tuple[dict[float, int], int]:
     by_temp = {t: args.samples for t in TEMPS_C}
     axis = ", ".join(f"{a:g}" for a in TEMPS_C)
     for item in args.samples_at:
-        temp, sep, count = item.partition("=")
+        temp, _, count = item.partition("=")
         try:
             t, n = float(temp), int(count)
         except ValueError:
             raise cr.HarnessError(f"--samples-at expects TEMP=N; got {item!r}") from None
-        if not sep or not any(abs(t - known) < 1e-9 for known in TEMPS_C):
+        axis_temp = next((known for known in TEMPS_C if abs(t - known) < 1e-9), None)
+        if axis_temp is None:
             raise cr.HarnessError(
                 f"--samples-at {item!r}: {temp!r} is not on this bench's temperature "
                 f"axis ({axis} C)"
             )
         if n < min_samples:
             raise cr.HarnessError(f"--samples-at {item!r}: N must be at least {min_samples}")
-        by_temp[t] = n
+        by_temp[axis_temp] = n
     control = args.negative_control_samples
     if control is None:
         control = N_SAMPLES

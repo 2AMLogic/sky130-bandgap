@@ -55,7 +55,7 @@
     {
       "path": "sim/bin/mc_batch.py",
       "role": "harness",
-      "content_hash": "sha256:3ba76a95098decf952ad6488239cb9599c051ad927abc2dee2d05cbb83ad8d36"
+      "content_hash": "sha256:a67a9c5597cb6eedb97fdfbdd0f7f77a9cadcceb47d160345e667b82df8ce178"
     },
     {
       "path": "sim/bin/mc_common.py",
@@ -171,7 +171,7 @@
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:62f7a4df809dfb665526229d8b9c50926409b3bc47f48559599f35170f6b86fa"
+          "content_hash": "sha256:81a32fd312c2154a62ffcf65b3db4282420dc578098d93a335a41f97ed2ab002"
         }
       ]
     },

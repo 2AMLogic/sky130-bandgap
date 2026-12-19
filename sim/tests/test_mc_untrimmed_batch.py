@@ -420,6 +420,20 @@ class YieldCampaign(_UntrimmedBench, unittest.TestCase):
             ({t: self.R.N_SAMPLES for t in self.R.TEMPS_C}, 20),
         )
 
+    def test_near_axis_overrides_schedule_the_declared_draw_counts(self):
+        args = self.R.parse_args([
+            "--yield-campaign", "--samples-at=-40.0000000001=13000",
+            "--samples-at=26.9999999999=4000", "--samples-at=125.0000000001=5000",
+        ])
+        by_temp, control = self.R.check_campaign_flags(args)
+        scheduled = {
+            f"{p.temp_c:g}": p.samples
+            for p in self.R.build_campaign_points(by_temp, control) if p.role == "mismatch"
+        }
+        declared = self.R.yield_campaign_block(by_temp, control)["samples_by_temperature"]
+        self.assertEqual(scheduled, declared)
+        self.assertEqual(scheduled, {"-40": 13000, "27": 4000, "125": 5000})
+
     def test_a_malformed_samples_at_or_control_count_is_refused(self):
         for bad in ("-40", "abc=10", "-20=100", "-40=5", "27=abc", "27=10=3"):
             with self.subTest(samples_at=bad):
@@ -489,6 +503,7 @@ class YieldCampaign(_UntrimmedBench, unittest.TestCase):
             "Decomposition closure",
             "MC-off control**",
             "Second-seed point**",
+            "second-seed point uses",
         ):
             with self.subTest(default_only=default_only):
                 self.assertNotIn(default_only, md)
@@ -497,6 +512,7 @@ class YieldCampaign(_UntrimmedBench, unittest.TestCase):
             "6 Monte Carlo points executed: 3 `all` points (N = 40 at -40 °C, N = 20 at "
             "27 °C, N = 30 at 125 °C) and 3 negative-control points (N = 20 each).",
             "as listed per point above",
+            f"Reproducible: klt `monte_carlo` seed {self.R.SEED_A}",
             "`all (negative control, mismatch x3)`",
             "## Negative control (the seeded known-bad variant `klt yield` grades)",
             ".param mismatch_factor=3",

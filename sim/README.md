@@ -533,7 +533,7 @@ to override on either backend.
 | `line-regulation-post-layout` | yes (issue #510) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `output-voltage-tc-post-layout` | yes (issue #510) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `error-amp-offset-mc` | yes (issue #514) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
-| `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point; 6 under `--yield-campaign`: the three `all` points and a negative control beside each); the `config` axis rides in the netlist as `.param <coeff>=0` |
+| `monte-carlo-untrimmed` | yes (`--dry-run` previews the requests) | One `klt sim` `monte_carlo` request per point. The default run has 14 points (3 temperatures × 4 configs, the MC-off control, and the second-seed point). `--yield-campaign` has 6 (one `all` point and one negative control per temperature). The netlist uses `.param <coeff>=0` overrides for contributor isolation. |
 | `psrr-injector-attribution` | yes (`--dry-run` prints the requests) | variant set, not Monte Carlo: per variant x supply, one `ac` and one `op` request over the 5 x 3 process x temperature cross product, each variant's netlist from `variant_body()` (30 requests for the full run); same shape as `psrr-injector-candidates` |
 
 The four `meas` benches (issue #398) are **translated, and enabled since
@@ -785,10 +785,9 @@ declares a campaign without the control points to match. Whether the drop is
 statistically real is `klt yield`'s verdict (`detected` needs the control's
 yield lower with an exact confidence interval clear of the nominal's), not the
 record's check. The same emission declares each measurement's non-converged
-draws as `censored`: `klt yield` keeps them out of numerator and denominator
-alike, as every record of this bench always has, and says so in its own
-warnings, so an envelope carries both counts -- draws reaching the operating
-solution (`n` plus `censored`) and draws landing in the window.
+draws as `censored`. Of the `n + censored` draws represented in a measurement,
+`n` reached the operating solution. Empirical yield is the fraction of those
+`n` draws that landed in the voltage window.
 
 The T1 item 6 campaign is record `20261219-163028-d45bfd82` (2026-12-19, 16:30-17:25 UTC; `--samples 5000
 --samples-at=-40=13000 --negative-control-samples 300 --batch-max-concurrent-jobs 3

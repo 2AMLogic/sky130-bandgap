@@ -1041,7 +1041,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:1a21bd35d8c12910fca571f4cdbf0d32e795e278a1e51cf59db2026032006835",
+        "content_hash": "sha256:a623c26f800bd515b9b62bf38994235df131e8e9b1b15cee7bf212bf1353a322",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1050,7 +1050,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:1a21bd35d8c12910fca571f4cdbf0d32e795e278a1e51cf59db2026032006835",
+          "content_hash": "sha256:a623c26f800bd515b9b62bf38994235df131e8e9b1b15cee7bf212bf1353a322",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
