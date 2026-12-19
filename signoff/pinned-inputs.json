@@ -108,8 +108,8 @@
     },
     {
       "item": "6",
-      "describes": "sim/monte-carlo-untrimmed/records/20260923-062524-1e38c62-klt-yield-input.json",
-      "note": "a `klt yield` report carries no `provenance` block at all, so `klt signoff` hashes the sample-set document the report names in its own top-level `samples` field and uses that as the citation's input hash -- this is that document. It is therefore also the one pin whose `describes` path must stay identical to the cited envelope's `samples` value: issue #288 made that value repo-relative (it used to be an absolute, machine-local path, which is why this item could not be cited at all), and sim/tests/test_emit_klt_yield.py guards it."
+      "describes": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield-input.json",
+      "note": "a `klt yield` report carries no `provenance` block at all, so `klt signoff` hashes the sample-set document the report names in its own top-level `samples` field and uses that as the citation's input hash -- this is that document. It is therefore also the one pin whose `describes` path must stay identical to the cited envelope's `samples` value: issue #288 made that value repo-relative (it used to be an absolute, machine-local path, which is why this item could not be cited at all), and sim/tests/test_emit_klt_yield.py guards it. Re-pointed on 2026-12-19 (issue #435): the cited envelope is now the sufficiently sized campaign `20261219-163028-d45bfd82` (19,710 converged draws -- 9,710 at -40 degC, 5,000 each at 27 and 125 degC -- each measurement declaring its `censored` count and a seeded negative control graded `detected`), replacing the 838-sample re-mint `20260923-062524-1e38c62`, which stays committed untouched."
     },
     {
       "item": "7",

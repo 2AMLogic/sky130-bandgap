@@ -68,6 +68,7 @@ RECORDS_DIR = HARNESS_DIR / "records"
 
 sys.path.insert(0, str(HARNESS_DIR))
 import emit_klt_yield  # noqa: E402
+import klt_yield_common  # noqa: E402
 # The runner is the subject of `RenderKltYieldSection` below. It is imported
 # here rather than reached through `emit_klt_yield`, which since issue #811
 # loads it lazily inside `main()`'s record-completion branch only.
@@ -775,6 +776,254 @@ class RemintMainWiring(unittest.TestCase):
                 emit_klt_yield.main([SOURCE_RECORD, "--reason", "klt bumped"])
         self.assertEqual(cm.exception.code, 2)
         self.assertIn("--reason", err.getvalue())
+
+
+class CensoredAndNegativeControl(unittest.TestCase):
+    """The sample set declares what the record holds (issue #435): each
+    measurement's count of draws that never reached the operating solution
+    (``censored``), and -- for a yield campaign -- the seeded negative control
+    the record declares, read back from the record's own control points.
+
+    A `klt yield` envelope is graded on its own self-report, so a control that
+    is dropped, invented, or declared for a variant that is not degraded would
+    turn a graded verdict into a fiction; these tests keep the three apart."""
+
+    RECORD = "20270101-000000-0000435"
+    SCALE = klt_yield_common.NEGATIVE_CONTROL_MISMATCH_FACTOR
+    IN_WINDOW, OUT_OF_WINDOW, NOT_OPERATING = 1.20, 1.30, 0.0
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.records = self.root / "records"
+        self.records.mkdir()
+        self.corners = self.root / "corners" / self.RECORD
+        self.corners.mkdir(parents=True)
+        self.description = klt_yield_common.negative_control_description()
+        # `build_sample_set()` reads `HERE / "corners"`: point it at the scratch tree
+        # for the whole test, so a direct call cannot touch committed evidence.
+        self.addCleanup(setattr, emit_klt_yield, "HERE", emit_klt_yield.HERE)
+        emit_klt_yield.HERE = self.root
+
+    def _write_point(self, corner_id: str, vouts: list[float]) -> None:
+        (self.corners / f"{corner_id}.samples.json").write_text(
+            json.dumps({"samples": [{"vout": v, "vgdrv": 2.0} for v in vouts]})
+        )
+
+    def _write_record(self, *, control_points: bool, declaration: dict | None) -> dict:
+        points = [
+            {
+                "corner_id": emit_klt_yield.corner_id_for(t),
+                "role": "mismatch",
+                "temperature_c": t,
+                "mismatch_factor": 1.0,
+            }
+            for t in emit_klt_yield.TEMPS_C
+        ]
+        if control_points:
+            points += [
+                {
+                    "corner_id": klt_yield_common.negative_control_corner_id_for(t),
+                    "role": klt_yield_common.NEGATIVE_CONTROL_ROLE,
+                    "temperature_c": t,
+                    "mismatch_factor": self.SCALE,
+                }
+                for t in emit_klt_yield.TEMPS_C
+            ]
+        record = {"record_id": self.RECORD, "points": points, "links": {}, "experiment": {}}
+        if declaration is not None:
+            record["experiment"]["yield_campaign"] = {"negative_control": declaration}
+        (self.records / f"{self.RECORD}.json").write_text(json.dumps(record))
+        (self.records / f"{self.RECORD}.md").write_text("# stand-in record\n")
+        return record
+
+    def _declaration(self, **overrides) -> dict:
+        return {
+            "mismatch_factor": self.SCALE,
+            "description": self.description,
+            "samples": 6,
+            **overrides,
+        }
+
+    def _write_campaign_draws(self, nominal, control) -> None:
+        for t in emit_klt_yield.TEMPS_C:
+            self._write_point(emit_klt_yield.corner_id_for(t), nominal)
+            self._write_point(klt_yield_common.negative_control_corner_id_for(t), control)
+
+    def _run_main(self, argv: list[str]) -> tuple[int, str, set[str]]:
+        """`main(argv)` against the scratch tree with `klt` present and `klt
+        yield` stubbed; returns ``(rc, stderr, stages that ran)``."""
+        ran: set[str] = set()
+
+        def fake_klt_yield(sample_set_path: Path) -> subprocess.CompletedProcess[str]:
+            ran.add("klt_yield")
+            return subprocess.CompletedProcess([], 0, stdout=FAKE_KLT_YIELD + "\n", stderr="")
+
+        real = emit_klt_yield.HERE, emit_klt_yield.shutil.which, emit_klt_yield.run_klt_yield
+        emit_klt_yield.HERE = self.root
+        emit_klt_yield.shutil.which = lambda name: "/fake/bin/klt"
+        emit_klt_yield.run_klt_yield = fake_klt_yield
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                    mock.patch.object(run_mc_untrimmed, "klt_yield_links", return_value=[]), \
+                    mock.patch.object(run_mc_untrimmed, "render_record", return_value="# r\n"):
+                rc = emit_klt_yield.main(argv)
+        finally:
+            emit_klt_yield.HERE, emit_klt_yield.shutil.which, emit_klt_yield.run_klt_yield = real
+        return rc, err.getvalue(), ran
+
+    def test_every_measurement_declares_its_censored_count(self):
+        self._write_record(control_points=False, declaration=None)
+        for t in emit_klt_yield.TEMPS_C:
+            self._write_point(emit_klt_yield.corner_id_for(t), [self.IN_WINDOW] * 7 + [self.NOT_OPERATING] * 3)
+        doc = emit_klt_yield.build_sample_set(self.RECORD, self._write_record(control_points=False, declaration=None))
+        self.assertEqual([m["name"] for m in doc["measurements"]],
+                         [emit_klt_yield.measurement_name(t) for t in emit_klt_yield.TEMPS_C])
+        for m in doc["measurements"]:
+            with self.subTest(measurement=m["name"]):
+                self.assertEqual((len(m["samples"]), m["censored"]), (7, 3))
+                self.assertEqual(set(m["samples"]), {self.IN_WINDOW})
+                self.assertEqual(m["limits"], {"min": 1.176, "max": 1.224})
+                self.assertNotIn("negative_control", m)
+
+    def test_a_campaign_record_declares_the_control_it_carries(self):
+        record = self._write_record(control_points=True, declaration=self._declaration())
+        self._write_campaign_draws(
+            [self.IN_WINDOW] * 7 + [self.NOT_OPERATING] * 3,
+            [self.IN_WINDOW] * 2 + [self.OUT_OF_WINDOW] * 4,
+        )
+        doc = emit_klt_yield.build_sample_set(self.RECORD, record)
+        for m in doc["measurements"]:
+            with self.subTest(measurement=m["name"]):
+                control = m["negative_control"]
+                self.assertEqual(control["samples"], [self.IN_WINDOW] * 2 + [self.OUT_OF_WINDOW] * 4)
+                self.assertEqual(control["censored"], 0)
+                # the description is the record's own statement, verbatim
+                self.assertEqual(control["description"], self.description)
+                self.assertIn(".param mismatch_factor=3", control["description"])
+                self.assertEqual(m["censored"], 3)
+
+    def test_a_control_with_non_operating_draws_declares_them_censored(self):
+        record = self._write_record(control_points=True, declaration=self._declaration())
+        self._write_campaign_draws(
+            [self.IN_WINDOW] * 4,
+            [self.IN_WINDOW] * 2 + [self.OUT_OF_WINDOW] * 2 + [self.NOT_OPERATING] * 2,
+        )
+        control = emit_klt_yield.build_sample_set(self.RECORD, record)["measurements"][0]["negative_control"]
+        self.assertEqual((len(control["samples"]), control["censored"]), (4, 2))
+
+    def test_read_draws_counts_what_it_excludes_on_both_sample_files(self):
+        self._write_point("c", [self.IN_WINDOW, self.NOT_OPERATING, self.OUT_OF_WINDOW, 0.5])
+        source, data, converged, censored = klt_yield_common.read_draws(self.corners / "c.log")
+        self.assertEqual(source.name, "c.samples.json")
+        self.assertEqual(converged, [self.IN_WINDOW, self.OUT_OF_WINDOW])
+        self.assertEqual(censored, 2)
+        self.assertEqual(klt_yield_common.read_sample_file(self.corners / "c.log"), (source, data, converged))
+        self.assertEqual(emit_klt_yield.load_vout_samples(self.corners / "c.log"), converged)
+        log = self.corners / "d.log"
+        log.write_text(
+            "vout = 1.200000\nvgdrv = 2.000000\nvout = 0.000000\nvgdrv = 0.000000\n"
+            "vout = 1.300000\nvgdrv = 2.000000\n"
+        )
+        self.assertEqual(klt_yield_common.read_draws(log)[2:], ([1.2, 1.3], 1))
+
+    def test_a_campaign_that_does_not_carry_its_control_is_refused(self):
+        declared = self._declaration()
+        cases = {
+            "no control points": self._write_record(control_points=False, declaration=declared),
+            "scale of one is not a known-bad variant": self._write_record(
+                control_points=True, declaration=self._declaration(mismatch_factor=1.0)
+            ),
+            "control points at another scale": self._write_record(
+                control_points=True, declaration=self._declaration(mismatch_factor=4.0)
+            ),
+            "no description": self._write_record(
+                control_points=True, declaration=self._declaration(description="")
+            ),
+            "control missing a temperature": {
+                **self._write_record(control_points=True, declaration=declared),
+                "points": self._write_record(control_points=True, declaration=declared)["points"][:-1],
+            },
+        }
+        self._write_campaign_draws([self.IN_WINDOW] * 4, [self.OUT_OF_WINDOW] * 4)
+        for why, record in cases.items():
+            with self.subTest(why=why):
+                with self.assertRaises(ValueError):
+                    emit_klt_yield.build_sample_set(self.RECORD, record)
+
+    def test_main_refuses_and_writes_nothing_for_a_campaign_without_its_control(self):
+        self._write_record(control_points=False, declaration=self._declaration())
+        for t in emit_klt_yield.TEMPS_C:
+            self._write_point(emit_klt_yield.corner_id_for(t), [self.IN_WINDOW] * 4)
+        before = sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file())
+        rc, err, ran = self._run_main([self.RECORD])
+        self.assertEqual(rc, 1)
+        self.assertIn("no negative-control point for", err)
+        self.assertEqual(ran, set(), "klt yield was invoked on a record with no control to declare")
+        self.assertEqual(
+            sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()),
+            before,
+        )
+
+    def test_a_record_without_a_campaign_declares_no_control_in_main(self):
+        self._write_record(control_points=False, declaration=None)
+        for t in emit_klt_yield.TEMPS_C:
+            self._write_point(emit_klt_yield.corner_id_for(t), [self.IN_WINDOW] * 4)
+        rc, err, ran = self._run_main([self.RECORD])
+        self.assertEqual((rc, ran), (0, {"klt_yield"}), err)
+        written = json.loads((self.records / f"{self.RECORD}-klt-yield-input.json").read_text())
+        for m in written["measurements"]:
+            self.assertEqual(m["censored"], 0)
+            self.assertNotIn("negative_control", m)
+
+
+class RenderNegativeControlRows(unittest.TestCase):
+    """`render_negative_control_rows()`: nothing for an envelope that declares
+    no control (so older records re-render as written), and the verdict with
+    its figures for one that does."""
+
+    @staticmethod
+    def _measurement(control):
+        return {"name": "vout_all_27c", "negative_control": control}
+
+    def test_no_declared_control_renders_nothing(self):
+        for payload in ({}, {"measurements": []},
+                        {"measurements": [{"name": "vout_all_27c", "negative_control": None}]},
+                        {"measurements": [self._measurement({})]}):
+            with self.subTest(payload=payload):
+                self.assertEqual(klt_yield_common.render_negative_control_rows(payload), [])
+
+    def test_a_declared_control_renders_its_verdict_with_its_figures(self):
+        control = {
+            "description": "the same deck with mismatch at 3x the PDK sigma",
+            "n": 300,
+            "verdict": "detected",
+            "nominal_empirical_estimate": 0.9567,
+            "yield": {"empirical": {"estimate": 0.5, "confidence_interval": {"low": 0.44, "high": 0.56}}},
+        }
+        rows = klt_yield_common.render_negative_control_rows(
+            {"measurements": [self._measurement(control)]}
+        )
+        # separated from the measurement table it follows by a blank line
+        self.assertEqual(rows[0], "")
+        text = "\n".join(rows)
+        self.assertIn("| `vout_all_27c` | 300 | 0.5000 | [0.4400, 0.5600] | 0.9567 | detected |", text)
+        self.assertIn("- Control variant: the same deck with mismatch at 3x the PDK sigma.", text)
+        self.assertIn("`detected` means the control's yield is lower with a confidence interval clear", text)
+        # a not_detected control is rendered as that verdict, with the same figures
+        control["verdict"] = "not_detected"
+        text = "\n".join(klt_yield_common.render_negative_control_rows({"measurements": [self._measurement(control)]}))
+        self.assertIn("| `vout_all_27c` | 300 | 0.5000 | [0.4400, 0.5600] | 0.9567 | not_detected |", text)
+
+    def test_a_not_applicable_control_prints_its_reason_and_no_figures(self):
+        control = {"verdict": "not_applicable", "reason": "defect is one-sided"}
+        rows = klt_yield_common.render_negative_control_rows(
+            {"measurements": [self._measurement(control)]}
+        )
+        self.assertIn("| `vout_all_27c` | not applicable | | | | not_applicable |", "\n".join(rows))
+        self.assertIn("- `vout_all_27c` is exempt because: defect is one-sided", rows)
 
 
 class LocalOnlyImportBoundary(unittest.TestCase):

@@ -304,7 +304,7 @@ experiments ship a bespoke run script next to their testbench instead of an
 |---|---|---|
 | `sim/pnp-mismatch/` | `run_pnp_mismatch.py` | N = 300 Monte Carlo samples per point; the PDK's `MC_MM_SWITCH` mismatch terms are re-drawn on each ngspice `reset` |
 | `sim/error-amp-offset-mc/` | `run_amp_offset_mc.py` | N = 300 Monte Carlo samples per point of the error amplifier's input-referred offset; same `MC_MM_SWITCH` resampling-per-`reset` need as `sim/pnp-mismatch/` |
-| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two |
+| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two. `--yield-campaign` instead runs the `all` points only, sized per temperature and each beside a seeded negative control, for T1 item 6's `klt yield` envelope (issue #435) |
 | `sim/trim-range-monotonicity/` | `run_trim_sweep.py` | Sweeps `design/bandgap_core.sch`'s own `n_r2_trim` trim-code parameter (issue #13); wraps `sim/output-voltage-tc`'s bench unmodified but needs a different value of a `.subckt`-internal `L=` parameter per run, which the corner runner's manifest-level `deck.params` cannot override (they land before the netlisted body; SPICE resolves that expression at `.subckt` definition time) — this script edits the netlisted body's own default line in place instead |
 | `sim/res-array-resize/` | `run_res_array_resize.py` | Re-derives and PVT-verifies `n_r1`/`n_r2` against the routed layout's real *chained*-array R1/R2A/R2B topology (issue #99, DR-003 follow-up); a *body-substitution* claim, not a `deck.params` override — it replaces each single `res_high_po` device line with a chain of separately-instantiated unit devices at the layout's own decomposition, parameterized on arbitrary `n_r1`/`n_r2`/trim code, extending `sim/res-array-head-resistance`'s Phase B pattern |
 | `sim/trim-lsb-chained/` | `run_trim_lsb_chained.py` | Re-derives DR-002's monotonic/span/LSB trim criteria against the chained fine-trim topology at the adopted `n_r1=7`/`n_r2=50` sizing, and verifies a fine-unit-length (`r_lseg_trim`) fix (issue #106, DR-002 revision); extends `sim/res-array-resize`'s body-substitution pattern with one more axis (candidate fine-trim unit length) it did not sweep |
@@ -533,7 +533,7 @@ to override on either backend.
 | `line-regulation-post-layout` | yes (issue #510) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `output-voltage-tc-post-layout` | yes (issue #510) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `error-amp-offset-mc` | yes (issue #514) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
-| `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point); the `config` axis rides in the netlist as `.param <coeff>=0` |
+| `monte-carlo-untrimmed` | yes (`--dry-run` previews the requests) | One `klt sim` `monte_carlo` request per point. The default run has 14 points (3 temperatures × 4 configs, the MC-off control, and the second-seed point). `--yield-campaign` has 6 (one `all` point and one negative control per temperature). The netlist uses `.param <coeff>=0` overrides for contributor isolation. |
 | `psrr-injector-attribution` | yes (`--dry-run` prints the requests) | variant set, not Monte Carlo: per variant x supply, one `ac` and one `op` request over the 5 x 3 process x temperature cross product, each variant's netlist from `variant_body()` (30 requests for the full run); same shape as `psrr-injector-candidates` |
 
 The four `meas` benches (issue #398) are **translated, and enabled since
@@ -758,6 +758,75 @@ route, never a yield-campaign input, and it changes no ratified limit. The
 N >= 300 campaign (#435) should report -40C as two counts, draws reaching the
 operating solution and draws landing in the window, and judge its result from
 its own record.
+
+`run_mc_untrimmed.py --yield-campaign` (issue #435) runs what a `klt yield`
+envelope needs and nothing else: the `all` point at each temperature -- none of
+the `pnp` / `resistor` / `mos` isolation points, the MC-off control or the
+second-seed point, which would otherwise be drawn at the campaign's full N for a
+breakdown the records above already report -- with `--samples-at TEMP=N` sizing
+each temperature separately (`--samples` is the default for the rest), and a
+**negative control** beside each `all` point (`--negative-control-samples`,
+default 300). The control is the same deck, section, supply and seed with one
+trailing `.param mismatch_factor=3`: in the pinned PDK every local-mismatch term
+of the three families this circuit uses -- PNP, `res_high_po` and its contact
+head, the `g5v0d10v5` FETs -- reads
+`<sw_mm_*> * mismatch_factor * MC_MM_SWITCH * AGAUSS(...)`, so that one line is
+a known-bad variant whose every-device spread is 3x the PDK's (the spread of
+devices at 1/9 their area), and no PDK coefficient is copied into this repo.
+The control points are ordinary points of the record (`role: negative-control`,
+each carrying its `mismatch_factor`), held to the `sample_count`,
+`mc_solve_yield` and `sigma_nonzero` checks but not to the 50 % yield floor --
+a low yield is what they are for -- and compared with their nominal point by
+one `negative_control_degraded[vout,T]` cross-point check each. The record
+declares the campaign in `experiment.yield_campaign`; `emit_klt_yield.py`
+reads that block back (`klt_yield_common.negative_control_points()`) and emits
+each control as its measurement's `negative_control`, refusing a record that
+declares a campaign without the control points to match. Whether the drop is
+statistically real is `klt yield`'s verdict (`detected` needs the control's
+yield lower with an exact confidence interval clear of the nominal's), not the
+record's check. The same emission declares each measurement's non-converged
+draws as `censored`. Of the `n + censored` draws represented in a measurement,
+`n` reached the operating solution. Empirical yield is the fraction of those
+`n` draws that landed in the voltage window.
+
+The T1 item 6 campaign is record `20261219-163028-d45bfd82` (2026-12-19, 16:30-17:25 UTC; `--samples 5000
+--samples-at=-40=13000 --negative-control-samples 300 --batch-max-concurrent-jobs 3
+--batch-capacity-wait-s 1800`, at runner commit `d45bfd82` with a clean tree). Its sizing follows
+the superseded envelope's own `required_n` -- 6 281 / 1 593 / 2 391 converged draws at -40 / 27 /
+125 C at the pass rates it observed -- with margin for the cold corner's solve rate (about 77 % in
+the local records) and for `required_n` growing if the pass rate came out lower. 80 shard jobs
+(43 / 17 / 17 for the `all` points at -40 / 27 / 125 C, one per control), every one `done` with
+`runner_compatibility: match` (runner klt 0.10.0, client 0.10.7), each on its own `m6i.4xlarge`,
+ngspice-47; 0 draws dropped; 23 900 draws totalling 21.1 CPU-hours, the slowest sample
+5.5 s. Job ids are in the record's `execution.jobs[].job_ids`; the raw outputs are in the
+artifact store under
+`manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`.
+
+| T | drawn | reached the operating solution | in the window | yield of those (95 % CI) | 1 σ | `required_n` | `sample_size` |
+|---|---|---|---|---|---|---|---|
+| -40 | 13 000 | 9 710 (74.7%) | 7 864 | 80.99% [80.19%, 81.76%] | 6.660 mV | 5 915 | sufficient |
+| 27 | 5 000 | 5 000 (100.0%) | 4 860 | 97.20% [96.70%, 97.64%] | 7.111 mV | 1 046 | sufficient |
+| 125 | 5 000 | 5 000 (100.0%) | 4 596 | 91.92% [91.13%, 92.66%] | 7.394 mV | 2 854 | sufficient |
+
+The negative control landed at 49.00% of 251 at -40 C; 63.67% of 300 at 27 C; 65.67% of 300 at 125 C converged draws (σ 3.33 / 2.94 / 2.93 times the nominal σ at
+-40 / 27 / 125 C), `detected` at every temperature: each control's interval ([42.66%, 55.37%]; [57.94%, 69.12%]; [59.99%, 71.03%]) is clear of
+its nominal's. The control was not adjusted after seeing a result; this is the first and only
+scale it was run at. Read -40 C as two counts, as #444's handoff asked: 9 710 of
+13 000 draws reached the operating solution and 7 864 landed in the window. The
+other 3 290 are declared `censored` in the envelope and are a startup observation (issue #10:
+the core has no startup circuit and the testbench `.nodeset` is a solver hint), not a mismatch one;
+at 27 C and 125 C every draw reached the operating solution. The cold control reached the
+operating solution in 251 of 300 draws, a higher rate than the nominal point's 74.7% although the
+two decks differ only in mismatch scale. That is reported, not interpreted: which branch the
+solver settles on is evidently not independent of the device draws, and neither rate is a
+startup-yield prediction for silicon. `klt yield` also reports the -40 C set as not consistent
+with a normal distribution
+(Anderson-Darling), so its parametric yield and Cpk there are indicative only and the empirical
+estimate is the figure to read; the envelope carries that warning verbatim. With this envelope T1
+item 6 re-grades `met` (`signoff/README.md`), which says the Monte Carlo evidence is sufficiently
+sized and detects a degraded design. It is not an accuracy-conformance verdict: the DR-005
+qualification (`records/20260817-121131-d7d85b6-dr005-qualification.json`, mean ± 3σ against the
+window) is a separate record, unchanged by this campaign, and no ratified limit moved.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route
