@@ -86,9 +86,10 @@ item 6 is verified on two of the three legs below rather than three.
 envelope exists. The native envelope declares no `target_yield`, so its status can only be `reported`, never
 failed, and `met` says nothing about accuracy conformance. Output-accuracy conformance is graded separately by the
 derived DR-005 qualification
-`sim/monte-carlo-untrimmed/records/20260817-121131-d7d85b6-dr005-qualification.json`
-(issue #334; mean ± 3σ against the ratified window, currently **FAIL**), and the ≥50 % harness sanity floor is a
-third, weaker verdict. None of the three substitutes for another.
+`sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json`
+using the method established in #334. The campaign's mean ± 3σ exceeds the ratified window at each temperature
+(**FAIL**). [#956](https://github.com/2AMLogic/sky130-bandgap/issues/956) tracks remediation. This record supersedes
+`20260817-121131-d7d85b6-dr005-qualification.json`. The ≥50 % harness sanity floor supplies the third verdict. None of the three substitutes for another.
 
 **What the cited envelope declares about itself.** Since issue #435 the citation is the campaign
 `20261219-163028-d45bfd82`, graded on its own self-report. Every measurement's

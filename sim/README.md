@@ -825,8 +825,12 @@ with a normal distribution
 estimate is the figure to read; the envelope carries that warning verbatim. With this envelope T1
 item 6 re-grades `met` (`signoff/README.md`), which says the Monte Carlo evidence is sufficiently
 sized and detects a degraded design. It is not an accuracy-conformance verdict: the DR-005
-qualification (`records/20260817-121131-d7d85b6-dr005-qualification.json`, mean ± 3σ against the
-window) is a separate record, unchanged by this campaign, and no ratified limit moved.
+qualification is a separate record
+(`records/20261219-163028-d45bfd82-dr005-qualification.json`, mean ± 3σ against the
+window, minted from this campaign's converged draws by #370 / DR-021 slice H; it
+supersedes `records/20260817-121131-d7d85b6-dr005-qualification.json` and reads FAIL
+at all three temperatures, with at least 300 converged draws at each), and no ratified
+limit moved.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route
