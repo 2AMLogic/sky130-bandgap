@@ -23,24 +23,16 @@ Card *models* are stable across hosts; the anonymous `$N` net names are not
 (`klt extract`'s own docs say so) -- which is why the gate counts models
 and never diffs netlist text.
 
-## `20261215-044523-41d3ac6d.topology.spice`
+## `dr025-injector.topology.spice`
 
-This fixture comes from the curated-deck extraction of routed record
-`20261215-044523-41d3ac6d`. It retains the top-level pins and every device's
-terminal nets and model, plus MOS `L` and `W` and PNP `AE`. The injector test
-uses those fields to identify each device, check connectivity against
-`reference.spice`, and check that NC1 has no other connections. The full
-extraction is recorded in the [artifact manifest](../../../manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json).
-
-To regenerate, run from the repository root with `KLT_ARTIFACT_BROKER`
-configured. The filter joins the pin-list continuation and selects the
-topology fields from the archived card format.
+This fixture retains the top-level pins, device terminals, MOS dimensions
+and PNP emitter areas from the DR-025 layout's curated-deck extraction.
+The locally generated GDS had SHA-256
+`38363ff187f0c4d1f1287a754694e765206aff1a178a2e42698c66976e779e39`.
+Regenerate with the routed layout flow, using the raw extraction in its
+staging directory as input. Anonymous net names and device order can vary.
 
 ```bash
-raw_dir=$(mktemp -d)
-manifest=manifests/artifacts/layout-bandgap-core-20261215-044523-41d3ac6d.manifest.json
-sha256=e17056a031e14ad03aa101c2f52a6b218af9c9f00adefc166f3100ab124c5d34
-klt artifact get "$manifest#$sha256" -o "$raw_dir/raw.spice" &&
 awk '
     /^\.SUBCKT / { header = $0; next }
     header && /^\+/ { header = header substr($0, 2); next }
@@ -49,5 +41,5 @@ awk '
     /^Q/ { NF = 6; print }
     /^X/ { NF = 5; print }
     /^\.ENDS / { print }
-' "$raw_dir/raw.spice" > layout/tests/fixtures/20261215-044523-41d3ac6d.topology.spice
+' "$staging_dir/bandgap_core_routed.extract.spice" > layout/tests/fixtures/dr025-injector.topology.spice
 ```

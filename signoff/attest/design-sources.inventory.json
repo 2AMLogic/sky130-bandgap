@@ -26,7 +26,7 @@
     {
       "path": "design/startup_injector.sch",
       "role": "schematic",
-      "content_hash": "sha256:09f1c623cb8de168a00ffc5a8cd71580bd003c190a796c574b89ac1d90c1969c"
+      "content_hash": "sha256:fa7b8cd7db02d17697a3bba5860cade2c9205601c4b313811f3c6606865c2e7c"
     },
     {
       "path": "design/startup_injector.sym",
@@ -46,12 +46,12 @@
     {
       "path": "design/netlist/startup_injector.spice",
       "role": "derived-netlist",
-      "content_hash": "sha256:9ef081ec9fc1d9bec969c8637e1e3c68e4362935500039bac996d3b072f4ac5c"
+      "content_hash": "sha256:53a51f8473203b0056c263a6f763480adbbaf1520509ba3b80105e148cb76a9d"
     },
     {
       "path": "design/netlist/netlist.lock.json",
       "role": "netlist-freshness-lock",
-      "content_hash": "sha256:370712ac254b974885e277bf78ca0ffe9ba987c194711e16bb6db7c760ae9ae2"
+      "content_hash": "sha256:6e7299baf8374ad071a6ce50d53f232dde53394ec1d75e9c4b7f89c56765bcab"
     },
     {
       "path": "scripts/ci/design_netlists.py",
