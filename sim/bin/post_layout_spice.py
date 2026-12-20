@@ -456,9 +456,8 @@ def parse_subckt_ports(text: str, name: str) -> tuple[str, ...]:
 
 def build_core_wrapper(
     core_subckt: str = "bandgap_core_routed",
-    core_port_order: tuple[str, ...] = (
-        "D1", "D2", "GDRV", "PN", "TAIL", "VA", "VB", "VBQ", "VDD", "VOUT", "VSS",
-    ),
+    *,
+    core_port_order: tuple[str, ...],
     exposed: tuple[str, ...] = ("VOUT", "GDRV", "VDD", "VSS"),
 ) -> str:
     """`.subckt bandgap_core VOUT GDRV VDD VSS ... .ends` wrapping the
@@ -468,26 +467,32 @@ def build_core_wrapper(
     `sim/*/testbench/*.sch` that instantiates it) exposes exactly 4 pins:
     VOUT, GDRV, VDD, VSS (see `design/bandgap_core.sym`'s own header
     comment: "Pin order below is the order xschem emits into @pinlist").
-    The routed layout promotes 11 top-level pins -- the same 4 plus 7
-    amp-internal nodes (D1, D2, PN, TAIL, VA, VB, VBQ) the layout labels
-    for LVS visibility (INTERNAL_NODE_LABEL_NOTE,
-    `layout/bandgap-core/reports/LATEST/record.md`) but that
-    `design/error_amp.sch` never exposes past `design/bandgap_core.sch`'s
-    own boundary either. This wrapper maps the 4 real external pins through
-    and gives the other 7 fresh, wrapper-local internal net names -- SPICE
+    The routed layout promotes those 4 plus internal nodes it labels for
+    LVS visibility (INTERNAL_NODE_LABEL_NOTE,
+    `layout/bandgap-core/reports/LATEST/record.md`) that the schematic
+    never exposes past `design/bandgap_core.sch`'s own boundary -- 7 of
+    them (D1, D2, PN, TAIL, VA, VB, VBQ) in the first routed generation,
+    and more since (NE/NG with the startup injector, FH/FL with the DR-022
+    level flag). This wrapper maps the 4 real external pins through and
+    gives every other port a fresh, wrapper-local internal net name -- SPICE
     subckt scoping makes them genuinely internal to this one instance, byte
     for byte the same electrical topology `design/bandgap_core.sch` already
     keeps internal to its own `XAMP` call.
 
-    `core_port_order` defaults to the usual 11-pin set but callers should
-    pass the header actually parsed from this run's own extraction
-    (`parse_subckt_ports`) rather than rely on the default -- see that
-    function's docstring for why the promoted pin set is not always the
-    same 11 (e.g. a wider `ROUTE_WIDTH_UM` layout promoting `vsubs` as a
-    12th port). This function itself is agnostic to the exact count/order:
-    it maps every port not in `exposed` to a fresh wrapper-local internal
-    name and calls `XCORE` positionally against however many (and whichever)
-    ports `core_port_order` actually lists, duplicates included.
+    `core_port_order` is REQUIRED and keyword-only: the tuple
+    `parse_subckt_ports` read from THIS run's own extracted `.SUBCKT`
+    header, declaration order and repeated names included. It has no
+    default on purpose. The former 11-pin fallback let a caller bind 11
+    positional nodes to a header with another port count or order (DR-008
+    records the failed run that caused,
+    `spec/decision-records/DR-008-psrr-post-layout-margin-proposal.md`),
+    and it described a layout generation the promoted pins have since
+    left. A caller that omits it fails at the call with `TypeError` instead
+    of writing an `XCORE` call ngspice cannot resolve. This function itself
+    is agnostic to the exact count/order: it maps every port not in
+    `exposed` to `<port>_INT` and calls `XCORE` positionally against
+    however many (and whichever) ports `core_port_order` lists, duplicates
+    included.
     """
     unexposed = [p for p in core_port_order if p not in exposed]
     port_map = {p: p for p in exposed}
