@@ -89,7 +89,7 @@ derived DR-005 qualification
 `sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json`
 using the method established in #334. The campaign's mean ± 3σ exceeds the ratified window at each temperature
 (**FAIL**). [#956](https://github.com/2AMLogic/sky130-bandgap/issues/956) tracks remediation. The derived diagnosis in
-`sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r3.json` finds a joint failure of the mean's temperature
+`sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r4.json` finds a joint failure of the mean's temperature
 excursion and the mismatch spread. It identifies the excursion as the primary correction target
 and screens correction scenarios. The qualification supersedes
 `20260817-121131-d7d85b6-dr005-qualification.json`. The ≥50 % harness sanity floor supplies the third verdict. None of the three substitutes for another.

@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import math
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,8 +23,8 @@ LO, HI = d.RATIFIED_VREF_WINDOW_V
 WIDTH_MV = (HI - LO) * 1e3
 CAMPAIGN = "20261219-163028-d45bfd82"
 ORIGINAL_ID = f"{CAMPAIGN}-{d.SUFFIX}"
-PRIOR_ID = f"{ORIGINAL_ID}-r2"
-CORRECTED_ID = f"{ORIGINAL_ID}-r3"
+PRIOR_ID = f"{ORIGINAL_ID}-r3"
+CORRECTED_ID = f"{ORIGINAL_ID}-r4"
 COMMITTED = HARNESS_DIR / "records" / f"{CORRECTED_ID}.json"
 
 
@@ -193,8 +195,8 @@ class CurveTests(unittest.TestCase):
         self.assertIsNone(d.read_nodeset("* none here\n"))
 
     def test_amplifier_offset_area_is_read_from_the_cited_netlist(self) -> None:
-        netlist = json.loads(COMMITTED.read_text())["source"]["amplifier_netlist"]
-        area = d.amp_offset_area_um2(d.cited_bytes(netlist).decode("utf-8"))
+        source = json.loads(COMMITTED.read_text())["source"]
+        area = d.load_sources(source)["amp_area"]
         self.assertEqual(area["per_group_um2"], {"input_pair": 3200.0, "nmos_load_mirror": 2560.0,
                                                  "pmos_mirror": 1920.0})
         self.assertEqual(area["total_um2"], 7680.0)
@@ -213,8 +215,9 @@ class CommittedRecordTests(unittest.TestCase):
     def test_analysis_reproduces_from_cited_sources(self) -> None:
         src = self.rec["source"]
         # A later checkout may change or remove every live design and decision file.
+        prior = json.loads(COMMITTED.with_name(f"{PRIOR_ID}.json").read_text())["source"]
         live = {REPO_ROOT / item["path"] for item in
-                [src["amplifier_netlist"], src["tc_decision_record"], *src["nodeset_testbenches"].values()]}
+                [prior["amplifier_netlist"], src["tc_decision_record"], *prior["nodeset_testbenches"].values()]}
         read_bytes = Path.read_bytes
 
         def append_only_inputs(path: Path) -> bytes:
@@ -229,16 +232,28 @@ class CommittedRecordTests(unittest.TestCase):
         from content_hash import sha256_bytes
         src = self.rec["source"]
         cited = [src[k] for k in ("campaign_record", "klt_yield_input", "qualification_record",
-                                  "budget_record", "corner_record", "amplifier_netlist", "tc_decision_record")]
-        cited += src["tc_candidate_records"] + list(src["nodeset_testbenches"].values())
+                                  "budget_record", "corner_record", "tc_decision_record")]
+        cited += src["tc_candidate_records"] + list(src["run_netlist_snapshots"].values())
         for item in cited:
             self.assertEqual(sha256_bytes(d.cited_bytes(item)), item["sha256"], item["path"])
 
     def test_damaged_snapshot_fails_before_analysis(self) -> None:
         src = self.rec["source"]
-        src["amplifier_netlist"]["snapshot_text"] += "\n"
-        with self.assertRaisesRegex(SystemExit, "SHA-256.*error_amp.spice"):
+        src["run_netlist_snapshots"]["campaign_deck"]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(SystemExit, "SHA-256.*netlist-snapshots"):
             d.load_sources(src)
+
+    def test_wrong_saved_deck_fails_before_analysis(self) -> None:
+        src = self.rec["source"]
+        src["run_netlist_snapshots"]["campaign_deck"] = src["run_netlist_snapshots"]["sibling_deck"]
+        with self.assertRaisesRegex(SystemExit, "cited deck does not match"):
+            d.load_sources(src)
+
+    def test_previous_diagnosis_still_replays_from_its_citations(self) -> None:
+        previous = json.loads(COMMITTED.with_name(f"{PRIOR_ID}.json").read_text())
+        fresh = d.analyse(d.load_sources(previous["source"]))
+        self.assertEqual(json.loads(json.dumps(fresh)), previous["analysis"])
+        self.assertEqual(d.render_md(previous), COMMITTED.with_name(f"{PRIOR_ID}.md").read_text())
 
     def test_previous_citation_can_read_the_blob_at_its_revision(self) -> None:
         # HEAD is present even in a shallow checkout. Use an append-only file
@@ -311,19 +326,16 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertAlmostEqual(ident["best_curve_amp_only_excess_at_same_area_factor_mv"], 0.133, places=3)
 
     def test_legacy_campaign_uses_recorded_excluded_counts(self) -> None:
-        src = self.rec["source"]
-        src.update(d.campaign_sources("20260817-121131-d7d85b6", "HEAD"))
+        src = d.gather("20260817-121131-d7d85b6", d.DEFAULT_BUDGET_RECORD, d.DEFAULT_CORNER_RECORD,
+                       d.DEFAULT_TC_RECORDS)
         data = d.load_sources(src)
         self.assertEqual([data["samples"][t]["censored"] for t in d.TEMPS_C], [62, 0, 0])
         with self.assertRaisesRegex(SystemExit, r"PDK mismatch:.*f6eeac7d.*c6d73a35"):
             d.analyse(data)
 
     def test_rendering_uses_the_comparison_records_installed_revision(self) -> None:
-        src = self.rec["source"]
-        src.update(d.campaign_sources("20260817-121131-d7d85b6", "HEAD"))
-        src["budget_record"] = d._cite(d.BUDGET_RECORDS / "20260817-130441-aa5324e.json", "HEAD")
-        src["corner_record"] = d._cite(d.CORNER_RECORDS / "20260817-015751-13476b7.json", "HEAD")
-        src["tc_candidate_records"] = []
+        src = d.gather("20260817-121131-d7d85b6", "20260817-130441-aa5324e", "20260817-015751-13476b7", ())
+        self.rec["source"] = src
         self.rec["analysis"] = d.analyse(d.load_sources(src))
         self.assertTrue(self.rec["analysis"]["baseline"]["matches_qualification"])
         self.rec["determination"] = d.determination(self.rec)
@@ -355,6 +367,69 @@ class CommittedRecordTests(unittest.TestCase):
 
 
 class MintTests(unittest.TestCase):
+    def test_fresh_mint_uses_saved_decks_after_committed_design_edits(self) -> None:
+        source = json.loads(COMMITTED.read_text())["source"]
+        previous = json.loads(COMMITTED.with_name(f"{PRIOR_ID}.json").read_text())["source"]
+        evidence = [source[k] for k in ("campaign_record", "qualification_record", "klt_yield_input",
+                                        "budget_record", "corner_record", "tc_decision_record")]
+        evidence += source["tc_candidate_records"] + list(source["run_netlist_snapshots"].values())
+        live = {**previous["nodeset_testbenches"], "amp": previous["amplifier_netlist"]}
+        modules = [
+            "sim/monte-carlo-untrimmed/diagnose_dr005.py",
+            "sim/monte-carlo-untrimmed/qualify_dr005.py",
+            "sim/monte-carlo-untrimmed/klt_yield_common.py",
+            "sim/bin/sim_common.py", "sim/bin/mc_common.py",
+            "scripts/ci/content_hash.py", "scripts/ci/artifact_store.py", "scripts/ci/script_module.py",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for item in evidence + list(live.values()):
+                path = root / item["path"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(d.cited_bytes(item))
+            for name in modules:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(REPO_ROOT / name, path)
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Diagnosis test", "-c", "user.email=diagnosis@example.invalid",
+                     "-c", "commit.gpgsign=false", *args], cwd=root, text=True).strip()
+
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-qm", "Historical evidence")
+            for key, old, new in (
+                ("campaign_deck", ".nodeset v(vref)=1.2 v(gdrv)=2.2", ".nodeset v(vref)=1.2 v(gdrv)=2.1"),
+                ("sibling_deck", ".nodeset v(vref)=1.2 v(gdrv)=2.0", ".nodeset v(vref)=1.2 v(gdrv)=1.9"),
+                ("amp", ".param amp_m_in=8", ".param amp_m_in=9"),
+            ):
+                path = root / live[key]["path"]
+                original = path.read_text()
+                self.assertIn(old, original)
+                path.write_text(original.replace(old, new))
+            git("add", ".")
+            git("commit", "-qm", "Later design edits")
+            head = git("rev-parse", "HEAD")
+
+            fresh_id = "diagnosis-after-design-edit"
+            subprocess.run([sys.executable, str(root / modules[0]), CAMPAIGN, "--diagnosis-id", fresh_id],
+                           cwd=root, check=True, capture_output=True, text=True)
+            output = root / "sim" / "monte-carlo-untrimmed" / "records" / f"{fresh_id}.json"
+            fresh = json.loads(output.read_text())
+            self.assertEqual(fresh["source_revision"], head)
+            self.assertEqual(fresh["source"]["run_netlist_snapshots"], source["run_netlist_snapshots"])
+            censoring = fresh["analysis"]["censoring"]
+            self.assertEqual(censoring["campaign_deck_nodeset"], {"vref_v": 1.2, "gdrv_v": 2.2})
+            self.assertEqual(censoring["sibling_deck_nodeset"], {"vref_v": 1.2, "gdrv_v": 2.0})
+            self.assertEqual(fresh["analysis"]["identification"]["amplifier_offset_area_um2"], 7680.0)
+            md = output.with_suffix(".md").read_text()
+            self.assertIn(".nodeset v(vref)=1.2 v(gdrv)=2.2", md)
+            self.assertIn("v(vref)=1.2 v(gdrv)=2.0", md)
+            self.assertIn("7680 um^2 of drawn gate area in the campaign's saved netlist snapshot", md)
+            self.assertIn("nodeset gdrv = 2.2 V", fresh["determination"])
+
     def test_mint_refuses_to_overwrite(self) -> None:
         with self.assertRaisesRegex(SystemExit, "exists"):
             d.mint(CAMPAIGN)

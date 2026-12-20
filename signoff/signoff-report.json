@@ -1017,7 +1017,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:06c587a4eee28036c577d2ef076e936c57f3fbb7bb33a9c282659f1fac292aa6",
+        "content_hash": "sha256:581d50b5f8ae0a207190a16ec70bfdcb23b35d2a27a7224997fef97c4103c128",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1072,7 +1072,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9039f826c9fc3222dec01ced394e34d3c7f78ea8e42b7ad093f08e5931ec4b24",
+        "content_hash": "sha256:fab9fe5a8d24315e10b8d5686592170210b76e86776709c955158e155e90a9ce",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1081,7 +1081,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9039f826c9fc3222dec01ced394e34d3c7f78ea8e42b7ad093f08e5931ec4b24",
+          "content_hash": "sha256:fab9fe5a8d24315e10b8d5686592170210b76e86776709c955158e155e90a9ce",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"

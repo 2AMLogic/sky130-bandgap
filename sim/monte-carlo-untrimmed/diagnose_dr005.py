@@ -110,11 +110,6 @@ UNIT_PAIR_ENDPOINTS_RE = re.compile(
     r"at `tt`, 3\.30 V, VREF starts at ([\d.]+) V\s+at −40 °C, "
     r"peaks at [\d.]+ V at −7 °C and ends at ([\d.]+) V at 125 °C"
 )
-NODESET_TESTBENCHES = {
-    "campaign_deck": SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch",
-    "sibling_deck": SIM_DIR / "error-amp-offset-mc" / "testbench" / "tb_amp_offset_mc.sch",
-}
-AMPLIFIER_NETLIST = REPO_ROOT / "design" / "netlist" / "error_amp.spice"
 AMP_OFFSET_GROUPS = {
     "input_pair": ("XMP1", "XMP2"),
     "nmos_load_mirror": ("XMN1", "XMN2", "XMN3", "XMN4"),
@@ -432,17 +427,29 @@ def campaign_sources(campaign_id: str, revision: str) -> dict:
     }
 
 
+def run_snapshot_path(record: dict) -> str:
+    """Locate the saved simulation deck named in a measured record."""
+    path = record.get("links", {}).get("netlist_snapshot")
+    if not path:
+        raise SystemExit(f"error: {record['record_id']} has no saved netlist snapshot")
+    return path
+
+
 def gather(campaign_id: str, budget_id: str, corner_id: str, tc_records: tuple[Path, ...],
            revision: str = "HEAD") -> dict:
-    """Pin the record inputs and embed the four mutable design and decision files."""
+    """Pin the measured records, their saved simulation decks and DR-026."""
+    source = campaign_sources(campaign_id, revision)
+    source["budget_record"] = _cite(BUDGET_RECORDS / f"{budget_id}.json", revision)
+    run_records = {"campaign_deck": source["campaign_record"], "sibling_deck": source["budget_record"]}
     return {
-        **campaign_sources(campaign_id, revision),
-        "budget_record": _cite(BUDGET_RECORDS / f"{budget_id}.json", revision),
+        **source,
         "corner_record": _cite(CORNER_RECORDS / f"{corner_id}.json", revision),
         "tc_candidate_records": [_cite(p, revision) for p in tc_records],
         "tc_decision_record": _cite(TC_DECISION, revision, snapshot=True),
-        "nodeset_testbenches": {k: _cite(p, revision, snapshot=True) for k, p in NODESET_TESTBENCHES.items()},
-        "amplifier_netlist": _cite(AMPLIFIER_NETLIST, revision, snapshot=True),
+        "run_netlist_snapshots": {
+            k: _cite(REPO_ROOT / run_snapshot_path(json.loads(cited_bytes(item, revision))), revision)
+            for k, item in run_records.items()
+        },
     }
 
 
@@ -452,6 +459,26 @@ def load_sources(source: dict, revision: str | None = None) -> dict:
         return json.loads(cited_bytes(item, revision))
 
     campaign = load(source["campaign_record"])
+    budget = load(source["budget_record"])
+    if "run_netlist_snapshots" in source:
+        decks = {}
+        for key, record in (("campaign_deck", campaign), ("sibling_deck", budget)):
+            item = source["run_netlist_snapshots"][key]
+            if item["path"] != run_snapshot_path(record):
+                raise SystemExit(f"error: cited deck does not match {record['record_id']}'s netlist snapshot")
+            decks[key] = cited_bytes(item, revision).decode("utf-8")
+        amp = re.search(r"^\.subckt error_amp\b.*?^\.ends\b", decks["campaign_deck"], re.M | re.S)
+        if amp is None:
+            raise SystemExit("error: campaign netlist snapshot has no error_amp subcircuit")
+        amp_text = amp.group()
+    else:
+        # Reproduce earlier append-only diagnoses using the sources they cited.
+        decks = {k: cited_bytes(v, revision).decode("utf-8") for k, v in source["nodeset_testbenches"].items()}
+        amp_text = cited_bytes(source["amplifier_netlist"], revision).decode("utf-8")
+    nodesets = {k: read_nodeset(deck) for k, deck in decks.items()}
+    for key, nodeset in nodesets.items():
+        if nodeset is None:
+            raise SystemExit(f"error: {key} does not record the expected vref/gdrv nodeset")
     points = {float(pt["temperature_c"]): pt for pt in campaign["points"]
               if pt.get("config") == "all" and pt.get("role") == "mismatch"
               and "seed_b" not in pt["corner_id"]}
@@ -472,15 +499,15 @@ def load_sources(source: dict, revision: str | None = None) -> dict:
         "requested_n": {t: pt["requested_samples"] for t, pt in points.items()},
         "samples": samples,
         "qualification": load(source["qualification_record"]),
-        "budget": load(source["budget_record"]),
+        "budget": budget,
         "corner": load(source["corner_record"]),
         "candidates": [
             {"variant": rec.get("variant") or Path(item["path"]).name, "record": rec,
              "endpoints_v": unit_pair_endpoints if item["path"] == _rel(UNIT_PAIR_RECORD) else None}
             for item, rec in ((item, load(item)) for item in source["tc_candidate_records"])
         ],
-        "nodesets": {k: read_nodeset(cited_bytes(v, revision).decode("utf-8")) for k, v in source["nodeset_testbenches"].items()},
-        "amp_area": amp_offset_area_um2(cited_bytes(source["amplifier_netlist"], revision).decode("utf-8")),
+        "nodesets": nodesets,
+        "amp_area": amp_offset_area_um2(amp_text),
     }
 
 
@@ -752,7 +779,7 @@ def determination(rec: dict) -> str:
         f"have to fall to x{campaign_scale:.3f}. The idealized inverse-square estimate for all contributors "
         f"is x{ident['all_contributors_area_factor_at_campaign_span']:.1f} area. "
         f"The campaign's cold set is censored ({cold['censored_fraction']:.1%} of draws, campaign deck "
-        f"nodeset gdrv = {gdrv:.1f} V); with the IQR or the 2 %-trimmed sigma in place of the sample sigma "
+        f"nodeset gdrv = {gdrv} V); with the IQR or the 2 %-trimmed sigma in place of the sample sigma "
         f"the cold upper bound stays {abs(cold['upper_margin_iqr_mv']):.1f} / "
         f"{abs(cold['upper_margin_trimmed_2pct_mv']):.1f} mV outside, and the uncensored sibling deck's "
         f"cold statistics leave it {abs(sib['margin_upper_mv']):.1f} mV outside, so the verdict does not "
@@ -840,6 +867,24 @@ def render_md(rec: dict) -> str:
     camp = _record_stem(src["campaign_record"])
     censor = {r["temperature_c"]: r for r in a["censoring"]["per_temperature"]}
     yes = {True: "yes", False: "NO"}
+    if "run_netlist_snapshots" in src:
+        snapshots = src["run_netlist_snapshots"]
+        deck_citations = [
+            f"- **Campaign netlist snapshot**: `{snapshots['campaign_deck']['path']}` "
+            f"(sha256 `{snapshots['campaign_deck']['sha256']}`) — solver nodeset and amplifier geometry.",
+            f"- **Offset-budget netlist snapshot**: `{snapshots['sibling_deck']['path']}` "
+            f"(sha256 `{snapshots['sibling_deck']['sha256']}`) — solver nodeset.",
+        ]
+        input_detail = "The source digests pin the saved decks. The JSON embeds the TC decision record."
+        area_basis = "the campaign's saved netlist snapshot"
+    else:
+        deck_citations = [
+            "- **Nodesets read from**: " + "; ".join(
+                f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["nodeset_testbenches"].values()),
+            f"- **Amplifier netlist**: `{src['amplifier_netlist']['path']}` (sha256 `{src['amplifier_netlist']['sha256']}`)",
+        ]
+        input_detail = "The diagnosis JSON includes the exact text of the two testbenches, amplifier netlist and TC decision record."
+        area_basis = "the cited netlist"
     L = [
         f"# Record {rec['record_id']}", "",
         f"- **Record ID**: {rec['record_id']}",
@@ -855,12 +900,9 @@ def render_md(rec: dict) -> str:
             f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["tc_candidate_records"]),
         f"- **TC decision record**: `{src['tc_decision_record']['path']}` "
         f"(sha256 `{src['tc_decision_record']['sha256']}`)",
-        "- **Nodesets read from**: " + "; ".join(
-            f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["nodeset_testbenches"].values()),
-        f"- **Amplifier netlist**: `{src['amplifier_netlist']['path']}` (sha256 `{src['amplifier_netlist']['sha256']}`)",
+        *deck_citations,
         f"- **Repo state**: `{rec['git_sha']}`",
-        f"- **Input revision**: `{rec['source_revision']}`. The diagnosis JSON includes the exact text "
-        "of the two testbenches, amplifier netlist and TC decision record.",
+        f"- **Input revision**: `{rec['source_revision']}`. {input_detail}",
         f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
         "## Baseline (reproduced from the committed samples with `qualify_dr005.py`)", "",
@@ -947,8 +989,8 @@ def render_md(rec: dict) -> str:
     L += [
         "",
         "## The cold converged set is censored", "",
-        f"The campaign deck seeds the solver with `.nodeset v(vref)={cd['vref_v']:.1f} v(gdrv)={cd['gdrv_v']:.1f}`; "
-        f"the offset-budget deck with `v(vref)={sd['vref_v']:.1f} v(gdrv)={sd['gdrv_v']:.1f}`, and its header "
+        f"The campaign deck seeds the solver with `.nodeset v(vref)={cd['vref_v']} v(gdrv)={cd['gdrv_v']}`; "
+        f"the offset-budget deck with `v(vref)={sd['vref_v']} v(gdrv)={sd['gdrv_v']}`, and its header "
         "records why that difference is load-bearing under Monte Carlo.",
         "",
         "| T (C) | converged / requested | censored | skew | excess kurtosis | sigma (mV) | IQR sigma (mV) | "
@@ -1005,7 +1047,7 @@ def render_md(rec: dict) -> str:
     L += [f"- {line}" for line in identified_correction(rec)]
     L += ["", "## Constraints on any sizing change (cited, not recomputed)", ""]
     L += [f"- The amplifier's offset-contributing devices total "
-          f"{a['identification']['amplifier_offset_area_um2']:.0f} um^2 of drawn gate area in the cited netlist."]
+          f"{a['identification']['amplifier_offset_area_um2']:.0f} um^2 of drawn gate area in {area_basis}."]
     L += [f"- {line}" for line in CONSTRAINTS]
     L += ["", "## Statistical convention and coverage disclosure", ""]
     L += [f"- {line}" for line in rec["conventions"]]
@@ -1074,7 +1116,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--tc-candidate", action="append", type=Path, default=[], metavar="PATH",
                     help="tc-curvature-candidates record (repeatable; default: the three DR-026 records)")
     ap.add_argument("--source-revision", default="HEAD", metavar="REV",
-                    help="Git revision containing the input records, design and DR-026 (default: HEAD)")
+                    help="Git revision containing the input records, saved decks and DR-026 (default: HEAD)")
     ap.add_argument("--author", default="loom-builder (issue #956)")
     ap.add_argument("--diagnosis-id", metavar="ID", help="distinct output ID when re-minting a diagnosis")
     ap.add_argument("--supersedes", default="", metavar="ID")

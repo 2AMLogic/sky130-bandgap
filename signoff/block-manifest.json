@@ -128,7 +128,7 @@
     },
     "8": {
       "file": "signoff/evidence/characterization.generic.json",
-      "content_hash": "sha256:06c587a4eee28036c577d2ef076e936c57f3fbb7bb33a9c282659f1fac292aa6"
+      "content_hash": "sha256:581d50b5f8ae0a207190a16ec70bfdcb23b35d2a27a7224997fef97c4103c128"
     },
     "9": {
       "file": "signoff/attest/item-9.evidence.json",
@@ -136,7 +136,7 @@
     },
     "10": {
       "file": "signoff/attest/item-10.evidence.json",
-      "content_hash": "sha256:9039f826c9fc3222dec01ced394e34d3c7f78ea8e42b7ad093f08e5931ec4b24"
+      "content_hash": "sha256:fab9fe5a8d24315e10b8d5686592170210b76e86776709c955158e155e90a9ce"
     },
     "11": [
       {

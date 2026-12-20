@@ -831,18 +831,21 @@ window, minted from this campaign's converged draws by #370 / DR-021 slice H; it
 supersedes `records/20260817-121131-d7d85b6-dr005-qualification.json` and reads FAIL
 at all three temperatures, with at least 300 converged draws at each), and no ratified
 limit moved. The derived diagnosis in
-`records/20261219-163028-d45bfd82-dr005-diagnosis-r3.md` (issue #956) finds that the mean's temperature excursion and the
-mismatch spread jointly exceed the window. Revision r3 supersedes r2. It records the allowed mean difference for
+`records/20261219-163028-d45bfd82-dr005-diagnosis-r4.md` (issue #956) finds that the mean's temperature excursion and the
+mismatch spread jointly exceed the window. Revision r4 supersedes r3. It records the allowed mean difference for
 each temperature pair and checks the installed PDK of every comparison record.
-The JSON preserves the amplifier netlist, both testbenches and DR-026 alongside
-their SHA-256 digests so later design edits do not affect replay. To mint r3 in
-a checkout containing r2, use the recorded input revision.
+The diagnosis reads both solver nodesets and the campaign amplifier geometry
+from the saved netlist snapshots linked by the measured records. Their
+SHA-256 digests pin those decks, and the JSON preserves the text of DR-026.
+Later schematic and amplifier sizing edits therefore do not affect a fresh
+diagnosis of the historical runs. To mint r4 in a checkout containing r3,
+use the recorded input revision.
 
 ```sh
 python3 sim/monte-carlo-untrimmed/diagnose_dr005.py 20261219-163028-d45bfd82 \
-  --source-revision ce5c63c101d8ece956fe7286b62fd49bbadf5c31 \
-  --diagnosis-id 20261219-163028-d45bfd82-dr005-diagnosis-r3 \
-  --supersedes 20261219-163028-d45bfd82-dr005-diagnosis-r2
+  --source-revision e3965eac1a1c1da0c0e937f8764351b9f8c464ba \
+  --diagnosis-id 20261219-163028-d45bfd82-dr005-diagnosis-r4 \
+  --supersedes 20261219-163028-d45bfd82-dr005-diagnosis-r3
 ```
 
 Use a distinct `--diagnosis-id` and the prior record ID in `--supersedes` for each revision.
