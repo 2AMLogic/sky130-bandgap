@@ -1,0 +1,16 @@
+* mixed-r1 branch probe: sf, 2.97 V, finer continuation into the sweep point
+* that goes off-branch in sf_n40_sweep.cir (index 4, 4 C). Starts at the
+* on-branch neighbour (-7 C) and takes two 5.5 C steps to 4 C, where the
+* bench's own single 11 C step from the same neighbour did not converge.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice sf
+.include netlist.cir
+.temp -40
+.control
+save all
+setplot new
+dc temp -7 4 5.5
+print v(vref)
+print i(v1)
+quit
+.endc
+.end

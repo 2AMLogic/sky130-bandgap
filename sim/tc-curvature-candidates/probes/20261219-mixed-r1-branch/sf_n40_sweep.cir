@@ -1,0 +1,15 @@
+* mixed-r1 branch probe: the pinned bench's own sweep at sf, outer -40 C,
+* 2.97 V. Same construction as tt_n40_sweep.cir. Reproduces the failing corner
+* of record 20261219-223436-efe6d058-mixed-r1-output-voltage-tc (v2.97 group).
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice sf
+.include netlist.cir
+.temp -40
+.control
+save all
+setplot new
+dc temp -40 125 11
+print v(vref)
+print i(v1)
+quit
+.endc
+.end

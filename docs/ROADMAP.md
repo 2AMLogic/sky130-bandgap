@@ -129,7 +129,7 @@ design defect; whether a distributed/in-path model removes it is Now item 1
 
 | Item | Waiting on |
 |---|---|
-| #615 TC correction for rows 3a/3b | Three schematic candidates are sized. Selection awaits the 45-corner batch measurements and binding-corner regressions for survivors. [Sizing record](../sim/tc-curvature-candidates/records/20261120-sizing.md) |
+| #615 TC correction for rows 3a/3b | Study complete: none of the three schematic candidates clears `< 50 ppm/°C` at 45 corners as measured, so rows 3a/3b stay FAIL and no design-in is started. Further work waits on a follow-up scoped for the next lever, the `mixed-r1` resistor-TC compensation. [DR-026](../spec/decision-records/DR-026-tc-correction-screen-three-candidates-none-clears-row-3a-as-measured.md), [sizing record](../sim/tc-curvature-candidates/records/20261120-sizing.md) |
 | #368 injector PSRR | A ruling on the standing-current budget or a further design iteration; PR #509 (DR-022) records that the flag candidate clears PSRR and fails `i_su_standing` |
 | #444 | The ruling on its decision block; the #528 bound (PR #535) has changed the cost picture |
 | #435, #370; #306, #315 | #444; #368 |

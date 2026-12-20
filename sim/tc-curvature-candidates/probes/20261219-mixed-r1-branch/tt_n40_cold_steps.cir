@@ -1,0 +1,16 @@
+* mixed-r1 branch probe: tt, outer -40 C, 2.97 V, continuation from the nearest
+* on-branch point. The bench sweep's second point (-29 C) lands on the physical
+* branch, so this deck starts there and walks down in 11.5 C steps instead of
+* starting at -40 C from the .nodeset seed.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include netlist.cir
+.temp -40
+.control
+save all
+setplot new
+dc temp -29 -52 -11.5
+print v(vref)
+print i(v1)
+quit
+.endc
+.end
