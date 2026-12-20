@@ -169,17 +169,19 @@ def main(argv):
     deck_sensitivity(pdk.lib_file, netlist, out_dir / "sensitivity_tt_3.30v.cir", out_dir / "sensitivity_tt_3.30v.txt")
     rc_, _ = q.run_probe(out_dir / "sensitivity_tt_3.30v.cir", out_dir, out_dir / "sensitivity_tt_3.30v.ngspice.out")
     scale, columns = q.parse_wrdata(out_dir / "sensitivity_tt_3.30v.txt")
-    samples = [q.wr_row(columns, i) for i in range(len(scale))]
-    on = [q.on_branch(s, 3.30) for s in samples]
-    vrefs = [s["vref"] for s in samples]
+    samples = q.local_grid_samples(scale, columns, 3.30, "card_sensitivity")
+    verdict = q.corner_verdict(samples, None)
     sensitivity = {
-        "ngspice_exit": rc_, "rows": len(scale), "on_branch_samples": sum(on),
-        "off_branch_samples_c": [q.GRID[i] for i, ok in enumerate(on) if not ok],
-        "vref_by_temperature": [[q.GRID[i], vrefs[i]] for i in range(len(vrefs))],
-        "iq_ua_by_temperature": [[q.GRID[i], samples[i]["iq_ua"]] for i in range(len(vrefs))],
+        "ngspice_exit": rc_, "rows": len(scale),
+        "on_branch_samples": sum(s["status"] == "valid" for s in samples),
+        "off_branch_samples_c": [s["temperature_c"] for s in samples if s["status"] != "valid"],
+        "vref_by_temperature": [[s["temperature_c"], s["sample"].get("vref")] for s in samples],
+        "iq_ua_by_temperature": [[s["temperature_c"], s["sample"].get("iq_ua")] for s in samples],
+        "samples": samples,
+        "verdict": verdict,
     }
-    if len(vrefs) == q.SAMPLES:
-        sensitivity["screen"] = q.screen(vrefs, [s["iq_ua"] for s in samples])
+    if verdict["tc_claim"]:
+        sensitivity["screen"] = verdict["quantities"]
     baseline = json.loads(q.BASELINE.read_text())
     stock_tc = next(m["value"] for c in baseline["corners"] if c["corner_id"] == "tt_27c_3.30v" for m in c["measurements"] if m["name"] == "tc_ppm")
     record = {
@@ -198,9 +200,7 @@ def main(argv):
         "sensitivity": sensitivity,
         "candidate_tc_ppm_tt_3.30v": stock_tc,
     }
-    q.RECORDS.mkdir(parents=True, exist_ok=True)
-    (q.RECORDS / f"{run_id}.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    (q.RECORDS / f"{run_id}.md").write_text(render_md(record))
+    q.write_record(record, render_md(record))
     print(f"records/{run_id}.md")
     return 0
 
@@ -249,6 +249,8 @@ def render_md(record):
             f"- Box TC {sc['tc_ppm']:.2f} ppm/degC against {record['candidate_tc_ppm_tt_3.30v']:.2f} ppm/degC for the committed candidate "
             "(PDK model as ngspice evaluates it) at the same corner.",
         ]
+    else:
+        lines.append("- TC claim withheld: the complete temperature grid is not on the intended branch.")
     return "\n".join(lines) + "\n"
 
 

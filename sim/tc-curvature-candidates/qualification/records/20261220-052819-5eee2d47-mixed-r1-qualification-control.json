@@ -1,0 +1,353 @@
+{
+  "deck": "stock_tt_3.30v.cir",
+  "git": {
+    "branch": "feature/issue-958",
+    "dirty": true,
+    "sha": "5eee2d47"
+  },
+  "off_branch_samples_c": [],
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "matches_pin": true,
+    "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "variant": "sky130A"
+  },
+  "record_id": "20261220-052819-5eee2d47-mixed-r1-qualification-control",
+  "rows_returned": 16,
+  "samples": [
+    {
+      "index": 0,
+      "sample": {
+        "iq_ua": 20.6510502,
+        "leg_r1": 3.56714046,
+        "leg_r2a": 3.56807517,
+        "leg_r2b": 3.56714046,
+        "loop_gap": 9.955699999997236e-05,
+        "va": 0.836439836,
+        "vb": 0.836539393,
+        "vbe_gap": 0.04872280100000004,
+        "vbq": 0.787717035,
+        "vref": 1.21647856
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": -40.0
+    },
+    {
+      "index": 1,
+      "sample": {
+        "iq_ua": 21.598263000000003,
+        "leg_r1": 3.72269109,
+        "leg_r2a": 3.72367084,
+        "leg_r2b": 3.72269109,
+        "loop_gap": 0.00010469400000001627,
+        "va": 0.818997765,
+        "vb": 0.819102459,
+        "vbe_gap": 0.051021132000000025,
+        "vbq": 0.767976633,
+        "vref": 1.21690189
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": -29.0
+    },
+    {
+      "index": 2,
+      "sample": {
+        "iq_ua": 22.513824,
+        "leg_r1": 3.8728627899999997,
+        "leg_r2a": 3.8738866499999998,
+        "leg_r2b": 3.8728627899999997,
+        "loop_gap": 0.0001097899999999985,
+        "va": 0.801282525,
+        "vb": 0.801392315,
+        "vbe_gap": 0.05327362599999996,
+        "vbq": 0.748008899,
+        "vref": 1.21668457
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": -18.0
+    },
+    {
+      "index": 3,
+      "sample": {
+        "iq_ua": 23.3994441,
+        "leg_r1": 4.01796004,
+        "leg_r2a": 4.01902713,
+        "leg_r2b": 4.01796004,
+        "loop_gap": 0.00011485099999997139,
+        "va": 0.783308643,
+        "vb": 0.783423494,
+        "vbe_gap": 0.05548526399999998,
+        "vbq": 0.727823379,
+        "vref": 1.21587965
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": -7.0
+    },
+    {
+      "index": 4,
+      "sample": {
+        "iq_ua": 24.2571697,
+        "leg_r1": 4.15833999,
+        "leg_r2a": 4.15944949,
+        "leg_r2b": 4.15833999,
+        "loop_gap": 0.00011988900000003966,
+        "va": 0.765090972,
+        "vb": 0.765210861,
+        "vbe_gap": 0.057661713999999975,
+        "vbq": 0.707429258,
+        "vref": 1.21454588
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 4.0
+    },
+    {
+      "index": 5,
+      "sample": {
+        "iq_ua": 25.0893373,
+        "leg_r1": 4.29440529,
+        "leg_r2a": 4.29555642,
+        "leg_r2b": 4.29440529,
+        "loop_gap": 0.00012490700000000743,
+        "va": 0.746644698,
+        "vb": 0.746769605,
+        "vbe_gap": 0.059809263,
+        "vbq": 0.686835435,
+        "vref": 1.21274711
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 15.0
+    },
+    {
+      "index": 6,
+      "sample": {
+        "iq_ua": 25.8985426,
+        "leg_r1": 4.4265991399999995,
+        "leg_r2a": 4.4277912299999995,
+        "leg_r2b": 4.4265991399999995,
+        "loop_gap": 0.0001299209999999773,
+        "va": 0.727985346,
+        "vb": 0.728115267,
+        "vbe_gap": 0.06193476099999995,
+        "vbq": 0.666050585,
+        "vref": 1.21055202
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 26.0
+    },
+    {
+      "index": 7,
+      "sample": {
+        "iq_ua": 26.6876006,
+        "leg_r1": 4.55539896,
+        "leg_r2a": 4.55663138,
+        "leg_r2b": 4.55539896,
+        "loop_gap": 0.00013493700000000164,
+        "va": 0.709128779,
+        "vb": 0.709263716,
+        "vbe_gap": 0.06404557700000002,
+        "vbq": 0.645083202,
+        "vref": 1.20803355
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 37.0
+    },
+    {
+      "index": 8,
+      "sample": {
+        "iq_ua": 27.4595388,
+        "leg_r1": 4.68131533,
+        "leg_r2a": 4.68258773,
+        "leg_r2b": 4.68131533,
+        "loop_gap": 0.00013998799999992428,
+        "va": 0.690091238,
+        "vb": 0.690231226,
+        "vbe_gap": 0.06614957900000007,
+        "vbq": 0.623941659,
+        "vref": 1.20526912
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 48.0
+    },
+    {
+      "index": 9,
+      "sample": {
+        "iq_ua": 28.2175227,
+        "leg_r1": 4.8048798800000005,
+        "leg_r2a": 4.80619148,
+        "leg_r2b": 4.8048798800000005,
+        "loop_gap": 0.00014503199999993388,
+        "va": 0.670889284,
+        "vb": 0.671034316,
+        "vbe_gap": 0.06825509200000002,
+        "vbq": 0.602634192,
+        "vref": 1.20233931
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 59.0
+    },
+    {
+      "index": 10,
+      "sample": {
+        "iq_ua": 28.964933000000002,
+        "leg_r1": 4.9266577400000005,
+        "leg_r2a": 4.9280083900000005,
+        "leg_r2b": 4.9266577400000005,
+        "loop_gap": 0.00015013600000002292,
+        "va": 0.651539941,
+        "vb": 0.651690077,
+        "vbe_gap": 0.07037091299999998,
+        "vbq": 0.581169028,
+        "vref": 1.19932981
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 70.0
+    },
+    {
+      "index": 11,
+      "sample": {
+        "iq_ua": 29.7052656,
+        "leg_r1": 5.04723129,
+        "leg_r2a": 5.0486208,
+        "leg_r2b": 5.04723129,
+        "loop_gap": 0.00015530099999994107,
+        "va": 0.632060613,
+        "vb": 0.632215914,
+        "vbe_gap": 0.07250629500000005,
+        "vbq": 0.559554318,
+        "vref": 1.19632953
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 81.0
+    },
+    {
+      "index": 12,
+      "sample": {
+        "iq_ua": 30.4421514,
+        "leg_r1": 5.16720306,
+        "leg_r2a": 5.1686309999999995,
+        "leg_r2b": 5.16720306,
+        "loop_gap": 0.00016050400000000575,
+        "va": 0.612469156,
+        "vb": 0.61262966,
+        "vbe_gap": 0.07467096499999992,
+        "vbq": 0.537798191,
+        "vref": 1.19343127
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 92.0
+    },
+    {
+      "index": 13,
+      "sample": {
+        "iq_ua": 31.1794554,
+        "leg_r1": 5.28721062,
+        "leg_r2a": 5.28867789,
+        "leg_r2b": 5.28721062,
+        "loop_gap": 0.00016589300000002805,
+        "va": 0.592784043,
+        "vb": 0.592949936,
+        "vbe_gap": 0.07687518100000001,
+        "vbq": 0.515908862,
+        "vref": 1.19073402
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 103.0
+    },
+    {
+      "index": 14,
+      "sample": {
+        "iq_ua": 31.9211128,
+        "leg_r1": 5.40789925,
+        "leg_r2a": 5.409406069999999,
+        "leg_r2b": 5.40789925,
+        "loop_gap": 0.000171398999999961,
+        "va": 0.573024254,
+        "vb": 0.573195653,
+        "vbe_gap": 0.079129754,
+        "vbq": 0.4938945,
+        "vref": 1.18833955
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 114.0
+    },
+    {
+      "index": 15,
+      "sample": {
+        "iq_ua": 32.671349199999995,
+        "leg_r1": 5.52995325,
+        "leg_r2a": 5.53150048,
+        "leg_r2b": 5.52995325,
+        "loop_gap": 0.00017709899999995837,
+        "va": 0.553209593,
+        "vb": 0.553386692,
+        "vbe_gap": 0.08144617300000007,
+        "vbq": 0.47176342,
+        "vref": 1.18635694
+      },
+      "source": "stock_control",
+      "status": "valid",
+      "temperature_c": 125.0
+    }
+  ],
+  "timestamp": "2026-12-20T05:28:19+00:00",
+  "tools": {
+    "klt": "klt 0.9.2.dev111+g978f7464fae1",
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  },
+  "verdict": {
+    "grade": "measured_fail",
+    "limits": {
+      "iq_peak_ua": true,
+      "tc_ppm": false,
+      "vref_27": true,
+      "vref_max": true,
+      "vref_min": true
+    },
+    "original_pass": null,
+    "quantities": {
+      "iq_peak_ua": 32.671349199999995,
+      "tc_ppm": 152.95164899153943,
+      "vref_27": 1.2103230681818182,
+      "vref_max": 1.21690189,
+      "vref_min": 1.18635694
+    },
+    "statuses": [
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid"
+    ],
+    "tc_claim": true,
+    "unresolved_samples": []
+  }
+}

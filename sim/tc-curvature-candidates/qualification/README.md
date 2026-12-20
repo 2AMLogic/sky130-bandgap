@@ -16,13 +16,13 @@ historical record or the signoff method.
    solution that ngspice accepts as data. Three are recovered at the pinned
    tolerance at their exact temperature, two only at `reltol` 1e-3, and two
    by no recipe. Twelve of 45 corners therefore make no TC claim
-   (`records/20261220-045550-9e1f89d7-mixed-r1-qualification-check.md`).
+   (see the corrected qualification check below).
 2. The simulated correction rests on a flat xhigh-poly body. The model card
    gives that body about −2,470 ppm/°C; ngspice does not apply it because the
    body is a voltage-dependent behavioural resistor. With the card's
    coefficient in place of the PDK unit the candidate's box TC at `tt` /
    3.30 V is 648 ppm/°C, not 34
-   (`records/20261220-045205-9e1f89d7-mixed-r1-xhigh-resistor-tc.md`).
+   (`records/20261220-052819-5eee2d47-mixed-r1-xhigh-resistor-tc.md`).
 
 No PSRR or startup check was run (the matrix and the resistor evidence do not
 qualify the candidate), and no signoff-method change is proposed.
@@ -32,13 +32,19 @@ qualify the candidate), and no signoff-method change is proposed.
 | Record | Where it ran | What it holds |
 |---|---|---|
 | [20261220-043645-…-qualified-forward-output-voltage-tc](../records/20261220-043645-9e1f89d7-mixed-r1-qualified-forward-output-voltage-tc.md) | batch fleet, 45 corners | the pinned `dc temp -40 125 11` sweep on the committed snapshot, with 10 circuit quantities per sample |
-| `20261220-045527-…-qualification-probes` | dispatch host, 7 ngspice processes | every invalid sample replayed at its exact temperature with 9 single-analysis recipes |
-| `20261220-045550-…-qualification-check` | derived | per-sample status and grade for the 15 distinct sweeps |
-| `20261220-045006-…-qualification-control` | dispatch host, 1 process | the stock core at `tt` / 3.30 V: a valid branch that fails the TC limit |
-| `20261220-045205-…-xhigh-resistor-tc` | dispatch host, 4 processes | the resistor unit at four biases in `tt`, `ll`, `hh` with three controls, and the compensation sensitivity |
+| `20261220-052818-5eee2d47-mixed-r1-qualification-probes` | dispatch host, separate ngspice process per recipe | every invalid sample replayed at its exact temperature, with independently attributed convergence diagnostics |
+| [20261220-053146-5eee2d47-mixed-r1-qualification-check](records/20261220-053146-5eee2d47-mixed-r1-qualification-check.md) | derived | independent per-sample status and grade for all 45 outer corners |
+| `20261220-052819-5eee2d47-mixed-r1-qualification-control` | dispatch host, 1 process | the stock core at `tt` / 3.30 V: a valid branch that fails the TC limit |
+| `20261220-052819-5eee2d47-mixed-r1-xhigh-resistor-tc` | dispatch host, 4 processes | the resistor unit at four biases in `tt`, `ll`, `hh` with three controls, and the compensation sensitivity |
 
 All local decks, logs and `wrdata` files are under `probes/<record id>/`.
 ngspice-47, open_pdks `f6eeac7` (installed commit matches `sim/pdk.json`).
+These records supersede the 04:55 probe/check records and the earlier control
+and resistor records. The original files remain in the archive. Each recipe's
+own deck, log, convergence diagnostics and exit status identify that analysis.
+For example, the reverse sweep, supply continuation and relaxed continuation
+from above at `ss` / 2.97 V / 92 °C emitted 22, 46 and 2 gmin-stepping notes,
+respectively.
 
 The forward replay reproduces the original screen
 [20261219-223436-efe6d058](../records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.md):
@@ -49,9 +55,12 @@ significant digits (about 1 µV), which is that residual.
 
 ## What the pinned sweep returned
 
-The sweep is the same deck at every outer temperature, so the 45 corners are
-15 distinct sweeps. Twenty-one corner-samples in 12 corners are off the
-intended branch:
+The sweep uses the same deck at every outer temperature. In this replay the
+three results for each process/supply pair agree, yielding 15 distinct
+traces. The checker retains each of the 45 outer corners independently,
+including any missing or differing forward data. Exact-point probes are
+shared by the matching process, supply and temperature. Twenty-one
+corner-samples in 12 corners are off the intended branch:
 
 | Sweep | Off-branch samples (°C) | Reading in the pinned sweep |
 |---|---|---|
@@ -66,8 +75,8 @@ The `ss` / 3.30 V sample was unprobed before; it is the sweep's third point.
 
 A sample is on the intended branch when five circuit properties of the
 regulated Kuijk core hold. None references a screen limit; each threshold sits
-between the regulated state (measured over the 720 on-branch samples of the
-replay) and the alternative solutions.
+between the regulated state (measured over the 699 on-branch samples of the
+720-sample replay) and the alternative solutions.
 
 | Check | Regulated state | Threshold | Alternative solutions |
 |---|---|---|---|
@@ -83,63 +92,57 @@ the leg current times 2 or 68 unit replicas, so the three agree within 0.03 %
 on the regulated branch. The local probes read the leg currents directly.
 
 The checks flag every archived alternative solution and pass every regulated
-sample. The control record shows the other direction: the stock core at
-`tt` / 3.30 V has 16 samples on the intended branch, 152.95 ppm/°C, graded
-`measured_fail` rather than `unresolved`.
+sample. The stock core at `tt` / 3.30 V has 16 samples on the intended branch,
+152.95 ppm/°C, and grades `measured_fail`. Both the stock control and the
+resistor sensitivity sweep require all 16 temperatures on the intended
+branch before reporting TC.
 
 ## Exact-point attempts
 
 Every recipe is one ngspice analysis, the form a `klt sim` request can carry.
-Each starts from the testbench `.nodeset` after `reset`, except the
-continuations, which start from the nearest grid neighbour or 0.5 °C away.
+Each recipe runs in an independent ngspice process, starting from the
+testbench `.nodeset` after `reset`. Continuations start at the nearest grid
+neighbour or 0.5 °C away.
 "Supply through target" steps V1 from the next valid supply through the
 target and 0.27 V beyond it in 11 mV steps.
 
 | Sample | Pinned-tolerance recipes on the branch | Result at the exact point |
 |---|---|---|
-| `ss`, 2.97 V, 125 °C | all 7 | **recovered**: 1.203642 V, 33.411 µA (every recipe agrees) |
+| `ss`, 2.97 V, 125 °C | all 6 | **recovered**: 1.203642 V, 33.411 µA (every recipe agrees) |
 | `ss`, 2.97 V, 114 °C | all 7 | **recovered**: 1.202390 V, 32.493 µA |
-| `ss`, 2.97 V, 103 °C | 6 of 7 (not from 81 °C) | **recovered**: 1.201823 V, 31.597 µA |
+| `ss`, 2.97 V, 103 °C | 6 of 7 (continuation from 92 °C failed) | **recovered**: 1.201823 V, 31.597 µA |
 | `ss`, 2.97 V, 92 °C | 0 of 7 | unresolved: every recipe 4.130922 V, −3,433.53 µA |
 | `tt`, 2.97 V, −40 °C | 0 of 6 | unresolved: every recipe −978.144 V, 3,525.92 µA |
 | `sf`, 2.97 V, 4 °C | 0 of 7 | `reltol` 1e-3 from both neighbours: 1.213146 V, 24.198 µA |
 | `ss`, 3.30 V, −18 °C | 0 of 7 | `reltol` 1e-3 from −29 °C: 1.209948 V, 21.762 µA |
 
-### The intended operating point exists at every invalid sample
+### Evidence for a solver-failure hypothesis
 
-- **Bracketed in temperature.** Each unresolved sample has the intended
-  branch 0.5 °C away on both sides, on the same smooth curve: `tt` / −40 °C
-  reads 1.2107455 V at −40.5 °C and 1.2108531 V at −39.5 °C; `ss` / 92 °C
-  reads 1.2018280 V at 91.5 °C and 1.2018067 V at 92.5 °C.
-- **Bracketed in supply.** The supply trace leaves the intended branch above
-  the target and **returns below it**. At `tt` / −40 °C it is on the branch
-  from 3.300 V to 3.223 V, off from 3.212 V to 3.047 V, on from 3.036 V to
-  2.981 V, off at exactly 2.970 V, and on again from 2.959 V to 2.739 V: the
-  target sits in an 11 mV gap between two on-branch points. At `ss` /
-  3.30 V / −18 °C the trace is off at exactly 3.300 V and on at all 24 points
-  below it; at `ss` / 92 °C it is off from 2.970 V to 2.805 V and on below;
-  at `sf` / 4 °C it is off from 2.970 V to 2.794 V and on below. An interval
-  of missing solutions surrounded by solutions on both sides is not a fold;
-  the circuit equations are continuous in VDD.
-- **It is the tolerance that loses `sf` / 4 °C.** Seeded from −1.5 °C, the
-  exact point solves on the intended branch at `reltol` 1e-3 and jumps to
-  −461.107 V at 1e-4, 1e-5 and 1e-6, with `abstol` and `vntol` immaterial.
-  The 1e-3 value sits 4.8 µV under the line through its pinned-tolerance
-  neighbours at 3.8 °C and 15 °C.
-- **The loss point moves with the step size.** At `tt` / −40 °C the supply
-  trace loses the branch at 3.212 V with 11 mV steps; an uncommitted
-  exploratory probe with 1 mV steps lost it at 3.265 V and hopped on and off
-  at `reltol` 1e-3. A fold would sit at one voltage.
+- **Temperature neighbours.** All four samples that remain unresolved at
+  pinned tolerance have on-branch neighbours 0.5 °C away on both sides.
+  At `tt` / −40 °C, those neighbours read 1.2107455 V and 1.2108531 V.
+  At `ss` / 92 °C, they read 1.2018280 V and 1.2018067 V.
+- **Supply neighbours.** At `tt` / −40 °C the trace is on-branch at 2.981 V,
+  off at 2.970 V, and on again at 2.959 V. At `ss` / 3.30 V / −18 °C
+  it is off at 3.300 V and on at the adjacent 11 mV steps. At `ss` / 92 °C
+  and `sf` / 4 °C, the nearest on-branch supply above 2.970 V is 2.981 V.
+  Below the target the nearest observed on-branch supplies are 2.794 V
+  and 2.783 V, respectively.
+- **Relaxed tolerance.** The exact `sf` / 4 °C point reaches the intended
+  branch at `reltol` 1e-3 from either neighbouring grid temperature.
+  The exact `ss` / 3.30 V / −18 °C point does so from −29 °C.
+  Their pinned-tolerance recipes return alternative solutions.
 
-These samples are therefore Newton-iteration failures at operating points
-where the iteration is only marginally convergent. ngspice then completes
-dynamic gmin stepping onto an alternative solution and returns it as a data
-row without a diagnostic, which is why the original bench graded the corners
-as ordinary limit failures.
+The neighbouring points and tolerance dependence support a Newton-iteration
+failure hypothesis. The existence of the intended operating point at exactly
+`tt` / 2.97 V / −40 °C and `ss` / 2.97 V / 92 °C remains undetermined
+because every exact-point recipe stayed off-branch. The corrected logs show
+that individual analyses can emit gmin-stepping diagnostics and still return
+off-branch data. The original aggregate screen accepted those data as
+ordinary electrical limit failures.
 
-Per the acceptance criterion, a nearby solution does not resolve a sample:
-`tt` / −40 °C, `ss` / 92 °C, `sf` / 4 °C and `ss` / 3.30 V / −18 °C stay
-`unresolved` or `relaxed_only` and their sweeps make no TC claim.
+Per the acceptance criteria, the two unresolved and two relaxed-only samples
+withhold TC claims for their 12 outer corners.
 
 ## Fleet notes
 

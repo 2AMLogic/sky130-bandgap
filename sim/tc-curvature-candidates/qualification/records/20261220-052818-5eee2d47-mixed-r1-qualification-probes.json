@@ -1,0 +1,2584 @@
+{
+  "files": [
+    "netlist_2.97v.cir",
+    "netlist_3.30v.cir",
+    "sf_2.97v_4c_0_reverse_sweep.cir",
+    "sf_2.97v_4c_0_reverse_sweep.ngspice.out",
+    "sf_2.97v_4c_0_reverse_sweep.txt",
+    "sf_2.97v_4c_1_op_nodeset.cir",
+    "sf_2.97v_4c_1_op_nodeset.ngspice.out",
+    "sf_2.97v_4c_1_op_nodeset.txt",
+    "sf_2.97v_4c_2_fine_from_colder.cir",
+    "sf_2.97v_4c_2_fine_from_colder.ngspice.out",
+    "sf_2.97v_4c_2_fine_from_colder.txt",
+    "sf_2.97v_4c_3_fine_from_hotter.cir",
+    "sf_2.97v_4c_3_fine_from_hotter.ngspice.out",
+    "sf_2.97v_4c_3_fine_from_hotter.txt",
+    "sf_2.97v_4c_4_cont_from_below.cir",
+    "sf_2.97v_4c_4_cont_from_below.ngspice.out",
+    "sf_2.97v_4c_4_cont_from_below.txt",
+    "sf_2.97v_4c_5_cont_from_above.cir",
+    "sf_2.97v_4c_5_cont_from_above.ngspice.out",
+    "sf_2.97v_4c_5_cont_from_above.txt",
+    "sf_2.97v_4c_6_supply_through_target.cir",
+    "sf_2.97v_4c_6_supply_through_target.ngspice.out",
+    "sf_2.97v_4c_6_supply_through_target.txt",
+    "sf_2.97v_4c_7_relaxed_from_below.cir",
+    "sf_2.97v_4c_7_relaxed_from_below.ngspice.out",
+    "sf_2.97v_4c_7_relaxed_from_below.txt",
+    "sf_2.97v_4c_8_relaxed_from_above.cir",
+    "sf_2.97v_4c_8_relaxed_from_above.ngspice.out",
+    "sf_2.97v_4c_8_relaxed_from_above.txt",
+    "ss_2.97v_103c_0_reverse_sweep.cir",
+    "ss_2.97v_103c_0_reverse_sweep.ngspice.out",
+    "ss_2.97v_103c_0_reverse_sweep.txt",
+    "ss_2.97v_103c_1_op_nodeset.cir",
+    "ss_2.97v_103c_1_op_nodeset.ngspice.out",
+    "ss_2.97v_103c_1_op_nodeset.txt",
+    "ss_2.97v_103c_2_fine_from_colder.cir",
+    "ss_2.97v_103c_2_fine_from_colder.ngspice.out",
+    "ss_2.97v_103c_2_fine_from_colder.txt",
+    "ss_2.97v_103c_3_fine_from_hotter.cir",
+    "ss_2.97v_103c_3_fine_from_hotter.ngspice.out",
+    "ss_2.97v_103c_3_fine_from_hotter.txt",
+    "ss_2.97v_103c_4_cont_from_below.cir",
+    "ss_2.97v_103c_4_cont_from_below.ngspice.out",
+    "ss_2.97v_103c_4_cont_from_below.txt",
+    "ss_2.97v_103c_5_cont_from_above.cir",
+    "ss_2.97v_103c_5_cont_from_above.ngspice.out",
+    "ss_2.97v_103c_5_cont_from_above.txt",
+    "ss_2.97v_103c_6_supply_through_target.cir",
+    "ss_2.97v_103c_6_supply_through_target.ngspice.out",
+    "ss_2.97v_103c_6_supply_through_target.txt",
+    "ss_2.97v_103c_7_relaxed_from_below.cir",
+    "ss_2.97v_103c_7_relaxed_from_below.ngspice.out",
+    "ss_2.97v_103c_7_relaxed_from_below.txt",
+    "ss_2.97v_103c_8_relaxed_from_above.cir",
+    "ss_2.97v_103c_8_relaxed_from_above.ngspice.out",
+    "ss_2.97v_103c_8_relaxed_from_above.txt",
+    "ss_2.97v_114c_0_reverse_sweep.cir",
+    "ss_2.97v_114c_0_reverse_sweep.ngspice.out",
+    "ss_2.97v_114c_0_reverse_sweep.txt",
+    "ss_2.97v_114c_1_op_nodeset.cir",
+    "ss_2.97v_114c_1_op_nodeset.ngspice.out",
+    "ss_2.97v_114c_1_op_nodeset.txt",
+    "ss_2.97v_114c_2_fine_from_colder.cir",
+    "ss_2.97v_114c_2_fine_from_colder.ngspice.out",
+    "ss_2.97v_114c_2_fine_from_colder.txt",
+    "ss_2.97v_114c_3_fine_from_hotter.cir",
+    "ss_2.97v_114c_3_fine_from_hotter.ngspice.out",
+    "ss_2.97v_114c_3_fine_from_hotter.txt",
+    "ss_2.97v_114c_4_cont_from_below.cir",
+    "ss_2.97v_114c_4_cont_from_below.ngspice.out",
+    "ss_2.97v_114c_4_cont_from_below.txt",
+    "ss_2.97v_114c_5_cont_from_above.cir",
+    "ss_2.97v_114c_5_cont_from_above.ngspice.out",
+    "ss_2.97v_114c_5_cont_from_above.txt",
+    "ss_2.97v_114c_6_supply_through_target.cir",
+    "ss_2.97v_114c_6_supply_through_target.ngspice.out",
+    "ss_2.97v_114c_6_supply_through_target.txt",
+    "ss_2.97v_114c_7_relaxed_from_below.cir",
+    "ss_2.97v_114c_7_relaxed_from_below.ngspice.out",
+    "ss_2.97v_114c_7_relaxed_from_below.txt",
+    "ss_2.97v_114c_8_relaxed_from_above.cir",
+    "ss_2.97v_114c_8_relaxed_from_above.ngspice.out",
+    "ss_2.97v_114c_8_relaxed_from_above.txt",
+    "ss_2.97v_125c_0_reverse_sweep.cir",
+    "ss_2.97v_125c_0_reverse_sweep.ngspice.out",
+    "ss_2.97v_125c_0_reverse_sweep.txt",
+    "ss_2.97v_125c_1_op_nodeset.cir",
+    "ss_2.97v_125c_1_op_nodeset.ngspice.out",
+    "ss_2.97v_125c_1_op_nodeset.txt",
+    "ss_2.97v_125c_2_fine_from_colder.cir",
+    "ss_2.97v_125c_2_fine_from_colder.ngspice.out",
+    "ss_2.97v_125c_2_fine_from_colder.txt",
+    "ss_2.97v_125c_3_fine_from_hotter.cir",
+    "ss_2.97v_125c_3_fine_from_hotter.ngspice.out",
+    "ss_2.97v_125c_3_fine_from_hotter.txt",
+    "ss_2.97v_125c_4_cont_from_below.cir",
+    "ss_2.97v_125c_4_cont_from_below.ngspice.out",
+    "ss_2.97v_125c_4_cont_from_below.txt",
+    "ss_2.97v_125c_5_supply_through_target.cir",
+    "ss_2.97v_125c_5_supply_through_target.ngspice.out",
+    "ss_2.97v_125c_5_supply_through_target.txt",
+    "ss_2.97v_125c_6_relaxed_from_below.cir",
+    "ss_2.97v_125c_6_relaxed_from_below.ngspice.out",
+    "ss_2.97v_125c_6_relaxed_from_below.txt",
+    "ss_2.97v_92c_0_reverse_sweep.cir",
+    "ss_2.97v_92c_0_reverse_sweep.ngspice.out",
+    "ss_2.97v_92c_0_reverse_sweep.txt",
+    "ss_2.97v_92c_1_op_nodeset.cir",
+    "ss_2.97v_92c_1_op_nodeset.ngspice.out",
+    "ss_2.97v_92c_1_op_nodeset.txt",
+    "ss_2.97v_92c_2_fine_from_colder.cir",
+    "ss_2.97v_92c_2_fine_from_colder.ngspice.out",
+    "ss_2.97v_92c_2_fine_from_colder.txt",
+    "ss_2.97v_92c_3_fine_from_hotter.cir",
+    "ss_2.97v_92c_3_fine_from_hotter.ngspice.out",
+    "ss_2.97v_92c_3_fine_from_hotter.txt",
+    "ss_2.97v_92c_4_cont_from_below.cir",
+    "ss_2.97v_92c_4_cont_from_below.ngspice.out",
+    "ss_2.97v_92c_4_cont_from_below.txt",
+    "ss_2.97v_92c_5_cont_from_above.cir",
+    "ss_2.97v_92c_5_cont_from_above.ngspice.out",
+    "ss_2.97v_92c_5_cont_from_above.txt",
+    "ss_2.97v_92c_6_supply_through_target.cir",
+    "ss_2.97v_92c_6_supply_through_target.ngspice.out",
+    "ss_2.97v_92c_6_supply_through_target.txt",
+    "ss_2.97v_92c_7_relaxed_from_below.cir",
+    "ss_2.97v_92c_7_relaxed_from_below.ngspice.out",
+    "ss_2.97v_92c_7_relaxed_from_below.txt",
+    "ss_2.97v_92c_8_relaxed_from_above.cir",
+    "ss_2.97v_92c_8_relaxed_from_above.ngspice.out",
+    "ss_2.97v_92c_8_relaxed_from_above.txt",
+    "ss_3.30v_-18c_0_reverse_sweep.cir",
+    "ss_3.30v_-18c_0_reverse_sweep.ngspice.out",
+    "ss_3.30v_-18c_0_reverse_sweep.txt",
+    "ss_3.30v_-18c_1_op_nodeset.cir",
+    "ss_3.30v_-18c_1_op_nodeset.ngspice.out",
+    "ss_3.30v_-18c_1_op_nodeset.txt",
+    "ss_3.30v_-18c_2_fine_from_colder.cir",
+    "ss_3.30v_-18c_2_fine_from_colder.ngspice.out",
+    "ss_3.30v_-18c_2_fine_from_colder.txt",
+    "ss_3.30v_-18c_3_fine_from_hotter.cir",
+    "ss_3.30v_-18c_3_fine_from_hotter.ngspice.out",
+    "ss_3.30v_-18c_3_fine_from_hotter.txt",
+    "ss_3.30v_-18c_4_cont_from_below.cir",
+    "ss_3.30v_-18c_4_cont_from_below.ngspice.out",
+    "ss_3.30v_-18c_4_cont_from_below.txt",
+    "ss_3.30v_-18c_5_cont_from_above.cir",
+    "ss_3.30v_-18c_5_cont_from_above.ngspice.out",
+    "ss_3.30v_-18c_5_cont_from_above.txt",
+    "ss_3.30v_-18c_6_supply_through_target.cir",
+    "ss_3.30v_-18c_6_supply_through_target.ngspice.out",
+    "ss_3.30v_-18c_6_supply_through_target.txt",
+    "ss_3.30v_-18c_7_relaxed_from_below.cir",
+    "ss_3.30v_-18c_7_relaxed_from_below.ngspice.out",
+    "ss_3.30v_-18c_7_relaxed_from_below.txt",
+    "ss_3.30v_-18c_8_relaxed_from_above.cir",
+    "ss_3.30v_-18c_8_relaxed_from_above.ngspice.out",
+    "ss_3.30v_-18c_8_relaxed_from_above.txt",
+    "tt_2.97v_-40c_0_reverse_sweep.cir",
+    "tt_2.97v_-40c_0_reverse_sweep.ngspice.out",
+    "tt_2.97v_-40c_0_reverse_sweep.txt",
+    "tt_2.97v_-40c_1_op_nodeset.cir",
+    "tt_2.97v_-40c_1_op_nodeset.ngspice.out",
+    "tt_2.97v_-40c_1_op_nodeset.txt",
+    "tt_2.97v_-40c_2_fine_from_colder.cir",
+    "tt_2.97v_-40c_2_fine_from_colder.ngspice.out",
+    "tt_2.97v_-40c_2_fine_from_colder.txt",
+    "tt_2.97v_-40c_3_fine_from_hotter.cir",
+    "tt_2.97v_-40c_3_fine_from_hotter.ngspice.out",
+    "tt_2.97v_-40c_3_fine_from_hotter.txt",
+    "tt_2.97v_-40c_4_cont_from_above.cir",
+    "tt_2.97v_-40c_4_cont_from_above.ngspice.out",
+    "tt_2.97v_-40c_4_cont_from_above.txt",
+    "tt_2.97v_-40c_5_supply_through_target.cir",
+    "tt_2.97v_-40c_5_supply_through_target.ngspice.out",
+    "tt_2.97v_-40c_5_supply_through_target.txt",
+    "tt_2.97v_-40c_6_relaxed_from_above.cir",
+    "tt_2.97v_-40c_6_relaxed_from_above.ngspice.out",
+    "tt_2.97v_-40c_6_relaxed_from_above.txt"
+  ],
+  "forward_record": "20261220-043645-9e1f89d7-mixed-r1-qualified-forward-output-voltage-tc",
+  "git": {
+    "branch": "feature/issue-958",
+    "dirty": true,
+    "sha": "5eee2d47"
+  },
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib": "/home/loom/.ciel/sky130A/libs.tech/combined/sky130.lib.spice",
+    "matches_pin": true,
+    "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "variant": "sky130A"
+  },
+  "record_id": "20261220-052818-5eee2d47-mixed-r1-qualification-probes",
+  "results": {
+    "sf_2.97v_4c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_0_reverse_sweep.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 24
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 3762.65328,
+            "leg_r1": 3571.96623,
+            "leg_r2a": -0.00368884934,
+            "leg_r2b": 3571.96623,
+            "loop_gap": 385.9740110000001,
+            "va": -461.106209,
+            "vb": -847.08022,
+            "vbe_gap": -461.992903958,
+            "vbq": 0.886694958,
+            "vref": -461.106608
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_1_op_nodeset.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 3762.65343,
+            "leg_r1": 3571.96624,
+            "leg_r2a": -0.00368884853,
+            "leg_r2b": 3571.96624,
+            "loop_gap": 385.97401099999996,
+            "va": -461.106109,
+            "vb": -847.08012,
+            "vbe_gap": -461.992803956,
+            "vbq": 0.886694956,
+            "vref": -461.106507
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 3.5 4 0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_2_fine_from_colder.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3762.65341,
+            "leg_r1": 3571.96624,
+            "leg_r2a": -0.00368884864,
+            "leg_r2b": 3571.96624,
+            "loop_gap": 385.974012,
+            "va": -461.106122,
+            "vb": -847.080134,
+            "vbe_gap": -461.992816956,
+            "vbq": 0.886694956,
+            "vref": -461.106521
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 4.5 4 -0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_3_fine_from_hotter.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3762.65328,
+            "leg_r1": 3571.96623,
+            "leg_r2a": -0.00368884934,
+            "leg_r2b": 3571.96623,
+            "loop_gap": 385.9740100000001,
+            "va": -461.106209,
+            "vb": -847.080219,
+            "vbe_gap": -461.992903958,
+            "vbq": 0.886694958,
+            "vref": -461.106608
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -7 4 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_4_cont_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3762.65341,
+            "leg_r1": 3571.96624,
+            "leg_r2a": -0.00368884864,
+            "leg_r2b": 3571.96624,
+            "loop_gap": 385.974012,
+            "va": -461.106122,
+            "vb": -847.080134,
+            "vbe_gap": -461.992816956,
+            "vbq": 0.886694956,
+            "vref": -461.106521
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 15 4 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_5_cont_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_5_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3762.65328,
+            "leg_r1": 3571.96623,
+            "leg_r2a": -0.00368884934,
+            "leg_r2b": 3571.96623,
+            "loop_gap": 385.9740110000001,
+            "va": -461.106209,
+            "vb": -847.08022,
+            "vbe_gap": -461.992903958,
+            "vbq": 0.886694958,
+            "vref": -461.106608
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_6_supply_through_target.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "sf_2.97v_4c_6_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 62
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 3762.65328,
+            "leg_r1": 3571.96623,
+            "leg_r2a": -0.00368884934,
+            "leg_r2b": 3571.96623,
+            "loop_gap": 385.9740110000001,
+            "va": -461.106209,
+            "vb": -847.08022,
+            "vbe_gap": -461.992903958,
+            "vbq": 0.886694958,
+            "vref": -461.106608
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": 3.245,
+            "lowest_on_branch_supply_v": 2.706,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.783,
+            "on_branch_rows_below_target": 8
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -7 4 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_7_relaxed_from_below.cir",
+          "failed_checks": [],
+          "log": "sf_2.97v_4c_7_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 24.1979058,
+            "leg_r1": 4.160715929999999,
+            "leg_r2a": 4.16175871,
+            "leg_r2b": 4.160715929999999,
+            "loop_gap": 0.00011267900000000441,
+            "va": 0.763441931,
+            "vb": 0.76355461,
+            "vbe_gap": 0.058030107,
+            "vbq": 0.705411824,
+            "vref": 1.21314636
+          },
+          "tolerance": "relaxed"
+        },
+        {
+          "analysis": "dc temp 15 4 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "sf_2.97v_4c_8_relaxed_from_above.cir",
+          "failed_checks": [],
+          "log": "sf_2.97v_4c_8_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 24.1979058,
+            "leg_r1": 4.160715929999999,
+            "leg_r2a": 4.16175871,
+            "leg_r2b": 4.160715929999999,
+            "loop_gap": 0.00011267900000000441,
+            "va": 0.763441931,
+            "vb": 0.76355461,
+            "vbe_gap": 0.058030107,
+            "vbq": 0.705411824,
+            "vref": 1.21314636
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "ss_2.97v_103c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_0_reverse_sweep.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 22
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 31.596951300000004,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_1_op_nodeset.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 31.596951400000002,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 102.5 103 0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_2_fine_from_colder.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 31.596951300000004,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 103.5 103 -0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_3_fine_from_hotter.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 31.596951300000004,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 92 103 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_103c_4_cont_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_103c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3434.59549,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 30.9162218,
+            "leg_r2b": -3630.96768,
+            "loop_gap": 409.62193303199996,
+            "va": 0.657322968,
+            "vb": 410.279256,
+            "vbe_gap": 431558087.65732294,
+            "vbq": -431558087.0,
+            "vref": 4.11564194
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 114 103 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_5_cont_from_above.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_5_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 31.596951300000004,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_6_supply_through_target.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_6_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 76
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 31.596951300000004,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": null,
+            "lowest_on_branch_supply_v": 2.706,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.959,
+            "on_branch_rows_below_target": 24
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 92 103 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_103c_7_relaxed_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_103c_7_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3434.59549,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 30.9162218,
+            "leg_r2b": -3630.96768,
+            "loop_gap": 409.62193303199996,
+            "va": 0.657322968,
+            "vb": 410.279256,
+            "vbe_gap": 431558029.65732294,
+            "vbq": -431558029.0,
+            "vref": 4.11564194
+          },
+          "tolerance": "relaxed"
+        },
+        {
+          "analysis": "dc temp 114 103 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_103c_8_relaxed_from_above.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_103c_8_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 31.596951400000002,
+            "leg_r1": 5.432631420000001,
+            "leg_r2a": 5.43409007,
+            "leg_r2b": 5.432631420000001,
+            "loop_gap": 0.0001631670000000751,
+            "va": 0.593960647,
+            "vb": 0.594123814,
+            "vbe_gap": 0.07686780699999995,
+            "vbq": 0.51709284,
+            "vref": 1.2018233
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "ss_2.97v_114c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_0_reverse_sweep.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 22
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_1_op_nodeset.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 113.5 114 0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_2_fine_from_colder.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 114.5 114 -0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_3_fine_from_hotter.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 103 114 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_4_cont_from_below.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 125 114 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_5_cont_from_above.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_5_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_6_supply_through_target.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_6_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 74
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894836,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894836,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": null,
+            "lowest_on_branch_supply_v": 2.706,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.959,
+            "on_branch_rows_below_target": 24
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 103 114 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_7_relaxed_from_below.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_7_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "relaxed"
+        },
+        {
+          "analysis": "dc temp 125 114 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_114c_8_relaxed_from_above.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_114c_8_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 32.493077899999996,
+            "leg_r1": 5.57894835,
+            "leg_r2a": 5.5804513,
+            "leg_r2b": 5.57894835,
+            "loop_gap": 0.0001691419999999555,
+            "va": 0.574364234,
+            "vb": 0.574533376,
+            "vbe_gap": 0.07913072400000004,
+            "vbq": 0.49523351,
+            "vref": 1.20239026
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "ss_2.97v_125c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_0_reverse_sweep.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 22
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_1_op_nodeset.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 124.5 125 0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_2_fine_from_colder.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 125.5 125 -0.5",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_3_fine_from_hotter.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 114 125 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_4_cont_from_below.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_5_supply_through_target.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_5_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 70
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": null,
+            "lowest_on_branch_supply_v": 2.706,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.959,
+            "on_branch_rows_below_target": 24
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 114 125 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_2.97v_125c_6_relaxed_from_below.cir",
+          "failed_checks": [],
+          "log": "ss_2.97v_125c_6_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 33.4111375,
+            "leg_r1": 5.72860302,
+            "leg_r2a": 5.73015153,
+            "leg_r2b": 5.72860302,
+            "loop_gap": 0.0001753610000000405,
+            "va": 0.554727419,
+            "vb": 0.55490278,
+            "vbe_gap": 0.08145682799999998,
+            "vbq": 0.473270591,
+            "vref": 1.20364182
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "ss_2.97v_92c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_0_reverse_sweep.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 22
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_1_op_nodeset.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 91.5 92 0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_2_fine_from_colder.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 92.5 92 -0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_3_fine_from_hotter.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 81 92 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_4_cont_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 103 92 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_5_cont_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_5_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086351.6759712,
+            "vbq": -446086351.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_6_supply_through_target.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_6_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 46
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96785,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446086655.6759712,
+            "vbq": -446086655.0,
+            "vref": 4.13092243
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": 2.97,
+            "lowest_on_branch_supply_v": 2.706,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.794,
+            "on_branch_rows_below_target": 9
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp 81 92 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_7_relaxed_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_7_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96844,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446080168.6759712,
+            "vbq": -446080168.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "relaxed"
+        },
+        {
+          "analysis": "dc temp 103 92 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": false
+          },
+          "deck": "ss_2.97v_92c_8_relaxed_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "supply_delivers",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_2.97v_92c_8_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": -3433.53399,
+            "leg_r1": -3630.96844,
+            "leg_r2a": 31.0676247,
+            "leg_r2b": -3630.9676400000003,
+            "loop_gap": 407.245589772,
+            "va": 0.675971228,
+            "vb": 407.921561,
+            "vbe_gap": 446080178.6759712,
+            "vbq": -446080178.0,
+            "vref": 4.13092243
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "ss_3.30v_-18c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_0_reverse_sweep.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_1_op_nodeset.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -18.5 -18 0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_2_fine_from_colder.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -17.5 -18 -0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_3_fine_from_hotter.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -29 -18 11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_4_cont_from_below.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_4_cont_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -7 -18 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_5_cont_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_5_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.63 3.03 -0.011",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_6_supply_through_target.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_6_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 50
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 4256.69138,
+            "leg_r1": 3690.93014,
+            "leg_r2a": -0.00037514392400000003,
+            "leg_r2b": 3690.93014,
+            "loop_gap": 391.5839095,
+            "va": -46.8929645,
+            "vb": -438.476874,
+            "vbe_gap": -47.811056234999995,
+            "vbq": 0.918091735,
+            "vref": -46.8930043
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": 3.3,
+            "lowest_on_branch_supply_v": 3.036,
+            "nearest_on_branch_supply_above_target_v": 3.311,
+            "nearest_on_branch_supply_below_target_v": 3.289,
+            "on_branch_rows_below_target": 24
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -29 -18 11",
+          "checks": {
+            "legs_equal": true,
+            "loop_balanced": true,
+            "pnp_forward": true,
+            "rails": true,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_7_relaxed_from_below.cir",
+          "failed_checks": [],
+          "log": "ss_3.30v_-18c_7_relaxed_from_below.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 4
+          },
+          "ngspice_exit": 0,
+          "on_branch": true,
+          "recipe": "relaxed_from_below",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 21.7618069,
+            "leg_r1": 3.8488233600000004,
+            "leg_r2a": 3.84980961,
+            "leg_r2b": 3.8488233600000004,
+            "loop_gap": 0.00010463500000001957,
+            "va": 0.801507732,
+            "vb": 0.801612367,
+            "vbe_gap": 0.05324734200000003,
+            "vbq": 0.74826039,
+            "vref": 1.20994769
+          },
+          "tolerance": "relaxed"
+        },
+        {
+          "analysis": "dc temp -7 -18 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "ss_3.30v_-18c_8_relaxed_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "ss_3.30v_-18c_8_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3572.9263100000003,
+            "leg_r1": 3571.42244,
+            "leg_r2a": -0.0037775781500000005,
+            "leg_r2b": 3571.42244,
+            "loop_gap": 378.9052750000001,
+            "va": -472.197012,
+            "vb": -851.102287,
+            "vbe_gap": -473.113937208,
+            "vbq": 0.916925208,
+            "vref": -472.197413
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    },
+    "tt_2.97v_-40c": {
+      "attempts": [
+        {
+          "analysis": "dc temp 125 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_0_reverse_sweep.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_0_reverse_sweep.ngspice.out",
+          "ngspice": {
+            "data_rows": 16,
+            "diagnostics": [],
+            "gmin_stepping_notes": 18
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "reverse_sweep",
+          "row_at_target": true,
+          "rows_returned": 16,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.00782514756,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.42192,
+            "va": -978.14355,
+            "vb": -1353.56547,
+            "vbe_gap": -979.086834885,
+            "vbq": 0.943284885,
+            "vref": -978.144384
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "op",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_1_op_nodeset.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_1_op_nodeset.ngspice.out",
+          "ngspice": {
+            "data_rows": 1,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "op_nodeset",
+          "row_at_target": true,
+          "rows_returned": 1,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.00782514757,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.421918,
+            "va": -978.143552,
+            "vb": -1353.56547,
+            "vbe_gap": -979.086836885,
+            "vbq": 0.943284885,
+            "vref": -978.144385
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -40.5 -40 0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_2_fine_from_colder.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_2_fine_from_colder.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 0
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_colder",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.007825147619999999,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.421911,
+            "va": -978.143559,
+            "vb": -1353.56547,
+            "vbe_gap": -979.086843885,
+            "vbq": 0.943284885,
+            "vref": -978.144392
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -39.5 -40 -0.5",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_3_fine_from_hotter.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_3_fine_from_hotter.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "fine_from_hotter",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.00782514761,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.421913,
+            "va": -978.143557,
+            "vb": -1353.56547,
+            "vbe_gap": -979.086841885,
+            "vbq": 0.943284885,
+            "vref": -978.144391
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -29 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_4_cont_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_4_cont_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "cont_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.00782514756,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.42192,
+            "va": -978.14355,
+            "vb": -1353.56547,
+            "vbe_gap": -979.086834885,
+            "vbq": 0.943284885,
+            "vref": -978.144384
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc v1 3.3 2.7 -0.011",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_5_supply_through_target.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_5_supply_through_target.ngspice.out",
+          "ngspice": {
+            "data_rows": 55,
+            "diagnostics": [],
+            "gmin_stepping_notes": 70
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "supply_through_target",
+          "row_at_target": true,
+          "rows_returned": 55,
+          "sample": {
+            "iq_ua": 3525.91946,
+            "leg_r1": 3524.72149,
+            "leg_r2a": -0.00782514754,
+            "leg_r2b": 3524.72149,
+            "loop_gap": 375.421912,
+            "va": -978.143548,
+            "vb": -1353.56546,
+            "vbe_gap": -979.086832885,
+            "vbq": 0.943284885,
+            "vref": -978.144382
+          },
+          "supply_trace": {
+            "highest_off_branch_supply_v": 3.212,
+            "lowest_on_branch_supply_v": 2.739,
+            "nearest_on_branch_supply_above_target_v": 2.981,
+            "nearest_on_branch_supply_below_target_v": 2.959,
+            "on_branch_rows_below_target": 21
+          },
+          "tolerance": "pinned"
+        },
+        {
+          "analysis": "dc temp -29 -40 -11",
+          "checks": {
+            "legs_equal": false,
+            "loop_balanced": false,
+            "pnp_forward": false,
+            "rails": false,
+            "supply_delivers": true
+          },
+          "deck": "tt_2.97v_-40c_6_relaxed_from_above.cir",
+          "failed_checks": [
+            "rails",
+            "loop_balanced",
+            "legs_equal",
+            "pnp_forward"
+          ],
+          "log": "tt_2.97v_-40c_6_relaxed_from_above.ngspice.out",
+          "ngspice": {
+            "data_rows": 2,
+            "diagnostics": [],
+            "gmin_stepping_notes": 2
+          },
+          "ngspice_exit": 0,
+          "on_branch": false,
+          "recipe": "relaxed_from_above",
+          "row_at_target": true,
+          "rows_returned": 2,
+          "sample": {
+            "iq_ua": 3525.895,
+            "leg_r1": 3524.70518,
+            "leg_r2a": -0.0078272287,
+            "leg_r2b": 3524.70518,
+            "loop_gap": 375.42017699999997,
+            "va": -978.403693,
+            "vb": -1353.82387,
+            "vbe_gap": -979.346977685,
+            "vbq": 0.943284685,
+            "vref": -978.404527
+          },
+          "tolerance": "relaxed"
+        }
+      ]
+    }
+  },
+  "timestamp": "2026-12-20T05:28:18+00:00",
+  "tools": {
+    "klt": "klt 0.9.2.dev111+g978f7464fae1",
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  }
+}
