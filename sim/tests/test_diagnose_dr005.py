@@ -24,7 +24,7 @@ WIDTH_MV = (HI - LO) * 1e3
 CAMPAIGN = "20261219-163028-d45bfd82"
 ORIGINAL_ID = f"{CAMPAIGN}-{d.SUFFIX}"
 PRIOR_ID = f"{ORIGINAL_ID}-r3"
-CORRECTED_ID = f"{ORIGINAL_ID}-r4"
+CORRECTED_ID = f"{ORIGINAL_ID}-r5"
 COMMITTED = HARNESS_DIR / "records" / f"{CORRECTED_ID}.json"
 
 
@@ -368,7 +368,8 @@ class CommittedRecordTests(unittest.TestCase):
 
 class MintTests(unittest.TestCase):
     def test_fresh_mint_uses_saved_decks_after_committed_design_edits(self) -> None:
-        source = json.loads(COMMITTED.read_text())["source"]
+        committed = json.loads(COMMITTED.read_text())
+        source = committed["source"]
         previous = json.loads(COMMITTED.with_name(f"{PRIOR_ID}.json").read_text())["source"]
         evidence = [source[k] for k in ("campaign_record", "qualification_record", "klt_yield_input",
                                         "budget_record", "corner_record", "tc_decision_record")]
@@ -418,8 +419,10 @@ class MintTests(unittest.TestCase):
                            cwd=root, check=True, capture_output=True, text=True)
             output = root / "sim" / "monte-carlo-untrimmed" / "records" / f"{fresh_id}.json"
             fresh = json.loads(output.read_text())
+            self.assertEqual(fresh["git_sha"], head)
             self.assertEqual(fresh["source_revision"], head)
-            self.assertEqual(fresh["source"]["run_netlist_snapshots"], source["run_netlist_snapshots"])
+            for key in ("source", "analysis", "determination", "conventions"):
+                self.assertEqual(fresh[key], committed[key], key)
             censoring = fresh["analysis"]["censoring"]
             self.assertEqual(censoring["campaign_deck_nodeset"], {"vref_v": 1.2, "gdrv_v": 2.2})
             self.assertEqual(censoring["sibling_deck_nodeset"], {"vref_v": 1.2, "gdrv_v": 2.0})

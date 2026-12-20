@@ -1,0 +1,605 @@
+{
+  "analysis": {
+    "baseline": {
+      "matches_qualification": true,
+      "reported_excess_sum_mv": 26.21731734638977,
+      "temperatures": [
+        {
+          "converged_n": 9710,
+          "harness_sanity": "PASS",
+          "in_window_n": 7864,
+          "lower_3sigma_v": 1.1984882199419824,
+          "margin_lower_mv": 22.488219941982468,
+          "margin_upper_mv": -14.44797964607103,
+          "mean_v": 1.2184680997940267,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 13000,
+          "sample_max_v": 1.241119,
+          "sample_min_v": 1.187975,
+          "sigma_v": 0.006659959950681398,
+          "spec": "FAIL",
+          "temperature_c": -40.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.238447979646071,
+          "yield_ci95": [
+            0.8019380113681667,
+            0.8176490950120621
+          ],
+          "yield_empirical": 0.8098867147270855
+        },
+        {
+          "converged_n": 5000,
+          "harness_sanity": "PASS",
+          "in_window_n": 4860,
+          "lower_3sigma_v": 1.1891170537423101,
+          "margin_lower_mv": 13.117053742310203,
+          "margin_upper_mv": -7.78178025768983,
+          "mean_v": 1.210449417,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 5000,
+          "sample_max_v": 1.234777,
+          "sample_min_v": 1.183017,
+          "sigma_v": 0.007110787752563243,
+          "spec": "FAIL",
+          "temperature_c": 27.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.2317817802576898,
+          "yield_ci95": [
+            0.9670426175896565,
+            0.9763954463062516
+          ],
+          "yield_empirical": 0.972
+        },
+        {
+          "converged_n": 5000,
+          "harness_sanity": "PASS",
+          "in_window_n": 4596,
+          "lower_3sigma_v": 1.1642306622996812,
+          "margin_lower_mv": -11.769337700318738,
+          "margin_upper_mv": 15.404052299681004,
+          "mean_v": 1.186413305,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 5000,
+          "sample_max_v": 1.213928,
+          "sample_min_v": 1.160255,
+          "sigma_v": 0.007394214233439615,
+          "spec": "FAIL",
+          "temperature_c": 125.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.208595947700319,
+          "yield_ci95": [
+            0.9112988048561768,
+            0.9266075577151194
+          ],
+          "yield_empirical": 0.9192
+        }
+      ],
+      "verdicts": {
+        "evidence_existence": "PRESENT",
+        "harness_sanity": "PASS",
+        "spec": "FAIL"
+      }
+    },
+    "censoring": {
+      "campaign_deck_nodeset": {
+        "gdrv_v": 2.2,
+        "vref_v": 1.2
+      },
+      "per_temperature": [
+        {
+          "censored_fraction": 0.2530769230769231,
+          "censored_n": 3290,
+          "converged_n": 9710,
+          "requested_n": 13000,
+          "shape": {
+            "excess_kurtosis": 0.819632586044,
+            "mean_v": 1.2184680997940267,
+            "n": 9710,
+            "n_above_2p5sd": 47,
+            "n_below_2p5sd": 204,
+            "normal_expect_per_tail_2p5sd": 60.29585031328631,
+            "sigma_iqr_v": 0.006100630096367624,
+            "sigma_mad_v": 0.006103122899999951,
+            "sigma_trimmed_1pct_v": 0.00612222387542926,
+            "sigma_trimmed_2pct_v": 0.005740841030042255,
+            "sigma_v": 0.006659959950681398,
+            "skew": -0.373053269237
+          },
+          "temperature_c": -40.0,
+          "upper_margin_iqr_mv": -12.769990083129512,
+          "upper_margin_trimmed_2pct_mv": -11.690622884153568
+        },
+        {
+          "censored_fraction": 0.0,
+          "censored_n": 0,
+          "converged_n": 5000,
+          "requested_n": 5000,
+          "shape": {
+            "excess_kurtosis": -0.023983981985,
+            "mean_v": 1.210449417,
+            "n": 5000,
+            "n_above_2p5sd": 28,
+            "n_below_2p5sd": 31,
+            "normal_expect_per_tail_2p5sd": 31.048326628880694,
+            "sigma_iqr_v": 0.007274833209785157,
+            "sigma_mad_v": 0.007283272499999979,
+            "sigma_trimmed_1pct_v": 0.0066544344622342785,
+            "sigma_trimmed_2pct_v": 0.0063465411867742,
+            "sigma_v": 0.007110787752563243,
+            "skew": -0.016540957555
+          },
+          "temperature_c": 27.0,
+          "upper_margin_iqr_mv": -8.273916629355504,
+          "upper_margin_trimmed_2pct_mv": -5.489040560322511
+        },
+        {
+          "censored_fraction": 0.0,
+          "censored_n": 0,
+          "converged_n": 5000,
+          "requested_n": 5000,
+          "shape": {
+            "excess_kurtosis": -0.0672892723,
+            "mean_v": 1.186413305,
+            "n": 5000,
+            "n_above_2p5sd": 26,
+            "n_below_2p5sd": 29,
+            "normal_expect_per_tail_2p5sd": 31.048326628880694,
+            "sigma_iqr_v": 0.007477020014825878,
+            "sigma_mad_v": 0.007484164800000077,
+            "sigma_trimmed_1pct_v": 0.006925965802727919,
+            "sigma_trimmed_2pct_v": 0.0066120349340232235,
+            "sigma_v": 0.007394214233439615,
+            "skew": -0.000495167416
+          },
+          "temperature_c": 125.0,
+          "upper_margin_iqr_mv": 15.15563495552219,
+          "upper_margin_trimmed_2pct_mv": 17.750590197930237
+        }
+      ],
+      "sibling_cold": {
+        "excluded": 0,
+        "margin_upper_mv": -13.902119684995329,
+        "mean_v": 1.2171515266666668,
+        "n": 300,
+        "sigma_v": 0.006916864339442862,
+        "upper_3sigma_v": 1.2379021196849953
+      },
+      "sibling_deck_nodeset": {
+        "gdrv_v": 2.0,
+        "vref_v": 1.2
+      }
+    },
+    "comparison_pdk": {
+      "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "variant": "sky130A"
+    },
+    "contributors": [
+      {
+        "centred_margin_mv": 3.2494069816714344,
+        "closure_ratio": 1.028051031973597,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.2171515266666668,
+        "measured_sigma_mv": 6.916864339442862,
+        "n": 300,
+        "rss_mv": 6.728133258291895,
+        "sigma_vout_v": 0.006916864339442862,
+        "temperature_c": -40.0,
+        "terms_mv": {
+          "amp": 6.482787210237661,
+          "ctat": 0.12839933935856165,
+          "ptat": 1.0201565082047623,
+          "resistor": 1.4778502754109657
+        },
+        "three_sigma_v": 0.020750593018328586,
+        "variance_share": {
+          "amp": 0.9283983589918098,
+          "ctat": 0.0003641970379115774,
+          "ptat": 0.022990289494075104,
+          "resistor": 0.04824715447620339
+        }
+      },
+      {
+        "centred_margin_mv": 3.304926971929042,
+        "closure_ratio": 1.049149139691043,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.21082968,
+        "measured_sigma_mv": 6.89835767602366,
+        "n": 300,
+        "rss_mv": 6.575192615661022,
+        "sigma_vout_v": 0.00689835767602366,
+        "temperature_c": 27.0,
+        "terms_mv": {
+          "amp": 6.178049934981588,
+          "ctat": 0.1584416240522965,
+          "ptat": 1.241250466756617,
+          "resistor": 1.8705749021253835
+        },
+        "three_sigma_v": 0.020695073028070977,
+        "variance_share": {
+          "amp": 0.8828478608534367,
+          "ctat": 0.0005806596009296465,
+          "ptat": 0.035637061803573594,
+          "resistor": 0.08093441774206027
+        }
+      },
+      {
+        "centred_margin_mv": 2.3866446660835905,
+        "closure_ratio": 1.0772270953949787,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.1868451833333333,
+        "measured_sigma_mv": 7.204451777972143,
+        "n": 300,
+        "rss_mv": 6.687960049250841,
+        "sigma_vout_v": 0.007204451777972143,
+        "temperature_c": 125.0,
+        "terms_mv": {
+          "amp": 5.982492208052742,
+          "ctat": 0.2214678493971773,
+          "ptat": 1.7415501632171693,
+          "resistor": 2.420031326583435
+        },
+        "three_sigma_v": 0.02161335533391643,
+        "variance_share": {
+          "amp": 0.8001601948089461,
+          "ctat": 0.0010965641324438013,
+          "ptat": 0.06780857788846963,
+          "resistor": 0.13093466317014044
+        }
+      }
+    ],
+    "counterfactuals": {
+      "centred_fits": true,
+      "centred_spread_margin_mv": [
+        4.020120147955826,
+        2.6676367423102896,
+        1.8173572996811735
+      ],
+      "zero_spread_fits": true,
+      "zero_spread_margin_mv": [
+        5.5319002059732725,
+        13.550583000000005,
+        10.41330500000015
+      ]
+    },
+    "demand": {
+      "demand_mv": 74.21731734638965,
+      "excess_mv": 26.217317346389606,
+      "excursion_share": 0.43190451959371373,
+      "extremes_are_mean_min_max": true,
+      "mean_span_mv": 32.05479479402662,
+      "spread_pair_mv": 42.162522552363036,
+      "spread_share": 0.5680954804062863,
+      "t_high_c": -40.0,
+      "t_low_c": 125.0,
+      "three_sigma_high_mv": 19.979879852044196,
+      "three_sigma_low_mv": 22.182642700318848,
+      "window_width_mv": 48.00000000000004
+    },
+    "frontier": [
+      {
+        "all_contributors_area_factor": 6.991863602941986,
+        "binding_mean_difference_mv": 32.05479479402662,
+        "box_tc_ppm": 160.49533410627546,
+        "curve": "campaign means",
+        "excess_at_current_spread_mv": 26.21731734638977,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "mean_range_mv": 32.05479479402662,
+        "means_v": {
+          "-40.0": 1.2184680997940267,
+          "27.0": 1.210449417,
+          "125.0": 1.186413305
+        },
+        "recentre_interval_v": null,
+        "recentre_v": -0.0020241772046198925,
+        "sigma_scale_max": 0.37818432676011277,
+        "sweep_span_mv": null,
+        "voltage_basis": "campaign samples"
+      },
+      {
+        "all_contributors_area_factor": 5.834631961430181,
+        "binding_mean_difference_mv": 30.544999999999824,
+        "box_tc_ppm": 152.9517,
+        "curve": "stock, deterministic (row 1a)",
+        "excess_at_current_spread_mv": 24.70752255236297,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "mean_range_mv": 30.544999999999824,
+        "means_v": {
+          "-40.0": 1.216902,
+          "27.0": 1.210323,
+          "125.0": 1.186357
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.0011735355179309792,
+        "sigma_scale_max": 0.41399325617489674,
+        "sweep_span_mv": 30.544999999999824,
+        "voltage_basis": "assumed endpoint pairing"
+      },
+      {
+        "all_contributors_area_factor": 3.189319209356992,
+        "binding_mean_difference_mv": 24.390999999999828,
+        "box_tc_ppm": 122.1365,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 33,
+          "on_branch_points": 11,
+          "tc_clear_n": 0,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "hot-pnp",
+        "excess_at_current_spread_mv": 18.553522552362978,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "mean_range_mv": 24.390999999999828,
+        "means_v": {
+          "-40.0": 1.216902,
+          "27.0": 1.210324,
+          "125.0": 1.192511
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.004089778976959613,
+        "sigma_scale_max": 0.5599522649689568,
+        "sweep_span_mv": 24.390999999999828,
+        "voltage_basis": "assumed endpoint pairing"
+      },
+      {
+        "all_contributors_area_factor": 1.8254819709929677,
+        "binding_mean_difference_mv": 15.792999999999946,
+        "box_tc_ppm": 83.7441,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 45,
+          "on_branch_points": 15,
+          "tc_clear_n": 0,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "unit-pair",
+        "excess_at_current_spread_mv": 11.308005958008627,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "mean_range_mv": 15.792999999999946,
+        "means_v": {
+          "-40.0": 1.211327,
+          "27.0": 1.211883,
+          "125.0": 1.19609
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.0036718390065582085,
+        "sigma_scale_max": 0.7401354840920767,
+        "sweep_span_mv": 16.74500000000001,
+        "voltage_basis": "temperature-resolved voltages (DR-026 endpoints)"
+      },
+      {
+        "all_contributors_area_factor": 1.0464064705574723,
+        "binding_mean_difference_mv": 6.7829999999999835,
+        "box_tc_ppm": 33.96852,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 33,
+          "on_branch_points": 11,
+          "tc_clear_n": 33,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "mixed-r1",
+        "excess_at_current_spread_mv": 0.9455225523631317,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "mean_range_mv": 6.7829999999999835,
+        "means_v": {
+          "-40.0": 1.212172,
+          "27.0": 1.210212,
+          "125.0": 1.205389
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.007703817785308376,
+        "sigma_scale_max": 0.9775743362796061,
+        "sweep_span_mv": 6.7829999999999835,
+        "voltage_basis": "assumed endpoint pairing"
+      }
+    ],
+    "identification": {
+      "all_contributors_area_factor_at_campaign_span": 6.991863602941986,
+      "amp_share_of_spread_variance": [
+        0.8001601948089461,
+        0.9283983589918098
+      ],
+      "amplifier_offset_area_um2": 7680.0,
+      "best_candidate_voltage_basis": "assumed endpoint pairing",
+      "best_curve_all_contributors_area_factor": 1.0464064705574723,
+      "best_curve_amp_only_excess_at_same_area_factor_mv": 0.13274366928392567,
+      "best_curve_recentre_mv": -7.703817785308376,
+      "best_curve_sigma_scale_max": 0.9775743362796061,
+      "best_curve_spread_cut": 0.022425663720393896,
+      "best_screened_candidate": "mixed-r1",
+      "campaign_box_tc_ppm": 160.49533410627546,
+      "excursion_fits_with_zero_spread": true,
+      "mean_pair_limits_at_campaign_spread": [
+        {
+          "max_abs_mean_difference_mv": 6.687756890266122,
+          "temperatures_c": [
+            -40.0,
+            27.0
+          ]
+        },
+        {
+          "max_abs_mean_difference_mv": 5.837477447637006,
+          "temperatures_c": [
+            -40.0,
+            125.0
+          ]
+        },
+        {
+          "max_abs_mean_difference_mv": 4.484994041991463,
+          "temperatures_c": [
+            27.0,
+            125.0
+          ]
+        }
+      ],
+      "primary_target": "mean excursion",
+      "qualified": false,
+      "requirement_mv": 48.00000000000004,
+      "row_1c_verdict": "FAIL",
+      "sigma_scale_at_campaign_span": 0.37818432676011277,
+      "spread_fits_a_centred_window": true,
+      "spread_pair_max_at_campaign_span_mv": 15.945205205973423
+    },
+    "mean_vs_temperature": [
+      {
+        "campaign_mean_v": 1.2184680997940267,
+        "campaign_n": 9710,
+        "campaign_shift": {
+          "delta_mv": 1.5660997940267762,
+          "nominal_v": 1.216902,
+          "se_mv": 0.06758681836689646,
+          "significant": true,
+          "z": 23.171675067247143
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.2171515266666668,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.24952666666688827,
+          "nominal_v": 1.216902,
+          "se_mv": 0.39934534883254585,
+          "significant": false,
+          "z": 0.6248392961038848
+        },
+        "sibling_sigma_v": 0.006916864339442862,
+        "temperature_c": -40.0
+      },
+      {
+        "campaign_mean_v": 1.210449417,
+        "campaign_n": 5000,
+        "campaign_shift": {
+          "delta_mv": 0.12641699999993428,
+          "nominal_v": 1.210323,
+          "se_mv": 0.10056172478831438,
+          "significant": false,
+          "z": 1.2571085098833186
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.21082968,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.5066799999999816,
+          "nominal_v": 1.210323,
+          "se_mv": 0.3982768661218581,
+          "significant": false,
+          "z": 1.2721803426186349
+        },
+        "sibling_sigma_v": 0.00689835767602366,
+        "temperature_c": 27.0
+      },
+      {
+        "campaign_mean_v": 1.186413305,
+        "campaign_n": 5000,
+        "campaign_shift": {
+          "delta_mv": 0.05630499999997873,
+          "nominal_v": 1.186357,
+          "se_mv": 0.10456998052022483,
+          "significant": false,
+          "z": 0.5384432484338927
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.1868451833333333,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.4881833333332253,
+          "nominal_v": 1.186357,
+          "se_mv": 0.41594921733758944,
+          "significant": false,
+          "z": 1.1736609013426986
+        },
+        "sibling_sigma_v": 0.007204451777972143,
+        "temperature_c": 125.0
+      }
+    ]
+  },
+  "author": "loom-doctor (PR #961)",
+  "conventions": [
+    "Baseline is `qualify_dr005.py`'s convention, reused through its own `qualify()`: mean and sample standard deviation (n-1) of the converged draws, 3-sigma bounds mean +/- 3 sigma, inclusive limits, N >= 300 converged. The baseline rows equal the committed qualification's rows.",
+    "Window demand: the mean's cold-to-hot span plus 3 sigma at the two binding temperatures, against the window width. A nominal shift moves one binding excess into the other, so their sum is invariant and equals the demand excess when the mean's extremes are the binding temperatures.",
+    "A Monte Carlo mean is called shifted from the deterministic nominal at |z| >= 3, z = shift / (sigma / sqrt(n)).",
+    "Robust sigmas are IQR / 1.349 and 1.4826 x MAD; a trimmed sigma drops that fraction of draws from each end. They are reported beside the sample sigma and never replace it: the verdict keeps the sample convention.",
+    "The frontier applies one spread factor and one nominal offset across the three qualification temperatures. It holds the campaign sigmas fixed before applying the factor. For an assumed endpoint pairing, the sweep maximum is assigned to -40 C and the minimum to 125 C. These scenarios depend on that assignment.",
+    "The idealized area factors assume every independent mismatch contributor scales as sigma ~ 1/sqrt(area). The amplifier-only estimate scales its offset variance by the inverse area factor and holds all other variance terms fixed.",
+    "tt_mm is LOCAL MISMATCH at the nominal process point. Joint process x mismatch coverage is unavailable in the committed evidence, so every margin here is before the process axis.",
+    "The frontier screens correction scenarios. The corrected design needs its own authorized qualification campaign and a new qualification record superseding the one diagnosed."
+  ],
+  "determination": "DR-005 row 1c on campaign `20261219-163028-d45bfd82`: **FAIL**, unchanged by this diagnosis. The failure is joint. The mean's cold-to-hot excursion (32.1 mV at tt, 160.5 ppm/degC across the campaign means) and the 3-sigma spread at the two binding temperatures (42.2 mV) each fit the 48 mV window alone: the spread around a centred mean with +4.0, +2.7, +1.8 mV to spare at -40/27/125 C, the excursion with zero spread with +5.5, +13.6, +10.4 mV. Together they demand 74.2 mV, 26.2 mV over -- exactly the qualification's own 14.4 mV cold-upper plus 11.8 mV hot-lower excess. The excursion is the term the offset budget does not carry: `design/error-amp-offset-budget.md` section 10 grades the spread against an allocation built around a centred mean and finds it met; the campaign's own spread fits that centred window (margins above), and the excursion consumes that margin in full. The spread (80-93 % amplifier offset) is what leaves nothing to absorb it. Primary correction target: the mean excursion. At the campaign's span the spread would have to fall to x0.378. The idealized inverse-square estimate for all contributors is x7.0 area. The campaign's cold set is censored (25.3% of draws, campaign deck nodeset gdrv = 2.2 V); with the IQR or the 2 %-trimmed sigma in place of the sample sigma the cold upper bound stays 12.8 / 11.7 mV outside, and the uncensored sibling deck's cold statistics leave it 13.9 mV outside, so the verdict does not rest on the censoring. A separate qualification campaign is needed for the corrected design.",
+  "git_sha": "b793071912b5e07b785b90cb2726a1f6eda9b0ad",
+  "kind": "derived-diagnosis",
+  "record_id": "20261219-163028-d45bfd82-dr005-diagnosis-r5",
+  "source": {
+    "budget_record": {
+      "path": "sim/error-amp-offset-mc/records/20261113-140022-64c42cad.json",
+      "sha256": "b871802232c8777281c1e68c04f2938618300fedc2c376b8c3aba08c39f5c19e"
+    },
+    "campaign_record": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82.json",
+      "sha256": "9539fdf0740abe44edf8c61bde7de1b7dc121870756bd83161f1d4c340054be1"
+    },
+    "corner_record": {
+      "path": "sim/output-voltage-tc/records/20261112-072452-f9871d93.json",
+      "sha256": "438001c57c384aa64fbf3109a63e6d06d44df5e8ada5ba119f9c6a9705d4282a"
+    },
+    "klt_yield_input": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield-input.json",
+      "sha256": "e7cfcec46d8eee0b9d4d7ab8d3d3c46c16a33eeeb7af47659dfd9df1c1c4f443"
+    },
+    "qualification_record": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json",
+      "sha256": "39029ef8843f4f59c986d9c7f5ad5eb181be8503f5a8057ed816bb498924e5a4"
+    },
+    "run_netlist_snapshots": {
+      "campaign_deck": {
+        "path": "sim/monte-carlo-untrimmed/netlist-snapshots/20261219-163028-d45bfd82.spice",
+        "sha256": "ce837b8e4aa4301bae8d0051541fa9cc6a3ccb54456c23089a65fb0617c51b6f"
+      },
+      "sibling_deck": {
+        "path": "sim/error-amp-offset-mc/netlist-snapshots/20261113-140022-64c42cad.spice",
+        "sha256": "15306439b3819d2e817ae9a90bf94bff9d6c42494c1df96d0e733725035284a9"
+      }
+    },
+    "tc_candidate_records": [
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.json",
+        "sha256": "7ee5868b80c0c2bcf9bb7bd0d04cc6bc318d5a2b440b95161c08b1385f20fa27"
+      },
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-unit-pair-output-voltage-tc.json",
+        "sha256": "289f052b2f0e6407904b0e711c98d4bc9b28a1f5c33ef80728587962ed0e89c5"
+      },
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.json",
+        "sha256": "7e4d3cc1ac7f9cd4ad9f506141d7425619f0fec0787bffd0e61b716af9b8e792"
+      }
+    ],
+    "tc_decision_record": {
+      "path": "spec/decision-records/DR-026-tc-correction-screen-three-candidates-none-clears-row-3a-as-measured.md",
+      "sha256": "2e841fdbe43ae6249ae013b9ac52d709632766fce40332344a471851ca3662d2",
+      "snapshot_text": "# DR-026: TC-correction screen for rows 3a/3b \u2014 none of three schematic candidates clears the row as measured\n\n- **Status**: proposed. A study record under issue #615: it edits no ratified\n  row, limit or area target, and it starts no design-in. DR-025 is claimed by\n  open PR #948, so this record takes the next number.\n- **Date**: 2026-12-19 (all numbers under open_pdks `f6eeac7`).\n- **Decided by**: drafted by Loom Builder agent (issue #615). DR-009 left\n  curvature correction as \"later, deliberately deferred work\" to be scoped by\n  Curator/Champion; issue #615 is that scope.\n- **Relates to**: [DR-005](DR-005-ratify-target-spec.md) (the `< 50 ppm/\u00b0C`\n  and 1.20 V \u00b12 % rows this screen is graded against), [DR-007](DR-007-mcc-area-budget.md)\n  (the 80,000 \u00b5m\u00b2 budget), [DR-009](DR-009-tc-floor-disposition-defer-curvature-correction.md)\n  (the deferral and the exhausted `R2/R1` lever), issue #46 (the\n  emission-coefficient root cause).\n\n## Context\n\nRows 3a (schematic) and 3b (post-layout) fail the ratified `< 50 ppm/\u00b0C` box\nrow at every corner: 142.44\u2013158.97 ppm/\u00b0C at 45 schematic corners\n(`sim/output-voltage-tc/records/20261112-072452-f9871d93.md`) and 651\u2013797\nppm/\u00b0C at 15 extracted corners\n(`sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md`).\nDR-009 kept the row as a disclosed FAIL. The roadmap's question for this work\nwas which temperature-coefficient correction fits the area left under\nDR-007.\n\nThe [sizing record](../../sim/tc-curvature-candidates/records/20261120-sizing.md)\n(PR #616) did everything except measure: it sized three schematic variants,\nestimated each footprint and ran the sibling check. No 2AMLogic sibling builds\na curvature or emission-coefficient correction that could be taken by pinned\nreference. GF180's pinned model cards set `nf = 1` for both PNPs, so the\nemission-coefficient term DR-009 root-caused on sky130 is absent there, which\nis why a resistor re-null sufficed on that PDK. This study adds nothing to\nthat check and did not repeat the GF180 comparison. This record is the\nmeasurement and the disposition it leads to.\n\n## Measurement\n\nThree batch records, one per candidate, each the pinned `sim/output-voltage-tc`\nbench on the archived core netlist with only the named device and parameter\ncards edited: 5 processes \u00d7 3 outer temperatures \u00d7 3 supplies, every corner\nsweeping \u221240\u2026125 \u00b0C in 16 points. Each candidate's record is the append-only\nevidence for its row; `klt artifact verify` passes on each manifest.\n\n| Candidate | Box TC | Corners clearing `< 50 ppm/\u00b0C` | Accuracy row, 1.176\u20131.224 V | Supply current on corners within the accuracy window | Estimated addition |\n|---|---|---|---|---|---|\n| `unit-pair` [record](../../sim/tc-curvature-candidates/records/20261219-223436-efe6d058-unit-pair-output-voltage-tc.md) | 81.81\u201384.72 ppm/\u00b0C at 45 corners | 0 of 45 | 45 pass, 1.1942\u20131.2139 V | peak 32.55\u201333.22 \u00b5A, \u0394Iq \u22120.42 to +0.54 \u00b5A | 211.34 \u00b5m\u00b2 |\n| `mixed-r1` [record](../../sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.md) | 26.65\u201340.82 ppm/\u00b0C at 33 corners, 12 off | 33 of 45 | 33 pass, 1.2018\u20131.2147 V | peak 32.89\u201333.87 \u00b5A, \u0394Iq \u22120.42 to +1.25 \u00b5A | 69.24 \u00b5m\u00b2 |\n| `hot-pnp` [record](../../sim/tc-curvature-candidates/records/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.md) | 102.52\u2013135.54 ppm/\u00b0C at 33 corners, 12 off | 0 of 45 | 33 pass, 1.1907\u20131.2178 V | peak 42.68\u201347.24 \u00b5A, \u0394Iq \u22480 to +14.42 \u00b5A | 117.12 \u00b5m\u00b2 |\n\nStock, same bench and matrix: 142.44\u2013158.97 ppm/\u00b0C, 0 of 45, 1.1860\u20131.2178 V,\n20.08\u201332.82 \u00b5A (the TC record above and\n`sim/quiescent-current/records/20261112-074405-f9871d93.md`). Peak current\nis the maximum over the temperature sweep. \u0394Iq (`iq_delta_ua`) compares\ncandidate and stock at matching process, supply and outer temperature.\nIncluding the failed sweeps, raw \u0394Iq ranges from \u22123,469.15 to +3,505.29 \u00b5A\nfor `mixed-r1` and reaches +354.65 \u00b5A for `hot-pnp`. The two positive\nextremes occur at 2.97 V, respectively at `tt` / \u221240 \u00b0C and `ss` / 125 \u00b0C.\n\nBox TC per corner in ppm/\u00b0C. Each cell covers the three outer temperatures,\nwhich give identical TC at that process and supply. **off** flags a sweep\nwith a non-physical voltage. The adjacent number is the raw `tc_ppm`,\nunusable as a physical TC. All three corners of a flagged cell retain their\nFAIL grade. [`mixed-r1` raw readings](../../sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.json),\n[`hot-pnp` raw readings](../../sim/tc-curvature-candidates/records/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.json).\n\n| Process | Supply | `unit-pair` | `mixed-r1` | `hot-pnp` |\n|---|---|---|---|---|\n| `tt` | 2.97 V | 83.65 | off 4,904,532 | off 4,570.477 |\n| `tt` | 3.30 V | 83.74 | 33.97 | 122.14 |\n| `tt` | 3.63 V | 83.76 | 33.97 | 122.14 |\n| `ss` | 2.97 V | 82.96 | off 14,700.77 | off 5,044.627 |\n| `ss` | 3.30 V | 83.04 | off 241,456.7 | 126.67 |\n| `ss` | 3.63 V | 83.02 | 40.82 | 126.66 |\n| `ff` | 2.97 V | 84.36 | 27.88 | off 5,558.841 |\n| `ff` | 3.30 V | 84.44 | 27.93 | 119.26 |\n| `ff` | 3.63 V | 84.43 | 27.93 | 119.25 |\n| `sf` | 2.97 V | 81.81 | off 2,311,903 | 102.52 |\n| `sf` | 3.30 V | 81.91 | 26.65 | 102.63 |\n| `sf` | 3.63 V | 81.94 | 26.67 | 102.66 |\n| `fs` | 2.97 V | 84.65 | 38.57 | off 5,681.349 |\n| `fs` | 3.30 V | 84.72 | 38.63 | 135.54 |\n| `fs` | 3.63 V | 84.71 | 38.61 | 135.53 |\n\nArea: the additions are the sizing record's device footprints before routing\nand packing, sized against the 9,640 \u00b5m\u00b2 left by the September layout.\n`layout/bandgap-core/reports/LATEST` now selects `20261215-112700-c25182b6`,\nwhose composed bbox is 77,027.028 \u00b5m\u00b2, so the headroom is 2,972.972 \u00b5m\u00b2 and\neach addition still fits; `unit-pair` is the largest at 7 % of it.\n\n### `unit-pair`: Q2 rebuilt from 80 small units (1:10)\n\nWorst box at `fs` (84.72 ppm/\u00b0C, 3.30 V), best at `sf` (81.81 ppm/\u00b0C,\n2.97 V). Every corner fails the TC row and no corner fails any other. The\n27 \u00b0C output is 1.2098\u20131.2129 V, where stock is 1.2101\u20131.2121 V.\n\nRemoving the emission-coefficient mismatch cuts the box by about 45 %.\nIn a local ngspice 47 replay at `tt`, 3.30 V, VREF starts at 1.211327 V\nat \u221240 \u00b0C, peaks at 1.212835 V at \u22127 \u00b0C and ends at 1.196090 V at 125 \u00b0C.\nThe cold-to-hot drop is 15.237 mV. The 16.745 mV peak-to-minimum span\nsets the 83.74 ppm/\u00b0C box TC.\n\n### `mixed-r1`: four of seven R1 units replaced by one xhigh-poly resistor\n\nBest box at `sf` (26.65 ppm/\u00b0C, 3.30 V), worst on the operating point at\n`ss` (40.82 ppm/\u00b0C, 3.63 V). All 15 corners at 3.63 V pass every check.\n\nThe 12 failing corners are `tt` and `sf` at 2.97 V and `ss` at 2.97 V and\n3.30 V. Each sweep contains a non-physical voltage and fails the accuracy\nand TC rows. The six local [branch probes](../../sim/tc-curvature-candidates/probes/20261219-mixed-r1-branch/README.md)\ncover the three process points at 2.97 V.\n\n- At `ss`, the pinned sweep gives 4.084 V at 125 \u00b0C. A separate operating-point\n  solve recovers 1.203642 V at exactly 125 \u00b0C. The other failed sweep points\n  at 92, 103 and 114 \u00b0C remain unverified.\n- At `tt`, the original sweep gives \u2212978.144 V at \u221240 \u00b0C. Continuation from\n  \u221229 \u00b0C gives 1.210745 V at \u221240.5 \u00b0C and skips \u221240 \u00b0C itself.\n- At `sf`, both the original sweep and continuation give \u2212461.107 V at 4 \u00b0C\n  despite physical voltages on either side.\n\nNone of these probes covers the `ss` failure at 3.30 V (\u221246.893 V). They\nrecover one exact failed temperature and leave the other failures open.\n\n### `hot-pnp`: one small PNP from VOUT through three resistor units into VA\n\nBest box at `sf` (102.52 ppm/\u00b0C), worst at `fs` (135.54 ppm/\u00b0C). Every\ncorner fails the TC row; the accuracy row passes where the sweep stays on\nthe operating point. At 2.97 V the sweep leaves it for `tt`, `ss`, `ff` and\n`fs` (`vref_max` 2.11\u20132.33 V, supply current up to 438 \u00b5A).\n\nOn the 33 corners within the accuracy window, box TC falls by\n23.4\u201339.9 ppm/\u00b0C relative to stock and hot supply current rises by\n10.4\u201314.4 \u00b5A, about 2.2\u20132.8 ppm/\u00b0C per additional \u00b5A.\n\n## Decision\n\n**No candidate is recommended for design-in.** As measured, none clears\n`< 50 ppm/\u00b0C` at 45 of 45 corners with the accuracy row intact, so the\nstudy's stop rule applies: record it and do not extend the search here. No\nregression bench was run, because only survivors get one, and no design-in\nfollow-up is filed.\n\n**Rows 3a and 3b stay the disclosed FAIL DR-009 made them.** This record\nflips nothing: under `klt signoff --manifest` they grade `met` only after a\ndesign-in lands and passes the schematic and the extracted-layout evidence.\n\n**Next lever: the resistor-TC compensation of `mixed-r1`.** Its estimated\naddition is 69.24 \u00b5m\u00b2, and it clears the TC row at 33 of 45 corners. A\ndesign-in recommendation would require both checks below.\n\n1. Establish the intended operating point at the unresolved temperatures and\n   measure TC on that branch across all 45 corners. The available probes\n   establish neither full-corner operation nor a bench-only remedy.\n2. The independent resistor-TC check the sizing record already requires: the\n   single-length experiment disagreed with the xhigh-poly model card's\n   temperature coefficient, and this variant's result rests on that card.\n\n**Fallback lever: the identical-unit pair with a re-null.** Estimate the\nratio change at fixed branch current using the same `tt`, 3.30 V replay.\nOn the [candidate netlist](../../sim/tc-curvature-candidates/netlist-snapshots/20261219-223436-efe6d058-unit-pair-output-voltage-tc.spice),\nrun the pinned `dc temp -40 125 11` sweep and print the drop across R1,\n`v(xbg.vb) - v(xbg.vbq)`, along with `v(vref)`. R1's drop rises from\n48.1954 mV at \u221240 \u00b0C to 82.8100 mV at 125 \u00b0C. With `K = R2/R1`, a change\n\u0394K adds approximately \u0394K \u00d7 V(R1) to VREF. Equalizing the endpoints gives\n\u0394K \u2248 15.237 / (82.8100 \u2212 48.1954) = 0.440. One coarse R2 unit adds 1/7\nto K, so this takes `n_r2` from 51 to about 54.\n\nInterpolating the 26 and 37 \u00b0C samples gives V(R1) = 62.447 mV and VREF =\n1.211882 V at 27 \u00b0C. The continuous-ratio estimate is then 1.211882 V +\n0.440 \u00d7 0.062447 V \u2248 1.2394 V, about 15.4 mV above the 1.224 V ceiling at\nthis corner. Equal endpoints alone do not establish a passing box TC.\n\nFor a footprint estimate, suppose the CTAT current is reduced enough to\nrestore the original 27 \u00b0C VREF. The 27.5 mV shift above implies a current\nreduction factor `f \u2248 exp(27.5 / (1.028 \u00d7 25.86)) \u2248 2.81` using the\n[sizing record](../../sim/tc-curvature-candidates/records/20261120-sizing.md)'s\nPNP approximation (voltages in mV). R1 then grows from 7 to 7f equivalent\ncoarse units. With the netlist's initial K \u2248 7.773, each R2 leg grows from\n7K to 7f(K + \u0394K) such units. Together the three legs add about 227 units.\nThe [September R2 array](../../layout/bandgap-core/reports/20260923-070209-dbd57a9/res_r2.gen.json)\noccupies 75.58 \u00d7 13.60 \u00b5m for 98 coarse units, or about 10.49 \u00b5m\u00b2/unit.\nThe estimated resistor addition is **2,380 \u00b5m\u00b2**, or **2,590 \u00b5m\u00b2 including\nthe unit pair** (about 87 % of current headroom before routing and packing).\nCurrent scaling, integer sizing and full-corner performance would need\nverification on a revised circuit.\n\n## Alternatives considered\n\n- **Recommend `mixed-r1` now on its 33 on-branch corners.** Rejected. The\n  bound requires 45 of 45; 12 corners are measured FAILs, whatever their\n  cause.\n- **Spend the one allowed revision on `unit-pair`.** The first-order endpoint\n  re-null exceeds the accuracy ceiling at `tt`, 3.30 V. A lower branch\n  current would require sizing and measuring a different operating point.\n- **Spend it on `hot-pnp`.** Not spent. Closing the remaining 85.5 ppm/\u00b0C at\n  `fs` needs roughly 31\u201339 \u00b5A more hot current on top of the 43.12 \u00b5A it\n  already draws there, for about 74\u201382 \u00b5A against the `< 50 \u00b5A` row.\n- **Spend it on `mixed-r1`.** The 33 passing corners support investigating\n  resistor compensation. The probes recover one `ss` point and leave the\n  remaining failed temperatures unresolved, so the evidence does not yet\n  identify a circuit revision.\n- **Re-sweep the 24 off-branch corners with a seeded or finer testbench.**\n  Not done. `sim/output-voltage-tc` is the tracked bench behind the\n  `output-voltage-tc.3a` envelope; a local re-sweep would be evidence no\n  record can carry.\n\n## Spec lines affected\n\nNone. DR-005's `Temp coefficient (\u221240\u2026125 \u00b0C) | < 50 ppm/\u00b0C (box method)`\nrow, its `Output reference` and `Iq` rows, and DR-007's area budget are\nunchanged. No envelope, no existing record and `design/bandgap_core.sch` are\nedited.\n\n## Consequences\n\n- Item 5 of the T1 checklist keeps failing rows 1b, 3a, 3b and 8d; nothing in\n  `signoff/signoff-report.json` changes.\n- All three screened footprints fit the remaining 2,972.972 \u00b5m\u00b2. The\n  measured TC of `unit-pair` and `hot-pnp` exceeds the limit even on sweeps\n  within the accuracy window. For `mixed-r1`, 33 corners pass and 12 fail.\n  Its electrical operation across the full matrix remains unverified.\n- The pinned TC bench can return a non-physical solution and still grade the\n  corner as an ordinary limit failure: 24 of the 135 candidate corners carry\n  one. The stock record's 45 corners carry none. A later screen on a\n  modified core should read its failing corners for this before reading them\n  as an electrical result.\n- The three append-only records and their artifact manifests are new\n  evidence; nothing earlier is invalidated.\n- Fleet note for whoever re-runs the screen: the first submission lost 8 of\n  9 jobs to `batch_no_capacity` after the 600 s wait on a saturated shared\n  fleet. The runner now takes `--wait-for-capacity` (default unchanged at\n  600 s); the recorded runs used 4800 s.\n"
+    }
+  },
+  "source_revision": "e3965eac1a1c1da0c0e937f8764351b9f8c464ba",
+  "supersedes": "20261219-163028-d45bfd82-dr005-diagnosis-r4",
+  "timestamp": "2026-12-20T03:01:18Z"
+}
