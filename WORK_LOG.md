@@ -572,13 +572,3 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **Issue #396** (closed): Add --backend batch to post-layout, MC and attribution runners (prereq of #370)
 - **Issue #381** (closed): Prune 12 unreferenced trivial-cell report runs; fix stale README pointer
 
-### 2026-10-20
-
-- **PR #403**: chore: remove stale tracked manifest.json.tmp and gitignore it
-- **PR #402**: ci: pin signoff job Python to 3.11
-- **PR #397**: feat(sim): batch backend for psrr-dc and quiescent-current; hold meas benches on runner klt
-- **Issue #401** (closed): CI: signoff job red on main — klayout sdist build on unpinned python 3.x
-- **Issue #400** (closed): Remove stale tracked .loom/manifest.json.tmp (interrupted-install leftover)
-- **PR #373**: build(sim): re-pin PDK to open_pdks f6eeac7 via ciel with SOURCES revision check
-- **Issue #369** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-
