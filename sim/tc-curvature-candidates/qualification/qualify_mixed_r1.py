@@ -409,7 +409,7 @@ def write_record(record, markdown=None):
 
 def pdk_and_tools():
     pin = cr.load_pin()
-    pdk = cr.resolve_pdk(pin)
+    pdk = sim_common.check_pdk_and_ngspice(pin, allow_pdk_mismatch=False)
     versions = cr.tool_versions()
     versions["klt"] = cr.first_line(["klt", "--version"])
     return pin, pdk, versions
@@ -423,7 +423,6 @@ def pdk_and_tools():
 def cmd_probes(args):
     forward, forward_id = load_replay(args.forward)
     pin, pdk, versions = pdk_and_tools()
-    sim_common.check_pdk_and_ngspice(pin, False, require_ngspice=False)
     targets = invalid_samples(forward)
     valid_supply = {}
     for process, supply_v, temp_c in targets:
@@ -664,14 +663,15 @@ def cmd_control(args):
         + [f".option {o}" for o in ("wnflag=1", "reltol=1e-6", "vntol=1e-9", "abstol=1e-15")] + body[:-1]
     ) + "\n")
     deck = out_dir / "stock_tt_3.30v.cir"
+    trace = deck.with_suffix(".txt")
     deck.write_text("\n".join([
         "* qualification control: stock core, tt, 3.30 V, the pinned sweep",
-        f".lib {pdk.lib_file} tt", f".include {netlist}", ".temp -40", ".control", "save all",
+        f".lib {pdk.lib_file} tt", f".include {netlist.name}", ".temp -40", ".control", "save all",
         "set wr_singlescale", "set wr_vecnames", "dc temp -40 125 11",
-        f"wrdata {out_dir / 'stock_tt_3.30v.txt'} {' '.join(WR_VECTORS)}", "quit", ".endc", ".end", "",
+        f"wrdata {trace.name} {' '.join(WR_VECTORS)}", "quit", ".endc", ".end", "",
     ]))
     run_probe(deck, out_dir, out_dir / "stock_tt_3.30v.ngspice.out")
-    scale, columns = parse_wrdata(out_dir / "stock_tt_3.30v.txt")
+    scale, columns = parse_wrdata(trace)
     samples = local_grid_samples(scale, columns, 3.30, "stock_control")
     off = [s["temperature_c"] for s in samples if s["status"] != "valid"]
     verdict = corner_verdict(samples, None)

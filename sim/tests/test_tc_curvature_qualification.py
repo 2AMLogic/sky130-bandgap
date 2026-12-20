@@ -3,6 +3,7 @@ measured failure, and must not claim a TC over an unresolved sample."""
 
 import argparse
 import json
+import os
 import sys
 import unittest
 from tempfile import TemporaryDirectory
@@ -268,6 +269,29 @@ class QualificationRegressionTests(unittest.TestCase):
                 rows = q.local_grid_samples(scale, columns, 3.30, "test")
                 self.assertFalse(q.corner_verdict(rows, None)["tc_claim"])
 
+    def test_control_rejects_unknown_or_mismatched_pdk_before_simulation(self):
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        pin = q.cr.load_pin()
+        pdk_dir = directory / pin["variant"]
+        lib = pdk_dir / pin["ngspice_lib"]
+        lib.parent.mkdir(parents=True)
+        lib.touch()
+        with (
+            patch.dict(os.environ, {"PDK_ROOT": str(directory), "PDK": pin["variant"]}),
+            patch.object(q, "DECKS", directory / "probes"),
+            patch.object(q, "RECORDS", directory / "records"),
+            patch.object(q, "run_probe") as simulate,
+        ):
+            for revision in ("unknown", "a" * 40):
+                with self.subTest(revision=revision):
+                    if revision != "unknown":
+                        (pdk_dir / "SOURCES").write_text(f"open_pdks {revision}\n")
+                    with self.assertRaisesRegex(q.cr.HarnessError, f"open_pdks {revision}, but"):
+                        q.main(["control"])
+                    simulate.assert_not_called()
+                    self.assertFalse(q.DECKS.exists())
+                    self.assertFalse(q.RECORDS.exists())
+
     def test_control_and_sensitivity_commands_withhold_off_branch_tc(self):
         directory = Path(self.enterContext(TemporaryDirectory()))
         pin = {"variant": "sky130A", "open_pdks_commit": "test-pin"}
@@ -280,7 +304,6 @@ class QualificationRegressionTests(unittest.TestCase):
         columns["v(xbg.vb)"][0] = 0.85
         with (
             patch.object(q, "pdk_and_tools", return_value=(pin, pdk, {})),
-            patch.object(q.sim_common, "check_pdk_and_ngspice"),
             patch.object(q, "DECKS", directory / "probes"),
             patch.object(q, "RECORDS", directory / "records"),
             patch.object(q, "run_probe", return_value=(0, "")),

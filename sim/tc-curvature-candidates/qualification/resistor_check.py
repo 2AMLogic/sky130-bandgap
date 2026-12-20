@@ -78,7 +78,7 @@ def deck_resistor(pdk_lib, process, out_path, wr_path):
         f"dc temp -40 125 11",
         "set wr_singlescale",
         "set wr_vecnames",
-        f"wrdata {wr_path} " + " ".join(
+        f"wrdata {Path(wr_path).name} " + " ".join(
             [f"v(NX{b * 1e6:g})" for b in BIASES_A] + ["v(NHP)", "v(NC)", "v(NNV)", "v(TC_LIT)", "v(TC_EXPR)", "v(TC_BEH)"]
         ),
         "quit",
@@ -130,7 +130,7 @@ def deck_sensitivity(pdk_lib, netlist, out_path, wr_path):
             lines.append(line)
     lines += [
         ".temp -40", ".control", "save all", "set wr_singlescale", "set wr_vecnames",
-        "dc temp -40 125 11", f"wrdata {wr_path} " + " ".join(q.WR_VECTORS), "quit", ".endc", ".end", "",
+        "dc temp -40 125 11", f"wrdata {Path(wr_path).name} " + " ".join(q.WR_VECTORS), "quit", ".endc", ".end", "",
     ]
     Path(out_path).write_text("\n".join(lines))
 
@@ -140,7 +140,6 @@ def main(argv):
     parser.add_argument("--processes", nargs="+", default=["tt", "ll", "hh"])
     args = parser.parse_args(argv)
     pin, pdk, versions = q.pdk_and_tools()
-    sim_common.check_pdk_and_ngspice(pin, False, require_ngspice=False)
     stamp, git, now = sim_common.new_record_id()
     run_id = f"{stamp}-mixed-r1-xhigh-resistor-tc"
     out_dir = q.DECKS / run_id
