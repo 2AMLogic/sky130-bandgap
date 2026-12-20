@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "sim" / "monte-carlo-untrimmed"
@@ -19,7 +20,9 @@ import diagnose_dr005 as d  # noqa: E402
 LO, HI = d.RATIFIED_VREF_WINDOW_V
 WIDTH_MV = (HI - LO) * 1e3
 CAMPAIGN = "20261219-163028-d45bfd82"
-COMMITTED = HARNESS_DIR / "records" / f"{CAMPAIGN}-{d.SUFFIX}.json"
+ORIGINAL_ID = f"{CAMPAIGN}-{d.SUFFIX}"
+CORRECTED_ID = f"{ORIGINAL_ID}-r2"
+COMMITTED = HARNESS_DIR / "records" / f"{CORRECTED_ID}.json"
 
 
 def normalish(n: int = 1000, scale: float = 0.01) -> list[float]:
@@ -46,9 +49,9 @@ class ShapeTests(unittest.TestCase):
         self.assertGreater(r["sigma_v"], 1.2 * r["sigma_iqr_v"])
         self.assertGreater(r["sigma_v"], 1.2 * r["sigma_mad_v"])
         self.assertLess(r["sigma_trimmed_2pct_v"], r["sigma_v"])
-        self.assertGreater(r["n_below_2p5sd"], r["normal_expect_beyond_2p5sd"])
+        self.assertGreater(r["n_below_2p5sd"], r["normal_expect_per_tail_2p5sd"])
         self.assertLessEqual(r["n_above_2p5sd"], 2)
-        self.assertAlmostEqual(r["normal_expect_beyond_2p5sd"], 1020 * 2 * (1 - 0.5 * (1 + math.erf(2.5 / math.sqrt(2)))), places=3)
+        self.assertAlmostEqual(r["normal_expect_per_tail_2p5sd"], 1020 * math.erfc(2.5 / math.sqrt(2)) / 2)
 
     def test_trimmed_stdev_drops_fraction_from_each_end(self) -> None:
         s = [0.0] * 198 + [10.0, 10.0]
@@ -86,10 +89,11 @@ class FrontierTests(unittest.TestCase):
         self.assertTrue(r["feasible"])
         self.assertFalse(r["fits_at_current_spread"])
         self.assertAlmostEqual(r["sigma_scale_max"], (48.0 - 32.0) / 42.0, places=9)
-        self.assertAlmostEqual(r["area_factor"], (42.0 / 16.0) ** 2, places=6)
+        self.assertAlmostEqual(r["all_contributors_area_factor"], (42.0 / 16.0) ** 2, places=6)
         self.assertAlmostEqual(r["recentre_v"], -0.002, places=9)
         self.assertAlmostEqual(r["excess_at_current_spread_mv"], 26.0, places=9)
-        self.assertAlmostEqual(r["span_mv"], 32.0, places=9)
+        self.assertAlmostEqual(r["mean_range_mv"], 32.0, places=9)
+        self.assertAlmostEqual(r["binding_mean_difference_mv"], 32.0, places=9)
         dem = d.window_demand(means, self.S7, (LO, HI))
         self.assertEqual((dem["t_low_c"], dem["t_high_c"]), (125.0, -40.0))
         self.assertAlmostEqual(dem["mean_span_mv"], 32.0, places=9)
@@ -107,6 +111,9 @@ class FrontierTests(unittest.TestCase):
         dem = d.window_demand(means, sig, (LO, HI))
         self.assertFalse(dem["extremes_are_mean_min_max"])
         self.assertAlmostEqual(dem["mean_span_mv"], 30.0, places=9)
+        result = d.sigma_scale_frontier(means, sig, (LO, HI))
+        self.assertAlmostEqual(result["mean_range_mv"], 32.0, places=9)
+        self.assertAlmostEqual(result["binding_mean_difference_mv"], 30.0, places=9)
         self.assertAlmostEqual(dem["spread_pair_mv"], 30.0, places=9)
         self.assertAlmostEqual(dem["excess_mv"], 12.0, places=9)
 
@@ -141,7 +148,7 @@ class ContributorTests(unittest.TestCase):
         r = rows[1]
         self.assertAlmostEqual(sum(r["variance_share"].values()), 1.0, places=12)
         self.assertAlmostEqual(r["variance_share"]["amp"], 0.036 / 0.04229, places=9)
-        self.assertAlmostEqual(r["three_sigma_v"], 21.0, places=12)
+        self.assertAlmostEqual(r["three_sigma_v"], 0.021, places=12)
         self.assertAlmostEqual(r["centred_margin_mv"], 3.0, places=9)
         self.assertTrue(r["fits_centred"])
 
@@ -212,10 +219,9 @@ class CommittedRecordTests(unittest.TestCase):
 
     def test_every_cited_source_hash_matches_the_file_on_disk(self) -> None:
         from content_hash import sha256_file
-        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
         src = self.rec["source"]
         cited = [src[k] for k in ("campaign_record", "klt_yield_input", "qualification_record",
-                                  "budget_record", "corner_record")]
+                                  "budget_record", "corner_record", "amplifier_netlist", "tc_decision_record")]
         cited += src["tc_candidate_records"] + list(src["nodeset_testbenches"].values())
         for item in cited:
             self.assertEqual(sha256_file(REPO_ROOT / item["path"]), item["sha256"], item["path"])
@@ -234,6 +240,43 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertTrue(dem["extremes_are_mean_min_max"])
         self.assertAlmostEqual(dem["excess_mv"], a["baseline"]["reported_excess_sum_mv"], places=6)
 
+    def test_campaign_target_closes_the_campaign_window(self) -> None:
+        a = self.rec["analysis"]
+        ident = a["identification"]
+        campaign, stock = a["frontier"][:2]
+        factor = ident["sigma_scale_at_campaign_span"]
+        self.assertEqual(factor, campaign["sigma_scale_max"])
+        self.assertAlmostEqual(factor, 0.378184, places=6)
+        self.assertAlmostEqual(ident["campaign_box_tc_ppm"], 160.5, places=1)
+        self.assertAlmostEqual(ident["all_contributors_area_factor_at_campaign_span"], 1 / factor ** 2)
+        means = {r["temperature_c"]: r["mean_v"] for r in a["baseline"]["temperatures"]}
+        sigmas = {r["temperature_c"]: r["sigma_v"] for r in a["baseline"]["temperatures"]}
+        for scale, expected_demand in ((factor, 48.0), (stock["sigma_scale_max"], 49.51)):
+            demand = d.window_demand(means, {t: s * scale for t, s in sigmas.items()}, (LO, HI))
+            self.assertAlmostEqual(demand["demand_mv"], expected_demand, places=2)
+
+    def test_candidate_points_and_area_scenario(self) -> None:
+        a = self.rec["analysis"]
+        curves = {row["curve"]: row for row in a["frontier"]}
+        unit = curves["unit-pair"]
+        self.assertEqual(unit["means_v"], {"-40.0": 1.211327, "27.0": 1.211883, "125.0": 1.196090})
+        self.assertAlmostEqual(unit["mean_range_mv"], 15.793)
+        self.assertAlmostEqual(unit["sweep_span_mv"], 16.745)
+        ident = a["identification"]
+        self.assertEqual(ident["best_screened_candidate"], "mixed-r1")
+        self.assertEqual(ident["best_candidate_voltage_basis"], d.EXTREMA_SCENARIO)
+        self.assertAlmostEqual(ident["best_curve_spread_cut"], 0.022426, places=6)
+        self.assertAlmostEqual(ident["best_curve_recentre_mv"], -7.7038, places=4)
+        self.assertAlmostEqual(ident["best_curve_all_contributors_area_factor"], 1.046406, places=6)
+        self.assertAlmostEqual(ident["best_curve_amp_only_excess_at_same_area_factor_mv"], 0.133, places=3)
+
+    def test_legacy_campaign_uses_recorded_excluded_counts(self) -> None:
+        src = d.gather("20260817-121131-d7d85b6", d.DEFAULT_BUDGET_RECORD, d.DEFAULT_CORNER_RECORD,
+                       d.DEFAULT_TC_RECORDS)
+        a = d.analyse(d.load_sources(src))
+        self.assertTrue(a["baseline"]["matches_qualification"])
+        self.assertEqual([r["censored_n"] for r in a["censoring"]["per_temperature"]], [62, 0, 0])
+
     def test_record_never_claims_conformance(self) -> None:
         rec = self.rec
         md = d.render_md(rec)
@@ -248,8 +291,10 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertLess(cold["upper_margin_iqr_mv"], 0.0)
         self.assertLess(cold["upper_margin_trimmed_2pct_mv"], 0.0)
         self.assertLess(abs(cold["upper_margin_trimmed_2pct_mv"]), abs(cold["upper_margin_iqr_mv"]))
-        self.assertIn("Identified correction", md)
+        self.assertIn("Candidate scenario (assumed endpoint pairing)", md)
         self.assertIn("13.9 mV outside", md)
+        self.assertIn("60.30 expected each", md)
+        self.assertEqual(md.count("31.05 expected each"), 2)
         self.assertIn(d.append_only_notice("sim/monte-carlo-untrimmed/diagnose_dr005.py"), md)
 
     def test_rendering_the_committed_record_is_byte_identical(self) -> None:
@@ -259,10 +304,24 @@ class CommittedRecordTests(unittest.TestCase):
 
 class MintTests(unittest.TestCase):
     def test_mint_refuses_to_overwrite(self) -> None:
-        if not COMMITTED.is_file():
-            self.skipTest("committed diagnosis record not on disk")
-        with self.assertRaises(SystemExit):
+        with self.assertRaisesRegex(SystemExit, "exists"):
             d.mint(CAMPAIGN)
+
+    def test_mint_appends_another_diagnosis_of_the_same_campaign(self) -> None:
+        source = d.gather(CAMPAIGN, d.DEFAULT_BUDGET_RECORD, d.DEFAULT_CORNER_RECORD, d.DEFAULT_TC_RECORDS)
+        with tempfile.TemporaryDirectory(dir=d.HERE) as tmp, patch.object(d, "HERE", Path(tmp)):
+            records = Path(tmp) / "records"
+            records.mkdir()
+            original = records / f"{ORIGINAL_ID}.json"
+            original.write_text("original")
+            with patch.object(d, "gather", return_value=source):
+                md_path, json_path = d.mint(CAMPAIGN, supersedes=ORIGINAL_ID, diagnosis_id=CORRECTED_ID)
+                self.assertEqual(json_path.stem, CORRECTED_ID)
+                self.assertEqual(json.loads(json_path.read_text())["supersedes"], ORIGINAL_ID)
+                self.assertIn(f"**Supersedes**: {ORIGINAL_ID}", md_path.read_text())
+                self.assertEqual(original.read_text(), "original")
+                with self.assertRaisesRegex(SystemExit, "exists"):
+                    d.mint(CAMPAIGN, supersedes=ORIGINAL_ID, diagnosis_id=CORRECTED_ID)
 
 
 if __name__ == "__main__":

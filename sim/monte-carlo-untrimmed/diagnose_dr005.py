@@ -24,8 +24,8 @@ What it establishes, each from a cited, hash-pinned source
   variance shares, and whether the 3-sigma spread alone fits a centred window;
 * the censored cold set -- its shape (skew, kurtosis, robust sigmas) and the
   uncensored sibling deck's statistics at the same point;
-* the correction frontier -- for each measured mean curve at tt / 3.30 V, the
-  largest spread scale that fits the window once the nominal is re-centred.
+* the correction frontier -- the largest spread scale that fits the window at
+  the three qualification temperatures once the nominal is re-centred.
 
 Statistical convention (stated in every record it mints)
 --------------------------------------------------------
@@ -37,8 +37,9 @@ Statistical convention (stated in every record it mints)
   variance; a trimmed sigma drops that fraction of draws from each end;
 * the frontier scales every temperature's sigma by one factor and shifts every
   mean by one offset -- a nominal re-centring, not a per-part trim. It assumes
-  the spread is unchanged by a mean correction, and pairs a sweep's maximum
-  with the cold sigma and its minimum with the hot sigma;
+  the spread is unchanged by a mean correction. Where endpoint voltages are
+  unavailable, it evaluates an explicit scenario pairing the sweep maximum
+  with the cold sigma and the minimum with the hot sigma;
 * nothing here is measured conformance: ``tt_mm`` is local mismatch at the
   nominal process point, joint process x mismatch coverage is unavailable, and
   a corrected design needs its own authorized qualification campaign.
@@ -47,10 +48,10 @@ Usage
 -----
     sim/monte-carlo-untrimmed/diagnose_dr005.py <campaign_record_id>
         [--budget-record ID] [--corner-record ID] [--tc-candidate PATH ...]
-        [--author WHO] [--supersedes ID]
+        [--author WHO] [--diagnosis-id ID] [--supersedes ID]
 
-Writes ``records/<campaign_record_id>-dr005-diagnosis.{json,md}`` (append-only:
-refuses to overwrite). Stdlib + the sibling ``klt_yield_common`` resolvers,
+Writes ``records/<diagnosis_id>.{json,md}``, with a default ID of
+``<campaign_record_id>-dr005-diagnosis``. Stdlib + the sibling ``klt_yield_common`` resolvers,
 ``qualify_dr005``, ``scripts/ci/content_hash`` and ``sim/bin/sim_common`` only.
 """
 
@@ -86,16 +87,27 @@ CURVE_PROCESS = "tt"
 CURVE_SUPPLY_V = 3.3
 CURVE_OUTER_TEMP_C = 27.0
 STOCK_CURVE = "stock, deterministic (row 1a)"
+CAMPAIGN_CURVE = "campaign means"
+EXTREMA_SCENARIO = "assumed endpoint pairing"
 
 BUDGET_RECORDS = SIM_DIR / "error-amp-offset-mc" / "records"
 CORNER_RECORDS = SIM_DIR / "output-voltage-tc" / "records"
 TC_RECORDS = SIM_DIR / "tc-curvature-candidates" / "records"
 DEFAULT_BUDGET_RECORD = "20261113-140022-64c42cad"
 DEFAULT_CORNER_RECORD = "20261112-072452-f9871d93"
+UNIT_PAIR_RECORD = TC_RECORDS / "20261219-223436-efe6d058-unit-pair-output-voltage-tc.json"
 DEFAULT_TC_RECORDS = (
     TC_RECORDS / "20261219-223436-efe6d058-hot-pnp-output-voltage-tc.json",
-    TC_RECORDS / "20261219-223436-efe6d058-unit-pair-output-voltage-tc.json",
+    UNIT_PAIR_RECORD,
     TC_RECORDS / "20261219-223436-efe6d058-mixed-r1-output-voltage-tc.json",
+)
+TC_DECISION = REPO_ROOT / "spec" / "decision-records" / (
+    "DR-026-tc-correction-screen-three-candidates-none-clears-row-3a-as-measured.md"
+)
+# DR-026's local replay documents the unit-pair endpoints for this specific record.
+UNIT_PAIR_ENDPOINTS_RE = re.compile(
+    r"at `tt`, 3\.30 V, VREF starts at ([\d.]+) V\s+at −40 °C, "
+    r"peaks at [\d.]+ V at −7 °C and ends at ([\d.]+) V at 125 °C"
 )
 NODESET_TESTBENCHES = {
     "campaign_deck": SIM_DIR / "output-voltage-tc" / "testbench" / "tb_vref_tc.sch",
@@ -140,23 +152,23 @@ def shape_stats(samples: list[float]) -> dict:
     sigma = statistics.stdev(samples)
     q25, median, q75 = statistics.quantiles(samples, n=4, method="inclusive")
     mad = statistics.median(abs(x - median) for x in samples)
-    m3 = sum((x - mean) ** 3 for x in samples) / n
-    m4 = sum((x - mean) ** 4 for x in samples) / n
+    m3 = math.fsum((x - mean) ** 3 for x in samples) / n
+    m4 = math.fsum((x - mean) ** 4 for x in samples) / n
     tail = TAIL_SIGMAS * sigma
-    p_tail = 1.0 - 0.5 * (1.0 + math.erf(TAIL_SIGMAS / math.sqrt(2.0)))
+    p_tail = 0.5 * math.erfc(TAIL_SIGMAS / math.sqrt(2.0))
     return {
         "n": n,
         "mean_v": mean,
         "sigma_v": sigma,
-        "skew": m3 / sigma ** 3,
-        "excess_kurtosis": m4 / sigma ** 4 - 3.0,
+        "skew": round(m3 / sigma ** 3, 12),
+        "excess_kurtosis": round(m4 / sigma ** 4 - 3.0, 12),
         "sigma_iqr_v": (q75 - q25) / 1.349,
         "sigma_mad_v": 1.4826 * mad,
         "sigma_trimmed_1pct_v": trimmed_stdev(samples, 0.01),
         "sigma_trimmed_2pct_v": trimmed_stdev(samples, 0.02),
         "n_below_2p5sd": sum(1 for x in samples if x < mean - tail),
         "n_above_2p5sd": sum(1 for x in samples if x > mean + tail),
-        "normal_expect_beyond_2p5sd": n * 2.0 * p_tail,
+        "normal_expect_per_tail_2p5sd": n * p_tail,
     }
 
 
@@ -218,13 +230,14 @@ def sigma_scale_frontier(means: dict[float, float], sigmas: dict[float, float],
     lower, upper = _offsets(means, sigmas, window, 1.0)
     at_one = centring_interval(means, sigmas, window, 1.0)
     out = {
-        "span_mv": _mv(means[t_high] - means[t_low]),
+        "mean_range_mv": _mv(max(means.values()) - min(means.values())),
+        "binding_mean_difference_mv": _mv(means[t_high] - means[t_low]),
         "fits_at_current_spread": at_one is not None,
         "recentre_interval_v": list(at_one) if at_one is not None else None,
         "excess_at_current_spread_mv": max(0.0, _mv(max(lower.values()) - min(upper.values()))),
     }
     if centring_interval(means, sigmas, window, 0.0) is None:
-        out.update(feasible=False, sigma_scale_max=None, area_factor=None, recentre_v=None)
+        out.update(feasible=False, sigma_scale_max=None, all_contributors_area_factor=None, recentre_v=None)
         return out
     s_lo, s_hi = 0.0, 1.0
     while centring_interval(means, sigmas, window, s_hi) is not None:
@@ -242,7 +255,7 @@ def sigma_scale_frontier(means: dict[float, float], sigmas: dict[float, float],
     out.update(
         feasible=True,
         sigma_scale_max=s_lo,
-        area_factor=1.0 / s_lo ** 2 if s_lo > 0 else None,
+        all_contributors_area_factor=1.0 / s_lo ** 2 if s_lo > 0 else None,
         recentre_v=0.5 * (a + b),
     )
     return out
@@ -274,7 +287,7 @@ def contributor_rows(budget_points: dict[float, dict]) -> list[dict]:
         rss = point["budget"]["predicted_sigma_vout_v"]
         measured = point["budget"]["measured_sigma_vout_v"]
         vout = point["stats"]["vout"]
-        three = _mv(SIGMAS * measured)
+        three = SIGMAS * measured
         rows.append({
             "temperature_c": t,
             "terms_mv": {k: _mv(v) for k, v in terms.items()},
@@ -284,8 +297,8 @@ def contributor_rows(budget_points: dict[float, dict]) -> list[dict]:
             "variance_share": {k: (v / rss) ** 2 for k, v in terms.items()},
             "three_sigma_v": three,
             "half_window_mv": half,
-            "centred_margin_mv": half - three,
-            "fits_centred": three <= half,
+            "centred_margin_mv": half - _mv(three),
+            "fits_centred": _mv(three) <= half,
             "mean_vout_v": vout["mean"],
             "sigma_vout_v": vout["sigma"],
             "n": vout["n"],
@@ -395,6 +408,7 @@ def gather(campaign_id: str, budget_id: str, corner_id: str, tc_records: tuple[P
         "budget_record": _cite(BUDGET_RECORDS / f"{budget_id}.json"),
         "corner_record": _cite(CORNER_RECORDS / f"{corner_id}.json"),
         "tc_candidate_records": [_cite(p) for p in tc_records],
+        "tc_decision_record": _cite(TC_DECISION),
         "nodeset_testbenches": {k: _cite(p) for k, p in NODESET_TESTBENCHES.items()},
         "amplifier_netlist": _cite(AMPLIFIER_NETLIST),
     }
@@ -409,22 +423,31 @@ def load_sources(source: dict) -> dict:
         return json.loads(path(item).read_text())
 
     campaign = load(source["campaign_record"])
+    points = {float(pt["temperature_c"]): pt for pt in campaign["points"]
+              if pt.get("config") == "all" and pt.get("role") == "mismatch"
+              and "seed_b" not in pt["corner_id"]}
     by_name = {measurement_name(t): t for t in TEMPS_C}
     samples = {}
     for m in load(source["klt_yield_input"])["measurements"]:
-        samples[by_name[m["name"]]] = {"samples": m["samples"], "censored": m["censored"]}
-    requested = {float(pt["temperature_c"]): pt["requested_samples"] for pt in campaign["points"]
-                 if pt.get("config") == "all" and pt.get("role") == "mismatch"
-                 and "seed_b" not in pt["corner_id"]}
+        t = by_name[m["name"]]
+        censored = m.get("censored", points[t].get("excluded_samples"))
+        if censored is None:
+            raise SystemExit(f"error: no censored or excluded sample count for {t:g} C")
+        samples[t] = {"samples": m["samples"], "censored": censored}
+    endpoints = UNIT_PAIR_ENDPOINTS_RE.search(path(source["tc_decision_record"]).read_text())
+    if endpoints is None:
+        raise SystemExit("error: DR-026 no longer gives the expected unit-pair endpoints")
+    unit_pair_endpoints = tuple(map(float, endpoints.groups()))
     return {
         "campaign": campaign,
-        "requested_n": requested,
+        "requested_n": {t: pt["requested_samples"] for t, pt in points.items()},
         "samples": samples,
         "qualification": load(source["qualification_record"]),
         "budget": load(source["budget_record"]),
         "corner": load(source["corner_record"]),
         "candidates": [
-            {"variant": rec.get("variant") or Path(item["path"]).name, "record": rec}
+            {"variant": rec.get("variant") or Path(item["path"]).name, "record": rec,
+             "endpoints_v": unit_pair_endpoints if path(item).resolve() == UNIT_PAIR_RECORD else None}
             for item, rec in ((item, load(item)) for item in source["tc_candidate_records"])
         ],
         "nodesets": {k: read_nodeset(path(v)) for k, v in source["nodeset_testbenches"].items()},
@@ -435,15 +458,15 @@ def load_sources(source: dict) -> dict:
 # --------------------------------------------------------------------------
 # the diagnosis
 # --------------------------------------------------------------------------
-def _sweep_means(curve: dict) -> dict[float, float]:
+def _assumed_endpoint_means(curve: dict) -> dict[float, float]:
     return {-40.0: curve["max_v"], 27.0: curve["vref_27_v"], 125.0: curve["min_v"]}
 
 
 def _curve_row(name: str, means: dict[float, float], tc_ppm: float, sigmas: dict[float, float],
-               extra: dict | None = None) -> dict:
-    row = {"curve": name, "means_v": {t: means[t] for t in TEMPS_C}, "box_tc_ppm": tc_ppm}
+               *, voltage_basis: str, sweep_span_mv: float | None = None) -> dict:
+    row = {"curve": name, "means_v": means, "box_tc_ppm": tc_ppm, "voltage_basis": voltage_basis,
+           "sweep_span_mv": sweep_span_mv}
     row.update(sigma_scale_frontier(means, sigmas, RATIFIED_VREF_WINDOW_V))
-    row.update(extra or {})
     return row
 
 
@@ -475,7 +498,7 @@ def analyse(data: dict) -> dict:
     stock = corner_curve(data["corner"])
     if stock is None:
         raise SystemExit("error: the corner record has no tt / 3.30 V point")
-    nominal = _sweep_means(stock)
+    nominal = _assumed_endpoint_means(stock)
     budget_points = {float(p["temperature_c"]): p for p in data["budget"]["points"]
                      if p.get("role") == "mismatch" and p.get("section") == "tt_mm"}
     contributors = contributor_rows(budget_points)
@@ -514,9 +537,14 @@ def analyse(data: dict) -> dict:
     cold_sib = budget_points[TEMPS_C[0]]["stats"]["vout"]
     sibling_upper = cold_sib["mean"] + SIGMAS * cold_sib["sigma"]
 
-    frontier = [_curve_row("campaign means", means, box_tc_ppm(demand["mean_span_mv"], means[27.0]), sigmas)]
-    frontier.append(_curve_row(STOCK_CURVE, nominal, stock["tc_ppm"], sigmas,
-                               {"on_branch": stock["on_branch"]}))
+    campaign_row = _curve_row(CAMPAIGN_CURVE, means,
+                              box_tc_ppm(_mv(max(means.values()) - min(means.values())), means[27.0]),
+                              sigmas, voltage_basis="campaign samples")
+    stock_row = _curve_row(STOCK_CURVE, nominal, stock["tc_ppm"], sigmas,
+                           voltage_basis=EXTREMA_SCENARIO,
+                           sweep_span_mv=_mv(stock["max_v"] - stock["min_v"]))
+    stock_row["on_branch"] = stock["on_branch"]
+    frontier = [campaign_row, stock_row]
     for cand in data["candidates"]:
         curve = corner_curve(cand["record"])
         if curve is None:
@@ -529,35 +557,50 @@ def analyse(data: dict) -> dict:
                              "on_branch": False, "coverage": coverage,
                              "note": "sweep leaves the operating point at this point; not graded"})
             continue
-        frontier.append(_curve_row(cand["variant"], _sweep_means(curve), curve["tc_ppm"], sigmas,
-                                   {"on_branch": True, "coverage": coverage}))
+        candidate_means = _assumed_endpoint_means(curve)
+        basis = EXTREMA_SCENARIO
+        if cand["endpoints_v"] is not None:
+            candidate_means[-40.0], candidate_means[125.0] = cand["endpoints_v"]
+            basis = "temperature-resolved voltages (DR-026 endpoints)"
+        row = _curve_row(cand["variant"], candidate_means, curve["tc_ppm"], sigmas,
+                         voltage_basis=basis, sweep_span_mv=_mv(curve["max_v"] - curve["min_v"]))
+        row.update(on_branch=True, coverage=coverage)
+        frontier.append(row)
 
-    feasible = [r for r in frontier if r["feasible"]]
-    best = max(feasible, key=lambda r: (r["sigma_scale_max"], r["curve"])) if feasible else None
-    stock_row = next(r for r in frontier if r["curve"] == STOCK_CURVE)
-    amp_shares = [r["variance_share"]["amp"] for r in contributors]
+    feasible = [r for r in frontier[2:] if r["feasible"]]
+    best = max(feasible, key=lambda r: (r["sigma_scale_max"], r["curve"]), default=None)
+    amp_shares = {r["temperature_c"]: r["variance_share"]["amp"] for r in contributors}
+    amp_only_excess = None
+    if best and best["all_contributors_area_factor"]:
+        area = best["all_contributors_area_factor"]
+        amp_only_sigmas = {t: sigmas[t] * math.sqrt(1 - amp_shares[t] + amp_shares[t] / area)
+                           for t in TEMPS_C}
+        amp_only_excess = window_demand(best["means_v"], amp_only_sigmas, window)["excess_mv"]
     width = demand["window_width_mv"]
     identification = {
         "row_1c_verdict": graded["verdicts"]["spec"],
         "qualified": False,
         "requirement_mv": width,
         "span_max_at_campaign_spread_mv": width - demand["spread_pair_mv"],
-        "box_tc_max_at_campaign_spread_ppm": box_tc_ppm(width - demand["spread_pair_mv"], stock["vref_27_v"]),
+        "campaign_box_tc_ppm": campaign_row["box_tc_ppm"],
+        "box_tc_max_at_campaign_spread_ppm": box_tc_ppm(width - demand["spread_pair_mv"], means[27.0]),
         "spread_pair_max_at_campaign_span_mv": width - demand["mean_span_mv"],
-        "sigma_scale_at_campaign_span": stock_row["sigma_scale_max"],
-        "area_factor_at_campaign_span": stock_row["area_factor"],
+        "sigma_scale_at_campaign_span": campaign_row["sigma_scale_max"],
+        "all_contributors_area_factor_at_campaign_span": campaign_row["all_contributors_area_factor"],
         "spread_fits_a_centred_window": counterfactuals["centred_fits"],
         "excursion_fits_with_zero_spread": counterfactuals["zero_spread_fits"],
-        "best_measured_curve": best["curve"] if best else None,
+        "best_screened_candidate": best["curve"] if best else None,
+        "best_candidate_voltage_basis": best["voltage_basis"] if best else None,
         "best_curve_sigma_scale_max": best["sigma_scale_max"] if best else None,
-        "best_curve_spread_cut": 1.0 - best["sigma_scale_max"] if best else None,
-        "best_curve_area_factor": best["area_factor"] if best else None,
+        "best_curve_spread_cut": max(0.0, 1.0 - best["sigma_scale_max"]) if best else None,
+        "best_curve_all_contributors_area_factor": best["all_contributors_area_factor"] if best else None,
+        "best_curve_amp_only_excess_at_same_area_factor_mv": amp_only_excess,
         "best_curve_recentre_mv": _mv(best["recentre_v"]) if best else None,
-        "amp_share_of_spread_variance": [min(amp_shares), max(amp_shares)],
+        "amp_share_of_spread_variance": [min(amp_shares.values()), max(amp_shares.values())],
         "amplifier_offset_area_um2": data["amp_area"]["total_um2"],
         "primary_target": (
             "mean excursion" if best is not None
-            and best["sigma_scale_max"] > (stock_row["sigma_scale_max"] or 0.0) else "spread"
+            and best["sigma_scale_max"] > (campaign_row["sigma_scale_max"] or 0.0) else "spread"
         ),
     }
     return {
@@ -606,13 +649,16 @@ def conventions(rec: dict) -> list[str]:
         "Robust sigmas are IQR / 1.349 and 1.4826 x MAD; a trimmed sigma drops that fraction of draws from "
         "each end. They are reported beside the sample sigma and never replace it: the verdict keeps the "
         "sample convention.",
-        "The frontier scales every temperature's sigma by one factor and shifts every mean by one offset -- "
-        "a nominal re-centring (a design change), not a per-part trim. It assumes a mean correction leaves "
-        "the spread unchanged and pairs a sweep's maximum with the -40 C sigma, its minimum with the 125 C "
-        "sigma. Area factors follow sigma ~ 1/sqrt(area).",
+        "The frontier applies one spread factor and one nominal offset across the three qualification "
+        "temperatures. It holds the campaign sigmas fixed before applying the factor. For an assumed "
+        "endpoint pairing, the sweep maximum is assigned to -40 C and the minimum to 125 C. These "
+        "scenarios depend on that assignment.",
+        "The idealized area factors assume every independent mismatch contributor scales as "
+        "sigma ~ 1/sqrt(area). The amplifier-only estimate scales its offset variance by the inverse "
+        "area factor and holds all other variance terms fixed.",
         "tt_mm is LOCAL MISMATCH at the nominal process point. Joint process x mismatch coverage is "
         "unavailable in the committed evidence, so every margin here is before the process axis.",
-        "This record identifies a correction; it does not qualify one. The corrected design needs its own "
+        "The frontier screens correction scenarios. The corrected design needs its own "
         "authorized qualification campaign and a new qualification record superseding the one diagnosed.",
     ]
 
@@ -628,16 +674,15 @@ def determination(rec: dict) -> str:
     c = a["counterfactuals"]
     by_t = {r["temperature_c"]: r for r in a["baseline"]["temperatures"]}
     camp = rec["source"]["campaign_record"]["path"].split("/")[-1].removesuffix(".json")
-    stock_tc = next(r["box_tc_ppm"] for r in a["frontier"] if r["curve"] == STOCK_CURVE)
     amp_lo, amp_hi = ident["amp_share_of_spread_variance"]
     cold = a["censoring"]["per_temperature"][0]
     sib = a["censoring"]["sibling_cold"]
     gdrv = a["censoring"]["campaign_deck_nodeset"]["gdrv_v"]
-    stock_scale = ident["sigma_scale_at_campaign_span"]
+    campaign_scale = ident["sigma_scale_at_campaign_span"]
     return (
         f"DR-005 row 1c on campaign `{camp}`: **{a['baseline']['verdicts']['spec']}**, unchanged by this "
         "diagnosis. The failure is joint. The mean's cold-to-hot excursion "
-        f"({dem['mean_span_mv']:.1f} mV at tt, {stock_tc:.0f} ppm/degC -- the TC floor DR-009 discloses) and "
+        f"({dem['mean_span_mv']:.1f} mV at tt, {ident['campaign_box_tc_ppm']:.1f} ppm/degC across the campaign means) and "
         f"the 3-sigma spread at the two binding temperatures ({dem['spread_pair_mv']:.1f} mV) each fit the "
         f"{dem['window_width_mv']:.0f} mV window alone: the spread around a centred mean with "
         f"{_triplet(c['centred_spread_margin_mv'])} mV to spare at -40/27/125 C, the "
@@ -651,17 +696,15 @@ def determination(rec: dict) -> str:
         f"that margin in full. The spread ({amp_lo * 100:.0f}-{amp_hi * 100:.0f} % amplifier offset) is what "
         "leaves nothing to absorb it. "
         f"Primary correction target: the {ident['primary_target']}. At the campaign's span the spread would "
-        f"have to fall to x{stock_scale:.3f} (about x{ident['area_factor_at_campaign_span']:.1f} area), "
-        "which no sizing-level change reaches, whereas the measured mean curves reach most of the way "
-        "(frontier above). "
+        f"have to fall to x{campaign_scale:.3f}. The idealized inverse-square estimate for all contributors "
+        f"is x{ident['all_contributors_area_factor_at_campaign_span']:.1f} area. "
         f"The campaign's cold set is censored ({cold['censored_fraction']:.1%} of draws, campaign deck "
         f"nodeset gdrv = {gdrv:.1f} V); with the IQR or the 2 %-trimmed sigma in place of the sample sigma "
         f"the cold upper bound stays {abs(cold['upper_margin_iqr_mv']):.1f} / "
         f"{abs(cold['upper_margin_trimmed_2pct_mv']):.1f} mV outside, and the uncensored sibling deck's "
         f"cold statistics leave it {abs(sib['margin_upper_mv']):.1f} mV outside, so the verdict does not "
         "rest on the censoring. "
-        "No conformance is claimed: the correction is identified, not qualified. DR-005 is not relaxed by "
-        "this record."
+        "A separate qualification campaign is needed for the corrected design."
     )
 
 
@@ -669,42 +712,42 @@ def identified_correction(rec: dict) -> list[str]:
     a = rec["analysis"]
     ident = a["identification"]
     dem = a["demand"]
-    graded = "; ".join(f"`{r['curve']}` x{r['sigma_scale_max']:.3f}"
-                       for r in a["frontier"] if r["feasible"])
     lines = [
-        f"**Requirement.** Cold-to-hot span + 3 sigma(-40 C) + 3 sigma(125 C) <= {ident['requirement_mv']:.0f} mV "
-        "at tt, before any allowance for the process axis this row does not sample.",
+        f"**Requirement.** The distance from the lowest mean - 3 sigma to the highest mean + 3 sigma "
+        f"must fit the {ident['requirement_mv']:.0f} mV window at tt before allowing for process variation.",
         f"**At the campaign's spread** (3-sigma pair {dem['spread_pair_mv']:.1f} mV) the span must fall from "
         f"{dem['mean_span_mv']:.1f} mV to <= {ident['span_max_at_campaign_spread_mv']:.1f} mV, i.e. box TC <= "
         f"{ident['box_tc_max_at_campaign_spread_ppm']:.0f} ppm/degC at tt.",
         f"**At the campaign's span** ({dem['mean_span_mv']:.1f} mV) the 3-sigma pair must fall to <= "
         f"{ident['spread_pair_max_at_campaign_span_mv']:.1f} mV: sigma x {ident['sigma_scale_at_campaign_span']:.3f}, "
-        f"about x{ident['area_factor_at_campaign_span']:.1f} on every offset-contributing device "
-        f"({ident['amplifier_offset_area_um2']:.0f} um^2 in the amplifier) -- not a sizing-level change.",
-        "**Measured mean curves at tt / 3.30 V against the campaign's spread, nominal re-centred** "
-        f"(largest sigma factor that fits): {graded}.",
+        f"the idealized all-contributors area factor is "
+        f"x{ident['all_contributors_area_factor_at_campaign_span']:.1f}.",
     ]
-    if ident["best_measured_curve"]:
+    if ident["best_screened_candidate"]:
+        basis = ident["best_candidate_voltage_basis"]
         lines.append(
-            f"**Correction identified.** A mean-excursion correction to the `{ident['best_measured_curve']}` "
-            f"class, combined with a spread reduction of at least {ident['best_curve_spread_cut']:.1%} "
-            f"(x{ident['best_curve_area_factor']:.2f} offset-contributing area) and a nominal re-centring of "
-            f"{ident['best_curve_recentre_mv']:+.1f} mV, is the smallest change on the measured levers that "
-            "brings the three temperatures inside the window at tt -- with zero margin, before the process "
-            "axis. That fit is an identification from deterministic sweeps, not a Monte Carlo result: the "
-            "corrected design needs its own authorized qualification campaign and a new qualification record "
-            "superseding the one diagnosed here."
+            f"**Candidate scenario ({basis}).** The `{ident['best_screened_candidate']}` row allows the largest "
+            f"common sigma factor among the screened candidates. It fits the three qualification temperatures "
+            f"at tt with {ident['best_curve_spread_cut']:.1%} less total spread and a nominal shift of "
+            f"{ident['best_curve_recentre_mv']:+.1f} mV (rounded), with zero margin at the frontier."
         )
+        area = ident["best_curve_all_contributors_area_factor"]
+        if area is not None:
+            excess = ident["best_curve_amp_only_excess_at_same_area_factor_mv"]
+            lines.append(
+                f"**Area sensitivity.** The candidate scenario's idealized all-contributors area factor is "
+                f"x{area:.6f}. Applying that factor to amplifier area alone gives "
+                f"{excess:+.3f} mV demand relative to the window at the best nominal shift, "
+                "using the per-temperature amplifier variance shares and holding other contributors fixed."
+            )
     else:
         lines.append(
-            "**Correction identified.** No measured mean curve fits the window at any spread scale once "
-            "re-centred; the correction needs a mean curve not yet measured, then its own authorized "
-            "qualification campaign."
+            "**Candidate scenarios.** The correction needs a different mean curve to fit the window at "
+            "the three qualification temperatures."
         )
     lines.append(
-        "**Not established here.** That the spread is unchanged by the mean correction (assumed); that the "
-        "process axis fits inside the remaining margin (not sampled); that any candidate is qualified for "
-        "design-in (DR-026 recommends none)."
+        "**Qualification.** A corrected design needs its own authorized qualification campaign with "
+        "documented process and mismatch coverage."
     )
     return lines
 
@@ -714,9 +757,8 @@ CONSTRAINTS = [
     "offset (`design/error-amp-offset-budget.md` section 9), and #170 halved it 16 -> 8 to buy "
     "+7.1..+15.6 dB of PSRR-band margin per corner (DR-008 Option B); buying offset back with it re-opens "
     "report rows 4a/4d.",
-    "Area: sigma ~ 1/sqrt(area), so a spread cut costs the square of its reciprocal on the "
-    "offset-contributing devices (area in the amplifier netlist cited above); DR-007's 80,000 um^2 budget "
-    "leaves about 2,973 um^2 on the current composed cell (DR-026), before routing and packing.",
+    "DR-007's 80,000 um^2 budget leaves about 2,973 um^2 on the current composed cell (DR-026), "
+    "before routing and packing.",
     "Re-centring is a nominal design change, not a per-part trim, and must stay realizable in the chained "
     "resistor model: a coarse R2 unit moves VREF by about 6-7 mV (`design/bandgap_core.sch`, SIZING note, "
     "n_r2 51 -> 52) and a fine unit by 2.40-2.42 mV "
@@ -746,8 +788,7 @@ def render_md(rec: dict) -> str:
         f"- **Record ID**: {rec['record_id']}",
         "- **Experiment**: `monte-carlo-untrimmed` -- derived DR-005 row-1c failure diagnosis (issue #956)",
         "- **Claim**: explain, from committed evidence only, why the DR-005 untrimmed 3-sigma qualification of "
-        f"campaign `{camp}` fails at every temperature, which term dominates, and what correction would close "
-        "it. No new simulation was run; no verdict moves.",
+        f"campaign `{camp}` fails and screen correction scenarios at the three qualification temperatures.",
         f"- **Diagnoses**: `{src['qualification_record']['path']}` (sha256 `{src['qualification_record']['sha256']}`)",
         f"- **Campaign record**: `{src['campaign_record']['path']}` (sha256 `{src['campaign_record']['sha256']}`)",
         f"- **Samples**: `{src['klt_yield_input']['path']}` (sha256 `{src['klt_yield_input']['sha256']}`)",
@@ -755,6 +796,8 @@ def render_md(rec: dict) -> str:
         f"- **Corner-matrix record**: `{src['corner_record']['path']}` (sha256 `{src['corner_record']['sha256']}`)",
         "- **TC-candidate records**: " + "; ".join(
             f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["tc_candidate_records"]),
+        f"- **TC decision record**: `{src['tc_decision_record']['path']}` "
+        f"(sha256 `{src['tc_decision_record']['sha256']}`)",
         "- **Nodesets read from**: " + "; ".join(
             f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["nodeset_testbenches"].values()),
         f"- **Amplifier netlist**: `{src['amplifier_netlist']['path']}` (sha256 `{src['amplifier_netlist']['sha256']}`)",
@@ -804,7 +847,8 @@ def render_md(rec: dict) -> str:
         "## Mean versus temperature (campaign mean against the deterministic nominal at tt / 3.30 V)", "",
         "The sibling is the offset-budget deck (`sim/error-amp-offset-mc`): the same core, point and PDK pin, "
         "seeded differently from the campaign deck (see the censoring section), N = 300 per temperature.", "",
-        "| T (C) | deterministic nominal (V) | campaign mean (V) | shift (mV) | z | sibling mean (V) | "
+        "At -40 C and 125 C the stock reference uses the sweep maximum and minimum as endpoint proxies.", "",
+        "| T (C) | stock reference (V) | campaign mean (V) | shift (mV) | z | sibling mean (V) | "
         "sibling sigma (mV) | sibling excluded | sibling shift (mV) |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
@@ -819,10 +863,10 @@ def render_md(rec: dict) -> str:
     shifted = [f"{r['temperature_c']:g}" for r in a["mean_vs_temperature"] if r["campaign_shift"]["significant"]]
     L += [
         "",
-        f"A shift is significant at |z| >= {SIGNIFICANT_Z:g}. The campaign mean equals the deterministic "
-        f"nominal at {' and '.join(equal) if equal else 'no'} C"
-        + (f", and is shifted at {' and '.join(shifted)} C (taken up below)" if shifted else "")
-        + ", so the excursion is the deterministic TC (report row 3a).",
+        f"At |z| >= {SIGNIFICANT_Z:g}, the campaign mean is within the shift threshold of the stock "
+        f"reference at {' and '.join(equal) if equal else 'no'} C"
+        + (f" and exceeds the threshold at {' and '.join(shifted)} C" if shifted else "")
+        + ".",
         "",
         "## Spread by contributor (offset-budget record: same core, point and PDK pin)", "",
         "| T (C) | amp VOS (mV) | PNP dVBE (mV) | PNP V_EB (mV) | resistor ratio (mV) | measured sigma(VOUT) (mV) | "
@@ -834,7 +878,7 @@ def render_md(rec: dict) -> str:
         L.append(
             f"| {r['temperature_c']:g} | {t['amp']:.3f} | {t['ptat']:.3f} | {t['ctat']:.3f} | "
             f"{t['resistor']:.3f} | {r['measured_sigma_mv']:.3f} | {r['variance_share']['amp']:.1%} | "
-            f"{r['three_sigma_v']:.2f} | {r['centred_margin_mv']:+.2f} | {yes[r['fits_centred']]} |"
+            f"{_mv(r['three_sigma_v']):.2f} | {r['centred_margin_mv']:+.2f} | {yes[r['fits_centred']]} |"
         )
     cd = a["censoring"]["campaign_deck_nodeset"]
     sd = a["censoring"]["sibling_deck_nodeset"]
@@ -858,7 +902,7 @@ def render_md(rec: dict) -> str:
             f"({r['censored_fraction']:.1%}) | {s['skew']:+.3f} | {s['excess_kurtosis']:+.3f} | "
             f"{s['sigma_v'] * 1e3:.3f} | {s['sigma_iqr_v'] * 1e3:.3f} | {s['sigma_mad_v'] * 1e3:.3f} | "
             f"{s['sigma_trimmed_1pct_v'] * 1e3:.3f} | {s['sigma_trimmed_2pct_v'] * 1e3:.3f} | "
-            f"{s['n_below_2p5sd']} / {s['n_above_2p5sd']} ({s['normal_expect_beyond_2p5sd']:.1f} each) |"
+            f"{s['n_below_2p5sd']} / {s['n_above_2p5sd']} ({s['normal_expect_per_tail_2p5sd']:.2f} expected each) |"
         )
     L += [
         "",
@@ -871,10 +915,15 @@ def render_md(rec: dict) -> str:
         "not depend on the censored tail.",
         "",
         "## Correction frontier (campaign spread, nominal re-centred)", "",
-        "| mean curve at tt / 3.30 V | box TC (ppm/degC) | span (mV) | largest sigma factor | area factor | "
+        "The fit covers -40 C, 27 C and 125 C. The unit-pair endpoint values come from the DR-026 replay. "
+        "Its 1.212835 V peak at -7 C contributes to the measured sweep span only. Rows marked "
+        "assumed endpoint pairing evaluate a scenario with the sweep maximum at -40 C and the minimum at 125 C.",
+        "",
+        "| mean curve at tt / 3.30 V | voltage basis | box TC (ppm/degC) | sweep span (mV) | "
+        "mean range at the three temperatures (mV) | largest sigma factor | idealized area factor, all contributors | "
         "re-centre (mV) | fits at current spread | excess at current spread (mV) | on-branch corners | "
         "TC-row corners |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in a["frontier"]:
         cov = r.get("coverage")
@@ -882,16 +931,21 @@ def render_md(rec: dict) -> str:
             yes[r["on_branch"]] if "on_branch" in r else "--")
         tc = f"{cov['tc_clear_n']}/{cov['n_corners']}" if cov else "--"
         if not r.get("feasible"):
-            L.append(f"| `{r['curve']}` | {_fmt(r.get('box_tc_ppm'), '.1f')} | -- | -- | -- | -- | -- | -- | {on} | {tc} |")
+            L.append(f"| `{r['curve']}` | {r.get('note', '--')} | {_fmt(r.get('box_tc_ppm'), '.1f')} "
+                     f"| -- | -- | -- | -- | -- | -- | -- | {on} | {tc} |")
             continue
         L.append(
-            f"| `{r['curve']}` | {r['box_tc_ppm']:.1f} | {r['span_mv']:.2f} | {r['sigma_scale_max']:.3f} | "
-            f"{r['area_factor']:.2f} | {_mv(r['recentre_v']):+.1f} | {yes[r['fits_at_current_spread']]} | "
+            f"| `{r['curve']}` | {r['voltage_basis']} | {r['box_tc_ppm']:.1f} | "
+            f"{_fmt(r['sweep_span_mv'], '.3f')} | {r['mean_range_mv']:.3f} | {r['sigma_scale_max']:.3f} | "
+            f"{_fmt(r['all_contributors_area_factor'], '.2f')} | {_mv(r['recentre_v']):+.1f} | "
+            f"{yes[r['fits_at_current_spread']]} | "
             f"{r['excess_at_current_spread_mv']:.1f} | {on} | {tc} |"
         )
-    L += ["", "## Identified correction", ""]
+    L += ["", "## Correction targets and candidate scenarios", ""]
     L += [f"- {line}" for line in identified_correction(rec)]
     L += ["", "## Constraints on any sizing change (cited, not recomputed)", ""]
+    L += [f"- The amplifier's offset-contributing devices total "
+          f"{a['identification']['amplifier_offset_area_um2']:.0f} um^2 of drawn gate area in the cited netlist."]
     L += [f"- {line}" for line in CONSTRAINTS]
     L += ["", "## Statistical convention and coverage disclosure", ""]
     L += [f"- {line}" for line in rec["conventions"]]
@@ -906,8 +960,14 @@ def _fmt(v, spec: str = ".6f") -> str:
 
 def mint(campaign_id: str, author: str = "loom-builder (issue #956)", supersedes: str | None = None,
          budget_id: str = DEFAULT_BUDGET_RECORD, corner_id: str = DEFAULT_CORNER_RECORD,
-         tc_records: tuple[Path, ...] = DEFAULT_TC_RECORDS) -> tuple[Path, Path]:
-    out_json = HERE / "records" / f"{campaign_id}-{SUFFIX}.json"
+         tc_records: tuple[Path, ...] = DEFAULT_TC_RECORDS, *,
+         diagnosis_id: str | None = None) -> tuple[Path, Path]:
+    record_id = diagnosis_id if diagnosis_id is not None else f"{campaign_id}-{SUFFIX}"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", record_id):
+        raise SystemExit(f"error: invalid diagnosis ID: {record_id!r}")
+    if record_id == supersedes:
+        raise SystemExit("error: a diagnosis cannot supersede itself")
+    out_json = HERE / "records" / f"{record_id}.json"
     out_md = out_json.with_suffix(".md")
     for p in (out_json, out_md):
         if p.exists():
@@ -918,13 +978,22 @@ def mint(campaign_id: str, author: str = "loom-builder (issue #956)", supersedes
         raise SystemExit("error: the baseline does not reproduce the committed qualification; not minting")
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                          cwd=REPO_ROOT).stdout.strip()
-    rec = {"record_id": f"{campaign_id}-{SUFFIX}", "kind": "derived-diagnosis", "author": author,
+    rec = {"record_id": record_id, "kind": "derived-diagnosis", "author": author,
            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "git_sha": sha,
            "supersedes": supersedes or None, "source": source, "analysis": analysis}
     rec["conventions"] = conventions(rec)
     rec["determination"] = determination(rec)
-    out_json.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
-    out_md.write_text(render_md(rec))
+    outputs = [(out_json, json.dumps(rec, indent=2, sort_keys=True) + "\n"), (out_md, render_md(rec))]
+    created = []
+    try:
+        for path, content in outputs:
+            with path.open("x") as stream:
+                created.append(path)
+                stream.write(content)
+    except OSError as error:
+        for path in created:
+            path.unlink()
+        raise SystemExit(f"error: could not append diagnosis {record_id}: {error}") from error
     return out_md, out_json
 
 
@@ -938,11 +1007,13 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--tc-candidate", action="append", type=Path, default=[], metavar="PATH",
                     help="tc-curvature-candidates record (repeatable; default: the three DR-026 records)")
     ap.add_argument("--author", default="loom-builder (issue #956)")
+    ap.add_argument("--diagnosis-id", metavar="ID", help="distinct output ID when re-minting a diagnosis")
     ap.add_argument("--supersedes", default="", metavar="ID")
     args = ap.parse_args(argv)
     tc_records = tuple(args.tc_candidate) or DEFAULT_TC_RECORDS
     out_md, _ = mint(args.record_id, author=args.author, supersedes=args.supersedes or None,
-                     budget_id=args.budget_record, corner_id=args.corner_record, tc_records=tc_records)
+                     budget_id=args.budget_record, corner_id=args.corner_record, tc_records=tc_records,
+                     diagnosis_id=args.diagnosis_id)
     print(out_md)
     return 0
 
