@@ -12,6 +12,9 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-20
 
+- **PR #963**: feat(sim): qualify the mixed-r1 TC sweep sample by sample and check the xhigh-poly resistor TC
+- **PR #961**: feat(sim): derive the DR-005 row 1c failure diagnosis from committed evidence
+- **Issue #958** (closed): Qualify mixed-r1 TC compensation: resolve invalid sweep operating points and verify resistor TC
 - **PR #957**: feat(sim): screen three TC-correction candidates at 45 corners
 - **Issue #615** (closed): T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first")
 
@@ -580,4 +583,3 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **Issue #398** (closed): Batch backend for the remaining post-layout and MC/offset/attribution runners
 - **Issue #396** (closed): Add --backend batch to post-layout, MC and attribution runners (prereq of #370)
 - **Issue #381** (closed): Prune 12 unreferenced trivial-cell report runs; fix stale README pointer
-
