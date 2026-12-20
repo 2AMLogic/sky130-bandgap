@@ -6,8 +6,8 @@ sample and grade the corner as an ordinary limit failure. This module keeps the
 intended operating branch visible:
 
 - `branch_checks` are circuit properties of the Kuijk core's regulated state,
-  chosen without reference to the screen limits (1.176-1.224 V, <50 ppm/degC,
-  <50 uA): every core node inside the supply rails, the supply delivering
+  chosen independently of the VREF, TC and Iq screen limits: every core
+  node inside the supply rails, the supply delivering
   current, the error-amp input gap closed, the three resistor legs carrying
   one current, and both PNP emitter junctions forward-biased.
 - `probes` replays every invalid sample of a batch record at its exact
@@ -54,7 +54,12 @@ HEAD_MULT = {"r1": 2.0, "r2a": 68.0, "r2b": 68.0}
 LEGS = {"r1": "e.xbg.er1_hd#branch", "r2a": "e.xbg.er2a_hd#branch", "r2b": "e.xbg.er2b_hd#branch"}
 PINNED = {"reltol": 1e-6, "abstol": 1e-15, "vntol": 1e-9}
 RELAXED = {"reltol": 1e-3, "abstol": 1e-12, "vntol": 1e-6}
-LIMITS = {"tc_ppm_max": 50.0, "vref_min": 1.176, "vref_max": 1.224, "iq_peak_ua_max": 50.0}
+LIMITS = {
+    "tc_ppm_max": 50.0,
+    "vref_min": sim_common.RATIFIED_VREF_WINDOW_V[0],
+    "vref_max": sim_common.RATIFIED_VREF_WINDOW_V[1],
+    "iq_peak_ua_max": 50.0,
+}
 OPEN_STATUSES = ("relaxed_only", "unresolved")
 RESOLVED_STATUSES = ("valid", "recovered")
 
