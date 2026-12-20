@@ -1,0 +1,26 @@
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * mixed-r1 qualification probe: ss, 2.97 v, sample 92 c, cont_from_below
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Reset re-loads circuit * mixed-r1 qualification probe: ss, 2.97 v, sample 92 c, cont_from_below
+
+Circuit: * mixed-r1 qualification probe: ss, 2.97 v, sample 92 c, cont_from_below
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value :  8.10000e+01
+No. of Data Rows : 2
+ngspice-47 done

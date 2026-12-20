@@ -532,6 +532,11 @@
           "path": "sim/tc-curvature-candidates/run_candidates.py",
           "role": "runner",
           "content_hash": "sha256:618eb02add6f798fd6c87bddcc66249097c9297ddf439763300ee7af283f1512"
+        },
+        {
+          "path": "sim/tc-curvature-candidates/run_qualification.py",
+          "role": "runner",
+          "content_hash": "sha256:032d85ac9ce52ed17c559ff0573aad6250025e5d8dab84608625821bc2f7760b"
         }
       ]
     },
