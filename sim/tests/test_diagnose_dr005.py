@@ -21,7 +21,8 @@ LO, HI = d.RATIFIED_VREF_WINDOW_V
 WIDTH_MV = (HI - LO) * 1e3
 CAMPAIGN = "20261219-163028-d45bfd82"
 ORIGINAL_ID = f"{CAMPAIGN}-{d.SUFFIX}"
-CORRECTED_ID = f"{ORIGINAL_ID}-r2"
+PRIOR_ID = f"{ORIGINAL_ID}-r2"
+CORRECTED_ID = f"{ORIGINAL_ID}-r3"
 COMMITTED = HARNESS_DIR / "records" / f"{CORRECTED_ID}.json"
 
 
@@ -187,15 +188,13 @@ class CurveTests(unittest.TestCase):
         self.assertEqual(cov["on_branch_points"], 2)
 
     def test_nodeset_is_read_from_the_testbench_text(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "tb.sch"
-            p.write_text("* prose\n.nodeset v(vref)=1.2 v(gdrv)=2.2\n* end\n")
-            self.assertEqual(d.read_nodeset(p), {"vref_v": 1.2, "gdrv_v": 2.2})
-            p.write_text("* none here\n")
-            self.assertIsNone(d.read_nodeset(p))
+        self.assertEqual(d.read_nodeset("* prose\n.nodeset v(vref)=1.2 v(gdrv)=2.2\n* end\n"),
+                         {"vref_v": 1.2, "gdrv_v": 2.2})
+        self.assertIsNone(d.read_nodeset("* none here\n"))
 
-    def test_amplifier_offset_area_is_read_from_the_committed_netlist(self) -> None:
-        area = d.amp_offset_area_um2(d.AMPLIFIER_NETLIST)
+    def test_amplifier_offset_area_is_read_from_the_cited_netlist(self) -> None:
+        netlist = json.loads(COMMITTED.read_text())["source"]["amplifier_netlist"]
+        area = d.amp_offset_area_um2(d.cited_bytes(netlist).decode("utf-8"))
         self.assertEqual(area["per_group_um2"], {"input_pair": 3200.0, "nmos_load_mirror": 2560.0,
                                                  "pmos_mirror": 1920.0})
         self.assertEqual(area["total_um2"], 7680.0)
@@ -209,22 +208,45 @@ class CommittedRecordTests(unittest.TestCase):
     """The committed diagnosis re-derives byte-for-byte from the sources it cites."""
 
     def setUp(self) -> None:
-        if not COMMITTED.is_file():
-            self.skipTest("committed diagnosis record not on disk")
         self.rec = json.loads(COMMITTED.read_text())
 
     def test_analysis_reproduces_from_cited_sources(self) -> None:
-        fresh = d.analyse(d.load_sources(self.rec["source"]))
+        src = self.rec["source"]
+        # A later checkout may change or remove every live design and decision file.
+        live = {REPO_ROOT / item["path"] for item in
+                [src["amplifier_netlist"], src["tc_decision_record"], *src["nodeset_testbenches"].values()]}
+        read_bytes = Path.read_bytes
+
+        def append_only_inputs(path: Path) -> bytes:
+            self.assertNotIn(path, live)
+            return read_bytes(path)
+
+        with patch.object(Path, "read_bytes", append_only_inputs):
+            fresh = d.analyse(d.load_sources(src))
         self.assertEqual(json.loads(json.dumps(fresh)), self.rec["analysis"])
 
-    def test_every_cited_source_hash_matches_the_file_on_disk(self) -> None:
-        from content_hash import sha256_file
+    def test_every_cited_source_hash_matches_its_recorded_bytes(self) -> None:
+        from content_hash import sha256_bytes
         src = self.rec["source"]
         cited = [src[k] for k in ("campaign_record", "klt_yield_input", "qualification_record",
                                   "budget_record", "corner_record", "amplifier_netlist", "tc_decision_record")]
         cited += src["tc_candidate_records"] + list(src["nodeset_testbenches"].values())
         for item in cited:
-            self.assertEqual(sha256_file(REPO_ROOT / item["path"]), item["sha256"], item["path"])
+            self.assertEqual(sha256_bytes(d.cited_bytes(item)), item["sha256"], item["path"])
+
+    def test_damaged_snapshot_fails_before_analysis(self) -> None:
+        src = self.rec["source"]
+        src["amplifier_netlist"]["snapshot_text"] += "\n"
+        with self.assertRaisesRegex(SystemExit, "SHA-256.*error_amp.spice"):
+            d.load_sources(src)
+
+    def test_previous_citation_can_read_the_blob_at_its_revision(self) -> None:
+        # HEAD is present even in a shallow checkout. Use an append-only file
+        # so this test does not depend on the current amplifier or testbenches.
+        item = self.rec["source"]["campaign_record"]
+        with patch.object(Path, "read_bytes", return_value=b"later edit"):
+            recovered = d.cited_bytes(item, "HEAD")
+        self.assertEqual(recovered, (REPO_ROOT / item["path"]).read_bytes())
 
     def test_baseline_matches_the_committed_qualification(self) -> None:
         a = self.rec["analysis"]
@@ -255,6 +277,24 @@ class CommittedRecordTests(unittest.TestCase):
             demand = d.window_demand(means, {t: s * scale for t, s in sigmas.items()}, (LO, HI))
             self.assertAlmostEqual(demand["demand_mv"], expected_demand, places=2)
 
+    def test_pair_limits_allow_a_curve_peaking_at_room_temperature(self) -> None:
+        a = self.rec["analysis"]
+        means = {-40.0: 1.1961, 27.0: 1.2025, 125.0: 1.2000}
+        sigmas = {r["temperature_c"]: r["sigma_v"] for r in a["baseline"]["temperatures"]}
+        limits = {tuple(p["temperatures_c"]): p["max_abs_mean_difference_mv"]
+                  for p in a["identification"]["mean_pair_limits_at_campaign_spread"]}
+        self.assertEqual(set(limits), {(-40, 27), (-40, 125), (27, 125)})
+        for (t, u), bound in limits.items():
+            self.assertAlmostEqual(bound, WIDTH_MV - 3000 * (sigmas[t] + sigmas[u]))
+            self.assertLess(1000 * abs(means[t] - means[u]), bound)
+        for t, mean in means.items():
+            self.assertGreaterEqual(mean - 3 * sigmas[t], LO)
+            self.assertLessEqual(mean + 3 * sigmas[t], HI)
+        span = 1000 * (max(means.values()) - min(means.values()))
+        self.assertGreater(span, limits[-40, 125])
+        self.assertAlmostEqual(d.box_tc_ppm(span, means[27]), 32.26, places=2)
+        self.assertIn("A curve peaking at 27 C", d.render_md(self.rec))
+
     def test_candidate_points_and_area_scenario(self) -> None:
         a = self.rec["analysis"]
         curves = {row["curve"]: row for row in a["frontier"]}
@@ -271,11 +311,23 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertAlmostEqual(ident["best_curve_amp_only_excess_at_same_area_factor_mv"], 0.133, places=3)
 
     def test_legacy_campaign_uses_recorded_excluded_counts(self) -> None:
-        src = d.gather("20260817-121131-d7d85b6", d.DEFAULT_BUDGET_RECORD, d.DEFAULT_CORNER_RECORD,
-                       d.DEFAULT_TC_RECORDS)
-        a = d.analyse(d.load_sources(src))
-        self.assertTrue(a["baseline"]["matches_qualification"])
-        self.assertEqual([r["censored_n"] for r in a["censoring"]["per_temperature"]], [62, 0, 0])
+        src = self.rec["source"]
+        src.update(d.campaign_sources("20260817-121131-d7d85b6", "HEAD"))
+        data = d.load_sources(src)
+        self.assertEqual([data["samples"][t]["censored"] for t in d.TEMPS_C], [62, 0, 0])
+        with self.assertRaisesRegex(SystemExit, r"PDK mismatch:.*f6eeac7d.*c6d73a35"):
+            d.analyse(data)
+
+    def test_rendering_uses_the_comparison_records_installed_revision(self) -> None:
+        src = self.rec["source"]
+        src.update(d.campaign_sources("20260817-121131-d7d85b6", "HEAD"))
+        src["budget_record"] = d._cite(d.BUDGET_RECORDS / "20260817-130441-aa5324e.json", "HEAD")
+        src["corner_record"] = d._cite(d.CORNER_RECORDS / "20260817-015751-13476b7.json", "HEAD")
+        src["tc_candidate_records"] = []
+        self.rec["analysis"] = d.analyse(d.load_sources(src))
+        self.assertTrue(self.rec["analysis"]["baseline"]["matches_qualification"])
+        self.rec["determination"] = d.determination(self.rec)
+        self.assertIn("sky130A `c6d73a35", d.render_md(self.rec))
 
     def test_record_never_claims_conformance(self) -> None:
         rec = self.rec
@@ -308,7 +360,7 @@ class MintTests(unittest.TestCase):
             d.mint(CAMPAIGN)
 
     def test_mint_appends_another_diagnosis_of_the_same_campaign(self) -> None:
-        source = d.gather(CAMPAIGN, d.DEFAULT_BUDGET_RECORD, d.DEFAULT_CORNER_RECORD, d.DEFAULT_TC_RECORDS)
+        source = json.loads(COMMITTED.read_text())["source"]
         with tempfile.TemporaryDirectory(dir=d.HERE) as tmp, patch.object(d, "HERE", Path(tmp)):
             records = Path(tmp) / "records"
             records.mkdir()

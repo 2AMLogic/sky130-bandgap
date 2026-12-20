@@ -48,7 +48,7 @@ Usage
 -----
     sim/monte-carlo-untrimmed/diagnose_dr005.py <campaign_record_id>
         [--budget-record ID] [--corner-record ID] [--tc-candidate PATH ...]
-        [--author WHO] [--diagnosis-id ID] [--supersedes ID]
+        [--author WHO] [--diagnosis-id ID] [--supersedes ID] [--source-revision REV]
 
 Writes ``records/<diagnosis_id>.{json,md}``, with a default ID of
 ``<campaign_record_id>-dr005-diagnosis``. Stdlib + the sibling ``klt_yield_common`` resolvers,
@@ -65,6 +65,7 @@ import statistics
 import subprocess
 import sys
 from datetime import datetime, timezone
+from itertools import combinations
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -74,7 +75,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 from klt_yield_common import OPERATING_VOUT_V, TEMPS_C, measurement_name  # noqa: E402
-from content_hash import sha256_file  # noqa: E402
+from content_hash import sha256_bytes  # noqa: E402
 from qualify_dr005 import SIGMAS, qualify  # noqa: E402
 from sim_common import RATIFIED_VREF_WINDOW_V, append_only_notice  # noqa: E402
 
@@ -351,15 +352,15 @@ def candidate_coverage(record: dict) -> dict:
     }
 
 
-def read_nodeset(path: Path) -> dict | None:
+def read_nodeset(text: str) -> dict | None:
     """The testbench's ``.nodeset`` seeds for ``vref`` and ``gdrv``, or ``None``."""
-    m = NODESET_RE.search(Path(path).read_text())
+    m = NODESET_RE.search(text)
     return {"vref_v": float(m.group(1)), "gdrv_v": float(m.group(2))} if m else None
 
 
-def amp_offset_area_um2(path: Path) -> dict:
+def amp_offset_area_um2(text: str) -> dict:
     """Drawn gate area of the amplifier's offset-contributing devices, from its netlist."""
-    text = re.sub(r"\n\+", " ", Path(path).read_text())
+    text = re.sub(r"\n\+", " ", text)
     params = {k: float(v) for k, v in PARAM_RE.findall(text)}
     devices = {}
     for line in text.splitlines():
@@ -382,45 +383,73 @@ def _rel(p: Path) -> str:
     return str(p.resolve().relative_to(REPO_ROOT))
 
 
-def _cite(p: Path) -> dict:
-    if not p.is_file():
-        raise SystemExit(f"error: missing source: {p}")
-    return {"path": _rel(p), "sha256": sha256_file(p)}
+def _git_bytes(revision: str, path: str) -> bytes:
+    result = subprocess.run(["git", "cat-file", "blob", f"{revision}:{path}"],
+                            cwd=REPO_ROOT, capture_output=True)
+    if result.returncode:
+        raise SystemExit(f"error: cannot read committed source {path} at {revision}")
+    return result.stdout
 
 
-def gather(campaign_id: str, budget_id: str, corner_id: str, tc_records: tuple[Path, ...]) -> dict:
-    """Every committed input the diagnosis reads, as repo-relative path + sha256."""
+def _cite(path: Path, revision: str, *, snapshot: bool = False) -> dict:
+    name = _rel(path)
+    data = _git_bytes(revision, name)
+    item = {"path": name, "sha256": sha256_bytes(data)}
+    if snapshot:
+        item["snapshot_text"] = data.decode("utf-8")
+    return item
+
+
+def cited_bytes(item: dict, revision: str | None = None) -> bytes:
+    """Read exactly the cited bytes, including pre-snapshot records with a Git revision."""
+    if "snapshot_text" in item:
+        data = item["snapshot_text"].encode("utf-8")
+    else:
+        path = REPO_ROOT / item["path"]
+        if path.is_file():
+            data = path.read_bytes()
+            if sha256_bytes(data) == item["sha256"]:
+                return data
+        if revision is None:
+            raise SystemExit(f"error: cannot reproduce cited SHA-256 for {item['path']}")
+        data = _git_bytes(revision, item["path"])
+    if sha256_bytes(data) != item["sha256"]:
+        raise SystemExit(f"error: cannot reproduce cited SHA-256 for {item['path']}")
+    return data
+
+
+def campaign_sources(campaign_id: str, revision: str) -> dict:
     records = HERE / "records"
-    campaign = records / f"{campaign_id}.json"
-    if not campaign.is_file():
-        raise SystemExit(f"error: no such record: {campaign}")
-    qualification = records / f"{campaign_id}-dr005-qualification.json"
-    if not qualification.is_file():
-        raise SystemExit(f"error: no DR-005 qualification for {campaign_id}; run qualify_dr005.py first")
-    cited_input = json.loads(qualification.read_text())["source"].get("klt_yield_input")
+    qualification = _cite(records / f"{campaign_id}-dr005-qualification.json", revision)
+    evidence = json.loads(cited_bytes(qualification, revision))["source"]
+    cited_input = evidence.get("klt_yield_input")
     if not cited_input:
         raise SystemExit(f"error: qualification {campaign_id} cites no `klt yield` sample set")
-    sample_input = REPO_ROOT / cited_input["path"]
     return {
-        "campaign_record": _cite(campaign),
-        "klt_yield_input": _cite(sample_input),
-        "qualification_record": _cite(qualification),
-        "budget_record": _cite(BUDGET_RECORDS / f"{budget_id}.json"),
-        "corner_record": _cite(CORNER_RECORDS / f"{corner_id}.json"),
-        "tc_candidate_records": [_cite(p) for p in tc_records],
-        "tc_decision_record": _cite(TC_DECISION),
-        "nodeset_testbenches": {k: _cite(p) for k, p in NODESET_TESTBENCHES.items()},
-        "amplifier_netlist": _cite(AMPLIFIER_NETLIST),
+        "campaign_record": _cite(records / f"{campaign_id}.json", revision),
+        "qualification_record": qualification,
+        "klt_yield_input": cited_input,
     }
 
 
-def load_sources(source: dict) -> dict:
-    """Parse every cited input at the path the record names."""
-    def path(item: dict) -> Path:
-        return REPO_ROOT / item["path"]
+def gather(campaign_id: str, budget_id: str, corner_id: str, tc_records: tuple[Path, ...],
+           revision: str = "HEAD") -> dict:
+    """Pin the record inputs and embed the four mutable design and decision files."""
+    return {
+        **campaign_sources(campaign_id, revision),
+        "budget_record": _cite(BUDGET_RECORDS / f"{budget_id}.json", revision),
+        "corner_record": _cite(CORNER_RECORDS / f"{corner_id}.json", revision),
+        "tc_candidate_records": [_cite(p, revision) for p in tc_records],
+        "tc_decision_record": _cite(TC_DECISION, revision, snapshot=True),
+        "nodeset_testbenches": {k: _cite(p, revision, snapshot=True) for k, p in NODESET_TESTBENCHES.items()},
+        "amplifier_netlist": _cite(AMPLIFIER_NETLIST, revision, snapshot=True),
+    }
 
+
+def load_sources(source: dict, revision: str | None = None) -> dict:
+    """Verify each citation before passing its contents to the analysis."""
     def load(item: dict) -> dict:
-        return json.loads(path(item).read_text())
+        return json.loads(cited_bytes(item, revision))
 
     campaign = load(source["campaign_record"])
     points = {float(pt["temperature_c"]): pt for pt in campaign["points"]
@@ -434,7 +463,7 @@ def load_sources(source: dict) -> dict:
         if censored is None:
             raise SystemExit(f"error: no censored or excluded sample count for {t:g} C")
         samples[t] = {"samples": m["samples"], "censored": censored}
-    endpoints = UNIT_PAIR_ENDPOINTS_RE.search(path(source["tc_decision_record"]).read_text())
+    endpoints = UNIT_PAIR_ENDPOINTS_RE.search(cited_bytes(source["tc_decision_record"], revision).decode("utf-8"))
     if endpoints is None:
         raise SystemExit("error: DR-026 no longer gives the expected unit-pair endpoints")
     unit_pair_endpoints = tuple(map(float, endpoints.groups()))
@@ -447,11 +476,11 @@ def load_sources(source: dict) -> dict:
         "corner": load(source["corner_record"]),
         "candidates": [
             {"variant": rec.get("variant") or Path(item["path"]).name, "record": rec,
-             "endpoints_v": unit_pair_endpoints if path(item).resolve() == UNIT_PAIR_RECORD else None}
+             "endpoints_v": unit_pair_endpoints if item["path"] == _rel(UNIT_PAIR_RECORD) else None}
             for item, rec in ((item, load(item)) for item in source["tc_candidate_records"])
         ],
-        "nodesets": {k: read_nodeset(path(v)) for k, v in source["nodeset_testbenches"].items()},
-        "amp_area": amp_offset_area_um2(path(source["amplifier_netlist"])),
+        "nodesets": {k: read_nodeset(cited_bytes(v, revision).decode("utf-8")) for k, v in source["nodeset_testbenches"].items()},
+        "amp_area": amp_offset_area_um2(cited_bytes(source["amplifier_netlist"], revision).decode("utf-8")),
     }
 
 
@@ -470,8 +499,29 @@ def _curve_row(name: str, means: dict[float, float], tc_ppm: float, sigmas: dict
     return row
 
 
+def comparison_pdk(data: dict) -> dict:
+    """Require an identified, shared installed PDK for the quantitative comparisons."""
+    def installed(record: dict) -> tuple[str, str]:
+        pdk = record.get("pdk") or {}
+        variant, commit = pdk.get("variant"), pdk.get("installed_commit")
+        if not variant or not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+            raise SystemExit(f"error: unknown installed PDK for {record['record_id']}")
+        return variant, commit
+
+    campaign = data["campaign"]
+    expected = installed(campaign)
+    comparisons = [data["budget"], data["corner"], *(c["record"] for c in data["candidates"])]
+    for record in comparisons:
+        actual = installed(record)
+        if actual != expected:
+            raise SystemExit(f"error: PDK mismatch: {record['record_id']} uses {' '.join(actual)}, "
+                             f"campaign {campaign['record_id']} uses {' '.join(expected)}")
+    return {"variant": expected[0], "installed_commit": expected[1]}
+
+
 def analyse(data: dict) -> dict:
     window = RATIFIED_VREF_WINDOW_V
+    pdk = comparison_pdk(data)
     committed = data["qualification"]["qualification"]
     samples = data["samples"]
     requested = data["requested_n"]
@@ -581,9 +631,11 @@ def analyse(data: dict) -> dict:
         "row_1c_verdict": graded["verdicts"]["spec"],
         "qualified": False,
         "requirement_mv": width,
-        "span_max_at_campaign_spread_mv": width - demand["spread_pair_mv"],
+        "mean_pair_limits_at_campaign_spread": [
+            {"temperatures_c": [t, u], "max_abs_mean_difference_mv": width - _mv(SIGMAS * (sigmas[t] + sigmas[u]))}
+            for t, u in combinations(TEMPS_C, 2)
+        ],
         "campaign_box_tc_ppm": campaign_row["box_tc_ppm"],
-        "box_tc_max_at_campaign_spread_ppm": box_tc_ppm(width - demand["spread_pair_mv"], means[27.0]),
         "spread_pair_max_at_campaign_span_mv": width - demand["mean_span_mv"],
         "sigma_scale_at_campaign_span": campaign_row["sigma_scale_max"],
         "all_contributors_area_factor_at_campaign_span": campaign_row["all_contributors_area_factor"],
@@ -604,6 +656,7 @@ def analyse(data: dict) -> dict:
         ),
     }
     return {
+        "comparison_pdk": pdk,
         "baseline": {
             "matches_qualification": rows == committed["temperatures"]
             and graded["verdicts"] == committed["verdicts"],
@@ -712,12 +765,16 @@ def identified_correction(rec: dict) -> list[str]:
     a = rec["analysis"]
     ident = a["identification"]
     dem = a["demand"]
+    pair_limits = ", ".join(
+        f"{p['max_abs_mean_difference_mv']:.3f} mV ({p['temperatures_c'][0]:g} and {p['temperatures_c'][1]:g} C)"
+        for p in ident["mean_pair_limits_at_campaign_spread"]
+    )
     lines = [
         f"**Requirement.** The distance from the lowest mean - 3 sigma to the highest mean + 3 sigma "
         f"must fit the {ident['requirement_mv']:.0f} mV window at tt before allowing for process variation.",
-        f"**At the campaign's spread** (3-sigma pair {dem['spread_pair_mv']:.1f} mV) the span must fall from "
-        f"{dem['mean_span_mv']:.1f} mV to <= {ident['span_max_at_campaign_spread_mv']:.1f} mV, i.e. box TC <= "
-        f"{ident['box_tc_max_at_campaign_spread_ppm']:.0f} ppm/degC at tt.",
+        f"**At the campaign's spread**, the largest allowed absolute difference between the two means "
+        f"in each temperature pair is {pair_limits}. Each limit reserves 3 sigma at both temperatures. "
+        "A curve peaking at 27 C can span more than the cold-to-hot limit.",
         f"**At the campaign's span** ({dem['mean_span_mv']:.1f} mV) the 3-sigma pair must fall to <= "
         f"{ident['spread_pair_max_at_campaign_span_mv']:.1f} mV: sigma x {ident['sigma_scale_at_campaign_span']:.3f}, "
         f"the idealized all-contributors area factor is "
@@ -802,6 +859,8 @@ def render_md(rec: dict) -> str:
             f"`{i['path']}` (sha256 `{i['sha256']}`)" for i in src["nodeset_testbenches"].values()),
         f"- **Amplifier netlist**: `{src['amplifier_netlist']['path']}` (sha256 `{src['amplifier_netlist']['sha256']}`)",
         f"- **Repo state**: `{rec['git_sha']}`",
+        f"- **Input revision**: `{rec['source_revision']}`. The diagnosis JSON includes the exact text "
+        "of the two testbenches, amplifier netlist and TC decision record.",
         f"- **Timestamp / author**: {rec['timestamp']}, {rec['author']}",
         f"- **Supersedes**: {rec['supersedes'] or '(none specified)'}", "",
         "## Baseline (reproduced from the committed samples with `qualify_dr005.py`)", "",
@@ -845,8 +904,9 @@ def render_md(rec: dict) -> str:
         f"({_triplet(c['zero_spread_margin_mv'])} mV: {c['zero_spread_fits']}).",
         "",
         "## Mean versus temperature (campaign mean against the deterministic nominal at tt / 3.30 V)", "",
-        "The sibling is the offset-budget deck (`sim/error-amp-offset-mc`): the same core, point and PDK pin, "
-        "seeded differently from the campaign deck (see the censoring section), N = 300 per temperature.", "",
+        "The campaign, offset-budget, corner-matrix and selected TC records use installed PDK "
+        f"{a['comparison_pdk']['variant']} `{a['comparison_pdk']['installed_commit']}`. "
+        "The sibling is the offset-budget deck (`sim/error-amp-offset-mc`) at tt / 3.30 V.", "",
         "At -40 C and 125 C the stock reference uses the sweep maximum and minimum as endpoint proxies.", "",
         "| T (C) | stock reference (V) | campaign mean (V) | shift (mV) | z | sibling mean (V) | "
         "sibling sigma (mV) | sibling excluded | sibling shift (mV) |",
@@ -868,7 +928,7 @@ def render_md(rec: dict) -> str:
         + (f" and exceeds the threshold at {' and '.join(shifted)} C" if shifted else "")
         + ".",
         "",
-        "## Spread by contributor (offset-budget record: same core, point and PDK pin)", "",
+        "## Spread by contributor (offset-budget record)", "",
         "| T (C) | amp VOS (mV) | PNP dVBE (mV) | PNP V_EB (mV) | resistor ratio (mV) | measured sigma(VOUT) (mV) | "
         "amp share of variance | 3 sigma (mV) | centred margin (mV) | fits centred |",
         "|---|---|---|---|---|---|---|---|---|---|",
@@ -961,7 +1021,7 @@ def _fmt(v, spec: str = ".6f") -> str:
 def mint(campaign_id: str, author: str = "loom-builder (issue #956)", supersedes: str | None = None,
          budget_id: str = DEFAULT_BUDGET_RECORD, corner_id: str = DEFAULT_CORNER_RECORD,
          tc_records: tuple[Path, ...] = DEFAULT_TC_RECORDS, *,
-         diagnosis_id: str | None = None) -> tuple[Path, Path]:
+         diagnosis_id: str | None = None, source_revision: str = "HEAD") -> tuple[Path, Path]:
     record_id = diagnosis_id if diagnosis_id is not None else f"{campaign_id}-{SUFFIX}"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", record_id):
         raise SystemExit(f"error: invalid diagnosis ID: {record_id!r}")
@@ -972,15 +1032,22 @@ def mint(campaign_id: str, author: str = "loom-builder (issue #956)", supersedes
     for p in (out_json, out_md):
         if p.exists():
             raise SystemExit(f"error: {_rel(p)} exists; records/* is append-only (sim/README.md)")
-    source = gather(campaign_id, budget_id, corner_id, tc_records)
-    analysis = analyse(load_sources(source))
+    def commit(ref: str) -> str:
+        result = subprocess.run(["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+                                cwd=REPO_ROOT, capture_output=True, text=True)
+        if result.returncode:
+            raise SystemExit(f"error: unknown Git revision {ref!r}")
+        return result.stdout.strip()
+
+    sha = commit("HEAD")
+    revision = sha if source_revision == "HEAD" else commit(source_revision)
+    source = gather(campaign_id, budget_id, corner_id, tc_records, revision)
+    analysis = analyse(load_sources(source, revision))
     if not analysis["baseline"]["matches_qualification"]:
         raise SystemExit("error: the baseline does not reproduce the committed qualification; not minting")
-    sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                         cwd=REPO_ROOT).stdout.strip()
     rec = {"record_id": record_id, "kind": "derived-diagnosis", "author": author,
            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "git_sha": sha,
-           "supersedes": supersedes or None, "source": source, "analysis": analysis}
+           "supersedes": supersedes or None, "source_revision": revision, "source": source, "analysis": analysis}
     rec["conventions"] = conventions(rec)
     rec["determination"] = determination(rec)
     outputs = [(out_json, json.dumps(rec, indent=2, sort_keys=True) + "\n"), (out_md, render_md(rec))]
@@ -1006,6 +1073,8 @@ def main(argv: list[str]) -> int:
                     help="output-voltage-tc record with the deterministic nominal")
     ap.add_argument("--tc-candidate", action="append", type=Path, default=[], metavar="PATH",
                     help="tc-curvature-candidates record (repeatable; default: the three DR-026 records)")
+    ap.add_argument("--source-revision", default="HEAD", metavar="REV",
+                    help="Git revision containing the input records, design and DR-026 (default: HEAD)")
     ap.add_argument("--author", default="loom-builder (issue #956)")
     ap.add_argument("--diagnosis-id", metavar="ID", help="distinct output ID when re-minting a diagnosis")
     ap.add_argument("--supersedes", default="", metavar="ID")
@@ -1013,7 +1082,7 @@ def main(argv: list[str]) -> int:
     tc_records = tuple(args.tc_candidate) or DEFAULT_TC_RECORDS
     out_md, _ = mint(args.record_id, author=args.author, supersedes=args.supersedes or None,
                      budget_id=args.budget_record, corner_id=args.corner_record, tc_records=tc_records,
-                     diagnosis_id=args.diagnosis_id)
+                     diagnosis_id=args.diagnosis_id, source_revision=args.source_revision)
     print(out_md)
     return 0
 
