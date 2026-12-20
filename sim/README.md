@@ -830,7 +830,39 @@ qualification is a separate record
 window, minted from this campaign's converged draws by #370 / DR-021 slice H; it
 supersedes `records/20260817-121131-d7d85b6-dr005-qualification.json` and reads FAIL
 at all three temperatures, with at least 300 converged draws at each), and no ratified
-limit moved.
+limit moved. The derived diagnosis in
+`records/20261219-163028-d45bfd82-dr005-diagnosis-r5.md` (issue #956) finds that the mean's
+temperature excursion and the mismatch spread jointly exceed the window.
+It records the allowed mean difference for each temperature pair and checks
+the installed PDK of every comparison record. The diagnosis reads both
+solver nodesets and the campaign amplifier geometry from the saved netlist
+snapshots linked by the measured records. Their SHA-256 digests pin those
+decks, and the JSON preserves the text of DR-026.
+
+Revision r5 supersedes r4 and records the saved-deck generator commit in
+`git_sha` and the input commit in `source_revision`. To replay r5, run this
+from the repository root. The detached worktree gives the generator a clean
+checkout at the recorded commit and a free output ID.
+
+```sh
+replay_dir=$(mktemp -d)
+git worktree add --detach "$replay_dir/checkout" b793071912b5e07b785b90cb2726a1f6eda9b0ad
+(
+  cd "$replay_dir/checkout" &&
+  python3 sim/monte-carlo-untrimmed/diagnose_dr005.py 20261219-163028-d45bfd82 \
+    --source-revision e3965eac1a1c1da0c0e937f8764351b9f8c464ba \
+    --diagnosis-id 20261219-163028-d45bfd82-dr005-diagnosis-r5 \
+    --supersedes 20261219-163028-d45bfd82-dr005-diagnosis-r4 \
+    --author 'loom-doctor (PR #961)'
+)
+```
+
+Compare the new JSON's `source`, `analysis`, `determination`, and
+`conventions` with the committed r5 record. The replay records a fresh
+timestamp.
+
+Use a distinct `--diagnosis-id` and the prior record ID in `--supersedes` for each revision.
+The qualification and its FAIL verdict remain in force.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route
