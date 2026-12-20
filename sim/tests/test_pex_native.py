@@ -1,6 +1,7 @@
 """Tests for sim/pex-native (issue #335): reference composition, the input
 checks (one negative fixture each) and the pinned-klt resistor dialect."""
 
+import inspect
 import json
 import os
 import shutil
@@ -1104,6 +1105,131 @@ class CornerIdPinning(unittest.TestCase):
                     if row["corner_id"] not in ids:
                         ids.append(row["corner_id"])
                 self.assertEqual(ids, pexlib.corner_ids())
+
+
+RETIRED_11_PIN_DEFAULT = (
+    "D1", "D2", "GDRV", "PN", "TAIL", "VA", "VB", "VBQ", "VDD", "VOUT", "VSS",
+)
+
+
+def tracked_snapshot_headers() -> dict[str, tuple[str, ...]]:
+    """Every committed `sim/*/parasitics-snapshot/*/*.spice`, keyed by its
+    path under `sim/`, with the port tuple its own header declares -- read
+    the way both production callers read it (`build_extracted_body` and
+    `pexlib.dut_body`): the translated block's `.SUBCKT` header."""
+    sim = PEX.parent
+    headers = {}
+    for path in sorted(sim.glob("*/parasitics-snapshot/*/*.spice")):
+        translated, _ = post_layout_spice.translate_extracted_netlist(path.read_text())
+        block = post_layout_spice.extract_subckt_block(translated, pexlib.TOP)
+        headers[str(path.relative_to(sim))] = post_layout_spice.parse_subckt_ports(block, pexlib.TOP)
+    return headers
+
+
+class CoreWrapperPortOrder(unittest.TestCase):
+    """Issue #962: `build_core_wrapper` requires the port order parsed from
+    the extracted header. Its retired default was the first layout's 11
+    pins; against the 13- and 15-pin headers of later layouts it bound 11
+    positional nodes to more ports (DR-008's failed run)."""
+
+    def test_core_port_order_is_a_required_keyword_only_argument(self):
+        parameter = inspect.signature(post_layout_spice.build_core_wrapper).parameters["core_port_order"]
+        self.assertIs(parameter.default, inspect.Parameter.empty)
+        self.assertEqual(parameter.kind, inspect.Parameter.KEYWORD_ONLY)
+
+    def test_omitting_the_port_order_is_an_immediate_error(self):
+        for call in (post_layout_spice.build_core_wrapper,
+                     lambda: post_layout_spice.build_core_wrapper(core_subckt=pexlib.TOP)):
+            with self.assertRaisesRegex(TypeError, "core_port_order"):
+                call()
+        with self.assertRaisesRegex(TypeError, "positional"):
+            post_layout_spice.build_core_wrapper(pexlib.TOP, RETIRED_11_PIN_DEFAULT)
+
+    def test_the_wrapper_text_is_pinned_for_each_layout_generation(self):
+        """The exact text for the legacy 11-pin, the 13-pin and the DR-022
+        15-pin headers: the four exposed pins map through in place, every
+        other port gets `_INT`, and `XCORE` stays positional."""
+        eleven = "D1 D2 GDRV PN TAIL VA VB VBQ VDD VOUT VSS"
+        thirteen = "D1 D2 GDRV NE NG PN TAIL VA VB VBQ VDD VOUT VSS"
+        fifteen = "D1 D2 FH FL GDRV NE NG PN TAIL VA VB VBQ VDD VOUT VSS"
+        expected = {
+            eleven: "XCORE D1_INT D2_INT GDRV PN_INT TAIL_INT VA_INT VB_INT VBQ_INT VDD VOUT VSS "
+                    f"{pexlib.TOP}",
+            thirteen: "XCORE D1_INT D2_INT GDRV NE_INT NG_INT PN_INT TAIL_INT VA_INT VB_INT VBQ_INT "
+                      f"VDD VOUT VSS {pexlib.TOP}",
+            fifteen: "XCORE D1_INT D2_INT FH_INT FL_INT GDRV NE_INT NG_INT PN_INT TAIL_INT VA_INT "
+                     f"VB_INT VBQ_INT VDD VOUT VSS {pexlib.TOP}",
+        }
+        for header, call in expected.items():
+            with self.subTest(header=header):
+                self.assertEqual(
+                    post_layout_spice.build_core_wrapper(core_port_order=tuple(header.split())),
+                    ".subckt bandgap_core VOUT GDRV VDD VSS\n"
+                    f"{call}\n"
+                    ".ends bandgap_core\n",
+                )
+
+    def test_every_committed_snapshot_header_wraps_through_its_own_port_order(self):
+        headers = tracked_snapshot_headers()
+        self.assertGreaterEqual(len(headers), 10)
+        self.assertLessEqual({11, 13, 15}, {len(ports) for ports in headers.values()})
+        for path, ports in headers.items():
+            with self.subTest(snapshot=path):
+                wrapper = post_layout_spice.build_core_wrapper(
+                    core_subckt=pexlib.TOP, core_port_order=ports
+                )
+                nodes = wrapper.splitlines()[1].split()[1:-1]
+                self.assertEqual(len(nodes), len(ports))
+                self.assertEqual([n.removesuffix("_INT") for n in nodes], list(ports))
+                self.assertEqual(
+                    [n for n in nodes if not n.endswith("_INT")],
+                    [p for p in ports if p in pexlib.EXPOSED],
+                )
+
+    def test_the_retired_default_misbinds_every_later_layout_generation(self):
+        """Passing the retired 11-pin order explicitly still writes what the
+        old fallback wrote, byte-identical on an 11-pin header -- and binds
+        11 nodes to a 13- or 15-pin header, which is why it is no longer a
+        default."""
+        fallback = post_layout_spice.build_core_wrapper(core_port_order=RETIRED_11_PIN_DEFAULT)
+        self.assertEqual(len(fallback.splitlines()[1].split()[1:-1]), 11)
+        for path, ports in tracked_snapshot_headers().items():
+            with self.subTest(snapshot=path):
+                wrapper = post_layout_spice.build_core_wrapper(
+                    core_subckt=pexlib.TOP, core_port_order=ports
+                )
+                if len(ports) == 11:
+                    self.assertEqual(wrapper, fallback)
+                else:
+                    self.assertNotEqual(wrapper, fallback)
+
+    def test_a_duplicated_header_port_keeps_both_positions(self):
+        """DR-008: a wider route promotes `vsubs` as a 12th port, which the
+        translator's blanket `vsubs` -> `VSS` turns into a second literal
+        `VSS`. The call binds by position, so the wrapper needs 12 actual
+        nodes."""
+        raw = f".SUBCKT {pexlib.TOP} {' '.join(RETIRED_11_PIN_DEFAULT)} vsubs\n.ENDS {pexlib.TOP}\n"
+        translated, _ = post_layout_spice.translate_extracted_netlist(raw)
+        ports = post_layout_spice.parse_subckt_ports(translated, pexlib.TOP)
+        self.assertEqual(ports, RETIRED_11_PIN_DEFAULT + ("VSS",))
+        self.assertEqual(
+            post_layout_spice.build_core_wrapper(core_subckt=pexlib.TOP, core_port_order=ports),
+            ".subckt bandgap_core VOUT GDRV VDD VSS\n"
+            "XCORE D1_INT D2_INT GDRV PN_INT TAIL_INT VA_INT VB_INT VBQ_INT VDD VOUT VSS VSS "
+            f"{pexlib.TOP}\n"
+            ".ends bandgap_core\n",
+        )
+
+    def test_both_production_call_forms_write_the_same_wrapper(self):
+        """`pexlib.wrapper` names `exposed`; `build_extracted_body` relies on
+        its default -- the same four pins, so the two forms agree."""
+        ports = pexlib.ROUTED_PORTS
+        self.assertEqual(len(ports), 15)
+        self.assertEqual(
+            pexlib.wrapper(ports),
+            post_layout_spice.build_core_wrapper(core_subckt=pexlib.TOP, core_port_order=ports),
+        )
+        self.assertEqual(pexlib.EXPOSED, ("VOUT", "GDRV", "VDD", "VSS"))
 
 
 if __name__ == "__main__":
