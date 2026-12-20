@@ -21,8 +21,8 @@ historical record or the signoff method.
    gives that body about −2,470 ppm/°C; ngspice does not apply it because the
    body is a voltage-dependent behavioural resistor. With the card's
    coefficient in place of the PDK unit the candidate's box TC at `tt` /
-   3.30 V is 648 ppm/°C, not 34
-   (`records/20261220-052819-5eee2d47-mixed-r1-xhigh-resistor-tc.md`).
+   3.30 V rises from 34 to 648 ppm/°C.
+   [Resistor and sensitivity measurements](records/20261220-054624-c5401f39-mixed-r1-xhigh-resistor-tc.md)
 
 No PSRR or startup check was run (the matrix and the resistor evidence do not
 qualify the candidate), and no signoff-method change is proposed.
@@ -34,8 +34,8 @@ qualify the candidate), and no signoff-method change is proposed.
 | [20261220-043645-…-qualified-forward-output-voltage-tc](../records/20261220-043645-9e1f89d7-mixed-r1-qualified-forward-output-voltage-tc.md) | batch fleet, 45 corners | the pinned `dc temp -40 125 11` sweep on the committed snapshot, with 10 circuit quantities per sample |
 | `20261220-052818-5eee2d47-mixed-r1-qualification-probes` | dispatch host, separate ngspice process per recipe | every invalid sample replayed at its exact temperature, with independently attributed convergence diagnostics |
 | [20261220-053146-5eee2d47-mixed-r1-qualification-check](records/20261220-053146-5eee2d47-mixed-r1-qualification-check.md) | derived | independent per-sample status and grade for all 45 outer corners |
-| `20261220-052819-5eee2d47-mixed-r1-qualification-control` | dispatch host, 1 process | the stock core at `tt` / 3.30 V: a valid branch that fails the TC limit |
-| `20261220-052819-5eee2d47-mixed-r1-xhigh-resistor-tc` | dispatch host, 4 processes | the resistor unit at four biases in `tt`, `ll`, `hh` with three controls, and the compensation sensitivity |
+| `20261220-054557-12a226ad-mixed-r1-qualification-control` | dispatch host, 1 process | the stock core at `tt` / 3.30 V: a valid branch that fails the TC limit |
+| `20261220-054624-c5401f39-mixed-r1-xhigh-resistor-tc` | dispatch host, 4 processes | the resistor unit at four biases in `tt`, `ll`, `hh` with three controls, and the compensation sensitivity |
 
 All local decks, logs and `wrdata` files are under `probes/<record id>/`.
 ngspice-47, open_pdks `f6eeac7` (installed commit matches `sim/pdk.json`).
@@ -157,8 +157,11 @@ withhold TC claims for their 12 outer corners.
 
 ## The xhigh-poly unit
 
-`sky130_fd_pr__res_xhigh_po` W=1 L=3.77 µm (the snapshot geometry) at the
-R1-leg bias of the resolved operating points, 3.5–5.8 µA, over −40…125 °C:
+The bench sweeps `sky130_fd_pr__res_xhigh_po` at the snapshot geometry
+(W=1 µm, L=3.77 µm) from −40 to 125 °C. The 3.5, 4.5 and 5.5 µA biases
+sample the 3.5–5.8 µA R1-leg operating range. The 10 µA run checks bias dependence.
+The table uses 3.5 µA for the PDK unit and 5 µA for the controls. The
+sweep interpolates resistance at 27 °C between its 26 °C and 37 °C samples.
 
 | Element (`tt`) | R(−40 °C) | R(27 °C) | R(125 °C) | TC −40→125 °C |
 |---|---|---|---|---|
@@ -167,22 +170,31 @@ R1-leg bias of the resolved operating points, 3.5–5.8 µA, over −40…125 °
 | `novoltco`: the card's subcircuit with the body's node-voltage terms removed | 9,369.36 Ω | 7,983.06 Ω | 6,264.49 Ω | −2,357 ppm/°C |
 | `res_high_po` W=1 L=5 µm, positive control | 1,955.24 Ω | 2,003.86 Ω | 2,108.60 Ω | +464 ppm/°C |
 
-The PDK unit reads the same at 3.5, 4.5, 5.5 and 10 µA to 0.003 %. `ll` and
-`hh` scale every value by the sheet-resistance corner and change nothing
-else. The mechanism control reproduces #25 on ngspice-47: on one `.model`
+At `tt`, the PDK unit's resistance varies by at most 0.003 % across the
+four bias currents. The sheet-resistance corner also enters the card's
+body `tc1`. The card's −40 to 125 °C coefficient is −2,208 ppm/°C at
+`ll`, −2,357 at `tt` and −2,506 at `hh`. The corresponding PDK coefficients
+at 3.5 µA are −18.1, −17.6 and −17.3 ppm/°C.
+
+The mechanism control reproduces #25 on ngspice-47. On one `.model`
 card a literal resistor and a constant expression track temperature
 (1,106.96 / 997.10 / 880.00 Ω at −40 / 27 / 125 °C) while a voltage-dependent
 expression stays at 1,000.00 Ω.
 
-So the disagreement #25 found is a property of the simulator, not of the
-two-length method or of the card. The card's body element is
-`rbody t1 t2 resbody r = {… abs(v(t1,t2)) … v(sub,r1) …}`: because the
-expression reads node voltages, ngspice treats it as behavioural and drops
-the `.model resbody` temperature coefficients (`tc1 = −1.47e-3 − 5e-7·rs`,
-−2.47e-3 at the nominal 2,000 Ω/sq). Only the two head resistors, 2 % of
-the unit, keep their `tc1 = −4.3e-4`, which is the −17.6 ppm/°C measured.
-The 0.48 % difference between the card elements and the PDK unit at 27 °C
-is the card's voltco and substrate terms, which the controls omit.
+The PDK body resistance expression reads the terminal and substrate voltages.
+On ngspice-47 this behavioural element loses the model's body temperature
+coefficients (`tc1 = −1.47e-3 − 5e-7·rs`, or −2.47e-3 at the nominal
+2,000 Ω/sq). The two heads contribute about 2 % of the unit resistance and
+retain their temperature response (`tc1 = −4.3e-4`).
+
+At 5 µA and exactly 27 °C, the nominal PDK unit measured 8,021.550 Ω and the
+card measured 7,982.864 Ω. Setting only the card body's `tc1` and `tc2` to
+zero, with both head models retained, raised the card result to 8,021.617 Ω.
+At the 25 °C model reference both card controls measured 8,021.762 Ω and
+the PDK unit measured 8,021.696 Ω. The body's temperature response over those
+2 °C accounts for the 38.7 Ω (0.48 %) separation at 27 °C. The residual
+between the PDK and the zero-body-TC control is about 0.07 Ω at each temperature.
+[Matched-current comparison](https://github.com/2AMLogic/sky130-bandgap/pull/963#issuecomment-7881335552)
 
 ### What it means for the compensation
 
@@ -216,3 +228,10 @@ python3 qualify_mixed_r1.py check --forward ../records/<forward record>.json \
 ```
 
 Each command appends a new record under `records/`; nothing is overwritten.
+
+To replay an archived control or resistor deck directly, copy its `.cir`
+files and `.spiceinit` from `probes/<record id>/` to an empty directory.
+From that directory run `ngspice -b <deck>.cir`. The trace appears beside
+the deck as `<deck>.txt`. The `.lib` line points to the installed pinned
+PDK. If your PDK is installed elsewhere, run the generator above with
+`PDK_ROOT` set to its root.
