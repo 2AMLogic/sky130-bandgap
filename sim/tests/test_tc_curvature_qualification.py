@@ -474,6 +474,18 @@ class BatchRequestTests(unittest.TestCase):
         reverse, _ = replay.experiment("reverse")
         self.assertEqual(reverse.raw["deck"]["analyses"][0], "dc temp 125 -40 -11")
 
+    def test_batch_request_binds_current_to_both_sweep_endpoints(self):
+        body = replay.cr.netlist_body(replay.SNAPSHOT)
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        for direction, cold_row, hot_row in (("forward", 0, 15), ("reverse", 15, 0)):
+            with self.subTest(direction=direction):
+                exp, matrix = replay.experiment(direction)
+                (group,) = replay.rc.requests(exp, matrix[:1], body, directory / direction)
+                measures = group.request["analysis_steps"][0]["measurements"]
+                expressions = {m["name"]: m["expr"] for m in measures if "expr" in m}
+                self.assertEqual(expressions["iq_cold_ua"], f"-i(v1)[{cold_row}]*1e6")
+                self.assertEqual(expressions["iq_hot_ua"], f"-i(v1)[{hot_row}]*1e6")
+
     def test_request_expressions_avoid_three_part_branch_vectors(self):
         exp, _ = replay.experiment("forward")
         for m in exp.measurements:

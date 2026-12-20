@@ -30,9 +30,10 @@ import sim_common
 
 cr = rc.cr
 SNAPSHOT = HERE / "netlist-snapshots" / "20261219-223436-efe6d058-mixed-r1-output-voltage-tc.spice"
-DIRECTIONS = {"forward": "-40 125 11", "reverse": "125 -40 -11"}
+TEMP_GRID = range(-40, 125 + 1, 11)
+DIRECTIONS = {"forward": TEMP_GRID, "reverse": TEMP_GRID[::-1]}
 HEAD_MULT = {"r1": 2, "r2a": 68, "r2b": 68}  # the snapshot's n_*_ov replica counts
-SAMPLES = 16
+SAMPLES = len(TEMP_GRID)
 
 
 def sample_vectors(index):
@@ -86,7 +87,13 @@ def branch_measurements():
 
 def experiment(direction):
     exp, matrix = rc.experiment("output-voltage-tc")
-    exp.raw["deck"]["analyses"][0] = f"dc temp {DIRECTIONS[direction]}"
+    grid = DIRECTIONS[direction]
+    exp.raw["deck"]["analyses"][0] = f"dc temp {grid[0]} {grid[-1]} {grid.step}"
+    endpoint_temperatures = {"iq_cold_ua": TEMP_GRID[0], "iq_hot_ua": TEMP_GRID[-1]}
+    for measurement in exp.measurements:
+        if measurement.name in endpoint_temperatures:
+            index = grid.index(endpoint_temperatures[measurement.name])
+            measurement.expr = f"-i(v1)[{index}]*1e6"
     exp.measurements += branch_measurements()
     return exp, matrix
 
