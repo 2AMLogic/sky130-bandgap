@@ -10,8 +10,17 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-20
+
+- **PR #957**: feat(sim): screen three TC-correction candidates at 45 corners
+- **Issue #615** (closed): T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first")
+
 ### 2026-12-19
 
+- **PR #955**: docs(spec): finish DR-021 on the yield-campaign Monte Carlo evidence
+- **PR #953**: feat: mint a sized yield campaign with a negative control
+- **Issue #370** (closed): Re-qualify reference records under open_pdks f6eeac7 (follow-up to #369)
+- **Issue #435** (closed): T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control
 - **PR #925**: docs(sim): record the smoke run's original fleet launch job IDs
 - **Issue #444** (closed): monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
 
