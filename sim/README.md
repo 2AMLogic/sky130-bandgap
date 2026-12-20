@@ -830,7 +830,10 @@ qualification is a separate record
 window, minted from this campaign's converged draws by #370 / DR-021 slice H; it
 supersedes `records/20260817-121131-d7d85b6-dr005-qualification.json` and reads FAIL
 at all three temperatures, with at least 300 converged draws at each), and no ratified
-limit moved.
+limit moved. The failure's cause and the identified correction are a separate derived diagnosis,
+`records/20261219-163028-d45bfd82-dr005-diagnosis.md` (`diagnose_dr005.py`, issue #956): a joint
+failure of the mean's temperature excursion and the mismatch spread, the excursion the primary
+correction target, the correction identified and none qualified.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route
