@@ -10,6 +10,12 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #970**: chore(loom): resync installed Loom to v0.20.165
+- **PR #966**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **PR #969**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-20
 
 - **PR #965**: refactor(sim): require the extracted port order in build_core_wrapper
