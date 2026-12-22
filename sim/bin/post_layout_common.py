@@ -824,12 +824,12 @@ def resolve_parasitics_snapshot(
     local_snapshot_root: Path,
     gds: Path,
     layout_record_id: str,
-    pdk_variant: str | None = None,
     pdk_root: str | None = None,
     legacy_layout_record_id: str | None = None,
     pinned_variant: str | None = None,
     pinned_commit: str | None = None,
     *,
+    pdk_variant: str,
     pdk_commit: str,
 ) -> tuple[Path, dict, str]:
     """Find (or produce) the `klt extract --parasitics --pdk` snapshot for one
@@ -839,14 +839,17 @@ def resolve_parasitics_snapshot(
     specific local snapshot. A missing snapshot or a different layout ID
     follows the normal PDK-bound resolution below.
 
-    `pdk_commit` is REQUIRED (keyword-only, issue #938): the open_pdks
-    revision the caller already resolved from the installed PDK tree
-    (`corner-run.resolve_pdk(...).installed_commit`, `"unknown"` when its
+    `pdk_variant` and `pdk_commit` are REQUIRED (keyword-only; issues #967
+    and #938): the PDK variant and open_pdks revision the caller already
+    resolved from the installed PDK tree (`corner-run.resolve_pdk(...)`
+    `.variant` and `.installed_commit`, the latter `"unknown"` when its
     `SOURCES` is missing or unparseable). This module never reads the tree
     itself, so the layout-input layer does not import the sim harness. The
-    revision selects the cache key and validates provenance below; a caller
-    that has not resolved the PDK has no business looking for a PDK-bound
-    snapshot.
+    variant and revision select the cache key and validate provenance below;
+    a caller that has not resolved the PDK has no business looking for a
+    PDK-bound snapshot. An omitted, `None` or empty variant fails with
+    `TypeError` before any snapshot is looked up, so no snapshot is ever
+    reused or extracted for an unspecified variant.
 
     Default resolution order, per module docstring point 5, over the PDK-BOUND
     snapshot key `<layout_record_id>-pdk` (issue #614):
@@ -871,6 +874,10 @@ def resolve_parasitics_snapshot(
     """
     if not isinstance(pdk_commit, str):
         raise TypeError("pdk_commit must be a string (use 'unknown' for an unresolved revision)")
+    if not isinstance(pdk_variant, str) or not pdk_variant.strip():
+        raise TypeError(
+            "pdk_variant must be a nonempty string (the resolved PDK variant, pdk.variant)"
+        )
 
     if layout_record_id == legacy_layout_record_id:
         local = local_snapshot_root / layout_record_id
@@ -886,7 +893,7 @@ def resolve_parasitics_snapshot(
     # unpinned runs never populate `<id>-pdk` for a later graded run.
     default_key = f"{layout_record_id}-pdk"
     key_parts = [default_key]
-    if pdk_variant and pinned_variant and pdk_variant != pinned_variant:
+    if pinned_variant and pdk_variant != pinned_variant:
         key_parts.append(_snapshot_key_tag(pdk_variant))
     if pdk_commit and pinned_commit and pdk_commit != pinned_commit:
         key_parts.append(_snapshot_key_tag(pdk_commit))
@@ -894,7 +901,7 @@ def resolve_parasitics_snapshot(
 
     def _pdk_ok(summary: dict) -> bool:
         pdk_meta = (summary.get("provenance") or {}).get("pdk") or {}
-        if pdk_variant and pdk_meta.get("name") != pdk_variant:
+        if pdk_meta.get("name") != pdk_variant:
             return False
         if pdk_commit == "unknown":
             return False
@@ -912,13 +919,6 @@ def resolve_parasitics_snapshot(
             if _pdk_ok(summary):
                 return candidate, summary, f"reused:{candidate.relative_to(REPO_ROOT)}"
 
-    if not pdk_variant:
-        raise PostLayoutError(
-            f"no PDK-bound parasitics snapshot for layout record {layout_record_id} "
-            f"under any sim/*/parasitics-snapshot/{bound_key}/, and no PDK variant "
-            "was passed to extract one (issue #614: the post-layout path extracts "
-            "with --pdk so device cards bind to the PDK models)"
-        )
     if _has_existing_snapshot_target(local):
         expected_pdk = f"{pdk_variant}@{pdk_commit}" if pdk_commit else pdk_variant
         raise PostLayoutError(
