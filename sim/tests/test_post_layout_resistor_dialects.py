@@ -606,6 +606,83 @@ class PdkRevisionProvenance(unittest.TestCase):
         self.assertEqual(plc._recorded_pdk_commit(summary), PINNED_REV)
 
 
+class PdkVariantRequired(unittest.TestCase):
+    """Issue #967: the resolved PDK variant is a required keyword alongside
+    the revision (#938), so one cache identity rule -- recorded variant AND
+    revision both match -- applies to every lookup. Without a nonempty
+    variant nothing is looked up, reused or extracted."""
+
+    @staticmethod
+    def _write_snapshot(snap_dir: Path) -> None:
+        PdkRevisionProvenance._write_snapshot(snap_dir, "sky130A", f"open_pdks {PINNED_REV}")
+
+    def test_omitting_the_variant_is_refused_even_with_a_matching_local_snapshot(self):
+        """The variant is a required keyword. A local snapshot whose recorded
+        variant and revision both match the pin is not consulted: the call
+        never gets as far as reusing it, extracting, or creating anything."""
+        with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)):
+            local = Path(tmp) / "bench-a" / "parasitics-snapshot"
+            snap = local / "rid-pdk"
+            self._write_snapshot(snap)
+            before_json = (snap / plc.PEX_JSON_NAME).read_text()
+            with patch.object(plc, "run_klt_extract_parasitics") as extract:
+                with self.assertRaises(TypeError):
+                    plc.resolve_parasitics_snapshot(
+                        local, Path("x.gds"), "rid", pdk_commit=PINNED_REV,
+                    )
+                extract.assert_not_called()
+            self.assertEqual((snap / plc.PEX_JSON_NAME).read_text(), before_json)
+            self.assertEqual(sorted(p.name for p in local.iterdir()), ["rid-pdk"])
+
+    def test_none_or_empty_variant_is_refused_before_any_lookup(self):
+        """Against a matching local snapshot, a matching sibling snapshot and
+        a cache miss alike, `None`, empty and blank variants fail with a
+        `TypeError` naming the variant before an extraction is attempted:
+        existing snapshot bytes are untouched and nothing is created."""
+        for variant in (None, "", "   "):
+            for placed in ("local", "sibling", "miss"):
+                with self.subTest(variant=variant, placed=placed), TemporaryDirectory() as tmp:
+                    local = Path(tmp) / "bench-b" / "parasitics-snapshot"
+                    existing = {
+                        "local": local / "rid-pdk",
+                        "sibling": Path(tmp) / "bench-a" / "parasitics-snapshot" / "rid-pdk",
+                        "miss": None,
+                    }[placed]
+                    if existing is not None:
+                        self._write_snapshot(existing)
+
+                    def tree_bytes():
+                        return {
+                            p.relative_to(tmp): p.read_bytes()
+                            for p in Path(tmp).rglob("*") if p.is_file()
+                        }
+
+                    before = tree_bytes()
+                    with patch.object(plc, "SIM_DIR", Path(tmp)), \
+                            patch.object(plc, "REPO_ROOT", Path(tmp)), \
+                            patch.object(plc, "run_klt_extract_parasitics") as extract:
+                        with self.assertRaisesRegex(TypeError, "pdk_variant"):
+                            plc.resolve_parasitics_snapshot(
+                                local, Path("x.gds"), "rid",
+                                pdk_variant=variant, pdk_commit=PINNED_REV,
+                            )
+                        extract.assert_not_called()
+                    self.assertEqual(tree_bytes(), before)
+
+    def test_omitted_variant_is_refused_before_the_historical_startup_replay(self):
+        """The refusal precedes every lookup, the legacy startup replay
+        included: that replay answers before the PDK-bound key is built, so
+        a variantless call must not slip out through it."""
+        record_id = SNAPSHOT_050.parent.name
+        with patch.object(plc, "run_klt_extract_parasitics") as extract:
+            with self.assertRaises(TypeError):
+                plc.resolve_parasitics_snapshot(
+                    SNAPSHOT_050.parent.parent, Path("unused.gds"), record_id,
+                    legacy_layout_record_id=record_id, pdk_commit=PINNED_REV,
+                )
+            extract.assert_not_called()
+
+
 class StagedExtractionRetry(unittest.TestCase):
     """A failed extraction must not leave behind an empty or partial snapshot
     directory that blocks a subsequent retry, while completed evidence stays
