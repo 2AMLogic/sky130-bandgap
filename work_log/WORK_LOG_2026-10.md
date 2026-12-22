@@ -2,6 +2,33 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-22
+
+- **PR #422**: feat: compute n-well ties in ERC supply spec on klt 0.7.0, item 11 met
+- **Issue #389** (closed): T1 item 11: declare both nwell tie classes with the new well-side box selectors (klayout-tools#2552) and re-mint ERC
+- **PR #419**: signoff: cite a klt 0.7.0 LVS report for T1 item 4 and pin item 11's LVS half
+- **Issue #388** (closed): T1 item 4: mint a hash-pinned LVS report now that klayout-tools#2374 is fixed, with a determinism re-measure
+- **PR #417**: fix(signoff): regenerate stale attestation artifacts after PDK re-pin
+- **Issue #416** (closed): CI red on main at 87e95da: attest_inventories tests and signoff freshness (T1 item 11 citation drift)
+- **PR #390**: feat(signoff): attest T1 items 1, 2, 9, 10 on klt 0.7.0
+- **Issue #387** (closed): T1 items 1, 2, 9, 10: move the grader to klt 0.7.0 and cite artifact-anchored inventory envelopes
+
+### 2026-10-21
+
+- **PR #413**: Bump Repo Skills 0.24.3 -> 0.24.7
+- **PR #412**: refactor(sim): share psrr-injector batch helpers in sim_common
+- **Issue #410** (closed): Dedup batch-backend helpers between the two psrr-injector sim scripts
+- **PR #409**: feat(sim): add --backend batch and --dry-run to psrr-injector-attribution
+- **PR #408**: feat(sim): build klt Monte Carlo batch requests for monte-carlo-untrimmed
+- **PR #407**: refactor(sim): reuse batch_sim.sha256_file in run_trim_lsb_chained
+- **PR #406**: feat(sim): build klt Monte Carlo batch requests for error-amp-offset-mc
+- **PR #405**: feat(sim): dry-run batch requests for meas post-layout benches, refuse real runs until the runner supports analysis_steps
+- **PR #399**: feat(sim): batch backend for the translatable post-layout runners
+- **PR #392**: chore(layout): prune 8 redundant trivial-cell report runs, fix README current-record pointer
+- **Issue #404** (closed): Dedup sha256_file(): run_trim_lsb_chained.py reimplements batch_sim's canonical helper
+- **Issue #398** (closed): Batch backend for the remaining post-layout and MC/offset/attribution runners
+- **Issue #396** (closed): Add --backend batch to post-layout, MC and attribution runners (prereq of #370)
+- **Issue #381** (closed): Prune 12 unreferenced trivial-cell report runs; fix stale README pointer
 ### 2026-10-20
 
 - **PR #403**: chore: remove stale tracked manifest.json.tmp and gitignore it
