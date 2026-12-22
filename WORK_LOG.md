@@ -12,6 +12,8 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ### 2026-12-22
 
+- **PR #972**: refactor(sim): require PDK variant in post-layout snapshot lookup
+- **Issue #967** (closed): Require the resolved PDK variant in post-layout snapshot lookup
 - **PR #970**: chore(loom): resync installed Loom to v0.20.165
 - **PR #966**: Bump Repo Skills 0.29.20 -> 0.29.29
 - **PR #969**: chore(loom): resync installed Loom to v0.20.164
