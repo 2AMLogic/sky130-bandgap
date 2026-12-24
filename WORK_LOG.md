@@ -10,6 +10,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #977**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+
+- **Issue #974** (closed): Post-layout Vref reads 2.6–3.5 V on every corner of the #670 runs: rule out an extraction or harness fault
+
 ### 2026-12-22
 
 - **PR #972**: refactor(sim): require PDK variant in post-layout snapshot lookup
@@ -556,13 +564,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **Issue #437** (closed): monte-carlo-untrimmed: implement --backend batch record collection (blocks #435)
 - **PR #439**: feat(signoff): cite minted klt sim envelopes for T1 item 5
 - **Issue #434** (closed): T1 item 5 (Full corner verification): cite klt sim envelopes for every DR-005 ratified row
-
-### 2026-10-23
-
-- **PR #431**: feat(layout): publish routed-flow outputs to the artifact store
-- **Issue #426** (closed): Adopt the artifact store for new layout/bandgap-core report runs
-- **PR #429**: refactor(layout): drop unused mos_pad and fmt_findings helpers
-- **Issue #428** (closed): Remove unused mos_pad() and fmt_findings() from layout/bin
-- **PR #427**: feat(sim): store new corner evidence in the artifact store, commit manifests only
-- **Issue #424** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 

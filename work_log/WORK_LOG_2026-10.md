@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-23
+
+- **PR #431**: feat(layout): publish routed-flow outputs to the artifact store
+- **Issue #426** (closed): Adopt the artifact store for new layout/bandgap-core report runs
+- **PR #429**: refactor(layout): drop unused mos_pad and fmt_findings helpers
+- **Issue #428** (closed): Remove unused mos_pad() and fmt_findings() from layout/bin
+- **PR #427**: feat(sim): store new corner evidence in the artifact store, commit manifests only
+- **Issue #424** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+
 ### 2026-10-22
 
 - **PR #422**: feat: compute n-well ties in ERC supply spec on klt 0.7.0, item 11 met
