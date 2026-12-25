@@ -104,9 +104,9 @@ translation, with its wrinkle, in the leaf sibling
   `hvi` marker and this layout draws none, so klt binds `_01v8` while the
   design instantiates `g5v0d10v5` -- see `_X_BOUND_RES_RE`'s block comment
   (in `post_layout_spice.py`) for the full story and the filed issues.
-  The generic-card translation above stays live for the committed klt-0.5.0
-  snapshot `sim/startup-time-post-layout/` pins for layout record
-  20260923-070209-dbd57a9.
+  The native PEX hook (`sim/pex-native/pexlib.py`) also uses this translator
+  for generic cards. The dialect tests read the historical unbound snapshots
+  directly.
 
 3. **A discovered ngspice/sky130-model quirk the translation works around**
    (`post_layout_spice.translate_extracted_netlist`):
@@ -825,7 +825,6 @@ def resolve_parasitics_snapshot(
     gds: Path,
     layout_record_id: str,
     pdk_root: str | None = None,
-    legacy_layout_record_id: str | None = None,
     pinned_variant: str | None = None,
     pinned_commit: str | None = None,
     *,
@@ -834,10 +833,6 @@ def resolve_parasitics_snapshot(
 ) -> tuple[Path, dict, str]:
     """Find (or produce) the `klt extract --parasitics --pdk` snapshot for one
     layout record. Returns (snapshot_dir, summary, source).
-
-    Startup passes its committed klt-0.5.0 layout record ID to reuse that
-    specific local snapshot. A missing snapshot or a different layout ID
-    follows the normal PDK-bound resolution below.
 
     `pdk_variant` and `pdk_commit` are REQUIRED (keyword-only; issues #967
     and #938): the PDK variant and open_pdks revision the caller already
@@ -878,12 +873,6 @@ def resolve_parasitics_snapshot(
         raise TypeError(
             "pdk_variant must be a nonempty string (the resolved PDK variant, pdk.variant)"
         )
-
-    if layout_record_id == legacy_layout_record_id:
-        local = local_snapshot_root / layout_record_id
-        if (local / PEX_SPICE_NAME).is_file() and (local / PEX_JSON_NAME).is_file():
-            summary = json.loads((local / PEX_JSON_NAME).read_text())
-            return local, summary, "local"
 
     # The default key `<id>-pdk` belongs to the PINNED variant and PINNED
     # revision. A snapshot is only reusable when its recorded provenance.pdk
@@ -937,7 +926,6 @@ def build_extracted_body(
     run_dir: Path,
     local_snapshot_root: Path,
     wrapped_schematic: str,
-    legacy_layout_record_id: str | None = None,
     layout_selection: LayoutSelection | None = None,
 ) -> tuple[list[str], dict]:
     """Netlist the (unmodified) schematic testbench, then swap its
@@ -964,7 +952,6 @@ def build_extracted_body(
         layout_record_id,
         pdk_variant=pdk.variant,
         pdk_root=str(pdk.root),
-        legacy_layout_record_id=legacy_layout_record_id,
         pinned_variant=pdk.pin["variant"],
         pdk_commit=pdk.installed_commit,
         pinned_commit=pdk.pin["open_pdks_commit"],
@@ -974,12 +961,9 @@ def build_extracted_body(
 
     # Flavour gate (issue #621): score the RAW PDK-bound wrapper binding of
     # this very snapshot against the record's geometry-derived counts,
-    # BEFORE translate_extracted_netlist rewrites any MOS card. Only a
-    # record that carries flavour.json (issue #620 onward) has a
-    # geometry-derived expectation to gate against; the legacy unbound
-    # klt-0.5.0 snapshot has no wrapper cards at all, so there is nothing
-    # to score on that path either -- both cases are disclosed in the
-    # provenance instead of silently passing.
+    # BEFORE translate_extracted_netlist rewrites any MOS card. Scoring
+    # needs both flavour.json (issue #620 onward) and MOS wrapper cards.
+    # Record why the gate could not run if either is absent.
     flavour_gate: dict = {"status": "not-gated"}
     flavour_path = layout_record_dir / "flavour.json"
     if flavour_path.is_file():

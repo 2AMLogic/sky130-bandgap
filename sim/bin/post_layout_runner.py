@@ -260,7 +260,6 @@ def run_post_layout_experiment(
     process_override: list[str] | None = None,
     subset_reason: str = "",
     claim_split: str | None = None,
-    legacy_layout_record_id: str | None = None,
     requires_drawn_injector: bool = False,
 ) -> int:
     """Run one bench's whole post-layout re-verification and write its record.
@@ -314,10 +313,6 @@ def run_post_layout_experiment(
     whose claim does not contain the marker would otherwise silently keep its
     "... design/bandgap_core.sch ..." sentence in an `extracted`-provenance
     record, which is exactly the mislabeling issue #16 is guarding against.
-
-    `legacy_layout_record_id` allows the startup-time bench to reuse its
-    committed klt-0.5.0 snapshot for that layout. Other layouts use the
-    PDK-bound snapshot key `<layout-record-id>-pdk`.
 
     `requires_drawn_injector` declares that this bench's DUT is the COMPOSED
     cell -- core plus the drawn startup injector -- so the layout record
@@ -468,7 +463,6 @@ def run_post_layout_experiment(
 
     body, layout_provenance = build_extracted_body(
         cr, pdk, run_dir, here / "parasitics-snapshot", wrapped_schematic,
-        legacy_layout_record_id=legacy_layout_record_id,
         layout_selection=layout_selection,
     )
 
