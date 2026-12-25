@@ -7,25 +7,18 @@ three different ways, and the shared translator has to recognise every shape
 that a COMMITTED snapshot under `sim/*/parasitics-snapshot/` actually uses:
 
   * klt 0.5.0 (and 0.2.0):  `R$n <a> <b> <bulk> <value> res_high_po [L=.. W=..]`
-    -- what `sim/startup-time-post-layout/`'s committed snapshot carries (the
-    only 0.5.0 consumer left: issue #560 re-ran the other five onto the 0.8.0
-    extraction on 2026-11-15; startup-time resolves its own local snapshot at
-    step 1 and is disclosed in its README, not moved).
+    -- the historical unbound snapshot in `sim/startup-time-post-layout/`.
   * klt 0.8.0 (issue #540): `X$n <a> <b> <bulk> res_high_po r=<value> [L=.. W=..]`
-    -- what `sim/output-voltage-tc-post-layout/`'s snapshot carries, and what
-    the five re-run benches' snapshots resolve to since issue #560.
+    -- the unbound snapshot in `sim/output-voltage-tc-post-layout/`.
   * klt 0.8.0 with `--pdk` (issue #614): the device comes out already BOUND
     to the PDK subcircuit, `X$n <a> <b> <bulk> sky130_fd_pr__res_high_po
     l=5 w=1`, and is passed through unchanged (no fixed-value rewrite) --
     what the `20260923-070209-dbd57a9-pdk` snapshot carries and what the
     post-layout path resolves since #614. `PdkBoundDialects` below covers it.
 
-All are live simultaneously: `SNAPSHOT_050`, `SNAPSHOT_080` and
-`SNAPSHOT_PDK` below all resolve under the snapshot resolution, so a
-regression on any dialect silently zeroes that bench's resistor coverage.
-`build_extracted_body`'s `device_counts` cross-check turns that into a loud
-abort rather than a wrong netlist -- these tests keep it from getting that
-far, and pin the invariant that the two shapes translate to the SAME card.
+The post-layout resolver selects only PDK-bound snapshots. The dialect
+tests read all three snapshots directly and check that both generic
+resistor shapes translate to the same card.
 
 Why this matters more than an ordinary parse test: an `X$n ... res_high_po
 ...` card with no `.SUBCKT res_high_po` in the file is valid SPICE for a
@@ -325,27 +318,16 @@ class PdkBoundDialects(unittest.TestCase):
         )
 
 
-class StartupSnapshotResolution(unittest.TestCase):
-    def test_startup_reuses_its_committed_legacy_snapshot(self):
-        record_id = SNAPSHOT_050.parent.name
+class SnapshotResolution(unittest.TestCase):
+    def test_unbound_local_snapshot_does_not_hide_bound_sibling(self):
         directory, summary, source = plc.resolve_parasitics_snapshot(
-            SNAPSHOT_050.parent.parent, Path("unused.gds"), record_id,
-            pdk_variant="sky130A", legacy_layout_record_id=record_id,
-            pdk_commit=PINNED_REV,
+            SNAPSHOT_050.parent.parent, Path("unused.gds"), SNAPSHOT_050.parent.name,
+            pdk_variant="sky130A", pdk_commit=PINNED_REV,
         )
-        self.assertEqual((directory, source), (SNAPSHOT_050.parent, "local"))
-        self.assertEqual(summary["provenance"]["klt_version"], "0.5.0")
-
-    def test_missing_local_pin_reuses_bound_sibling(self):
-        with TemporaryDirectory() as tmp:
-            directory, summary, source = plc.resolve_parasitics_snapshot(
-                Path(tmp), Path("unused.gds"), SNAPSHOT_050.parent.name,
-                pdk_variant="sky130A", legacy_layout_record_id=SNAPSHOT_050.parent.name,
-                pdk_commit=PINNED_REV,
-            )
         self.assertEqual(directory, SNAPSHOT_PDK.parent)
         self.assertTrue(source.startswith("reused:"))
         self.assertEqual(summary["provenance"]["pdk"]["name"], "sky130A")
+        self.assertEqual(plc._recorded_pdk_commit(summary), PINNED_REV)
 
     def test_new_layout_ignores_unbound_snapshots_and_extracts_with_pdk(self):
         with TemporaryDirectory() as tmp, patch.object(plc, "SIM_DIR", Path(tmp)):
@@ -361,8 +343,7 @@ class StartupSnapshotResolution(unittest.TestCase):
                 extract.return_value = (bound / plc.PEX_SPICE_NAME, {})
                 directory, _, source = plc.resolve_parasitics_snapshot(
                     local, gds, "new-layout", pdk_variant="sky130A",
-                    pdk_root="/test/pdks", legacy_layout_record_id=SNAPSHOT_050.parent.name,
-                    pdk_commit=PINNED_REV,
+                    pdk_root="/test/pdks", pdk_commit=PINNED_REV,
                 )
             self.assertEqual((directory, source), (bound, "extracted"))
             extract.assert_called_once_with(
@@ -668,19 +649,6 @@ class PdkVariantRequired(unittest.TestCase):
                             )
                         extract.assert_not_called()
                     self.assertEqual(tree_bytes(), before)
-
-    def test_omitted_variant_is_refused_before_the_historical_startup_replay(self):
-        """The refusal precedes every lookup, the legacy startup replay
-        included: that replay answers before the PDK-bound key is built, so
-        a variantless call must not slip out through it."""
-        record_id = SNAPSHOT_050.parent.name
-        with patch.object(plc, "run_klt_extract_parasitics") as extract:
-            with self.assertRaises(TypeError):
-                plc.resolve_parasitics_snapshot(
-                    SNAPSHOT_050.parent.parent, Path("unused.gds"), record_id,
-                    legacy_layout_record_id=record_id, pdk_commit=PINNED_REV,
-                )
-            extract.assert_not_called()
 
 
 class StagedExtractionRetry(unittest.TestCase):

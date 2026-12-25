@@ -69,9 +69,9 @@ from −0.153 to +0.155 mV, averaging +0.0011 mV. The mean extracted-to-schemati
 difference at 27 °C is still about −27.7 mV (#573, klayout-tools#5894).
 
 The routed layout lacks the `hvi` marker (#619), so this record uses the
-local MOS translation to `g5v0d10v5` (klayout-tools#6965/#6966). The
-startup-time bench pins its own klt-0.5.0 snapshot for this layout record.
-Other layout IDs use the PDK-bound resolver.
+local MOS translation to `g5v0d10v5` (klayout-tools#6965/#6966). All seven
+post-layout benches now resolve this layout to the [PDK-bound snapshot](parasitics-snapshot/20260923-070209-dbd57a9-pdk/)
+when the PDK variant and open_pdks revision match (#976).
 
 ## The divergence: schematic vs extracted, at the same sizing
 
@@ -359,34 +359,16 @@ asked for, which is what makes this cross-version comparison auditable at all.
   so **nothing forces the next extraction to use the pin**. No override was
   added to the shared harness (out of scope for issue #540).
 
-### This snapshot now wins sibling resolution for every other post-layout bench
+### Historical use of the unbound klt 0.8.0 snapshot
 
-`resolve_parasitics_snapshot` step 2 globs
-`sim/*/parasitics-snapshot/<layout_record_id>` and takes `sorted()[0]`.
-With this bench's `20260923-070209-dbd57a9/` committed,
-`output-voltage-tc-post-layout` sorts **ahead of**
-`startup-time-post-layout`, so **every other post-layout bench that has no
-local snapshot for this layout record will now resolve this klt-0.8.0
-snapshot** instead of the klt-0.5.0 one it used before.
-
-The consequence is disclosed, not hidden — no resolver change was made
-(explicitly out of scope for issue #540), and the directory name is forced:
-resolution keys on the layout record id, so a fresh-timestamp name would
-never be read by anything.
-
-**Update (2026-11-15, issue #560): the follow-up has landed.** The five benches with no
-local snapshot for this layout record — `quiescent-current`, `psrr-dc`, `startup-ramp`,
-`line-regulation`, `startup-stability` (all `-post-layout`) — have been re-run and now
-measure **this klt-0.8.0 extraction** (their newest records cite
-`total_resistance_ohm` 179 145.6648 from this snapshot via `resolve_parasitics_snapshot`
-step 2). The one bench this did not reach is `sim/startup-time-post-layout/`, which
-resolves its **own** local klt-0.5.0 snapshot at step 1 before the sibling glob ever runs;
-it is disclosed in its own README and deliberately left there (append-only forbids
-re-extracting over its committed snapshot, and it is bound to no ratified spec row).
-
-The superseded records below remain valid as append-only evidence of what was measured
-then; the module's cross-bench invariant now holds for every post-layout bench except
-`startup-time-post-layout`, whose residual 0.5.0 divergence is disclosed, not hidden.
+Before PDK binding (#614), benches without a local snapshot for
+`20260923-070209-dbd57a9` selected this bench's unbound klt 0.8.0 extraction
+because its directory sorted ahead of `startup-time-post-layout`. On
+2026-11-15, issue #560 re-ran `quiescent-current`, `psrr-dc`, `startup-ramp`,
+`line-regulation` and `startup-stability` on that extraction
+(`total_resistance_ohm` 179 145.6648). The [startup-time records](../startup-time-post-layout/README.md)
+for that layout used their local klt 0.5.0 snapshot. Both unbound snapshots
+remain available for the records that cite them.
 
 ### A third `klt` resistor card dialect, and a new tool-gap filing
 
