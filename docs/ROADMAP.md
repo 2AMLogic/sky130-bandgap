@@ -4,147 +4,170 @@ A bandgap voltage reference on the sky130 open PDK, designed and verified by AI
 agents with xschem, ngspice and klayout-tools (`klt`); this file says where the
 block stands and what work comes next.
 
-## Graph-resistance preflight (2026-12-11)
-
-The klt 0.10.0 grader scores 8 of 11 T1 items met. Item 5 fails rows 1b, 3a,
-3b, 4b and 8d. Item 7 still cites the 15-corner PDK-bound record from
-2026-11-20. On the active routed GDS, klt wrote a graph network for VBQ but
-fell back to a star on VB, VA and VOUT. The upstream `v0.10.1` tag wrote
-reduced networks on all four resistor-leg nets on the same GDS. Issue #613
-awaits publication of the corrected extractor and fleet measurements for both
-items. [Release tracker](https://github.com/2AMLogic/klayout-tools/issues/9388),
-[extraction record](../sim/pex-native/records/20261211-resistance-network/extract-only.json)
-and [signoff report](../signoff/signoff-report.json).
+**Status as of 2026-12-25**, with every figure read from `main` @ `64a21ab7`.
+The graded verdict of record is
+[`signoff/signoff-report.json`](../signoff/signoff-report.json) and the per-row
+detail is in
+[`design/block-characterization-report.md`](../design/block-characterization-report.md);
+this file only summarizes them. The T1 gap tracker is #436.
 
 ## Where it stands
 
-The following baseline describes `main` @ `eb787fc8` on 2026-11-15 (#436).
+Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools
+0.10.0, `layout/requirements.txt`) grades **9 of 11 T1 items `met`**:
 
-Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools 0.8.0)
-grades **8 of 11 T1 items `met`**:
-
-| T1 item | Verdict | Evidence or gap |
+| T1 item | Verdict | Evidence |
 |---|---|---|
-| 1 Design sources, 2 Layout, 9 Testbenches, 10 Repo hygiene | met | `signoff/attest/item-*.evidence.json` |
-| 3 DRC clean | met | `layout/bandgap-core/reports/20260923-070209-dbd57a9/drc.json`; 8 rule-free layers disclosed in `signoff/README.md` |
-| 4 LVS clean | met | `layout/bandgap-core/reports/20261022-070000-e6e4be0/lvs.combined.json`, 22/22 devices, 1000/1000 deterministic |
-| 5 Full corner verification | unmet, `check_failed` | 14 envelopes in `sim/signoff-envelopes/`; rows 1b, 3a, 3b, 4b fail |
-| 6 Monte Carlo | unmet, `undersized_sample` | 838 converged samples, no negative control declared (#435) |
-| 7 Post-layout verification | unmet, `check_failed` | cites `sim/pex-native/records/20261106-pilot/pex-stdout.json` (#542); 45 of 45 graded deltas out of limit |
+| 1 Design sources | met | [`signoff/attest/item-1.evidence.json`](../signoff/attest/item-1.evidence.json) |
+| 2 Layout | met | [`signoff/attest/item-2.evidence.json`](../signoff/attest/item-2.evidence.json) |
+| 3 DRC clean | met | [`drc.json`](../layout/bandgap-core/reports/20260923-070209-dbd57a9/drc.json); 8 rule-free layers disclosed in [`signoff/README.md`](../signoff/README.md) |
+| 4 LVS clean | met | [`lvs.combined.json`](../layout/bandgap-core/reports/20261022-070000-e6e4be0/lvs.combined.json), 22/22 devices |
+| 5 Full corner verification | unmet, `check_failed` | 14 envelopes in `sim/signoff-envelopes/`; rows 1b, 3a, 3b and 8d fail |
+| 6 Monte Carlo | met | [`klt-yield.json`](../sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield.json): sample size sufficient on every measurement, negative control detected |
+| 7 Post-layout verification | unmet, `check_failed` | [`pex-stdout.json`](../sim/pex-native/records/20261120-pdk-bound/pex-stdout.json); 45 of 45 graded deltas out of limit |
 | 8 Characterization report | met | `design/block-characterization-report.md` |
-| 11 Power delivery (structural) | met | `layout/bandgap-core/erc/20261022-072429-9eb67913/` |
-
-Also done:
-
-- Row 1b re-measured on an extraction at the pinned klayout-tools 0.8.0
-  (#540, PR #559, record `20261114-184650-4a9f2c97` on snapshot
-  `20260923-070209-dbd57a9`): the miss got worse (15 of 15 corners) and the
-  bench's own standing attribution to klayout-tools#2359 is **refuted** — see
-  below. This was the roadmap's first action item; it completed within a day
-  of being filed.
-- Reference evidence re-qualified under open_pdks `f6eeac7`: 19 of 20 benches
-  (DR-021, PRs #495 to #521). Only `monte-carlo-untrimmed` still cites its
-  2026-08-17 record.
-- Every runner has a `--backend batch` path (#395, #398, #510), and the two
-  Monte Carlo runners record every fleet job id (#523).
-- The startup-injector PSRR search is recorded candidate by candidate in
-  DR-011 to DR-020; no variant on `main` clears the 60 dB floor.
-- The Monte Carlo batch request is bounded: `build_mc_group()` refuses an
-  over-ceiling per-shard budget and the default shard count is sized from the
-  measured sample time (#528, PR #535, `339224c8`).
-- Item 7 cites the failing `klt pex` pilot rather than reading `no_evidence`
-  (#542, PR #551). The pinned grader accepts the citation and renders
-  `check_failed` — a more useful verdict than none, but still unmet, so the T1
-  count is unchanged at 8 of 11.
+| 9 Testbenches shipped | met | [`signoff/attest/item-9.evidence.json`](../signoff/attest/item-9.evidence.json) |
+| 10 Repo hygiene | met | [`signoff/attest/item-10.evidence.json`](../signoff/attest/item-10.evidence.json) |
+| 11 Power delivery (structural) | met | [`erc.20260923-070209-dbd57a9.json`](../layout/bandgap-core/erc/20261022-072429-9eb67913/erc.20260923-070209-dbd57a9.json) |
 
 The failing item-5 rows, in the repo's own row numbering:
 
-- **1b**, post-layout `vref_min` below 1.176 V at all 15 corners (1.1535–1.1685 V).
-- **3a / 3b**, temperature coefficient above 50 ppm/°C at every corner; kept as
-  a disclosed FAIL by DR-009.
-- **4b**, post-layout PSRR, worst 22.75 dB, caused by the startup injector
-  (DR-011, #368, #315).
+- **1b**, post-layout `vref_min` 0.920–0.946 V, below the 1.176 V floor at all
+  15 corners, with `vref_27` at 1.002–1.007 V
+  ([`20261124-181216-d436ab4c`](../sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md)).
+- **3a**, schematic box TC 142.44–158.97 ppm/°C at all 45 corners, against
+  `< 50 ppm/°C`
+  ([`20261112-072452-f9871d93`](../sim/output-voltage-tc/records/20261112-072452-f9871d93.md)).
+- **3b**, post-layout box TC 650.7–796.9 ppm/°C at all 15 corners (the row-1b
+  record).
+- **8d**, post-layout startup ramp: `t_start_s` was not found in the ngspice
+  output at all 15 corners at 125 °C, so the envelope fails 15 of 45 corners
+  and the record's own verdict is FAIL 45/45
+  ([`20261124-181545-d436ab4c`](../sim/startup-ramp-post-layout/records/20261124-181545-d436ab4c.md)).
 
-Changed since the last hand-written status: row 1b has been re-measured on an
-extraction produced by the pinned klayout-tools 0.8.0 (#540), and the miss got
-worse — 15 of 15 corners, where the pre-#540 extraction failed 14 of 15. That
-re-measurement refutes the long-standing attribution of row 1b to
-klayout-tools#2359: the pinned build carries that fix, yet every corner still
-misses the floor. The residual now tracks the extractor's default lumped-star
-`VSS` return allocation (klayout-tools#2458, opt-in fix), not a confirmed
-design defect; whether a distributed/in-path model removes it is Now item 1
-(#541).
+Row **4b** passes: post-layout PSRR is 66.02–80.13 dB against the 60 dB floor
+at 45 of 45 corners
+([`20261216-121758-ae4c8352`](../sim/psrr-dc-post-layout/records/20261216-121758-ae4c8352.md)).
+
+The graded rows are not all measured on one cell. Rows 1b, 3b and 8d are
+measured on layout record `20261124-181030-d436ab4c`, row 4b on the
+eleven-device record `20261215-112700-c25182b6` that `LATEST` selects, and
+items 2, 3 and 11 cite the September record `20260923-070209-dbd57a9`.
+
+Three more ratified rows fail outside the report's `failed_rows`:
+
+- **1c**, untrimmed 3σ accuracy: mean ± 3σ falls outside 1.176–1.224 V at
+  −40, 27 and 125 °C. The upper bound is 14.4 mV and 7.8 mV above the ceiling
+  at −40 °C and 27 °C, and the lower bound is 11.8 mV below the floor at
+  125 °C, on 9 710 / 5 000 / 5 000 converged draws
+  ([qualification record](../sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.md)).
+  Item 5 declares this row a gap and item 6 grades the Monte Carlo evidence
+  sufficient; the row itself fails.
+- **2**, trim: the DR-005 qualification fails on range (0 mV up and
+  38.46–38.75 mV, 3.2 %, down, against 60 mV each way) and on code coverage
+  (17 codes, 4.09 bits, against 32 codes). Resolution passes, at 0.2025 %
+  against 0.25 %
+  ([`20261112-224417-24a14a1`](../sim/trim-lsb-chained/records/20261112-224417-24a14a1.md)).
+  Item 5 declares this row a gap.
+- **8e**, post-layout startup time: `sf, −40 °C, 2.97 V` starts in 1.4075 ms
+  against `< 1 ms`, the one miss in 45 corners
+  ([`20261216-122308-ae4c8352`](../sim/startup-time-post-layout/records/20261216-122308-ae4c8352.md)).
+  The `startup-time` benches are bound to no signoff envelope.
+
+Item 7's cited record has every graded delta out of limit: `vref_27` is
+27.4–28.0 mV lower extracted than schematic at every corner, against a 5 mV
+limit, and `vref_min` and `vref_max` are 22.3–35.3 mV lower, against 10 mV
+([`graded-deltas.json`](../sim/pex-native/records/20261120-pdk-bound/graded-deltas.json)).
+The graph-resistance work on that gap has reached this point:
+
+- At the 0.10.0 pin, with `--resistance-graph --resistance-network`, klt wrote
+  a reduced network for `VBQ` and fell back to a legacy star on `VB`, `VA` and
+  `VOUT`
+  ([`20261211-resistance-network`](../sim/pex-native/records/20261211-resistance-network/extract-only.json)).
+- A source build of the `v0.10.1` tag wrote reduced networks on all four
+  ([`20261211-v0.10.1-tag`](../sim/pex-native/records/20261211-v0.10.1-tag/graph-summary.json)).
+- The upstream fix ([klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899))
+  and its release tracker ([klayout-tools#9388](https://github.com/2AMLogic/klayout-tools/issues/9388))
+  are closed and 0.10.1 is published on PyPI, but the pin is still 0.10.0
+  (`layout/requirements.txt`, `scripts/ci/check_signoff_freshness.py`).
+
+Neither extraction is a measurement, and both ran on layout record
+`20261124-181030-d436ab4c`, not on the record `LATEST` selects. That is the
+first step of #613.
 
 ## Now
 
-1. **Separate routing resistance from the extractor's star model in the pex
-   pilot** (#541). `sim/pex-native/README.md` leaves this open: the
-   −27.754 mV delta is almost entirely resistor-array parasitics. Done when a
-   second record under `sim/pex-native/records/` runs with
-   `--critical-net VB,VBQ --distributed-rc` and the README states which share of
-   the delta survives.
-2. **Bring `signoff/README.md` and the README status text back in line with the
-   report** (#543). Four statements have drifted: the item-5 row still
-   lists 8a as failing and counts 16 envelopes where `sim/signoff-envelopes/`
-   holds 14; the item-3 row still cites the 0.2.0-era
-   `20260817-020222-13476b7` DRC report instead of the
-   `20260923-070209-dbd57a9` one the grader binds; the item-9 row names the old
-   open_pdks pin `c6d73a35`; and the README says the `klt` pin is held back for
-   klayout-tools#2374 while `layout/requirements.txt` pins 0.8.0. Done when each
-   statement matches the committed files and `npm run check:signoff-pins`
-   passes.
-3. **Close out #432**. A routed-flow record with an artifact manifest now exists
-   (`manifests/artifacts/layout-bandgap-core-20261028-063447-2c76afb7.manifest.json`).
-   Done when `klt artifact verify` and `scripts/ci/check_artifact_manifests.py`
-   pass on it and the issue is closed, or the remaining failure is stated there.
+1. **Re-extract with graph-derived net resistance, then re-measure the
+   post-layout rows on it (#613).** It covers item 7, row 1b and the
+   post-layout re-measurement of rows 3b, 4b, 5c, 6b, 8b and 8d on one
+   snapshot. The upstream fix is released, so the first step is open: qualify
+   the published 0.10.1-or-later wheel on the layout `LATEST` selects, then
+   bump the pin, in its own PR if another grade moves. The native 15-corner
+   record and the bench re-runs then need a fleet worker with the
+   `batch-runner-submit` profile. Done when the signoff report is regenerated
+   from those records, with any remaining out-of-limit delta or failing row
+   attributed and a bounded follow-up filed per cause.
+2. **Make post-layout startup time pass at `sf, −40 °C, 2.97 V` (#940).** This
+   is row 8e of the characterization report, `sim/startup-time-post-layout`,
+   not signoff row 8d. PR #948 (draft) narrows the startup sense transistor
+   and reports the corner passing on a local extraction that is not a
+   published record; the standing verdict is FAIL 44/45. It waits on a fleet
+   host with the artifact broker and the `batch-runner-submit` profile to
+   publish the layout record and the 45-corner bench records.
 
-## Next
+Rows 8d and 8e are different benches on different cells. Row 8d is
+`sim/startup-ramp-post-layout`, measured on the six-device layout
+`20261124-181030-d436ab4c`, and it is the one with a signoff envelope. Row 8e
+is `sim/startup-time-post-layout`, measured on the eleven-device layout
+`20261215-112700-c25182b6`. Clearing #940 does not by itself clear row 8d.
 
-- **#444, real-fleet smoke run of the Monte Carlo batch path.** The code half
-  landed with PR #535; it now waits only on the ruling requested on the issue,
-  which is why it carries `loom:operator`. Done when one N=20 record has every
-  job `klt_status: ok` and no lost shard.
-- **#435, a sufficiently sized untrimmed-Vref campaign with a negative
-  control.** After #444. Done when the `klt yield` report reads
-  `sample_size.verdict: sufficient` on all three temperatures and item 6
-  re-grades.
-- **#370, the twentieth bench.** After #444. Done when `monte-carlo-untrimmed`
-  has a record under `f6eeac7` and DR-021 leaves "proposed".
-- **#315, injector certification and the post-fix layout cycle.** After #368
-  lands a circuit change that passes PSRR and startup-stability at 45/45.
-- **Post-layout trim check.** Unblocked — the re-extraction it waited on is
-  done: a `trim-lsb-chained` run on the extracted chain, which the README lists
-  as not yet done.
-
-## Later
-
-- **Trim range.** The ratified row asks for ±5 %; the design trims 3.2 % down
-  and 0 up. Question first: what "magnitude only" means in DR-005, which the
-  report discloses as an open question that agents may not settle.
-- **Row 1c, 3σ accuracy.** The mean ± 3σ window fails at all three
-  temperatures on local mismatch alone. Question first: whether the #435
-  campaign, combined with process corners, confirms the fail or narrows it.
+The two Now items interact: #940's fix redraws the cell, so a post-layout row
+that #613 re-measures on today's layout describes an older cell once #940
+lands.
 
 ## Blocked and waiting
 
 | Item | Waiting on |
 |---|---|
-| #615 TC correction for rows 3a/3b | Study complete: none of the three schematic candidates clears `< 50 ppm/°C` at 45 corners as measured, so rows 3a/3b stay FAIL and no design-in is started. Further work waits on a follow-up scoped for the next lever, the `mixed-r1` resistor-TC compensation. [DR-026](../spec/decision-records/DR-026-tc-correction-screen-three-candidates-none-clears-row-3a-as-measured.md), [sizing record](../sim/tc-curvature-candidates/records/20261120-sizing.md) |
-| #368 injector PSRR | A ruling on the standing-current budget or a further design iteration; PR #509 (DR-022) records that the flag candidate clears PSRR and fails `i_su_standing` |
-| #444 | The ruling on its decision block; the #528 bound (PR #535) has changed the cost picture |
-| #435, #370; #306, #315 | #444; #368 |
-| #517 `met2_drc.py` scope | A verification-policy ruling: keep the independent re-check or delegate to `klt drc` |
+| Row 1c, untrimmed 3σ accuracy (#956) | The operator's ruling, which follows a ranked decision block from Curator that is not yet published. The block ranks three paths: authorize a qualification Monte Carlo campaign for a corrected design, record the row as a measured FAIL that trim must cover, or another lever. No compute is authorized before the ruling. The diagnosis names the mean's cold-to-hot excursion as the primary correction target ([`…-dr005-diagnosis-r5`](../sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r5.md)), and the `mixed-r1` scenario it screens rests on the lever in the next row. |
+| Rows 3a/3b, temperature coefficient | A direction decision; nothing is filed. Both rows stay the disclosed FAIL of [DR-009](../spec/decision-records/DR-009-tc-floor-disposition-defer-curvature-correction.md). [DR-026](../spec/decision-records/DR-026-tc-correction-screen-three-candidates-none-clears-row-3a-as-measured.md) screened three schematic corrections and none clears `< 50 ppm/°C` at 45 of 45 corners. Its next lever, `mixed-r1`, was then replayed sample by sample (#958, closed) and stays unqualified: 12 of 45 corners make no TC claim, and the xhigh-poly resistor the compensation rests on reads −17.6 ppm/°C under ngspice against −2357 ppm/°C for a card-faithful copy, with which the candidate's box TC at `tt`, 3.30 V is 648 against 34 ppm/°C ([qualification](../sim/tc-curvature-candidates/qualification/README.md), [resistor record](../sim/tc-curvature-candidates/qualification/records/20261220-054624-c5401f39-mixed-r1-xhigh-resistor-tc.md)). |
 
-Every actionable issue named in this document is in progress, curated for
-dispatch, blocked, or waiting on a ruling; the repo-hygiene issues outside
-this lane are filed and dispatched separately and are not tracked here.
-Dispatched: Now item 1 (#541, `loom:building`). Item 2 (#543) is filed and
-`loom:curated`, awaiting promotion to dispatchable; item 3 (#432) is
-`loom:blocked` on its verification gate.
+Issues outside this lane, such as repo hygiene, are filed and dispatched
+separately and are not tracked here.
+
+## Later
+
+- **Post-layout trim check.** A `trim-lsb-chained` run on the extracted chain.
+  Nothing blocks it and no issue is filed; the README lists it as not done.
+- **Monte Carlo breakdown under the current PDK pin.** The PNP, resistor and
+  MOS contributor breakdown, the MC-off control and the second-seed check
+  still rest on the 2026-08-17 record
+  ([`20260817-121131-d7d85b6`](../sim/monte-carlo-untrimmed/records/20260817-121131-d7d85b6.md)).
+  Re-running them needs a fleet submit that no issue carries.
+- **Trim range.** The ratified row asks for ±5 %; the design trims 3.2 % down
+  and nothing up. Re-sizing the network waits on the "magnitude only"
+  question below.
 
 ## Not planned
 
 - Relaxing a ratified spec row to make a result pass (`CLAUDE.md`). A failing
   row stays a disclosed FAIL until the design changes or a decision record
   changes the spec.
-- The stretch targets in the README's spec table, the 1.8 V-core variant included.
+- The stretch targets in the README's spec table, the 1.8 V-core variant
+  included.
+
+## Open direction questions
+
+These are for the operator; agents do not settle them.
+
+1. **Trim, "magnitude only."** [DR-005](../spec/decision-records/DR-005-ratify-target-spec.md#L41)
+   ratifies "range ≥ ±5%, resolution ≤ 0.25%/step (≥5 bits equiv.), magnitude
+   only". Does "magnitude only" allow a one-sided trim, so that only one
+   direction must reach 5 %? The trim record reads the row as both directions
+   and leaves the question open. The range verdict is the same either way,
+   because the 3.2 % downward range is itself below 5 %.
+2. **Row 1c.** Which of the three ranked paths to take, as described under
+   "Blocked and waiting".
+3. **Rows 3a/3b.** Whether to direct a further TC-correction scope after
+   DR-026 and #958, or to keep carrying the FAIL. DR-009 deferred that scope
+   to operator direction.
