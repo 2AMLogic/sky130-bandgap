@@ -10,6 +10,13 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #981**: refactor(sim): retire the unbound startup snapshot replay
+- **PR #980**: docs: refresh ROADMAP.md to the 9-of-11 signoff report and the open work
+- **Issue #976** (closed): Remove the unreachable klt-0.5.0 startup replay from post-layout snapshot lookup
+- **Issue #979** (closed): Refresh docs/ROADMAP.md: its Now items are all closed and its T1 count and failing rows are out of date
+
 ### 2026-12-24
 
 - **PR #977**: chore(loom): resync installed Loom to v0.20.176
