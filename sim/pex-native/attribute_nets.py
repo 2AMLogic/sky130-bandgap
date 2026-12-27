@@ -1,0 +1,607 @@
+#!/usr/bin/env python3
+"""Attribute the graph-mode record's VREF delta to interconnect nets (issue #990).
+
+Read-only analysis of a committed graph-mode record (default
+`records/20261227-192431-333be490/`); it never writes into the record. The
+axis of every comparison is the netlist variant -- which nets keep their
+parasitic cards -- never the corner: GDS, PDK, device cards, capacitors and
+bias are identical in every variant of one table.
+
+    attribute_nets.py groups  [--record DIR] [--json]   # pure Python: cards -> groups, leg link totals
+    attribute_nets.py nominal [--record DIR] [--json] [--at-corner --process P --temperature T --supply V]
+                                                       # op probes at ONE operating point (default tt/27C/3.30V),
+                                                       # one sequential local `ngspice -b` per variant (a debug
+                                                       # probe, not a grid)
+    attribute_nets.py bench   [--record DIR] [--json] [--process tt --supply 3.30]
+                                                       # ONE corner of the bench's own deck per variant
+                                                       # (vref_27/min/max; sequential local, debug probe)
+    attribute_nets.py sweep   --out DIR [--record DIR] [--supplies 3.30] [--variants a,b]
+                                                       # the same variants on the batch fleet through the
+                                                       # output-voltage-tc bench (vref_27/min/max per corner)
+    attribute_nets.py replay --out DIR                     # rebuild a finished sweep's document from its reports
+    attribute_nets.py render --out sweep.json             # markdown for a sweep or bench document
+
+A variant "contracts" a set of nets: every parasitic `R` card of those nets
+is removed and its endpoints merged into the net's hub node, so the devices,
+capacitors and substrate tie stay. `no:<G>` contracts group G only (its
+marginal effect is `full - no:<G>`); `only:<G>` contracts everything else
+(its standalone effect is `only:<G> - none`). The two R2 legs' links are one
+group (`R2_links`): a one-legged contraction moves the operating point by
+tens of mV in its own right (+79 mV with R2A's links out, -137 mV with R2B's),
+so it is not a small perturbation and neither row is a link "contribution";
+a drawn change to the inter-unit links applies to both legs together.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "bin"))
+import attribute_delta as ad  # noqa: E402
+import pexlib  # noqa: E402
+
+DEFAULT_RECORD = HERE / "records" / "20261227-192431-333be490"
+LEG_PINS = ("VB", "VBQ", "VA", "VOUT")
+#: leg name -> (start pin, end pin) of the chain, as the extracted units are wired
+LEGS = {"R1": ("VB", "VBQ"), "R2A": ("VOUT", "VA"), "R2B": ("VOUT", "VB")}
+AMP_NETS = ("D1", "D2", "PN", "TAIL")
+_INJECTOR_NETS = ("NE", "NG", "FL", "FH")
+_UNIT_RE = re.compile(
+    r"^(X\$\d+)\s+(\S+)\s+(\S+)\s+\S+\s+sky130_fd_pr__res_high_po\s+l=([0-9.]+)\s+w=([0-9.]+)\s*$"
+)
+_TERM_RE = re.compile(r"__t\d+$")
+
+
+def unescape(node: str) -> str:
+    return node.replace("\\", "")
+
+
+def base_net(node: str) -> str:
+    """`\\$10__t0` -> `$10`: the hub a terminal node hangs off."""
+    return _TERM_RE.sub("", unescape(node))
+
+
+def parasitic_cards(text: str) -> list[tuple[str, str, str, float]]:
+    """Every interconnect `R` card: (name, a, b, ohms), continuations joined."""
+    cards = []
+    for ln in pexlib._join_continuations(text):
+        s = ln.strip()
+        if s.startswith("R") and not s.startswith("Rvsubs"):
+            name, a, b, val = s.split()[:4]
+            if base_net(a) != base_net(b):
+                raise pexlib.PexNativeError(f"parasitic card {name} spans two nets: {a} {b}")
+            cards.append((name, a, b, float(val)))
+    return cards
+
+
+def resistor_units(text: str) -> dict[str, tuple[str, str, float]]:
+    """PDK-bound `res_high_po` cards: name -> (top net, bottom net, drawn l)."""
+    units = {}
+    for ln in pexlib._join_continuations(text):
+        m = _UNIT_RE.match(ln.strip())
+        if m:
+            name, a, b, length, _w = m.groups()
+            units[name] = (base_net(a), base_net(b), float(length))
+    return units
+
+
+def chain_nets(units: dict, start: str, end: str) -> list[str]:
+    """Internal nets of the unit chain from pin `start` to pin `end`, in order."""
+    by_net: dict[str, list[str]] = {}
+    for name, (a, b, _l) in units.items():
+        by_net.setdefault(a, []).append(name)
+        by_net.setdefault(b, []).append(name)
+    for first in by_net[start]:
+        chain, prev, net = [first], first, units[first][0] if units[first][1] == start else units[first][1]
+        seen = {first}
+        while net != end:
+            nxt = [u for u in by_net[net] if u not in seen]
+            if len(nxt) != 1:
+                break
+            seen.add(nxt[0])
+            chain.append(nxt[0])
+            net = units[nxt[0]][0] if units[nxt[0]][1] == net else units[nxt[0]][1]
+        if net == end:
+            nets, node = [], start
+            for name in chain:
+                other = units[name][0] if units[name][1] == node else units[name][1]
+                if other != end:
+                    nets.append(other)
+                node = other
+            return nets
+    raise pexlib.PexNativeError(f"no resistor chain from {start} to {end}")
+
+
+def classify(text: str) -> dict[str, list[str]]:
+    """Group name -> nets: the three chains' internal links, the leg pins, the
+    rails, the error amp, the gate drive, and everything else (the injector)."""
+    units = resistor_units(text)
+    nets = {base_net(a) for _n, a, _b, _v in parasitic_cards(text)}
+    groups = {f"{leg}_links": chain_nets(units, *pins) for leg, pins in LEGS.items()}
+    links = {n for v in groups.values() for n in v}
+    for pin in LEG_PINS:
+        groups[pin] = [pin]
+    for rail in ("VDD", "VSS"):
+        groups[rail] = [rail] if rail in nets else []
+    groups["amp"] = [n for n in AMP_NETS if n in nets]
+    groups["GDRV"] = ["GDRV"] if "GDRV" in nets else []
+    named = set(LEG_PINS) | set(AMP_NETS) | set(_INJECTOR_NETS) | {"GDRV", "VDD", "VSS"} | links
+    groups["injector"] = sorted(nets - named, key=lambda s: (len(s), s))
+    missing = set(_INJECTOR_NETS) & nets
+    groups["injector"] = sorted(set(groups["injector"]) | missing, key=lambda s: (len(s), s))
+    unknown = nets - named - set(groups["injector"])
+    if unknown:
+        raise pexlib.PexNativeError(f"nets classified nowhere: {sorted(unknown)}")
+    return groups
+
+
+def expand(groups: dict[str, list[str]], name: str) -> list[str]:
+    """Resolve a variant's group name (`R2_links`, `legpins`, `rest`, ...) to nets."""
+    aliases = {
+        "R2_links": ["R2A_links", "R2B_links"],
+        "links": ["R1_links", "R2A_links", "R2B_links"],
+        "legpins": list(LEG_PINS),
+        "rails": ["VDD", "VSS"],
+        "rest": ["amp", "GDRV", "injector"],
+        "all": list(groups),
+    }
+    out: list[str] = []
+    for g in aliases.get(name, [name]):
+        if g not in groups:
+            raise pexlib.PexNativeError(f"unknown group {g!r} (known: {sorted(groups)})")
+        out.extend(groups[g])
+    return out
+
+
+def contract(text: str, nets: set[str]) -> str:
+    """Remove the parasitic cards of `nets` and merge every node of each of
+    those nets -- its hub and all its terminals, on device and capacitor cards
+    too -- into one node, so no device terminal is left open."""
+    nodes: dict[str, set[str]] = {}
+    out = []
+    for ln in pexlib._join_continuations(text):
+        toks = ln.strip().split()
+        if toks and toks[0][0] == "R" and not toks[0].startswith("Rvsubs") and base_net(toks[1]) in nets:
+            nodes.setdefault(base_net(toks[1]), set()).update(toks[1:3])
+            continue
+        if toks and toks[0][0] in "XC":
+            # node tokens are whole words; a model name or `key=value` never
+            # carries a `__t<n>` suffix or equals an internal net's `\$n`
+            for t in toks[1:]:
+                if base_net(t) in nets and (t.startswith("\\") or "__t" in t or t == base_net(t)):
+                    nodes.setdefault(base_net(t), set()).add(t)
+        out.append(ln)
+    # the hub is the net's own node where the netlist names one (the port of
+    # a reduced network, the `\$n` of a scalar); otherwise the first terminal
+    rename = {n: next((h for h in ns if h == base_net(h)), sorted(ns)[0])
+              for net, ns in nodes.items() if net in nets for n in ns}
+    renamed = []
+    for ln in out:
+        s = ln.strip()
+        if s and s[0] in "XC":
+            toks = s.split()
+            ln = " ".join([toks[0]] + [rename.get(t, t) for t in toks[1:]])
+        renamed.append(ln)
+    return "\n".join(renamed) + "\n"
+
+
+def variants(text: str) -> dict[str, dict]:
+    """Variant name -> `{"contract": nets, "scale": {net: factor}}`. `schematic`
+    is handled by the caller. `scale:<G>=<f>` keeps group G's cards at f times
+    their extracted resistance (a what-if for a routing change)."""
+    groups = classify(text)
+    everything = {n for v in groups.values() for n in v}
+    names = ["legpins", "R1_links", "R2_links", "links", "rails", "rest"]
+    fine = ["VB", "VBQ", "VA", "VOUT", "VSS", "VDD"]
+    out = {"full": {"contract": set(), "scale": {}}, "none": {"contract": set(everything), "scale": {}}}
+    for g in names + fine:
+        out[f"no:{g}"] = {"contract": set(expand(groups, g)), "scale": {}}
+    for g in names:
+        out[f"only:{g}"] = {"contract": everything - set(expand(groups, g)), "scale": {}}
+    return out
+
+
+_SCALE_RE = re.compile(r"^scale:([A-Za-z0-9_]+=[0-9.]+(?:\+[A-Za-z0-9_]+=[0-9.]+)*)$")
+
+
+def plan(text: str, name: str) -> dict:
+    """Resolve one variant name against the record's netlist. `scale:` takes
+    one or more `group=factor` terms joined by `+`."""
+    m = _SCALE_RE.match(name)
+    if m:
+        groups = classify(text)
+        scale: dict[str, float] = {}
+        for term in m.group(1).split("+"):
+            g, f = term.split("=")
+            scale.update({n: float(f) for n in expand(groups, g)})
+        return {"contract": set(), "scale": scale}
+    try:
+        return variants(text)[name]
+    except KeyError:
+        if name.startswith("no:"):  # any finer group, e.g. one R2 leg's links alone
+            return {"contract": set(expand(classify(text), name[3:])), "scale": {}}
+        raise pexlib.PexNativeError(f"unknown variant {name!r}") from None
+
+
+def scale_cards(text: str, scale: dict[str, float]) -> str:
+    """Multiply the parasitic cards of each named net by its factor."""
+    out = []
+    for ln in pexlib._join_continuations(text):
+        s = ln.strip()
+        if s.startswith("R") and not s.startswith("Rvsubs") and base_net(s.split()[1]) in scale:
+            name, a, b, val = s.split()[:4]
+            ln = f"{name} {a} {b} {float(val) * scale[base_net(a)]:.9g}"
+        out.append(ln)
+    return "\n".join(out) + "\n"
+
+
+def build(text: str, variant: dict) -> str:
+    """The extracted netlist with `variant` applied (contract, then scale)."""
+    if variant["contract"]:
+        text = contract(text, variant["contract"])
+    if variant["scale"]:
+        text = scale_cards(text, variant["scale"])
+    return text
+
+
+# --------------------------------------------------------------------------
+# groups table
+# --------------------------------------------------------------------------
+
+
+def leg_pairs(text: str, groups: dict) -> dict:
+    """Effective resistance of each leg pin's written network between the two
+    terminals that carry the leg current, plus the chain link totals."""
+    cards = parasitic_cards(text)
+    by_net: dict[str, list[tuple]] = {}
+    for name, a, b, v in cards:
+        by_net.setdefault(base_net(a), []).append((a, b, v))
+    units = resistor_units(text)
+    term_of = {}
+    for ln in pexlib._join_continuations(text):
+        m = re.match(r"^(X\$\d+)\s+(\S+)\s+(\S+)\s", ln.strip())
+        if m and m.group(1) in units:
+            term_of[m.group(1)] = (m.group(2), m.group(3))
+    out = {}
+    for leg, (start, end) in LEGS.items():
+        links = groups[f"{leg}_links"]
+        out[f"{leg}_links"] = {
+            "n_nets": len(links),
+            "link_ohm_min": min(sum(c[2] for c in by_net[n]) for n in links) if links else None,
+            "link_ohm_max": max(sum(c[2] for c in by_net[n]) for n in links) if links else None,
+            "link_ohm_total": sum(sum(c[2] for c in by_net[n]) for n in links),
+        }
+    # the resistor terminals of each leg pin net carry its DC current
+    res_terms = {}
+    for name, (a, b, _l) in units.items():
+        for net, node in zip((a, b), term_of.get(name, (None, None))):
+            if net in LEG_PINS:
+                res_terms.setdefault(net, []).append((name, node))
+    for pin, nets in (("VB", ("R2B", "R1")), ("VBQ", ("R1",)), ("VA", ("R2A",)), ("VOUT", ("R2A", "R2B"))):
+        terms = res_terms.get(pin, [])
+        edges = [(a, b, v) for a, b, v in by_net.get(pin, [])]
+        pairs = []
+        for i in range(len(terms)):
+            for j in range(i + 1, len(terms)):
+                try:
+                    pairs.append({"units": [terms[i][0], terms[j][0]],
+                                  "ohm": round(ad.effective_resistance(edges, terms[i][1], terms[j][1]), 2)})
+                except ValueError as exc:
+                    pairs.append({"units": [terms[i][0], terms[j][0]], "error": str(exc)})
+        out[pin] = {"n_cards": len(by_net.get(pin, [])), "resistor_terminals": [t[0] for t in terms],
+                    "pairs": pairs}
+    return out
+
+
+def run_groups(text: str) -> dict:
+    groups = classify(text)
+    cards = parasitic_cards(text)
+    by_net: dict[str, float] = {}
+    for _n, a, _b, v in cards:
+        by_net[base_net(a)] = by_net.get(base_net(a), 0.0) + v
+    table = {g: {"n_nets": len(ns), "n_cards": sum(1 for _n, a, _b, _v in cards if base_net(a) in set(ns)),
+                 "cards_ohm_sum": round(sum(by_net.get(n, 0.0) for n in ns), 1), "nets": ns}
+             for g, ns in groups.items()}
+    return {"n_interconnect_cards": len(cards), "groups": table, "legs": leg_pairs(text, groups)}
+
+
+# --------------------------------------------------------------------------
+# nominal single-point probe (local, sequential)
+# --------------------------------------------------------------------------
+
+
+def ordered_names(ext: str, names: list[str] | None) -> list[str]:
+    """`schematic` first, then the requested variants (validated up front)."""
+    table = variants(ext)
+    if names is None:
+        return ["schematic"] + list(table)
+    seen: set[str] = set()
+    ordered = []
+    for n in names:
+        if n not in seen and n != "schematic":
+            plan(ext, n)  # raises on an unknown name before anything runs
+            ordered.append(n)
+            seen.add(n)
+    return ["schematic"] + ordered
+
+
+def run_nominal(record: Path, names: list[str] | None = None,
+                corner: tuple[str, float, float] | None = None) -> dict:
+    pdk = ad.resolve_pdk()
+    ext = (record / "extracted.spice").read_text()
+    ref = pexlib.record_reference(record).read_text()
+    ordered = ordered_names(ext, names)
+    root = Path(tempfile.mkdtemp(prefix="attr-nets-"))
+    c = corner or (ad.PROBE_CORNER[0], 27.0, ad.PROBE_CORNER[1])
+    results: dict[str, dict] = {}
+    for name in ordered:
+        if name == "schematic":
+            block, sha, contracted = pexlib.side_block("schematic", ref), None, []
+        else:
+            p = plan(ext, name)
+            text = build(ext, p)
+            block, sha, contracted = pexlib.side_block("extracted", text), pexlib.sha256_text(text), sorted(p["contract"])
+        vals = ad.probe_block(block, pdk, root / name.replace(":", "_"), name, c)
+        vals.update(variant_sha256=sha, contracted_nets=contracted)
+        results[name] = vals
+    return {"corner": dict(zip(("process", "temp_c", "supply_v"), c)), "results": results}
+
+
+# --------------------------------------------------------------------------
+# one corner of the bench deck, locally (the graded observables at one corner)
+# --------------------------------------------------------------------------
+
+
+def run_bench(record: Path, names: list[str] | None, corner: tuple[str, float]) -> dict:
+    """vref_27 / vref_min / vref_max of each variant at ONE (process, supply)
+    corner, from the output-voltage-tc bench's own deck (its in-deck
+    temperature sweep): one sequential local `ngspice -b` per variant, the same
+    path `measure_command.py` takes with `PEX_NATIVE_BACKEND=local`. The
+    multi-corner matrix is `sweep`'s job."""
+    import sim_common
+
+    cr = sim_common.load_corner_run()
+    pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=True)
+    exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+    ext = (record / "extracted.spice").read_text()
+    ref = pexlib.record_reference(record).read_text()
+    ordered = ordered_names(ext, names)
+    root = Path(tempfile.mkdtemp(prefix="attr-bench-"))
+    results: dict[str, dict] = {}
+    for name in ordered:
+        if name == "schematic":
+            block = pexlib.side_block("schematic", ref)
+        else:
+            block = pexlib.side_block("extracted", build(ext, plan(ext, name)))
+        deck = cr.build_deck(exp, pdk, cr.Corner(corner[0], 27.0, corner[1]), pexlib.dut_body(block) + [""])
+        log, rc, timed_out = sim_common.run_ngspice(root / name.replace(":", "_"), "deck", deck, 1800)
+        if timed_out or rc != 0:
+            raise pexlib.PexNativeError(f"bench {name}: ngspice rc {rc}, timed_out={timed_out}\n{log[-1500:]}")
+        vals = cr.parse_measurements(log)
+        results[name] = {k: vals.get(k) for k in ("vref_27", "vref_min", "vref_max", "tc_ppm")}
+        if results[name]["vref_27"] is None:
+            raise pexlib.PexNativeError(f"bench {name}: no measurements parsed\n{log[-1500:]}")
+    return {"corner": {"process": corner[0], "temp_c": 27.0, "supply_v": corner[1]}, "results": results}
+
+
+# --------------------------------------------------------------------------
+# corner sweep on the batch fleet
+# --------------------------------------------------------------------------
+
+
+def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[str], names: list[str] | None,
+              capacity_wait_s: float) -> dict:
+    import batch_sim
+    import sim_common
+
+    cr = sim_common.load_corner_run()
+    pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=False)
+    exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+    ext = (record / "extracted.spice").read_text()
+    ref = pexlib.record_reference(record).read_text()
+    ordered = ordered_names(ext, names)
+    pin = {**pdk.pin, "variant": pdk.variant}
+    spiceinit = cr.SPICEINIT_FILE.read_text()
+    groups = []
+    labels: dict[str, str] = {}
+    for name in ordered:
+        labels[re.sub(r"[^A-Za-z0-9]+", "_", name)] = name
+        if name == "schematic":
+            block = pexlib.side_block("schematic", ref)
+        else:
+            block = pexlib.side_block("extracted", build(ext, plan(ext, name)))
+        for supply in supplies:
+            matrix = [cr.Corner(p, 27.0, supply) for p in processes]
+            groups += batch_sim.build_groups(
+                exp, pin, matrix, pexlib.dut_body(block), spiceinit, out / re.sub(r"[^A-Za-z0-9]+", "_", name),
+                batch_sim.DEFAULT_BATCH_TIMEOUT_S, capacity_wait_s=capacity_wait_s,
+                runner_version_check="warn", poll_interval_s=30.0,
+            )
+    outcomes = batch_sim.collect(groups)
+    return sweep_doc([(labels[o.group.dir.parent.name], o.group.supply_v, o.report, o.group.request) for o in outcomes])
+
+
+OBSERVABLES = ("vref_27", "vref_min", "vref_max", "tc_ppm")
+
+
+def sweep_doc(rows: list[tuple[str, float, dict, dict]]) -> dict:
+    """Fold (variant, supply, klt report, request) rows into the sweep document."""
+    import batch_sim
+    import sim_common
+
+    corners: dict[str, dict[str, dict]] = {}
+    for name, supply, report, request in rows:
+        for kc in report["corners"]:
+            values = batch_sim.corner_values(kc, request)
+            cid = sim_common.corner_id(kc["process"], 27.0, supply)
+            corners.setdefault(name, {})[cid] = {
+                "job_ids": batch_sim.fleet_job_ids((report.get("environment") or {}).get("remote")),
+                **{k: values.get(k) for k in OBSERVABLES},
+            }
+    return {"corners": corners}
+
+
+def replay(out: Path) -> dict:
+    """Rebuild a finished sweep's document from the reports and requests a
+    `sweep --out DIR` left behind, without resubmitting anything."""
+    rows = []
+    for variant in sorted(p for p in out.iterdir() if p.is_dir()):
+        name = _variant_name(variant.name)
+        for group in sorted(p for p in variant.iterdir() if p.is_dir()):
+            report, request = group / "klt-report.json", group / "request.json"
+            if not (report.is_file() and request.is_file()):
+                raise pexlib.PexNativeError(f"replay: {group} has no klt-report.json + request.json")
+            supply = float(group.name.removeprefix("v"))
+            rows.append((name, supply, json.loads(report.read_text()), json.loads(request.read_text())))
+    if not rows:
+        raise pexlib.PexNativeError(f"replay: no variant directories under {out}")
+    return sweep_doc(rows)
+
+
+# --------------------------------------------------------------------------
+# markdown
+# --------------------------------------------------------------------------
+
+
+def md_nominal(res: dict) -> str:
+    s = res["results"]["schematic"]["VREF"]
+    full = res["results"]["full"]["VREF"]
+    rows = ["| variant | nets contracted | VREF (V) | vs schematic (mV) | vs full (mV) |", "|---|---|---:|---:|---:|"]
+    for name, v in res["results"].items():
+        if name == "schematic":
+            n = "all (reference netlist)"
+        elif name.startswith("scale:"):
+            n = "none (cards rescaled)"
+        else:
+            n = f"{len(v['contracted_nets'])} nets"
+        rows.append(f"| `{name}` | {n} | {v['VREF']:.6f} | {1e3 * (v['VREF'] - s):+.3f} | {1e3 * (v['VREF'] - full):+.3f} |")
+    return "\n".join(rows)
+
+
+def _variant_name(key: str) -> str:
+    """Directory label -> variant name (`no_legpins` -> `no:legpins`)."""
+    for prefix in ("no:", "only:", "scale:"):
+        if key.startswith(prefix):
+            return key
+    for prefix in ("no_", "only_"):
+        if key.startswith(prefix):
+            return prefix[:-1] + ":" + key[len(prefix):]
+    return key
+
+
+def md_sweep(res: dict) -> str:
+    """Per variant, the signed vref_27 / vref_min / vref_max shift against the
+    schematic variant at the same corner (range over the swept corners), then
+    the tt rows against the schematic and the full extraction."""
+    corners = {_variant_name(k): v for k, v in res["corners"].items()}
+    schem = corners["schematic"]
+    full = corners["full"]
+    observables = ("vref_27", "vref_min", "vref_max")
+    rows = ["| variant | vref_27 Δ (mV) | vref_min Δ (mV) | vref_max Δ (mV) |", "|---|---:|---:|---:|"]
+    for name in ("full", "none", "no:legpins", "no:links", "no:R1_links", "no:R2_links", "no:rails", "no:rest",
+                 "only:links", "only:legpins", "only:R1_links", "only:R2_links", "only:rails", "only:rest"):
+        by = corners.get(name)
+        if not by:
+            continue
+        cells = []
+        for obs in observables:
+            d = [1e3 * (by[c][obs] - schem[c][obs]) for c in by if c in schem and by[c].get(obs) is not None]
+            cells.append(f"{min(d):+.3f} … {max(d):+.3f}" if d else "—")
+        rows.append(f"| `{name}` | " + " | ".join(cells) + " |")
+    rows += ["", "| variant | tt / 3.30 V vref_27 | vref_min | vref_max | Δ vs schematic (27/min/max, mV) | Δ vs full (mV) |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for name, by in corners.items():
+        tt = next((c for c in by if c.startswith("tt_")), None)
+        if not tt:
+            continue
+        v = [by[tt][o] for o in observables]
+        s = [schem[tt][o] for o in observables]
+        f = [full[tt][o] for o in observables]
+        mv = lambda xs: " / ".join(f"{1e3 * x:+.3f}" for x in xs)  # noqa: E731
+        rows.append(f"| `{name}` | " + " | ".join(f"{x:.6f}" for x in v) + f" | {mv(a - b for a, b in zip(v, s))} | "
+                    f"{mv(a - b for a, b in zip(v, f))} |")
+    return "\n".join(rows)
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=("groups", "nominal", "bench", "sweep", "replay", "render"))
+    ap.add_argument("--record", type=Path, default=DEFAULT_RECORD)
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--variants", help="comma-separated subset of variant names")
+    ap.add_argument("--out", type=Path, help="sweep: directory for the batch requests and reports")
+    ap.add_argument("--supplies", default="3.30", help="sweep: comma-separated supply voltages")
+    ap.add_argument("--processes", default=",".join(pexlib.PROCESSES), help="sweep: comma-separated processes")
+    ap.add_argument("--at-corner", action="store_true",
+                    help="nominal: probe one other operating point instead of tt/27C/3.30V (still one op per variant)")
+    ap.add_argument("--process", default="tt")
+    ap.add_argument("--temperature", type=float, default=27.0)
+    ap.add_argument("--supply", type=float, default=3.30)
+    args = ap.parse_args(argv)
+    names = args.variants.split(",") if args.variants else None
+    if args.cmd == "groups":
+        result = run_groups((args.record / "extracted.spice").read_text())
+        if args.json:
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return 0
+        print("| group | nets | cards | card sum (ohm) |")
+        print("|---|---:|---:|---:|")
+        for g, t in result["groups"].items():
+            print(f"| `{g}` | {t['n_nets']} | {t['n_cards']} | {t['cards_ohm_sum']:.1f} |")
+        print(f"\n{result['n_interconnect_cards']} interconnect cards.\n")
+        print(json.dumps(result["legs"], indent=1, sort_keys=True))
+        return 0
+    if args.cmd == "nominal":
+        result = run_nominal(args.record, names,
+                             (args.process, args.temperature, args.supply) if args.at_corner else None)
+        if args.json:
+            print(json.dumps(result, indent=2, sort_keys=True))
+        else:
+            print(md_nominal(result))
+        return 0
+    if args.cmd == "replay":
+        if not args.out:
+            ap.error("replay needs --out DIR (a finished sweep's directory)")
+        print(json.dumps(replay(args.out), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "render":
+        if not args.out:
+            ap.error("render needs --out sweep.json")
+        print(render(json.loads(args.out.read_text())))
+        return 0
+    if args.cmd == "bench":
+        result = run_bench(args.record, names, (args.process, args.supply))
+        if args.json:
+            print(json.dumps(result, indent=2, sort_keys=True))
+        else:
+            print(render(result))
+        return 0
+    if not args.out:
+        ap.error("sweep needs --out DIR")
+    wait = float(os.environ.get("PEX_NATIVE_CAPACITY_WAIT_S", "600"))
+    result = run_sweep(args.record, args.out, [float(x) for x in args.supplies.split(",")],
+                       args.processes.split(","), names, wait)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+def render(doc: dict) -> str:
+    """Markdown for a finished `sweep` document (`sweep.json`) or a one-corner
+    `bench` document (`bench-*.json`)."""
+    if "results" in doc:
+        c = doc["corner"]
+        cid = f"{c['process']}_{c['temp_c']:g}c_{c['supply_v']:.2f}v"
+        doc = {"corners": {k: {cid: v} for k, v in doc["results"].items()}}
+    return md_sweep(doc)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

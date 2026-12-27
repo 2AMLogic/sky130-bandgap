@@ -1044,6 +1044,178 @@ class AttributeDelta(unittest.TestCase):
             self.assertNotIn(forbidden, loaded)
 
 
+NET_FIXTURE = """.SUBCKT bandgap_core_routed D1 D2 FH FL GDRV NE NG PN TAIL VA VB VBQ VDD VOUT VSS
+X$1 VOUT__t0 \\$5__t0 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1
+X$2 \\$5__t1 VA__t0 VSS__t2 sky130_fd_pr__res_high_po l=5 w=1
+X$3 VSS__t3 VSS__t4 VA__t1 sky130_fd_pr__pnp_05v5_W0p68L0p68
+X$4 GDRV__t0 VDD__t0 VOUT__t1 VSS__t5 sky130_fd_pr__pfet_g5v0d10v5 L=2 W=8
+R_5_t0 \\$5__t0 \\$5 100
+R_5_t1 \\$5__t1 \\$5 100
+RVA_g0 VA__t0 VA__t1 40
+RVOUT_g0 VOUT__t0 VOUT__t1 7
+RGDRV_t0 GDRV__t0 GDRV 3
+C_5 \\$5 vsubs 1e-15
+CVA VA vsubs 2e-15
+Rvsubs_dctie vsubs 0 1e+12
+.ENDS bandgap_core_routed
+"""
+
+GRAPH_RECORD = PEX / "records" / "20261227-192431-333be490"
+
+
+class AttributeNets(unittest.TestCase):
+    """issue #990: `attribute_nets.py` net groups, contraction and the what-if variants."""
+
+    def setUp(self):
+        import attribute_nets
+
+        self.an = attribute_nets
+        self.text = (GRAPH_RECORD / "extracted.spice").read_text()
+
+    def test_groups_partition_every_parasitic_net(self):
+        groups = self.an.classify(self.text)
+        self.assertEqual({g: len(n) for g, n in groups.items()},
+                         {"R1_links": 6, "R2A_links": 68, "R2B_links": 68, "VB": 1, "VBQ": 1, "VA": 1, "VOUT": 1,
+                          "VDD": 1, "VSS": 1, "amp": 4, "GDRV": 1, "injector": 5})
+        self.assertEqual((len(groups["R1_links"]), len(groups["R2A_links"]), len(groups["R2B_links"])), (6, 68, 68))
+        every = [n for ns in groups.values() for n in ns]
+        self.assertEqual(len(every), 158)
+        self.assertEqual(len(set(every)), 158)
+        self.assertEqual(set(groups["amp"]), {"D1", "D2", "PN", "TAIL"})
+        self.assertIn("$179", groups["injector"])
+        self.assertEqual(sum(1 for _n, a, _b, _v in self.an.parasitic_cards(self.text)), 2434)
+
+    def test_link_totals_and_leg_pin_pairs_on_committed_record(self):
+        out = self.an.run_groups(self.text)
+        self.assertAlmostEqual(out["legs"]["R1_links"]["link_ohm_total"], 2435.7, places=1)
+        self.assertAlmostEqual(out["legs"]["R2A_links"]["link_ohm_total"], 28127.0, places=1)
+        self.assertAlmostEqual(out["legs"]["R2B_links"]["link_ohm_total"], 27973.9, places=1)
+        self.assertEqual(out["legs"]["R1_links"]["n_nets"], 6)
+        vb = out["legs"]["VB"]["pairs"][0]
+        self.assertEqual(vb["units"], ["X$231", "X$241"])  # R2B's last unit and R1's first unit
+        self.assertAlmostEqual(vb["ohm"], 453.45, places=2)
+        self.assertAlmostEqual(out["legs"]["VOUT"]["pairs"][0]["ohm"], 435.49, places=2)
+
+    def test_leg_pin_pair_equals_extractor_pair_matrix(self):
+        """The conducting pair's effective R from the written cards is one of the
+        extractor's `pair_resistance_ohm` entries for that net."""
+        report = json.loads((GRAPH_RECORD / "extract-only.json").read_text())
+        nets = {n["net"].replace("\\", ""): n for n in report["extraction"]["resistance_graph"]["nets"]}
+        pairs = self.an.leg_pairs(self.text, self.an.classify(self.text))
+        for pin in ("VB", "VOUT"):
+            matrix = {round(v, 2) for row in nets[pin]["pair_resistance_ohm"] for v in row if v}
+            for pair in pairs[pin]["pairs"]:
+                self.assertIn(round(pair["ohm"], 2), matrix)
+
+    def test_contract_merges_terminals_into_the_hub_and_keeps_devices(self):
+        out = self.an.contract(NET_FIXTURE, {"$5"})
+        self.assertNotIn("R_5_t0", out)
+        self.assertIn("X$1 VOUT__t0 \\$5 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("X$2 \\$5 VA__t0 VSS__t2 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("RVA_g0 VA__t0 VA__t1 40", out)  # another net's cards stay
+        self.assertIn("C_5 \\$5 vsubs 1e-15", out)
+        self.assertIn("Rvsubs_dctie vsubs 0 1e+12", out)
+        out = self.an.contract(NET_FIXTURE, {"VA"})
+        self.assertIn("X$2 \\$5__t1 VA VSS__t2 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("X$3 VSS__t3 VSS__t4 VA sky130_fd_pr__pnp_05v5_W0p68L0p68", out)
+        self.assertNotIn("RVA_g0", out)
+        self.assertIn("R_5_t0 \\$5__t0 \\$5 100", out)
+
+    def test_contract_passes_through_the_shared_translator(self):
+        block = pexlib.side_block("extracted", self.an.contract(NET_FIXTURE, {"$5", "VA"}))
+        self.assertIn("X$1 VOUT__t0 \\$5 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1", block)
+        self.assertIn("CVA VA VSS 2e-15", block)  # the translator's substrate tie rename still applies
+
+    def test_variants_move_both_r2_legs_links_together(self):
+        table = self.an.variants(self.text)
+        groups = self.an.classify(self.text)
+        self.assertEqual(table["no:R2_links"]["contract"], set(groups["R2A_links"]) | set(groups["R2B_links"]))
+        self.assertEqual(len(table["only:links"]["contract"]), 158 - 142)
+        self.assertEqual(len(table["none"]["contract"]), 158)
+        self.assertEqual(table["full"], {"contract": set(), "scale": {}})
+        self.assertEqual(len(table["no:rest"]["contract"]), 10)
+        self.assertEqual(len(table["only:R2_links"]["contract"]), 22)
+        self.assertNotIn("R2A_links", table)  # never one leg alone: the loop senses their difference
+
+    def test_scale_variants_rescale_only_the_named_groups(self):
+        p = self.an.plan(self.text, "scale:links=0.5")
+        self.assertEqual((len(p["contract"]), len(p["scale"]), set(p["scale"].values())), (0, 142, {0.5}))
+        out = self.an.build(NET_FIXTURE, {"contract": set(), "scale": {"$5": 0.5, "VA": 0.2}})
+        self.assertIn("R_5_t0 \\$5__t0 \\$5 50", out)
+        self.assertIn("RVA_g0 VA__t0 VA__t1 8", out)
+        self.assertIn("RVOUT_g0 VOUT__t0 VOUT__t1 7", out)
+        p = self.an.plan(self.text, "scale:links=0.1+legpins=0.2")
+        self.assertEqual((len(p["scale"]), sum(1 for f in p["scale"].values() if f == 0.1)), (146, 142))
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.plan(self.text, "scale:bogus=1")
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.plan(self.text, "no:bogus")
+
+    def test_run_nominal_probes_schematic_then_variants_after_validating_names(self):
+        with mock.patch.object(self.an.ad, "resolve_pdk", return_value=fake_pdk()), \
+                mock.patch.object(self.an.ad, "probe_block", side_effect=lambda block, pdk, workdir, name, corner:
+                                  {"VREF": 1.0 + 0.001 * len(block)}) as probe:
+            with self.assertRaises(pexlib.PexNativeError):
+                self.an.run_nominal(GRAPH_RECORD, ["full", "no:bogus"])
+            probe.assert_not_called()
+            res = self.an.run_nominal(GRAPH_RECORD, ["scale:links=0.5", "no:R1_links", "no:R1_links"])
+            cold = self.an.run_nominal(GRAPH_RECORD, ["full"], ("tt", -40.0, 3.30))
+        self.assertEqual(cold["corner"], {"process": "tt", "temp_c": -40.0, "supply_v": 3.30})
+        self.assertEqual(probe.call_args.args[-1], ("tt", -40.0, 3.30))
+        self.assertEqual(list(res["results"]), ["schematic", "scale:links=0.5", "no:R1_links"])
+        self.assertEqual(res["corner"], {"process": "tt", "temp_c": 27.0, "supply_v": 3.30})
+        self.assertIsNone(res["results"]["schematic"]["variant_sha256"])
+        self.assertEqual(len(res["results"]["no:R1_links"]["contracted_nets"]), 6)
+        self.assertEqual(res["results"]["scale:links=0.5"]["contracted_nets"], [])
+        self.assertLess(res["results"]["no:R1_links"]["variant_sha256"], "g")  # a sha256 hex digest
+        blocks = [c.args[0] for c in probe.call_args_list]
+        self.assertIn(".param n_r1=7", blocks[0])  # the schematic side keeps the reference's params
+        self.assertNotIn(".param n_r1=7", blocks[1])
+
+    def test_md_nominal_prints_signed_shifts(self):
+        md = self.an.md_nominal({"results": {
+            "schematic": {"VREF": 1.21, "contracted_nets": []},
+            "full": {"VREF": 1.2268, "contracted_nets": []},
+            "no:VB": {"VREF": 1.2334, "contracted_nets": ["VB"]},
+            "scale:links=0.5": {"VREF": 1.214, "contracted_nets": []},
+        }})
+        self.assertIn("| `full` | 0 nets | 1.226800 | +16.800 | +0.000 |", md)
+        self.assertIn("| `no:VB` | 1 nets | 1.233400 | +23.400 | +6.600 |", md)
+        self.assertIn("| `scale:links=0.5` | none (cards rescaled) | 1.214000 | +4.000 | -12.800 |", md)
+
+    def test_md_sweep_ranges_each_observable_against_the_schematic_variant(self):
+        """Directory labels from an older sweep (`no_R2_links`) read as the
+        variant name (`no:R2_links`)."""
+        md = self.an.md_sweep({"corners": {
+            "schematic": {"tt_27c_3.30v": {"vref_27": 1.2103, "vref_min": 1.1865, "vref_max": 1.2169},
+                          "ss_27c_3.30v": {"vref_27": 1.2107, "vref_min": 1.1868, "vref_max": 1.2175}},
+            "full": {"tt_27c_3.30v": {"vref_27": 1.2272, "vref_min": 1.2075, "vref_max": 1.2316},
+                     "ss_27c_3.30v": {"vref_27": 1.2276, "vref_min": 1.2078, "vref_max": 1.2322}},
+            "no_R2_links": {"tt_27c_3.30v": {"vref_27": 1.1246, "vref_min": 1.11, "vref_max": 1.13}},
+        }})
+        self.assertIn("| `full` | +16.900 … +16.900 | +21.000 … +21.000 | +14.700 … +14.700 |", md)
+        self.assertIn("| `no:R2_links` | -85.700 … -85.700 | -76.500 … -76.500 | -86.900 … -86.900 |", md)
+        self.assertIn("| `no:R2_links` | 1.124600 | 1.110000 | 1.130000 | -85.700 / -76.500 / -86.900 | "
+                      "-102.600 / -97.500 / -101.600 |", md)
+        self.assertEqual(self.an._variant_name("scale_links_0.5"), "scale_links_0.5")
+
+    def test_replay_rebuilds_the_committed_sweep_from_its_reports(self):
+        """The record's `sweep/` is the evidence; `replay` must turn it back
+        into the document the README tables were read from."""
+        doc = self.an.replay(GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep")
+        corners = doc["corners"]
+        self.assertEqual(len(corners), 11)
+        self.assertEqual({len(v) for v in corners.values()}, {5})
+        self.assertTrue(all(c["job_ids"] for v in corners.values() for c in v.values()))
+        tt = "tt_27c_3.30v"
+        self.assertEqual([round(1e3 * (corners["full"][tt][o] - corners["schematic"][tt][o]), 3)
+                          for o in ("vref_27", "vref_min", "vref_max")], [16.837, 20.922, 14.688])
+        self.assertEqual([round(1e3 * (corners["none"][tt][o] - corners["schematic"][tt][o]), 3)
+                          for o in ("vref_27", "vref_min", "vref_max")], [0.0, 0.004, 0.0])
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.replay(GRAPH_RECORD)  # no variant directories there
+
+
 class GeometryProbe(unittest.TestCase):
     """issue #746: geometry_probe.py drives attribute_delta's probe helpers."""
 
