@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bin"))
 import attribute_delta as ad  # noqa: E402
+import sim_common  # noqa: E402
 import pexlib  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261227-192431-333be490"
@@ -359,7 +360,8 @@ def ordered_names(ext: str, names: list[str] | None) -> list[str]:
 
 def run_nominal(record: Path, names: list[str] | None = None,
                 corner: tuple[str, float, float] | None = None) -> dict:
-    pdk = ad.resolve_pdk()
+    cr = sim_common.load_corner_run()
+    pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False)
     ext = (record / "extracted.spice").read_text()
     ref = pexlib.record_reference(record).read_text()
     ordered = ordered_names(ext, names)
@@ -390,10 +392,9 @@ def run_bench(record: Path, names: list[str] | None, corner: tuple[str, float]) 
     temperature sweep): one sequential local `ngspice -b` per variant, the same
     path `measure_command.py` takes with `PEX_NATIVE_BACKEND=local`. The
     multi-corner matrix is `sweep`'s job."""
-    import sim_common
 
     cr = sim_common.load_corner_run()
-    pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=True)
+    pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False)
     exp = add_temperature_samples(cr, cr.load_experiment(pexlib.EXPERIMENT_JSON.parent))
     ext = (record / "extracted.spice").read_text()
     ref = pexlib.record_reference(record).read_text()
@@ -425,7 +426,6 @@ def run_bench(record: Path, names: list[str] | None, corner: tuple[str, float]) 
 def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[str], names: list[str] | None,
               capacity_wait_s: float) -> dict:
     import batch_sim
-    import sim_common
 
     cr = sim_common.load_corner_run()
     pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=False)
@@ -451,7 +451,10 @@ def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[st
                 runner_version_check="warn", poll_interval_s=30.0,
             )
     outcomes = batch_sim.collect(groups)
-    return sweep_doc([(labels[o.group.dir.parent.name], o.group.supply_v, o.report, o.group.request) for o in outcomes])
+    return sweep_doc([
+        (labels[o.group.dir.parent.name], o.group.supply_v, o.report, o.group.request, o.group.netlist_path)
+        for o in outcomes
+    ])
 
 
 OBSERVABLES = ("vref_27", "vref_min", "vref_max", "tc_ppm")
@@ -474,13 +477,16 @@ def add_temperature_samples(cr, exp):
     return exp
 
 
-def sweep_doc(rows: list[tuple[str, float, dict, dict]]) -> dict:
-    """Fold (variant, supply, klt report, request) rows into the sweep document."""
+def sweep_doc(rows: list[tuple[str, float, dict, dict, Path]]) -> dict:
+    """Fold (variant, supply, klt report, request, deck) rows into the sweep document."""
     import batch_sim
-    import sim_common
 
     corners: dict[str, dict[str, dict]] = {}
-    for name, supply, report, request in rows:
+    for name, supply, report, request, deck in rows:
+        digest = (report.get("environment") or {}).get("netlist_sha256")
+        if not deck.is_file() or digest != pexlib.sha256_file(deck):
+            raise pexlib.PexNativeError(
+                f"sweep {name} {supply:.2f} V: report netlist_sha256 {digest!r} does not match {deck}")
         expected = sorted((p, t) for p in request["corners"]["process"] for t in request["corners"]["temperature_c"])
         got = sorted((kc["process"], kc["temperature_c"]) for kc in report["corners"])
         if got != expected:
@@ -537,7 +543,8 @@ def replay(out: Path) -> dict:
             if not (report.is_file() and request.is_file()):
                 raise pexlib.PexNativeError(f"replay: {group} has no klt-report.json + request.json")
             supply = float(group.name.removeprefix("v"))
-            rows.append((name, supply, json.loads(report.read_text()), json.loads(request.read_text())))
+            rows.append((name, supply, json.loads(report.read_text()), json.loads(request.read_text()),
+                         group / "netlist.cir"))
     if not rows:
         raise pexlib.PexNativeError(f"replay: no variant directories under {out}")
     return sweep_doc(rows)
@@ -577,8 +584,8 @@ def _variant_name(key: str) -> str:
 
 def md_sweep(res: dict) -> str:
     """Per variant, the signed vref_27 / vref_min / vref_max shift against the
-    schematic variant at the same corner (range over the swept corners); the tt
-    rows of every swept supply against the schematic and the full extraction;
+    schematic variant at the same corner (range over the swept corners);
+    each process and supply against the schematic and the full extraction;
     full and schematic against the row 1b window and the item 7 delta limits;
     and, where the sweep carries temperature samples, same-temperature
     marginals."""
@@ -586,34 +593,31 @@ def md_sweep(res: dict) -> str:
     require_same_corners(corners)
     schem = corners["schematic"]
     full = corners.get("full")
-    observables = ("vref_27", "vref_min", "vref_max")
+    observables = OBSERVABLES[:3]
     mv = lambda xs: " / ".join(f"{1e3 * x:+.3f}" for x in xs)  # noqa: E731
     rows = ["| variant | vref_27 Δ (mV) | vref_min Δ (mV) | vref_max Δ (mV) |", "|---|---:|---:|---:|"]
-    for name in ("full", "none", "no:legpins", "no:links", "no:R1_links", "no:R2_links", "no:rails", "no:rest",
-                 "only:links", "only:legpins", "only:R1_links", "only:R2_links", "only:rails", "only:rest"):
-        by = corners.get(name)
-        if not by:
+    for name, by in corners.items():
+        if name == "schematic":
             continue
         cells = []
         for obs in observables:
             d = [1e3 * (by[c][obs] - schem[c][obs]) for c in by]
             cells.append(f"{min(d):+.3f} … {max(d):+.3f}")
         rows.append(f"| `{name}` | " + " | ".join(cells) + " |")
-    tt = sorted(c for c in schem if c.startswith("tt_"))
-    for cid in tt:
-        supply = cid.split("_")[-1].removesuffix("v")
-        rows += ["", f"| variant | tt / {supply} V vref_27 | vref_min | vref_max | Δ vs schematic "
+    for cid in sorted(schem):
+        process, _, supply = cid.rsplit("_", 2)
+        supply = supply.removesuffix("v")
+        rows += ["", f"| variant | {process} / {supply} V vref_27 | vref_min | vref_max | Δ vs schematic "
                      "(27/min/max, mV) | Δ vs full (mV) |", "|---|---:|---:|---:|---:|---:|"]
         for name, by in corners.items():
             v = [by[cid][o] for o in observables]
             vs_full = mv(x - full[cid][o] for x, o in zip(v, observables)) if full else "—"
             rows.append(f"| `{name}` | " + " | ".join(f"{x:.6f}" for x in v)
                         + f" | {mv(x - schem[cid][o] for x, o in zip(v, observables))} | {vs_full} |")
+        if full and "vref_t" in full[cid]:
+            rows += ["", md_same_temperature(corners, cid)]
     if full:
         rows += ["", md_limits(schem, full)]
-        for cid in tt:
-            if "vref_t" in full[cid]:
-                rows += ["", md_same_temperature(corners, cid)]
     return "\n".join(rows)
 
 
@@ -637,13 +641,18 @@ def md_limits(schem: dict, full: dict) -> str:
 
 def md_same_temperature(corners: dict, cid: str) -> str:
     """Differences taken at ONE temperature (`full − no:<G>`, `full −
-    schematic`), at both sweep ends and near 27 degC, plus where each variant's
-    own minimum and maximum fall."""
+    schematic`), at full's extrema, both sweep ends and near 27 degC, plus
+    where each variant's own minimum and maximum fall."""
+    for name, by in corners.items():
+        samples = by[cid].get("vref_t") or []
+        if len(samples) != len(TEMPS) or None in samples:
+            raise pexlib.PexNativeError(f"sweep {name} {cid}: incomplete temperature samples")
     full = corners["full"][cid]["vref_t"]
-    picks = [TEMPS.index(t) for t in (-40, 26, 125)]
+    extrema = {full.index(min(full)), full.index(max(full))}
+    picks = sorted(extrema | {TEMPS.index(t) for t in (-40, 26, 125)})
     rows = [f"| {cid}, same temperature (mV) | " + " | ".join(f"{TEMPS[i]} °C" for i in picks)
             + " | range over 16 points | own min at | own max at |",
-            "|---|---:|---:|---:|---:|---:|---:|"]
+            "|---|" + "---:|" * (len(picks) + 3)]
     for name, by in corners.items():
         v = by[cid]["vref_t"]
         if name == "full":
@@ -653,7 +662,7 @@ def md_same_temperature(corners: dict, cid: str) -> str:
         else:
             label, d = f"`{name}`", None
         cells = ([f"{1e3 * d[i]:+.3f}" for i in picks] + [f"{1e3 * min(d):+.3f} … {1e3 * max(d):+.3f}"]
-                 if d else ["—"] * 4)
+                 if d else ["—"] * (len(picks) + 1))
         rows.append(f"| {label} | " + " | ".join(cells)
                     + f" | {TEMPS[v.index(min(v))]} °C | {TEMPS[v.index(max(v))]} °C |")
     return "\n".join(rows)
@@ -726,7 +735,7 @@ def render(doc: dict) -> str:
     `bench` document (`bench-*.json`)."""
     if "results" in doc:
         c = doc["corner"]
-        cid = f"{c['process']}_{c['temp_c']:g}c_{c['supply_v']:.2f}v"
+        cid = sim_common.corner_id(c["process"], c["temp_c"], c["supply_v"])
         doc = {"corners": {k: {cid: v} for k, v in doc["results"].items()}}
     return md_sweep(doc)
 

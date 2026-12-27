@@ -163,6 +163,11 @@ the net into one), or rescales a group's cards (`scale:<G>=<f>`).
     python3 -I sim/pex-native/attribute_nets.py replay --out DIR          # rebuild sweep.json from DIR's reports
     python3 -I sim/pex-native/attribute_nets.py render --out FILE.json    # markdown for a sweep/bench document
 
+`sweep` and `replay` verify each report's `environment.netlist_sha256`
+against the corresponding `netlist.cir` before using its measurements.
+`render` reads the saved summary. To check the raw fleet evidence, run
+`replay` first and render its output.
+
 `no:<G>` contracts group G alone (marginal effect = `full − no:<G>`);
 `only:<G>` contracts everything else (standalone effect = `only:<G> −
 schematic`). The two R2 legs' links are one group, `R2_links`: a one-legged
@@ -283,26 +288,36 @@ range over the five:
 | `only:R1_links` | −78.094 … −76.711 | −98.216 … −96.444 | −62.781 … −61.631 |
 | `only:R2_links` | +122.550 … +125.070 | +127.007 … +130.982 | +122.354 … +127.584 |
 
-**Same-temperature attribution (tt / 3.30 V).** `full − no:<G>` with both
-sides at one temperature. −40 °C and 125 °C are operating points
-(`extrema-cold.json`, `extrema-hot.json`); 27 °C is the `vref_27` row.
+**Same-temperature attribution (tt).** The [sampled bench record](records/20261227-233621-3ac6dc4a/)
+contains all 16 VREF readings per circuit and supply. For all three supplies,
+the full extraction peaks at −18 °C and reaches its minimum at 125 °C. Each
+entry below subtracts the indicated circuit from the full extraction at the
+**same sample**, in mV. The 27 °C column uses the bench's interpolated
+`vref_27` between 26 and 37 °C.
 
-| group, mV | −40 °C | 27 °C | 125 °C |
-|---|---:|---:|---:|
-| `R2_links` | +82.143 | +102.542 | +128.813 |
-| `R1_links` | −73.311 | −91.573 | −114.297 |
-| leg pins | −8.580 | −10.756 | −13.499 |
-| rails / rest | −0.055 / −0.040 | −0.084 / −0.053 | −0.114 / −0.069 |
-| `full − schematic` | +13.853 | +16.837 | +20.922 |
+| supply | full minus | −40 °C | −18 °C (full peak) | 27 °C | 125 °C (full minimum) |
+|---|---|---:|---:|---:|---:|
+| 2.97 V | schematic | +13.850 | +14.902 | +16.835 | +20.913 |
+| | `no:R1_links` | −73.311 | −79.711 | −91.573 | −114.301 |
+| | `no:R2_links` | +82.140 | +89.258 | +102.541 | +128.810 |
+| | `no:legpins` | −8.581 | −9.340 | −10.756 | −13.499 |
+| 3.30 V | schematic | +13.853 | +14.905 | +16.837 | +20.922 |
+| | `no:R1_links` | −73.311 | −79.711 | −91.573 | −114.297 |
+| | `no:R2_links` | +82.143 | +89.261 | +102.542 | +128.813 |
+| | `no:legpins` | −8.580 | −9.340 | −10.756 | −13.499 |
+| 3.63 V | schematic | +13.855 | +14.907 | +16.839 | +20.930 |
+| | `no:R1_links` | −73.313 | −79.713 | −91.575 | −114.297 |
+| | `no:R2_links` | +82.147 | +89.265 | +102.545 | +128.821 |
+| | `no:legpins` | −8.581 | −9.340 | −10.756 | −13.498 |
 
-At all three temperatures the two link groups are the large terms, opposite in
-sign, and the leg pins are next; each grows in magnitude with temperature, as
-a term scaling with ΔVBE would. The cold operating point matches `full −
-schematic` only to about 1 mV of the swept −40 °C point (operating points
-there read 0.4–1.3 mV below the swept first point), so the grader's
-`vref_max` figures are taken from the sweep. `sweep` and `bench` now record
-VREF at all 16 sweep temperatures, and `render` tabulates same-temperature
-differences from them; the committed reports predate those samples.
+At 3.30 V all five −40 °C samples agree with `extrema-cold.json` to the
+displayed microvolt (full 1.230332 V, schematic 1.216479 V). The difference
+between +14.905 mV at −18 °C and the grader's +14.688 mV comes from the
+schematic reaching its own maximum at −29 °C. The R1 contraction even moves
+the maximum to 125 °C, so comparing maxima gives −90.180 mV for R1 versus
+−79.711 mV at the full circuit's peak. For the smaller rails / rest groups,
+the 3.30 V operating points give −0.055 / −0.040 mV at −40 °C,
+−0.084 / −0.053 mV at 27 °C and −0.114 / −0.069 mV at 125 °C.
 
 **Both limits.** Row 1b is the absolute window 1.176–1.224 V; item 7 allows
 |Δ| of 5 / 10 / 10 mV on `vref_27` / `vref_min` / `vref_max`. They disagree:
@@ -310,8 +325,8 @@ at tt / 3.30 V the extracted `vref_min`, 1.207473 V, passes row 1b while its
 +20.922 mV delta fails item 7. Every process at 3.30 V is tabulated in
 `records/20261227-230521-56fdf057/limits.md`.
 
-**Supply coverage.** The variants were run at 3.30 V only. For the full
-extraction, the #613 record gives all three supplies:
+**Supply coverage.** For the full extraction, the #613 record gives all
+five processes at all three supplies:
 
 | supply | `vref_27` Δ (mV) | `vref_min` Δ (mV) | `vref_max` Δ (mV) | row 1b FAIL corners: 27 / min / max (full extraction) |
 |---|---:|---:|---:|---|
@@ -319,14 +334,12 @@ extraction, the #613 record gives all three supplies:
 | 3.30 V | +16.738 … +17.038 | +20.820 … +21.283 | +14.508 … +15.069 | 5 of 5 / 0 of 5 / 5 of 5 |
 | 3.63 V | +16.740 … +17.041 | +20.824 … +21.304 | +14.509 … +15.071 | 5 of 5 / 0 of 5 / 5 of 5 |
 
-The total residual is nearly the same at 2.97, 3.30 and 3.63 V. That does
-**not** establish how it divides between groups at the supply extremes: that
-split is not measured. A sweep for it was submitted and the fleet was at its
-shared instance and vCPU caps (`records/20261227-230521-56fdf057/fleet-attempt.md`).
-To complete it:
-
-    python3 -I sim/pex-native/attribute_nets.py sweep --out DIR --processes tt \
-        --supplies 2.97,3.30,3.63 --variants full,no:R1_links,no:R2_links,no:legpins,no:rails,no:rest
+At tt, the measured R1, R2 and leg-pin shifts each vary by at most 0.011 mV
+across supply at the full circuit's peak, minimum and 27 °C. Temperature
+changes the R2 shift by about 40 mV from peak to minimum. The five-process
+group comparison covers 3.30 V. The [three TT benches](records/20261227-233621-3ac6dc4a/)
+include the absolute voltages and signed shifts against both controls at
+27 °C and at each variant's own extrema.
 
 **Disposition: extractor convention first, then one bounded iteration.**
 The residual is set by the resistor-chain interconnect. A per-unit head/contact

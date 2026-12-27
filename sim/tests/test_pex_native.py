@@ -1171,8 +1171,18 @@ class AttributeNets(unittest.TestCase):
         with self.assertRaises(pexlib.PexNativeError):
             self.an.plan(self.text, "no:bogus")
 
+    def test_nominal_rejects_mismatched_pdk_before_probing(self):
+        cr = self.an.sim_common.load_corner_run()
+        pin = cr.load_pin()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.an.ad, "probe_block") as probe:
+            PexNative._write_fake_pdk(Path(tmp), pin["variant"], pin["ngspice_lib"], "open_pdks other\n")
+            with mock.patch.dict(os.environ, {"PDK_ROOT": tmp, "PDK": pin["variant"]}):
+                with self.assertRaisesRegex(cr.HarnessError, "open_pdks other"):
+                    self.an.run_nominal(GRAPH_RECORD, ["schematic"])
+            probe.assert_not_called()
+
     def test_run_nominal_probes_schematic_then_variants_after_validating_names(self):
-        with mock.patch.object(self.an.ad, "resolve_pdk", return_value=fake_pdk()), \
+        with mock.patch.object(self.an.sim_common, "check_pdk_and_ngspice", return_value=fake_pdk()), \
                 mock.patch.object(self.an.ad, "probe_block", side_effect=lambda block, pdk, workdir, name, corner:
                                   {"VREF": 1.0 + 0.001 * len(block)}) as probe:
             with self.assertRaises(pexlib.PexNativeError):
@@ -1230,6 +1240,59 @@ class AttributeNets(unittest.TestCase):
         self.assertIn("tt / 2.97 V vref_27", md)
         self.assertNotIn("3.30", md)
 
+    def test_bench_renders_selected_process_and_individual_net(self):
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        md = self.an.render({"corner": {"process": "ss", "temp_c": 27.0, "supply_v": 3.3},
+                             "results": {"schematic": row, "no:VB": dict(row, vref_27=1.22)}})
+        self.assertIn("| `no:VB` | +10.000 … +10.000 |", md)
+        self.assertIn("ss / 3.30 V vref_27", md)
+        self.assertIn("| `no:VB` | 1.220000 |", md)
+
+    def test_sampled_benches_compare_at_full_extrema_and_reproduce_controls(self):
+        records = GRAPH_RECORD.parent
+        baseline = json.loads((GRAPH_RECORD / "graded-deltas.json").read_text())["rows"]
+        cold = json.loads((records / "20261227-215532-5edaade6/extrema-cold.json").read_text())["results"]
+        for supply in ("2.97", "3.30", "3.63"):
+            with self.subTest(supply=supply):
+                bench = records / "20261227-233621-3ac6dc4a" / f"bench-tt-{supply}.json"
+                doc = json.loads(bench.read_text())
+                cid = f"tt_27c_{supply}v"
+                rows = doc["results"]
+                self.assertEqual(set(rows), {"full", "schematic", "no:R1_links", "no:R2_links", "no:legpins"})
+                controls = [r for r in baseline if r["corner_id"] == cid]
+                self.assertEqual(len(controls), 3)
+                for r in controls:
+                    self.assertEqual(rows["full"][r["observable"]], r["extracted"])
+                    self.assertEqual(rows["schematic"][r["observable"]], r["schematic"])
+                for name, row in rows.items():
+                    samples = row["vref_t"]
+                    self.assertEqual(len(samples), len(self.an.TEMPS))
+                    self.assertEqual((min(samples), max(samples)), (row["vref_min"], row["vref_max"]))
+                    if supply == "3.30":
+                        self.assertEqual(samples[0], cold[name]["VREF"])
+                md = self.an.render(doc)
+                self.assertIn(f"{cid}, same temperature (mV) | -40 °C | -18 °C | 26 °C | 125 °C |", md)
+                if supply == "3.30":
+                    self.assertIn("full − `no:R1_links` | -73.311 | -79.711 | -91.327 | -114.297 |", md)
+                    self.assertIn("full − schematic | +13.853 | +14.905 |", md)
+                rows["schematic"]["vref_t"].pop()
+                with self.assertRaisesRegex(pexlib.PexNativeError, "incomplete temperature samples"):
+                    self.an.render(doc)
+
+    def test_replay_rejects_complete_report_from_another_deck(self):
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("schematic", "full", "no_R1_links"):
+                group = root / name / "v3.30"
+                group.mkdir(parents=True)
+                for filename in ("request.json", "netlist.cir", "klt-report.json"):
+                    shutil.copyfile(sweep / name / "v3.30" / filename, group / filename)
+            self.an.replay(root)
+            shutil.copyfile(root / "full/v3.30/klt-report.json", group / "klt-report.json")
+            with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links.*netlist_sha256"):
+                self.an.replay(root)
+
     def test_partial_sweep_is_refused_not_ranged(self):
         """A lost shard, a missing corner or a missing reading must stop the
         fold; an out-of-limit (`fail`) corner is a valid result."""
@@ -1237,7 +1300,11 @@ class AttributeNets(unittest.TestCase):
         report = json.loads((sweep / "klt-report.json").read_text())
         request = json.loads((sweep / "request.json").read_text())
         self.assertIn("fail", {c["status"] for c in report["corners"]})
-        self.an.sweep_doc([("schematic", 3.3, report, request)])
+        deck = sweep / "netlist.cir"
+        control = ("schematic", 3.3, report, request, deck)
+        self.an.sweep_doc([control])
+        with self.assertRaisesRegex(pexlib.PexNativeError, "netlist_sha256"):
+            self.an.sweep_doc([("schematic", 3.3, dict(report, environment={}), request, deck)])
 
         def lost(r):
             r["corners"][1].update(status="error", measurements=[], diagnostics=[{"code": "lost_shard"}])
@@ -1254,7 +1321,7 @@ class AttributeNets(unittest.TestCase):
                 broken = json.loads(json.dumps(report))
                 damage(broken)
                 with self.assertRaises(pexlib.PexNativeError):
-                    self.an.sweep_doc([("schematic", 3.3, report, request), ("full", 3.3, broken, request)])
+                    self.an.sweep_doc([control, ("full", 3.3, broken, request, deck)])
         row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
         with self.assertRaises(pexlib.PexNativeError):
             self.an.render({"corners": {"schematic": {"tt_27c_3.30v": row, "ss_27c_3.30v": row},
