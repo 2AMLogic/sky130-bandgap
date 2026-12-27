@@ -1097,15 +1097,35 @@ class AttributeNets(unittest.TestCase):
         self.assertAlmostEqual(out["legs"]["VOUT"]["pairs"][0]["ohm"], 435.49, places=2)
 
     def test_leg_pin_pair_equals_extractor_pair_matrix(self):
-        """The conducting pair's effective R from the written cards is one of the
-        extractor's `pair_resistance_ohm` entries for that net."""
+        """The effective R from the written cards equals the extractor's
+        `pair_resistance_ohm` entry at the named terminal indices (the matrix
+        is indexed like `terminals`, not like the SPICE `__t<n>` suffix)."""
         report = json.loads((GRAPH_RECORD / "extract-only.json").read_text())
         nets = {n["net"].replace("\\", ""): n for n in report["extraction"]["resistance_graph"]["nets"]}
         pairs = self.an.leg_pairs(self.text, self.an.classify(self.text))
-        for pin in ("VB", "VOUT"):
-            matrix = {round(v, 2) for row in nets[pin]["pair_resistance_ohm"] for v in row if v}
-            for pair in pairs[pin]["pairs"]:
-                self.assertIn(round(pair["ohm"], 2), matrix)
+        # pin -> SPICE node -> index into that net's `terminals`
+        for pin, a, b, at_a, at_b, ohm in (
+                ("VB", "VB__t8", "VB__t9", "device@189.6650,24.7000", "device@259.9900,49.3000", 453.45),
+                ("VOUT", "VOUT__t0", "VOUT__t7", "device@64.8250,1.3000", "device@74.6450,1.3000", 435.49)):
+            terminals, matrix = nets[pin]["terminals"], nets[pin]["pair_resistance_ohm"]
+            self.assertEqual(pairs[pin]["resistor_nodes"], [a, b])
+            self.assertEqual(pairs[pin]["pairs"][0]["ohm"], ohm)
+            self.assertAlmostEqual(matrix[terminals.index(at_a)][terminals.index(at_b)], ohm, places=2)
+        # one resistor terminal and eight emitters (all via landings): each
+        # pair is a matrix entry, the tied-group figure is not
+        for pin, at, tied, lo, hi in (("VA", "device@194.9850,24.7000", 336.9, 345, 348),
+                                      ("VBQ", "device@269.8100,51.9000", 246.0, 253, 262)):
+            terminals, matrix = nets[pin]["terminals"], nets[pin]["pair_resistance_ohm"]
+            row = matrix[terminals.index(at)]
+            entries = sorted(row[i] for i, t in enumerate(terminals) if t.startswith("via@"))
+            group = pairs[pin]["emitter_group"]
+            self.assertEqual(len(group["nodes"]), 8)
+            self.assertEqual(len(entries), 8)
+            for mine, theirs in zip(sorted(group["pair_ohm"]), entries):
+                self.assertAlmostEqual(mine, theirs, places=2)
+            self.assertTrue(lo - 0.5 < entries[0] <= entries[-1] < hi + 0.5, entries)
+            self.assertAlmostEqual(group["tied_ohm"], tied, places=1)
+            self.assertNotIn(group["tied_ohm"], {round(v, 2) for r in matrix for v in r if v})
 
     def test_contract_merges_terminals_into_the_hub_and_keeps_devices(self):
         out = self.an.contract(NET_FIXTURE, {"$5"})
@@ -1182,6 +1202,9 @@ class AttributeNets(unittest.TestCase):
         self.assertIn("| `full` | 0 nets | 1.226800 | +16.800 | +0.000 |", md)
         self.assertIn("| `no:VB` | 1 nets | 1.233400 | +23.400 | +6.600 |", md)
         self.assertIn("| `scale:links=0.5` | none (cards rescaled) | 1.214000 | +4.000 | -12.800 |", md)
+        subset = self.an.md_nominal({"results": {"schematic": {"VREF": 1.21}, "none": {
+            "VREF": 1.21, "contracted_nets": []}}})
+        self.assertIn("| `none` | 0 nets | 1.210000 | +0.000 | — |", subset)
 
     def test_md_sweep_ranges_each_observable_against_the_schematic_variant(self):
         """Directory labels from an older sweep (`no_R2_links`) read as the
@@ -1191,13 +1214,51 @@ class AttributeNets(unittest.TestCase):
                           "ss_27c_3.30v": {"vref_27": 1.2107, "vref_min": 1.1868, "vref_max": 1.2175}},
             "full": {"tt_27c_3.30v": {"vref_27": 1.2272, "vref_min": 1.2075, "vref_max": 1.2316},
                      "ss_27c_3.30v": {"vref_27": 1.2276, "vref_min": 1.2078, "vref_max": 1.2322}},
-            "no_R2_links": {"tt_27c_3.30v": {"vref_27": 1.1246, "vref_min": 1.11, "vref_max": 1.13}},
+            "no_R2_links": {"tt_27c_3.30v": {"vref_27": 1.1246, "vref_min": 1.11, "vref_max": 1.13},
+                            "ss_27c_3.30v": {"vref_27": 1.1250, "vref_min": 1.1103, "vref_max": 1.1306}},
         }})
         self.assertIn("| `full` | +16.900 … +16.900 | +21.000 … +21.000 | +14.700 … +14.700 |", md)
         self.assertIn("| `no:R2_links` | -85.700 … -85.700 | -76.500 … -76.500 | -86.900 … -86.900 |", md)
         self.assertIn("| `no:R2_links` | 1.124600 | 1.110000 | 1.130000 | -85.700 / -76.500 / -86.900 | "
                       "-102.600 / -97.500 / -101.600 |", md)
         self.assertEqual(self.an._variant_name("scale_links_0.5"), "scale_links_0.5")
+        self.assertIn("| tt_27c_3.30v | vref_min | 1.186500 | 1.207500 | 1.176–1.224 PASS | +21.000 | 10 FAIL |", md)
+
+    def test_md_sweep_heads_the_tt_table_with_the_swept_supply(self):
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        md = self.an.md_sweep({"corners": {"schematic": {"tt_27c_2.97v": row}, "full": {"tt_27c_2.97v": row}}})
+        self.assertIn("tt / 2.97 V vref_27", md)
+        self.assertNotIn("3.30", md)
+
+    def test_partial_sweep_is_refused_not_ranged(self):
+        """A lost shard, a missing corner or a missing reading must stop the
+        fold; an out-of-limit (`fail`) corner is a valid result."""
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep" / "full" / "v3.30"
+        report = json.loads((sweep / "klt-report.json").read_text())
+        request = json.loads((sweep / "request.json").read_text())
+        self.assertIn("fail", {c["status"] for c in report["corners"]})
+        self.an.sweep_doc([("schematic", 3.3, report, request)])
+
+        def lost(r):
+            r["corners"][1].update(status="error", measurements=[], diagnostics=[{"code": "lost_shard"}])
+
+        def dropped(r):
+            del r["corners"][1]
+
+        def unread(r):
+            r["corners"][1]["measurements"] = [m for m in r["corners"][1]["measurements"]
+                                               if not m["name"].endswith("vref_min")]
+
+        for damage in (lost, dropped, unread):
+            with self.subTest(damage=damage.__name__):
+                broken = json.loads(json.dumps(report))
+                damage(broken)
+                with self.assertRaises(pexlib.PexNativeError):
+                    self.an.sweep_doc([("schematic", 3.3, report, request), ("full", 3.3, broken, request)])
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.render({"corners": {"schematic": {"tt_27c_3.30v": row, "ss_27c_3.30v": row},
+                                        "full": {"tt_27c_3.30v": row}}})
 
     def test_replay_rebuilds_the_committed_sweep_from_its_reports(self):
         """The record's `sweep/` is the evidence; `replay` must turn it back

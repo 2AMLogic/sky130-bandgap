@@ -297,7 +297,31 @@ def leg_pairs(text: str, groups: dict) -> dict:
                 except ValueError as exc:
                     pairs.append({"units": [terms[i][0], terms[j][0]], "error": str(exc)})
         out[pin] = {"n_cards": len(by_net.get(pin, [])), "resistor_terminals": [t[0] for t in terms],
-                    "pairs": pairs}
+                    "resistor_nodes": [t[1] for t in terms], "pairs": pairs}
+        emitters = emitter_nodes(text, pin)
+        if emitters and len(terms) == 1:
+            # one resistor terminal feeding an emitter group: the group figure
+            # is a solve with all emitters tied (equipotential), which is NOT a
+            # terminal pair and so is not an entry of the pair matrix
+            tied = [(TIED if a in emitters else a, TIED if b in emitters else b, v) for a, b, v in edges]
+            out[pin]["emitter_group"] = {
+                "nodes": emitters,
+                "tied_ohm": round(ad.effective_resistance(tied, terms[0][1], TIED), 2),
+                "pair_ohm": [round(ad.effective_resistance(edges, terms[0][1], e), 2) for e in emitters],
+            }
+    return out
+
+
+TIED = "emitters_tied"
+
+
+def emitter_nodes(text: str, pin: str) -> list[str]:
+    """The nodes of net `pin` that are PNP emitters (third node of the card)."""
+    out = []
+    for ln in pexlib._join_continuations(text):
+        toks = ln.split()
+        if len(toks) > 4 and toks[0].startswith("X") and "pnp_05v5" in toks[4] and base_net(toks[3]) == pin:
+            out.append(toks[3])
     return out
 
 
@@ -370,7 +394,7 @@ def run_bench(record: Path, names: list[str] | None, corner: tuple[str, float]) 
 
     cr = sim_common.load_corner_run()
     pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=True)
-    exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+    exp = add_temperature_samples(cr, cr.load_experiment(pexlib.EXPERIMENT_JSON.parent))
     ext = (record / "extracted.spice").read_text()
     ref = pexlib.record_reference(record).read_text()
     ordered = ordered_names(ext, names)
@@ -387,7 +411,8 @@ def run_bench(record: Path, names: list[str] | None, corner: tuple[str, float]) 
             raise pexlib.PexNativeError(f"bench {name}: ngspice rc {rc}, timed_out={timed_out}\n{log[-1500:]}")
         vals = cr.parse_measurements(log)
         results[name] = {k: vals.get(k) for k in ("vref_27", "vref_min", "vref_max", "tc_ppm")}
-        if results[name]["vref_27"] is None:
+        results[name]["vref_t"] = [vals.get(k) for k in SAMPLES]
+        if results[name]["vref_27"] is None or None in results[name]["vref_t"]:
             raise pexlib.PexNativeError(f"bench {name}: no measurements parsed\n{log[-1500:]}")
     return {"corner": {"process": corner[0], "temp_c": 27.0, "supply_v": corner[1]}, "results": results}
 
@@ -404,7 +429,7 @@ def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[st
 
     cr = sim_common.load_corner_run()
     pdk = sim_common.check_pdk_and_ngspice(cr.load_pin(), False, require_ngspice=False)
-    exp = cr.load_experiment(pexlib.EXPERIMENT_JSON.parent)
+    exp = add_temperature_samples(cr, cr.load_experiment(pexlib.EXPERIMENT_JSON.parent))
     ext = (record / "extracted.spice").read_text()
     ref = pexlib.record_reference(record).read_text()
     ordered = ordered_names(ext, names)
@@ -430,6 +455,23 @@ def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[st
 
 
 OBSERVABLES = ("vref_27", "vref_min", "vref_max", "tc_ppm")
+#: the bench's in-deck sweep, `dc temp -40 125 11`
+TEMPS = tuple(range(-40, 126, 11))
+SAMPLES = tuple(f"vref_t{i}" for i in range(len(TEMPS)))
+
+
+def add_temperature_samples(cr, exp):
+    """Also read VREF at each of the bench's 16 sweep temperatures, so variants
+    can be compared at one temperature (vref_min/max of two variants need not
+    occur at the same one). Extra measurements only: circuit and sweep are the
+    bench's."""
+    deck = dict(exp.raw.get("deck") or {})
+    deck["analyses"] = list(deck["analyses"]) + [
+        f"meas dc vt{i} FIND v(vref) AT={t}" for i, t in enumerate(TEMPS)]
+    exp.raw = {**exp.raw, "deck": deck}
+    exp.measurements = list(exp.measurements) + [
+        cr.Measurement(name=n, expr=f"vt{i}", unit="V") for i, n in enumerate(SAMPLES)]
+    return exp
 
 
 def sweep_doc(rows: list[tuple[str, float, dict, dict]]) -> dict:
@@ -439,14 +481,49 @@ def sweep_doc(rows: list[tuple[str, float, dict, dict]]) -> dict:
 
     corners: dict[str, dict[str, dict]] = {}
     for name, supply, report, request in rows:
+        expected = sorted((p, t) for p in request["corners"]["process"] for t in request["corners"]["temperature_c"])
+        got = sorted((kc["process"], kc["temperature_c"]) for kc in report["corners"])
+        if got != expected:
+            raise pexlib.PexNativeError(f"sweep {name} {supply:.2f} V: corners {got}, requested {expected}")
+        requested = request.get("analysis_steps", [request])
+        sampled = any(m["name"] == SAMPLES[0] for step in requested for m in step.get("measurements", []))
+        required = OBSERVABLES + ("n_temp_points",) + (SAMPLES if sampled else ())
         for kc in report["corners"]:
             values = batch_sim.corner_values(kc, request)
             cid = sim_common.corner_id(kc["process"], 27.0, supply)
-            corners.setdefault(name, {})[cid] = {
+            # "fail" is a completed simulation outside its limits and counts
+            missing = [k for k in required if values.get(k) is None]
+            if (kc.get("status") not in ("pass", "fail") or missing
+                    or any(step.get("status") != "ok" for step in kc.get("steps") or [])
+                    or values["n_temp_points"] != len(TEMPS)):
+                raise pexlib.PexNativeError(
+                    f"sweep {name} {cid}: incomplete (status {kc.get('status')!r}, missing {missing}, "
+                    f"n_temp_points {values.get('n_temp_points')})")
+            row = {
                 "job_ids": batch_sim.fleet_job_ids((report.get("environment") or {}).get("remote")),
-                **{k: values.get(k) for k in OBSERVABLES},
+                **{k: values[k] for k in OBSERVABLES},
             }
+            if sampled:
+                row["vref_t"] = [values[k] for k in SAMPLES]
+            corners.setdefault(name, {})[cid] = row
+    require_same_corners(corners)
     return {"corners": corners}
+
+
+def require_same_corners(corners: dict[str, dict]) -> None:
+    """Every variant covers the corners the schematic does, each with all three
+    voltages: a range over a partial set must never read as the full one."""
+    reference = set(corners.get("schematic", {}))
+    if not reference:
+        raise pexlib.PexNativeError("sweep: no schematic corners")
+    for name, by in corners.items():
+        if set(by) != reference:
+            raise pexlib.PexNativeError(
+                f"sweep {name}: corners differ from the schematic's "
+                f"(missing {sorted(reference - set(by))}, extra {sorted(set(by) - reference)})")
+        for cid, row in by.items():
+            if any(row.get(k) is None for k in ("vref_27", "vref_min", "vref_max")):
+                raise pexlib.PexNativeError(f"sweep {name} {cid}: missing a measurement")
 
 
 def replay(out: Path) -> dict:
@@ -473,7 +550,7 @@ def replay(out: Path) -> dict:
 
 def md_nominal(res: dict) -> str:
     s = res["results"]["schematic"]["VREF"]
-    full = res["results"]["full"]["VREF"]
+    full = res["results"].get("full", {}).get("VREF")  # absent from a --variants subset
     rows = ["| variant | nets contracted | VREF (V) | vs schematic (mV) | vs full (mV) |", "|---|---|---:|---:|---:|"]
     for name, v in res["results"].items():
         if name == "schematic":
@@ -482,7 +559,8 @@ def md_nominal(res: dict) -> str:
             n = "none (cards rescaled)"
         else:
             n = f"{len(v['contracted_nets'])} nets"
-        rows.append(f"| `{name}` | {n} | {v['VREF']:.6f} | {1e3 * (v['VREF'] - s):+.3f} | {1e3 * (v['VREF'] - full):+.3f} |")
+        vs_full = "—" if full is None else f"{1e3 * (v['VREF'] - full):+.3f}"
+        rows.append(f"| `{name}` | {n} | {v['VREF']:.6f} | {1e3 * (v['VREF'] - s):+.3f} | {vs_full} |")
     return "\n".join(rows)
 
 
@@ -499,12 +577,17 @@ def _variant_name(key: str) -> str:
 
 def md_sweep(res: dict) -> str:
     """Per variant, the signed vref_27 / vref_min / vref_max shift against the
-    schematic variant at the same corner (range over the swept corners), then
-    the tt rows against the schematic and the full extraction."""
+    schematic variant at the same corner (range over the swept corners); the tt
+    rows of every swept supply against the schematic and the full extraction;
+    full and schematic against the row 1b window and the item 7 delta limits;
+    and, where the sweep carries temperature samples, same-temperature
+    marginals."""
     corners = {_variant_name(k): v for k, v in res["corners"].items()}
+    require_same_corners(corners)
     schem = corners["schematic"]
-    full = corners["full"]
+    full = corners.get("full")
     observables = ("vref_27", "vref_min", "vref_max")
+    mv = lambda xs: " / ".join(f"{1e3 * x:+.3f}" for x in xs)  # noqa: E731
     rows = ["| variant | vref_27 Δ (mV) | vref_min Δ (mV) | vref_max Δ (mV) |", "|---|---:|---:|---:|"]
     for name in ("full", "none", "no:legpins", "no:links", "no:R1_links", "no:R2_links", "no:rails", "no:rest",
                  "only:links", "only:legpins", "only:R1_links", "only:R2_links", "only:rails", "only:rest"):
@@ -513,21 +596,66 @@ def md_sweep(res: dict) -> str:
             continue
         cells = []
         for obs in observables:
-            d = [1e3 * (by[c][obs] - schem[c][obs]) for c in by if c in schem and by[c].get(obs) is not None]
-            cells.append(f"{min(d):+.3f} … {max(d):+.3f}" if d else "—")
+            d = [1e3 * (by[c][obs] - schem[c][obs]) for c in by]
+            cells.append(f"{min(d):+.3f} … {max(d):+.3f}")
         rows.append(f"| `{name}` | " + " | ".join(cells) + " |")
-    rows += ["", "| variant | tt / 3.30 V vref_27 | vref_min | vref_max | Δ vs schematic (27/min/max, mV) | Δ vs full (mV) |",
-             "|---|---:|---:|---:|---:|---:|"]
+    tt = sorted(c for c in schem if c.startswith("tt_"))
+    for cid in tt:
+        supply = cid.split("_")[-1].removesuffix("v")
+        rows += ["", f"| variant | tt / {supply} V vref_27 | vref_min | vref_max | Δ vs schematic "
+                     "(27/min/max, mV) | Δ vs full (mV) |", "|---|---:|---:|---:|---:|---:|"]
+        for name, by in corners.items():
+            v = [by[cid][o] for o in observables]
+            vs_full = mv(x - full[cid][o] for x, o in zip(v, observables)) if full else "—"
+            rows.append(f"| `{name}` | " + " | ".join(f"{x:.6f}" for x in v)
+                        + f" | {mv(x - schem[cid][o] for x, o in zip(v, observables))} | {vs_full} |")
+    if full:
+        rows += ["", md_limits(schem, full)]
+        for cid in tt:
+            if "vref_t" in full[cid]:
+                rows += ["", md_same_temperature(corners, cid)]
+    return "\n".join(rows)
+
+
+def md_limits(schem: dict, full: dict) -> str:
+    """Row 1b (absolute window, `output-voltage-tc` manifest) and item 7 (delta
+    limits, `delta-limits.json`) for the full extraction, corner by corner."""
+    manifest = json.loads(pexlib.EXPERIMENT_JSON.read_text())["measurements"]
+    window = {m["name"]: (m["min"], m["max"]) for m in manifest if m["name"].startswith("vref_")}
+    limits = {"vref_27": 0.005, "vref_min": 0.010, "vref_max": 0.010}
+    rows = ["| corner | observable | schematic (V) | full (V) | row 1b window | Δ (mV) | item 7 limit (mV) |",
+            "|---|---|---:|---:|---|---:|---|"]
+    for cid in sorted(full):
+        for obs, limit in limits.items():
+            lo, hi = window[obs]
+            v, delta = full[cid][obs], full[cid][obs] - schem[cid][obs]
+            rows.append(f"| {cid} | {obs} | {schem[cid][obs]:.6f} | {v:.6f} | "
+                        f"{lo}–{hi} {'PASS' if lo <= v <= hi else 'FAIL'} | {1e3 * delta:+.3f} | "
+                        f"{1e3 * limit:g} {'PASS' if abs(delta) <= limit else 'FAIL'} |")
+    return "\n".join(rows)
+
+
+def md_same_temperature(corners: dict, cid: str) -> str:
+    """Differences taken at ONE temperature (`full − no:<G>`, `full −
+    schematic`), at both sweep ends and near 27 degC, plus where each variant's
+    own minimum and maximum fall."""
+    full = corners["full"][cid]["vref_t"]
+    picks = [TEMPS.index(t) for t in (-40, 26, 125)]
+    rows = [f"| {cid}, same temperature (mV) | " + " | ".join(f"{TEMPS[i]} °C" for i in picks)
+            + " | range over 16 points | own min at | own max at |",
+            "|---|---:|---:|---:|---:|---:|---:|"]
     for name, by in corners.items():
-        tt = next((c for c in by if c.startswith("tt_")), None)
-        if not tt:
-            continue
-        v = [by[tt][o] for o in observables]
-        s = [schem[tt][o] for o in observables]
-        f = [full[tt][o] for o in observables]
-        mv = lambda xs: " / ".join(f"{1e3 * x:+.3f}" for x in xs)  # noqa: E731
-        rows.append(f"| `{name}` | " + " | ".join(f"{x:.6f}" for x in v) + f" | {mv(a - b for a, b in zip(v, s))} | "
-                    f"{mv(a - b for a, b in zip(v, f))} |")
+        v = by[cid]["vref_t"]
+        if name == "full":
+            label, d = "full − schematic", [a - b for a, b in zip(v, corners["schematic"][cid]["vref_t"])]
+        elif name.startswith("no:"):
+            label, d = f"full − `{name}`", [a - b for a, b in zip(full, v)]
+        else:
+            label, d = f"`{name}`", None
+        cells = ([f"{1e3 * d[i]:+.3f}" for i in picks] + [f"{1e3 * min(d):+.3f} … {1e3 * max(d):+.3f}"]
+                 if d else ["—"] * 4)
+        rows.append(f"| {label} | " + " | ".join(cells)
+                    + f" | {TEMPS[v.index(min(v))]} °C | {TEMPS[v.index(max(v))]} °C |")
     return "\n".join(rows)
 
 

@@ -180,17 +180,24 @@ together, which is what `R2_links` varies.
 | `R2A_links` (VOUT→VA chain) | 68 | 136 | 28127.0 Ω total, 408.3–535.0 Ω per link |
 | `R2B_links` (VOUT→VB chain) | 68 | 136 | 27973.9 Ω total, 408.3–502.1 Ω per link |
 | `VB` | 1 | 45 | R2B's last unit ↔ R1's first unit: 453.45 Ω |
-| `VBQ` | 1 | 36 | R1's last unit ↔ the eight Q2 emitters: 246.0 Ω (253–262 Ω each) |
-| `VA` | 1 | 136 | R2A's last unit ↔ the eight Q1 emitters: 336.9 Ω (345–348 Ω each) |
+| `VBQ` | 1 | 36 | R1's last unit ↔ the eight Q2 emitters: 246.0 Ω with the emitters tied (253–262 Ω to each one) |
+| `VA` | 1 | 136 | R2A's last unit ↔ the eight Q1 emitters: 336.9 Ω with the emitters tied (345–348 Ω to each one) |
 | `VOUT` | 1 | 28 | R2A top ↔ R2B top: 435.49 Ω; MPOUT drain ↔ a top: 480–494 Ω; the pin hangs 1.4–2.1 kΩ off the current path (560–565 Ω to the tops, 431–440 Ω to the drains) |
 | `VDD`, `VSS` (legacy stars) | 2 | 347 | rails |
 | `amp` (`D1 D2 PN TAIL`), `GDRV`, `injector` (`NE NG FL FH $179`) | 10 | 1558 | gates, mirror nodes, startup |
 
-The leg-pin pair values are nodal solves of the written cards; each equals an
-entry of the extractor's own `pair_resistance_ohm` matrix for that net (the
-unit test checks it), and sit where the #573 geometry check put the
-"with the two 152 Ω licon cuts" branch (399–405 Ω) rather than the "without"
-one (95–101 Ω).
+The `VB` and `VOUT` figures are terminal-pair values: nodal solves of the
+written cards that equal the extractor's `pair_resistance_ohm` entry at those
+two terminals (the matrix is indexed like the net's `terminals` list, not like
+the SPICE `__t<n>` suffix). `VA` and `VBQ` have one resistor terminal feeding
+eight emitters. Each resistor-to-emitter value is likewise a matrix entry
+(345–348 Ω and 253–262 Ω). The 336.9 Ω and 246.0 Ω "tied" figures are **not**
+entries of the matrix: they are solves with the eight emitters forced to one
+potential, an approximation of the parallel group that is used for scale only
+and enters no variant. `groups --json` reports both (`emitter_group`), and the
+unit test checks the named terminals. The pair values sit where the #573
+geometry check put the "with the two 152 Ω licon cuts" branch (399–405 Ω)
+rather than the "without" one (95–101 Ω).
 
 **Nominal attribution (tt / 27 °C / 3.30 V op, `nominal.json`).** The four
 controls of the previous section reproduce to the microvolt (`schematic`
@@ -218,42 +225,52 @@ ratio:
   raise K, +124 mV alone; together they read +27.7 mV, not their sum);
 * over all five groups: 16.838 − 34.575 = **−17.737 mV**.
 
-**What the 410 Ω links are.** On every one of the 142 link nets the
-extractor's graph scalar exceeds its conductor series sum
-(`legacy_resistance_ohm`) by **283.2–283.3 Ω**, while the series sum grows
-with the routing length (≈ 114.8 Ω + 1.04 Ω/µm over terminal pitches of
-2.6–110 µm, r = 0.88). The excess is two per-cut terms: the solved path
-enters each unit through its own poly head and licon (klayout-tools#7029
-describes that path population). The bound PDK card already carries that
-head and contact: `sky130_fd_pr__res_high_po` is `rhead` (one 345.8 Ω/sq
-square per end, `l=1`, ≈ 190 Ω at W = 1 — DR-003's 379.7 Ω per instance) in
-series with `rbody`, calibrated on contacted devices. So about 2 × 190 Ω of
-each 410 Ω link, and of each leg-pin pair, is the device model's own end term
-charged a second time as interconnect. Filed as klayout-tools#11573 (the
-report shows neither the terminal convention nor the sheet/per-cut split).
+**What the 410 Ω links are.** On 141 of the 142 link nets the extractor's
+graph scalar exceeds its conductor series sum (`legacy_resistance_ohm`) by
+283.2–283.3 Ω; the exception, `$107`, differs by 291.6 Ω (502.078 against
+210.480 Ω). The series sum grows with routing length (≈ 114.8 Ω + 1.04 Ω/µm
+over terminal pitches of 2.6–110 µm, r = 0.88). The likely reading is that the
+graph path enters each unit through its own poly head and licon
+(klayout-tools#7029 describes that path population), while the bound PDK card
+already carries a head/contact element: `sky130_fd_pr__res_high_po` is one
+`rhead` per device in series with `rbody` (DR-003). **How much of the 283 Ω
+duplicates that element has not been measured.** The excess is a difference
+between two extraction methods, which also differ in their sheet estimates
+(the two nominal poly cuts in the deck total 304 Ω), and the model element's
+value depends on bias and temperature (a TT / 27 °C, W = 1 µm, L = 5 µm, 1 µA
+probe gives 299.47 Ω across it). Contracting whole nets establishes that the
+result is sensitive to the link interconnect, not how much of that
+interconnect is duplicated. The terminal-convention question is filed as
+klayout-tools#11573.
 
 **What-if probes (same operating point).** Rescaling a group's cards is not a
-layout change; it brackets where one would land.
+layout change, nor a model of moving the resistor terminals: each row is only
+the circuit's response to the stated scaling.
 
 | variant | VREF vs schematic |
 |---|---:|
 | `scale:links=0.5` | +3.748 mV |
 | `scale:links=0.25` | −3.686 mV |
-| `scale:links=0.1` | −8.475 mV (approaches the leg pins' own −11.8 mV) |
+| `scale:links=0.1` | −8.475 mV (approaches `only:legpins`, −11.7 mV) |
 | `scale:legpins=0.2` | +25.402 mV |
 | `scale:links=0.1+legpins=0.2` | **+0.734 mV** |
 
 **Temperature extrema and process (batch fleet, `sweep.json`, `sweep.md`).**
 Eleven variants × five processes at 3.30 V through the output-voltage-tc
 bench (its in-deck −40…125 °C sweep), 55 rows, 0 errored, one `klt sim`
-request per variant (`--wait-for-capacity 600`; the last shards waited about
-40 min for Spot capacity). The `schematic` and `full` controls reproduce the
-#613 record's `graded-deltas.json` to the microvolt at every shared corner
-(`full` tt: +16.837 / +20.922 / +14.688 mV), and the tt rows equal a local
-run of the same bench deck (`bench-tt.json`). Signed shifts against the
-schematic variant at the same corner, range over the five processes:
+request per variant (`--wait-for-capacity 600`). The `schematic` and `full`
+controls reproduce the #613 record's `graded-deltas.json` to the microvolt at
+every shared corner (`full` tt: +16.837 / +20.922 / +14.688 mV), and the tt
+rows equal a local run of the same bench deck (`bench-tt.json`).
 
-| variant | `vref_27` Δ | `vref_min` Δ (125 °C) | `vref_max` Δ (−40 °C) |
+`vref_min` and `vref_max` are each variant's own extremum, and **two variants
+need not reach it at the same temperature** (`full` is lowest at 125 °C,
+`no:R1_links` at −40 °C). The next table is what the grader compares
+(extremum against extremum); it is not a physical contribution at any one
+temperature. Signed shifts against the schematic variant at the same process,
+range over the five:
+
+| variant | `vref_27` Δ | `vref_min` Δ | `vref_max` Δ |
 |---|---:|---:|---:|
 | `full` | +16.738 … +17.038 | +20.820 … +21.283 | +14.508 … +15.069 |
 | `none` (all 2,434 cards contracted) | +0.000 | +0.004 | +0.000 |
@@ -266,43 +283,70 @@ schematic variant at the same corner, range over the five processes:
 | `only:R1_links` | −78.094 … −76.711 | −98.216 … −96.444 | −62.781 … −61.631 |
 | `only:R2_links` | +122.550 … +125.070 | +127.007 … +130.982 | +122.354 … +127.584 |
 
-Marginal contributions at tt / 3.30 V (`full − no:<G>`, mV):
+**Same-temperature attribution (tt / 3.30 V).** `full − no:<G>` with both
+sides at one temperature. −40 °C and 125 °C are operating points
+(`extrema-cold.json`, `extrema-hot.json`); 27 °C is the `vref_27` row.
 
-| group | `vref_27` | `vref_min` | `vref_max` |
+| group, mV | −40 °C | 27 °C | 125 °C |
 |---|---:|---:|---:|
-| `R2_links` | +102.542 | +128.813 | +83.401 |
-| `R1_links` | −91.573 | −96.170 | −90.180 |
-| leg pins | −10.756 | −13.499 | −9.392 |
-| rails / rest | −0.084 / −0.053 | −0.114 / −0.069 | −0.066 / −0.044 |
-| total | +16.837 | +20.922 | +14.688 |
+| `R2_links` | +82.143 | +102.542 | +128.813 |
+| `R1_links` | −73.311 | −91.573 | −114.297 |
+| leg pins | −8.580 | −10.756 | −13.499 |
+| rails / rest | −0.055 / −0.040 | −0.084 / −0.053 | −0.114 / −0.069 |
+| `full − schematic` | +13.853 | +16.837 | +20.922 |
 
-The attribution holds at both extrema: process moves the `full` rows by
-0.3 mV and the largest rows by at most 2.5 mV, and temperature rescales the
-two link groups the way a K-ratio change scales with ΔVBE — the R2 links'
-share grows to +128.8 mV at 125 °C and shrinks to +83.4 mV at −40 °C — which
-is why the extracted `vref_min` sits twice its 10 mV limit while `vref_max`
-sits 1.5× its own. A fresh op at −40 °C (`extrema-cold.json`,
-`extrema-hot.json`) matches the swept 125 °C point exactly but reads
-0.4–1.3 mV below the swept first point at −40 °C, so `vref_max` is taken from
-the sweep, as the grader does.
+At all three temperatures the two link groups are the large terms, opposite in
+sign, and the leg pins are next; each grows in magnitude with temperature, as
+a term scaling with ΔVBE would. The cold operating point matches `full −
+schematic` only to about 1 mV of the swept −40 °C point (operating points
+there read 0.4–1.3 mV below the swept first point), so the grader's
+`vref_max` figures are taken from the sweep. `sweep` and `bench` now record
+VREF at all 16 sweep temperatures, and `render` tabulates same-temperature
+differences from them; the committed reports predate those samples.
+
+**Both limits.** Row 1b is the absolute window 1.176–1.224 V; item 7 allows
+|Δ| of 5 / 10 / 10 mV on `vref_27` / `vref_min` / `vref_max`. They disagree:
+at tt / 3.30 V the extracted `vref_min`, 1.207473 V, passes row 1b while its
++20.922 mV delta fails item 7. Every process at 3.30 V is tabulated in
+`records/20261227-230521-56fdf057/limits.md`.
+
+**Supply coverage.** The variants were run at 3.30 V only. For the full
+extraction, the #613 record gives all three supplies:
+
+| supply | `vref_27` Δ (mV) | `vref_min` Δ (mV) | `vref_max` Δ (mV) | row 1b FAIL corners: 27 / min / max (full extraction) |
+|---|---:|---:|---:|---|
+| 2.97 V | +16.735 … +17.034 | +20.814 … +21.259 | +14.506 … +15.065 | 5 of 5 / 0 of 5 / 5 of 5 |
+| 3.30 V | +16.738 … +17.038 | +20.820 … +21.283 | +14.508 … +15.069 | 5 of 5 / 0 of 5 / 5 of 5 |
+| 3.63 V | +16.740 … +17.041 | +20.824 … +21.304 | +14.509 … +15.071 | 5 of 5 / 0 of 5 / 5 of 5 |
+
+The total residual is nearly the same at 2.97, 3.30 and 3.63 V. That does
+**not** establish how it divides between groups at the supply extremes: that
+split is not measured. A sweep for it was submitted and the fleet was at its
+shared instance and vCPU caps (`records/20261227-230521-56fdf057/fleet-attempt.md`).
+To complete it:
+
+    python3 -I sim/pex-native/attribute_nets.py sweep --out DIR --processes tt \
+        --supplies 2.97,3.30,3.63 --variants full,no:R1_links,no:R2_links,no:legpins,no:rails,no:rest
 
 **Disposition: extractor convention first, then one bounded iteration.**
-The residual lives entirely in the resistor-chain interconnect, and its size
-is the duplicated end term. Before any drawn-ladder or schematic-reference
-change, the resistor terminal convention in the extractor should be settled
-(klayout-tools#11573: start a bound device's graph terminal at the contacted
-end, or document that the body-edge convention is intended). If it changes,
-re-run `sim/pex-native/run.sh --resistance-graph --resistance-network`, the
-six post-layout benches and `signoff/regenerate.sh`; the what-if row puts
-`vref_27` near +0.7 mV at nominal, to be confirmed on the 15 corners. If the
-convention stands, the bounded iteration is a drawn-ladder change, not a
-reference change: halving each link (e.g. a second poly contact per unit end)
-probes at +3.7 mV at nominal, and the target is a window rather than a floor:
-at 0.25× the leg pins' own −11.8 mV already dominates (−3.7 mV) and at 0.1×
-it is out of limit on the other side (−8.5 mV). Adding a per-link term to the
-DR-003 chain model is deliberately not the first step: its independent
-evidence would be the extractor's own numbers, and it needs a spec decision
-record.
+The residual is set by the resistor-chain interconnect. A per-unit head/contact
+term that the device model may already carry is the leading hypothesis for
+part of it, not a measured duplication. Before any drawn-ladder or
+schematic-reference change, the resistor terminal convention in the extractor
+should be settled (klayout-tools#11573: start a bound device's graph terminal
+at the contacted end, or document that the body-edge convention is intended).
+No VREF is predicted for moving the terminals: that needs a measurement or
+calculation of which conductor and contact resistance moves. If the
+convention changes, re-run `sim/pex-native/run.sh --resistance-graph
+--resistance-network`, the six post-layout benches and `signoff/regenerate.sh`
+and read the result. If it stands, the candidate iteration is a drawn-ladder
+change, not a reference change: reducing link resistance (e.g. a second poly
+contact per unit end). The scaling probes give +3.7 mV at 0.5× links, −3.7 mV
+at 0.25× and −8.5 mV at 0.1×, so the target is a window rather than a floor;
+what a particular drawn change achieves has to be re-extracted. Adding a
+per-link term to the DR-003 chain model is deliberately not the first step: its
+independent evidence would be the extractor's own numbers, and it needs a spec
+decision record.
 
 ### Earlier extractions (kept for the comparison)
 
