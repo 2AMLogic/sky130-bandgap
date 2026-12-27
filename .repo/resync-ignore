@@ -1,0 +1,18 @@
+# Repo Skills files this repo has patched ahead of v0.31.2 (bf2a9b6d), from the
+# PR #988 review: the handoff SessionStart fixes and the update-tools landing and
+# preview fixes. A resync must not revert them. Pinned files stop receiving
+# upstream updates, so drop each pin once upstream ships the matching fix.
+.agents/skills/repo-handoff/SKILL.md
+.agents/skills/repo-update-tools/SKILL.md
+.agents/skills/repo/references/guard-config.md
+.agents/skills/repo/references/handoff-runtimes.md
+.agents/skills/repo/references/update-tools-landing.md
+.agents/skills/repo/references/update-tools-update.md
+.claude/commands/repo/handoff.md
+.claude/commands/repo/update-tools.md
+.claude/skills/repo/hooks/guard-agy-bridge.sh
+.claude/skills/repo/hooks/session-start-handoff.sh
+.claude/skills/repo/references/guard-config.md
+.claude/skills/repo/references/handoff-runtimes.md
+.claude/skills/repo/references/update-tools-landing.md
+.claude/skills/repo/references/update-tools-update.md
