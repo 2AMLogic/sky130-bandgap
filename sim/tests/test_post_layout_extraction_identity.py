@@ -62,7 +62,9 @@ SPICE_GRAPH = (
 )
 
 
-def graph_report(klt_version: str = KLT_VERSION, *, vb_written="reduced", network=True):
+def graph_report(
+    klt_version: str = KLT_VERSION, *, vb_written="reduced", network=True, r_cut_ohm=None
+):
     nets = [
         {"net": "\\$9", "network": {"written": "scalar", "resistor_count": None,
                                     "fallback_reason": None}},
@@ -85,7 +87,7 @@ def graph_report(klt_version: str = KLT_VERSION, *, vb_written="reduced", networ
             "deck": "sky130",
             "device_count": 2,
             "net_count": 5,
-            "resistance_graph": {"r_cut_ohm": None, "resistance_network": network, "nets": nets},
+            "resistance_graph": {"r_cut_ohm": r_cut_ohm, "resistance_network": network, "nets": nets},
         },
         "provenance": {
             "input": {"content_hash": "sha256:" + hashlib.sha256(b"layout").hexdigest()},
@@ -288,6 +290,16 @@ class MismatchedGraphSnapshotFailsExplicitly(unittest.TestCase):
         write_graph_snapshot(self.tree.local / GRAPH_KEY, graph_report(network=False))
         self.assert_refused()
 
+    def test_a_snapshot_with_a_diagnostic_cut_override_is_refused(self):
+        write_graph_snapshot(self.tree.local / GRAPH_KEY, graph_report(r_cut_ohm=1.0))
+        self.assert_refused("r_cut_ohm")
+
+    def test_a_snapshot_without_the_cut_setting_is_refused(self):
+        report = graph_report()
+        del report["extraction"]["resistance_graph"]["r_cut_ohm"]
+        write_graph_snapshot(self.tree.sibling / GRAPH_KEY, report)
+        self.assert_refused("r_cut_ohm")
+
     def test_a_legacy_star_on_a_resistor_leg_net_is_refused_naming_the_net(self):
         write_graph_snapshot(self.tree.local / GRAPH_KEY, graph_report(vb_written="legacy"))
         self.assert_refused("VB: terminal_mismatch")
@@ -340,13 +352,20 @@ class GraphExtraction(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(self.enterContext(TemporaryDirectory()))
         self.out = self.tmp / "parasitics-snapshot" / GRAPH_KEY
-        self.gds = self.tmp / "layout.gds"
+        self.gds = self.tmp / "layout-record" / "layout.gds"
+        self.gds.parent.mkdir()
         self.gds.write_bytes(b"layout")
         self.report = graph_report()
         self.procs = []
 
         def fake_run(cmd, capture_output, text, timeout):
             self.procs.append(cmd)
+            # klt defaults to a work directory beside the GDS.
+            work = self.gds.parent / ".klt"
+            if "--outdir" in cmd:
+                work = Path(cmd[cmd.index("--outdir") + 1])
+            work.mkdir(exist_ok=True)
+            (work / "klt.log").touch()
             Path(cmd[cmd.index("-o") + 1]).write_text(SPICE_GRAPH)
             return subprocess.CompletedProcess(cmd, 4, json.dumps(self.report), "")
 
@@ -372,6 +391,19 @@ class GraphExtraction(unittest.TestCase):
         self.assertEqual(spice, self.out / plc.PEX_SPICE_NAME)
         self.assertEqual((self.out / plc.PEX_SPICE_NAME).read_text(), SPICE_GRAPH)
 
+    def test_extracts_from_a_read_only_layout_record_and_discards_klt_work_files(self):
+        self.gds.parent.chmod(0o555)
+        try:
+            self.extract()
+        finally:
+            self.gds.parent.chmod(0o755)
+        self.assertEqual(list(self.gds.parent.iterdir()), [self.gds])
+        self.assertCountEqual(
+            [path.name for path in self.out.iterdir()], [plc.PEX_SPICE_NAME, plc.PEX_JSON_NAME]
+        )
+        (cmd,) = self.procs
+        self.assertFalse(Path(cmd[cmd.index("--outdir") + 1]).exists())
+
     def test_the_published_summary_is_the_report_plus_the_declared_added_keys(self):
         _, summary = self.extract()
         on_disk = json.loads((self.out / plc.PEX_JSON_NAME).read_text())
@@ -394,9 +426,14 @@ class GraphExtraction(unittest.TestCase):
         )
 
     def test_unqualified_extraction_leaves_the_key_available_for_retry(self):
+        missing_cut = graph_report()
+        del missing_cut["extraction"]["resistance_graph"]["r_cut_ohm"]
         for field, bad_report in (
             ("VB: terminal_mismatch", graph_report(vb_written="legacy")),
             ("resistance_network", graph_report(network=False)),
+            ("r_cut_ohm='missing'", missing_cut),
+            ("r_cut_ohm=1", graph_report(r_cut_ohm=1.0)),
+            ("r_cut_ohm=0", graph_report(r_cut_ohm=0.0)),
             ("PDK", graph_report()),
             ("resistance_graph.nets", graph_report()),
             ("extraction_mode", graph_report()),

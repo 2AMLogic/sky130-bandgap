@@ -918,6 +918,11 @@ def _qualify_graph_snapshot(
         )
     if not isinstance(graph, dict) or graph.get("resistance_network") is not True:
         raise PostLayoutError("missing resistance_network: true")
+    cut = graph.get("r_cut_ohm", "missing")
+    if cut is not None:
+        raise PostLayoutError(
+            f"resistance_graph.r_cut_ohm={cut!r}, expected null for the deck's characterized cuts"
+        )
     nets = graph.get("nets")
     if not isinstance(nets, list) or any(
         not isinstance(net, dict) or not isinstance(net.get("network") or {}, dict)
@@ -1010,11 +1015,13 @@ def run_klt_pex_resistance_network(
             cmd += ["--pdk", pdk_variant]
             if pdk_root:
                 cmd += ["--pdk-root", pdk_root]
-        cmd.append(str(gds))
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        except FileNotFoundError as exc:
-            raise PostLayoutError(f"uvx not found on PATH: {exc}") from exc
+        # klt otherwise creates its work directory beside the input GDS.
+        with tempfile.TemporaryDirectory(dir=stage_dir) as scratch:
+            cmd.extend(["--outdir", scratch, str(gds)])
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+            except FileNotFoundError as exc:
+                raise PostLayoutError(f"uvx not found on PATH: {exc}") from exc
         # 0 = nothing to check, 4 = `not_checked` (extract-only has no delta rows).
         if proc.returncode not in (0, 4):
             raise PostLayoutError(
@@ -1151,9 +1158,10 @@ def resolve_parasitics_snapshot(
       `run_klt_pex_resistance_network` extracts with), so a pin bump retires
       the key rather than silently reusing a snapshot of an older extractor.
       A hit must additionally record `extraction_mode: graph`, that same
-      `provenance.klt_version`, `resistance_network: true`, and a
-      graph-derived network on every resistor-leg net. The report must
-      hash the selected GDS and adjacent SPICE. Benches search in the same
+      `provenance.klt_version`, `resistance_network: true`, the deck's
+      characterized cut resistances (`r_cut_ohm: null`), and a graph-derived
+      network on every resistor-leg net. The report must hash the selected
+      GDS and adjacent SPICE. Benches search in the same
       order under a shared lock and the first publisher owns the snapshot;
       an invalid pair on this key blocks simulation and re-extraction.
       A pin that names no release version is refused before any lookup.
