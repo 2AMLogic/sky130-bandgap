@@ -45,6 +45,11 @@ See `hooks/repo/guard-destructive.sh` for the full stable interface (JSON I/O co
 
 ## Handoff-note hook (`session-start-handoff.sh`) details
 
+The hook accepts regular, readable notes owned by the current user and
+ignored by Git. Tracked notes and symlinks are skipped. Antigravity announces
+a pending local note without opening the file. Claude Code surfaces the note
+as context and supports the sibling scan.
+
 - **Size cap:** Notes at or under `MAX_BODY_BYTES` (10 KB) inline their full body into `hookSpecificOutput.additionalContext`; oversized notes fall back to an outline of `#`/`##` headers plus an explicit oversize warning.
 - **Sibling visibility (opt-in):** Export `REPO_HANDOFF_SIBLING_ROOT=<dir of checkouts>` to list sibling repos under that root (`"$ROOT"/*/.claude/handoff.md`, capped at `MAX_SIBLING_DIRS=64`) that hold a handoff note when the current repo has none (**path and age only, never the body**). Read-only, never `cd`s into siblings, fails open on missing/unreadable root.
 - **Disable:** Remove the `SessionStart` entries from `.claude/settings.json` or run `uninstall.sh`.

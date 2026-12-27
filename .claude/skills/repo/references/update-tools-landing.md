@@ -2,6 +2,51 @@
 
 Companion to `commands/repo/update-tools.md` (steps 4–5). Read item 1 in step 4, before applying the update, then finish the remaining landing procedure in step 5. The default landing behavior and explicit confirmation for pushing the `tooling/…` branch stay inline in the command.
 
+## Land Loom output mode
+
+When step 4 used Loom's output mode, inspect and stage the changes in
+`$LOOM_STAGE`. Check that the index is clean before staging. Use only the
+verified paths from the updater's printed `git --literal-pathspecs add`
+allowlist. Review the full staged diff in `$LOOM_STAGE` with
+`git diff --cached`, and use `git diff --cached --numstat` for the flagged
+paths described in item 2. Reapply any confirmed local patches there and
+repeat the review before committing. If the updater reported no managed
+output and the staging checkout is clean, remove that worktree and report
+the no-op. Check the install metadata before claiming that the requested
+version is current.
+
+Set `MSG` to `chore(loom): resync installed Loom to v<new>` as in item 3.
+After reviewing the staged paths and metadata, run this block. It uses the
+detached staging worktree for the commit and transfers the reviewed commit
+to the branch selected in step 4.
+
+```bash
+[ "$(git -C "$LOOM_STAGE" rev-parse HEAD)" = "$LOOM_BASE" ] || exit 1
+LOOM_TREE="$(git -C "$LOOM_STAGE" write-tree)" || exit 1
+[ "$LOOM_TREE" != "$(git -C "$LOOM_STAGE" rev-parse 'HEAD^{tree}')" ] || exit 1
+git -C "$LOOM_STAGE" commit -m "$MSG" || exit 1
+LOOM_COMMIT="$(git -C "$LOOM_STAGE" rev-parse HEAD)" || exit 1
+[ "$(git -C "$LOOM_STAGE" rev-parse "$LOOM_COMMIT^")" = "$LOOM_BASE" ] || exit 1
+[ "$(git -C "$LOOM_STAGE" rev-parse "$LOOM_COMMIT^{tree}")" = "$LOOM_TREE" ] || exit 1
+
+[ "$(git -C "$LAND" symbolic-ref HEAD)" = "$LOOM_BRANCH" ] || exit 1
+[ "$(git -C "$LAND" rev-parse HEAD)" = "$LOOM_BASE" ] || exit 1
+LAND_STATUS="$(git -C "$LAND" status --porcelain)" || exit 1
+[ -z "$LAND_STATUS" ] || exit 1
+git -C "$LAND" merge --ff-only "$LOOM_COMMIT" || exit 1
+[ "$(git -C "$LAND" rev-parse HEAD)" = "$LOOM_COMMIT" ] || exit 1
+git -C "$LAND" worktree remove "$LOOM_STAGE" || exit 1
+rmdir "$LOOM_STAGE_ROOT"
+```
+
+If the branch moved or the landing failed, preserve the staging worktree
+and report the failure. After landing, read `$LAND/.loom/install-metadata.json`
+and confirm the installed version. If cleanup fails after the fast-forward,
+report the landed commit and the staging path. A tooling-branch push and PR
+still require the confirmation in item 3.
+
+## Direct updates
+
 1. **Isolate the installer's footprint.** Snapshot `$LAND`'s working tree
    *before* running the installer so a pre-existing dirty tree is never folded
    into the update commit. **Use a literal, spelled-out scratch path — never a

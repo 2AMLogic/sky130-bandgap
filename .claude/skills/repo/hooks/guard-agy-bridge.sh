@@ -2,10 +2,8 @@
 # guard-agy-bridge.sh - Antigravity CLI (agy) protocol adapter for Repo Skills
 # hooks (2AMLogic/repo#1143).
 #
-# Translates Antigravity's camelCase hooks.json stdin/stdout payloads into the
-# Claude-compatible contracts expected by sibling hooks/repo/guard-destructive.sh
-# (PreToolUse) and hooks/repo/session-start-handoff.sh (SessionStart), and
-# translates their responses back into Antigravity's JSON wire format.
+# Adapts the Claude-compatible destructive-command guard to Antigravity.
+# SessionStart queries the local handoff status and sends a fixed notice.
 #
 # A run_command the guard cannot judge is denied: missing jq, a missing or
 # non-executable guard, a failed guard run, or a guard answer that is not a
@@ -15,7 +13,7 @@
 
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
 
 INPUT="$(cat 2>/dev/null)" || INPUT=""
 
@@ -43,12 +41,11 @@ if [[ "$EVENT" == "SessionStart" ]]; then
     printf '{}\n'
     exit 0
   fi
-  HANDOFF_OUT="$(jq -cn --arg cwd "$CWD" \
+  HANDOFF_STATUS="$(jq -cn --arg cwd "$CWD" \
     '{cwd:$cwd, hook_event_name:"SessionStart", source:"startup"}' \
-    | "$SCRIPT_DIR/session-start-handoff.sh" 2>/dev/null)" || HANDOFF_OUT=""
-  CTX="$(printf '%s' "$HANDOFF_OUT" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null)" || CTX=""
-  if [[ -n "$CTX" ]]; then
-    jq -cn --arg ctx "$CTX" '{injectSteps:[{systemMessage:{systemMessage:$ctx}}]}'
+    | "$SCRIPT_DIR/session-start-handoff.sh" --notice-only 2>/dev/null)" || HANDOFF_STATUS=""
+  if [[ "$HANDOFF_STATUS" == "pending" ]]; then
+    printf '%s\n' '{"injectSteps":[{"systemMessage":{"systemMessage":"A local /repo:handoff note is pending. The operator can open .claude/handoff.md to review it."}}]}'
   else
     printf '{}\n'
   fi

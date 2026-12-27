@@ -21,6 +21,8 @@
 #           .cwd    - the session's working directory
 #           .source - "startup" | "resume" | "clear" | "compact" | "fork"
 #         Anything else in the payload is ignored.
+#         With --notice-only (for Antigravity), report the fixed token
+#         "pending" or silence. This mode never opens a note or scans siblings.
 #
 # Output: silence + exit 0  => nothing to surface;  otherwise EXACTLY one JSON
 #         object on stdout:
@@ -77,8 +79,8 @@
 #         in repo A left no trace readable from repo B.
 #         The scan is deliberately bounded and inert: a single level
 #         ("$ROOT"/*/.claude/handoff.md), at most MAX_SIBLING_DIRS entries
-#         examined, no recursion, no `cd` into a sibling repo, no git
-#         invocation, and no write of any kind. A root that is missing,
+#         examined, no recursion, no `cd` into a sibling repo, and no write
+#         of any kind. A root that is missing,
 #         unreadable, or empty of notes resolves to silence, like every other
 #         failure path here.
 # =============================================================================
@@ -104,7 +106,7 @@ MAX_SIBLING_DIRS=64
 MAX_BODY_BYTES=10240
 MAX_HEADERS=9
 
-SCRIPT_DIR="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
 
 # =============================================================================
 # LINKED-MODE RUNTIME OUTPUT (INSTALLER-CONTRACT.md L4, repo#880) — the same
@@ -270,6 +272,18 @@ emit_context() {  # <additionalContext text>
     printf '%s\n' "$out"
 }
 
+# A handoff is local session state. Reject paths from the index or current
+# commit even if an ignore rule matches, and never follow .claude or note
+# symlinks. ls-files reports ignored untracked entries only.
+is_local_note() {
+    local root="$1" rel=".claude/handoff.md" ignored
+    [[ ! -L "$root/.claude" && ! -L "$root/$rel" && -f "$root/$rel" &&
+       -r "$root/$rel" && -O "$root/$rel" ]] || return 1
+    ignored=$(git -C "$root" ls-files --full-name --others --ignored --exclude-standard -- "$rel" 2>/dev/null) || return 1
+    [[ "$ignored" == "$rel" ]] || return 1
+    ! git -C "$root" cat-file -e "HEAD:$rel" 2>/dev/null
+}
+
 # sibling_context -> echoes the sibling-note context text, or nothing at all.
 #
 # Opt-in (issue #257): does nothing unless REPO_HANDOFF_SIBLING_ROOT names an
@@ -280,7 +294,7 @@ emit_context() {  # <additionalContext text>
 # contract (see the READ-ONLY header note above).
 #
 # Bounded by construction: one glob level, at most MAX_SIBLING_DIRS entries
-# examined, no recursion, no `cd`, no git invocation. Any failure resolves to
+# examined, no recursion or `cd`. Any failure resolves to
 # silence rather than noise.
 sibling_context() {
     local root="${REPO_HANDOFF_SIBLING_ROOT:-}"
@@ -296,7 +310,7 @@ sibling_context() {
     local dir note examined=0 capped=0 found=0 lines="" hours label
     for dir in "$root"/*/; do
         # An unmatched glob comes back as the literal pattern; -d rejects it.
-        [[ -d "$dir" ]] || continue
+        [[ -d "$dir" && ! -L "${dir%/}" ]] || continue
         if (( examined >= MAX_SIBLING_DIRS )); then capped=1; break; fi
         examined=$(( examined + 1 ))
 
@@ -304,7 +318,7 @@ sibling_context() {
         [[ "${dir%/}" != "$REPO_ROOT" ]] || continue
 
         note="${dir}.claude/handoff.md"
-        [[ -f "$note" && -r "$note" ]] || continue
+        is_local_note "${dir%/}" || continue
 
         hours=$(note_age_hours "$note") || hours=""
         [[ "$hours" =~ ^[0-9]+$ ]] || continue
@@ -392,15 +406,19 @@ if [[ -n "${LOOM_ROLE:-}" ]]; then
     exit 0
 fi
 
-# Resolve the repo root from cwd (handles worktrees). Fall back to cwd itself
-# when it is not a git repo, mirroring the original proposal's
-# `root=$(git rev-parse --show-toplevel) || root=$PWD`.
+# Resolve the repo root from cwd, including linked worktrees.
 [[ -n "$CWD" && -d "$CWD" ]] || exit 0
-REPO_ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || REPO_ROOT=""
-[[ -n "$REPO_ROOT" ]] || REPO_ROOT="$CWD"
+REPO_ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || exit 0
 
 NOTE="$REPO_ROOT/.claude/handoff.md"
-if [[ ! -f "$NOTE" || ! -r "$NOTE" ]]; then
+if [[ "${1:-}" == "--notice-only" ]]; then
+    if is_local_note "$REPO_ROOT"; then
+        printf 'pending\n'
+    fi
+    exit 0
+fi
+
+if ! is_local_note "$REPO_ROOT"; then
     # No note HERE. Before going silent, the opt-in sibling scan (issue #257)
     # gets a chance to say whether there is one somewhere else - path and age
     # only. Unset root => sibling_context prints nothing => unchanged silence.

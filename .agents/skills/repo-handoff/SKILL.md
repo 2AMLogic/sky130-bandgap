@@ -61,7 +61,7 @@ the detected runtime:
   **Read before running this step:** `.claude/skills/repo/references/handoff-runtimes.md`
   (or `.agents/skills/repo/references/handoff-runtimes.md`). Run its
   preflight block; a non-zero exit is a blocking failure, and the guide gives
-  the repair.
+  the repair. The hook announces a local note. The operator opens it manually.
 
 - **Codex CLI:** no `SessionStart` hook runs. Only run check 4 below, and say in
   step 5 that the operator must read the note by hand.
@@ -335,6 +335,9 @@ reset actually did — any earlier and it is speculative.
 1. `.claude/handoff.md` in this repo — repo-scoped and discoverable. Ensure
    it is gitignored (step 0 already checked this; add a `.claude/handoff.md`
    entry if not already covered) — the note is session state, never a commit.
+   Before writing, verify that neither `.claude` nor the note is a symlink,
+   and that the note is ignored and untracked. A failed path check blocks the
+   write even if hook preflight was bypassed.
 2. **Claude Code only:** a pointer in the agent's auto-memory index
    (`MEMORY.md` in the memory directory, when one exists): a single line —
    `- Handoff note at .claude/handoff.md — READ FIRST, then delete note + this line.`

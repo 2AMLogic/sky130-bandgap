@@ -226,11 +226,11 @@ For each non-dev tool selected for update — whether it was reported `STALE`
 in this order:
 
 1. **Select the landing checkout before anything is previewed, applied or
-   staged.** The tool's updater, the footprint snapshot and the commit must all
-   run in **one checkout**, `$LAND`, decided once **before the first
-   `--dry-run`**. If the block stopped with an `ERROR:` line, report it and do
-   not run the update: nothing has been applied or committed yet.
-2. **Update the source clone first, then preview the update in `$LAND`.**
+   staged.** Decide `$LAND` before the first `--dry-run`. Direct updates use
+   that checkout. Loom output mode previews and applies in a disposable
+   worktree based on `$LAND` and transfers the verified commit in step 5.
+   If checkout selection fails, stop the update.
+2. **Update the source clone first, then preview against `$LAND`.**
    If the source clone has local modifications or `--ff-only` fails, report it
    and skip that tool rather than resolving on your own. Prefer a tool's C7
    resync over its installer. A `layout_version` bump needs the installer
@@ -254,13 +254,16 @@ in this order:
    default commit flow, read item 1 of
    `.claude/skills/repo/references/update-tools-landing.md` (or
    `.agents/skills/repo/references/update-tools-landing.md`) now and run its
-   pre-update snapshot command in `$LAND`.
-5. **Apply the confirmed update.** Only now run the tool's own updater or
-   installer in `$LAND`. Never hand-copy files. If the operator chose
-   **apply and re-patch**, re-apply the local modification immediately.
+   pre-update snapshot command in `$LAND` for a direct update. Loom output
+   mode uses the initial staging checkout and the updater's staging allowlist.
+5. **Apply the confirmed update.** Run the tool's updater or installer in
+   its designated checkout. Never hand-copy files. If the operator chose
+   **apply and re-patch**, re-apply the local modification in the checkout
+   where the updater wrote its changes.
 
-After updating, re-read each metadata file to confirm the new version and show
-a summary of what changed (`git status --short`). Unless `--no-commit` was
+After updating, re-read the metadata and show what changed in the checkout
+where the updater wrote. For Loom output mode, verify the installed metadata
+in `$LAND` after the commit lands. Unless `--no-commit` was
 passed, complete step 5 for this tool before starting the next one so its
 pre-update snapshot is still available.
 
@@ -281,8 +284,10 @@ operator confirmation. Pass `--no-commit` (alias
 `--stage-only`) to skip this step and leave the working-tree changes
 uncommitted for manual review instead (the old behavior).
 
-Land each tool's bump as its own commit, **in the landing checkout `$LAND`
-that step 4 selected**:
+Land each tool's bump as its own commit on the branch selected in step 4.
+For Loom output mode, follow the landing reference's dedicated procedure
+before reporting or offering to push the update. Use the steps below for
+direct updates:
 
 1. **Isolate the installer's footprint.** Use the pre-update snapshot taken
    in step 4, then take the post-update snapshot and compare the two so a

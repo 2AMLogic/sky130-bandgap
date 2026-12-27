@@ -77,5 +77,5 @@ npm view @openai/codex version 2>/dev/null   # latest Codex, if npm is available
 
 | Runtime | Quit | Update | Relaunch | Note |
 |---|---|---|---|---|
-| Antigravity CLI | `Ctrl+D Ctrl+D` or `/exit` | `agy update` | `cd <repo-root> && agy` (`agy -c` resumes) | announced by the `.agents/hooks.json` SessionStart hook |
+| Antigravity CLI | `Ctrl+D Ctrl+D` or `/exit` | `agy update` | `cd <repo-root> && agy` (`agy -c` resumes) | fixed notice from SessionStart. Open `.claude/handoff.md` manually |
 | Codex CLI | `Ctrl+C` or `/exit` | `npm update -g @openai/codex` | `cd <repo-root> && codex` | not announced: `cat .claude/handoff.md` |
