@@ -1,0 +1,336 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "fail",
+  "corner_count": 1,
+  "passed": 0,
+  "failed": 1,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 1,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set ngbehavior=hsa",
+        "set skywaterpdk",
+        "set ng_nomodcheck",
+        "option noinit",
+        "option klu"
+      ],
+      "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "891a75d097be28208ba21ef6a5949538b338e0df18f816a98727e631f32d3d5c",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "891a75d097be28208ba21ef6a5949538b338e0df18f816a98727e631f32d3d5c"
+      }
+    ],
+    "max_workers": 8,
+    "netlist_identity": "sha256:766410b8b9ec725d7457b41a73eca1c8b03dcaa81f193a60a0fedc22466dade7",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local-parallel",
+      "source": "flag",
+      "requested": "local-parallel"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 6,
+    "measurements_with_limits": 5,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"ss/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[0,\"ss/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "measurement:[0,\"ss/novdd/27C\",\"main.vref27\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ss/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": null,
+      "store_layout": "flat"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:891a75d097be28208ba21ef6a5949538b338e0df18f816a98727e631f32d3d5c",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "main.vref27",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_27",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072,
+        "margin": 0.013279999999999959
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.21072
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_min",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.186792,
+        "margin": 0.010792000000000135
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.186792
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.186792
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_max",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.217477,
+        "margin": 0.0065230000000000565
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.217477
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 1.217477
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.tc_ppm",
+      "unit": "ppm/degC",
+      "limits": {
+        "max": 50.0
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 153.6024,
+        "margin": -103.60239999999999
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 153.6024
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 153.6024
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.n_temp_points",
+      "unit": null,
+      "limits": {
+        "max": 16,
+        "min": 16
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/27C",
+        "value": 16.0,
+        "margin": 0.0
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 16.0
+      },
+      "max": {
+        "corner_id": "ss/novdd/27C",
+        "value": 16.0
+      },
+      "step": "main"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ss/novdd/27C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.124,
+      "peak_rss_bytes": 188542976,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.21072,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.21072,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013279999999999959,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.186792,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.010792000000000135,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.217477,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.0065230000000000565,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 153.6024,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -103.60239999999999,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-c14602cf6502/outputs/artifacts/ss_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/var/tmp/eda-job-klt-sim-c14602cf6502/outputs/artifacts/ss_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

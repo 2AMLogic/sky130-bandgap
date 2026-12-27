@@ -240,17 +240,28 @@ class PexNative(unittest.TestCase):
     def test_signoff_item_7_selects_pdk_bound_record(self):
         """Issue #614: T1 item 7 in signoff/block-manifest.json must cite the
         PDK-bound native PEX record (not the unbound 20261106-pilot record),
-        and that report must carry the pinned PDK variant and revision."""
+        and that report must carry the pinned PDK variant and revision.
+        Issue #613: since the 0.10.1 pin that record is the graph-derived
+        resistance-network extraction, and its manifest pin is the GDS sha256
+        the report itself records for its layout input."""
         import post_layout_common as plc
+        from check_inputs import check_leg_networks
 
         manifest = json.loads((pexlib.REPO_ROOT / "signoff" / "block-manifest.json").read_text())
         pin = json.loads((pexlib.REPO_ROOT / "sim" / "pdk.json").read_text())
         selected = manifest["evidence"]["7"]["file"]
-        self.assertEqual(selected, "sim/pex-native/records/20261120-pdk-bound/pex-stdout.json")
+        self.assertEqual(selected, "sim/pex-native/records/20261227-192431-333be490/pex-stdout.json")
         report = json.loads((pexlib.REPO_ROOT / selected).read_text())
         pdk_prov = (report.get("provenance") or {}).get("pdk") or {}
         self.assertEqual(pdk_prov.get("name"), pin["variant"])
         self.assertEqual(plc._recorded_pdk_commit(report), pin["open_pdks_commit"])
+        graph = report["extraction"]["resistance_graph"]
+        self.assertTrue(graph["resistance_network"])
+        check_leg_networks(report)
+        self.assertEqual(
+            manifest["evidence"]["7"]["content_hash"],
+            report["provenance"]["input"]["content_hash"],
+        )
 
     @staticmethod
     def _write_fake_pdk(root: Path, variant: str, ngspice_lib: str, sources: str | None) -> Path:

@@ -74,39 +74,39 @@ Three more ratified rows fail outside the report's `failed_rows`:
   ([`20261216-122308-ae4c8352`](../sim/startup-time-post-layout/records/20261216-122308-ae4c8352.md)).
   The `startup-time` benches are bound to no signoff envelope.
 
-Item 7's cited record has every graded delta out of limit: `vref_27` is
-27.4–28.0 mV lower extracted than schematic at every corner, against a 5 mV
-limit, and `vref_min` and `vref_max` are 22.3–35.3 mV lower, against 10 mV
-([`graded-deltas.json`](../sim/pex-native/records/20261120-pdk-bound/graded-deltas.json)).
-The graph-resistance work on that gap has reached this point:
-
-- At the 0.10.0 pin, with `--resistance-graph --resistance-network`, klt wrote
-  a reduced network for `VBQ` and fell back to a legacy star on `VB`, `VA` and
-  `VOUT`
-  ([`20261211-resistance-network`](../sim/pex-native/records/20261211-resistance-network/extract-only.json)).
-- A source build of the `v0.10.1` tag wrote reduced networks on all four
-  ([`20261211-v0.10.1-tag`](../sim/pex-native/records/20261211-v0.10.1-tag/graph-summary.json)).
-- The upstream fix ([klayout-tools#6899](https://github.com/2AMLogic/klayout-tools/issues/6899))
-  and its release tracker ([klayout-tools#9388](https://github.com/2AMLogic/klayout-tools/issues/9388))
-  are closed and 0.10.1 is published on PyPI, but the pin is still 0.10.0
-  (`layout/requirements.txt`, `scripts/ci/check_signoff_freshness.py`).
-
-Neither extraction is a measurement, and both ran on layout record
-`20261124-181030-d436ab4c`, not on the record `LATEST` selects. That is the
-first step of #613.
+Item 7's cited record still has every graded delta out of limit, but the
+error changed sign when the extraction stopped approximating the ladder nets:
+on layout `20261215-112700-c25182b6` with the pinned klt 0.10.1 wheel's
+graph-derived resistance network, `vref_27` is +16.7 to +17.0 mV extracted
+ABOVE schematic at all 15 corners (limit 5 mV) and `vref_min` / `vref_max`
+are +20.8 to +21.3 mV and +14.5 to +15.1 mV (limit 10 mV)
+([`20261227-192431-333be490`](../sim/pex-native/records/20261227-192431-333be490/graded-deltas.json)),
+against -27.4 to -28.0 mV under the star model
+([`20261120-pdk-bound`](../sim/pex-native/records/20261120-pdk-bound/graded-deltas.json)).
+Every resistor-leg net is a reduced network on that record (`VB` 45, `VBQ`
+36, `VA` 136, `VOUT` 28 pair resistors), so the residual is no longer the
+extractor's series-sum over-count; the ladder's 145 contacted unit segments
+against the reference's single card per resistor are the remaining structural
+difference. #990 attributes the 17 mV by probe and carries one bounded
+iteration. Row 1b moved with it: `vref_min` passes for the first time and
+`vref_27` / `vref_max` now sit 2.8 to 8.7 mV above 1.224 V at 15 of 15 corners
+([`20261227-191637-333be490`](../sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md)).
 
 ## Now
 
-1. **Re-extract with graph-derived net resistance, then re-measure the
-   post-layout rows on it (#613).** It covers item 7, row 1b and the
-   post-layout re-measurement of rows 3b, 4b, 5c, 6b, 8b and 8d on one
-   snapshot. The upstream fix is released, so the first step is open: qualify
-   the published 0.10.1-or-later wheel on the layout `LATEST` selects, then
-   bump the pin, in its own PR if another grade moves. The native 15-corner
-   record and the bench re-runs then need a fleet worker with the
-   `batch-runner-submit` profile. Done when the signoff report is regenerated
-   from those records, with any remaining out-of-limit delta or failing row
-   attributed and a bounded follow-up filed per cause.
+1. **Attribute the +17 mV vref residual on the graph-derived netlist, then
+   iterate once (#990).** #613 landed the 0.10.1 pin, the graph-derived
+   extraction (`sim/pex-native/records/20261227-192431-333be490/`, item 7) and
+   the seven post-layout rows re-measured on one shared graph-mode snapshot
+   (`20261215-112700-c25182b6-pdk-klt0.10.1-graph`). Rows 4b, 5c, 6b and 8b
+   pass; row 8d went from 15/45 to 44/45 corners passing (the one miss is
+   #940's corner, below; the older record was also on the six-device
+   layout, so that move is the drawn injector and the extraction together). Item 7 and row 1b still fail, now with the
+   extracted reference ABOVE the schematic by about 17 mV at every corner.
+   Done when a recorded probe splits that 17 mV between the contacted-unit
+   ladder's head term and the legs' remaining interconnect resistance, and
+   one bounded layout iteration or reference decision record follows. No
+   limit moves.
 2. **Make post-layout startup time pass at `sf, −40 °C, 2.97 V` (#940).** This
    is row 8e of the characterization report, `sim/startup-time-post-layout`,
    not signoff row 8d. PR #948 (draft) narrows the startup sense transistor
@@ -115,15 +115,15 @@ first step of #613.
    host with the artifact broker and the `batch-runner-submit` profile to
    publish the layout record and the 45-corner bench records.
 
-Rows 8d and 8e are different benches on different cells. Row 8d is
-`sim/startup-ramp-post-layout`, measured on the six-device layout
-`20261124-181030-d436ab4c`, and it is the one with a signoff envelope. Row 8e
-is `sim/startup-time-post-layout`, measured on the eleven-device layout
-`20261215-112700-c25182b6`. Clearing #940 does not by itself clear row 8d.
+Rows 8d and 8e are different benches. Row 8d is
+`sim/startup-ramp-post-layout`, the one with a signoff envelope, measured since
+#613 on the eleven-device layout `20261215-112700-c25182b6` with the
+graph-derived extraction. Row 8e is `sim/startup-time-post-layout`, measured
+on the same layout. Clearing #940 does not by itself clear row 8d.
 
-The two Now items interact: #940's fix redraws the cell, so a post-layout row
-that #613 re-measures on today's layout describes an older cell once #940
-lands.
+The two Now items interact: #940's fix redraws the cell, so the rows #613
+re-measured on today's layout describe an older cell once #940 lands, and
+#990's attribution has to be read against whichever cell is `LATEST` then.
 
 ## Blocked and waiting
 

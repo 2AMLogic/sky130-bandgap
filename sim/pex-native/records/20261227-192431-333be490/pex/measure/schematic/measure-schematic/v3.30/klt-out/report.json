@@ -1,0 +1,1354 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/netlist.cir",
+    "scope": "repo"
+  },
+  "status": "fail",
+  "corner_count": 5,
+  "passed": 0,
+  "failed": 5,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 3
+    },
+    "by_severity": {
+      "info": 3
+    },
+    "corners_with_diagnostics": 3
+  },
+  "metrics": {
+    "sim__corner__count": 5,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 5,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/netlist.cir",
+        "scope": "repo",
+        "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+      }
+    ],
+    "netlist_identity": "sha256:4dfa85d59ebe50564cf606106011e8ac614e3caaeae4ba9b093af22d761d5138",
+    "remote": {
+      "fleet": [
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-d5dfd5e8ef97",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "c6i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "3",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 20,
+          "client_submitted_at": "2026-12-27T19:53:33.819719Z",
+          "client_launched_at": "2026-12-27T19:55:58.917247Z",
+          "client_status_terminal_at": "2026-12-27T19:56:30.451409Z",
+          "client_collected_at": "2026-12-27T19:56:31.314132Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.1",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set ngbehavior=hsa",
+                "set skywaterpdk",
+                "set ng_nomodcheck",
+                "option noinit",
+                "option klu"
+              ],
+              "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+            },
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 3,
+            "report_status": "fail",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "fail": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "tt/novdd/27C",
+                  "status": "fail",
+                  "code": "dc_homotopy_recovery",
+                  "message": "DC operating point recovered via dynamic gmin stepping"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-bcee85e83298",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "c7i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "3",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 35,
+          "client_submitted_at": "2026-12-27T19:53:33.820410Z",
+          "client_launched_at": "2026-12-27T19:55:37.561233Z",
+          "client_status_terminal_at": "2026-12-27T19:56:39.985777Z",
+          "client_collected_at": "2026-12-27T19:56:40.833527Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.1",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set ngbehavior=hsa",
+                "set skywaterpdk",
+                "set ng_nomodcheck",
+                "option noinit",
+                "option klu"
+              ],
+              "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+            },
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 3,
+            "report_status": "fail",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "fail": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ss/novdd/27C",
+                  "status": "fail",
+                  "code": "dc_homotopy_recovery",
+                  "message": "DC operating point recovered via dynamic gmin stepping"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-39e1260b95dc",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "m6i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "3",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 15,
+          "client_submitted_at": "2026-12-27T19:53:33.821075Z",
+          "client_launched_at": "2026-12-27T19:55:31.890099Z",
+          "client_status_terminal_at": "2026-12-27T19:56:03.617400Z",
+          "client_collected_at": "2026-12-27T19:56:04.614875Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.1",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set ngbehavior=hsa",
+                "set skywaterpdk",
+                "set ng_nomodcheck",
+                "option noinit",
+                "option klu"
+              ],
+              "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+            },
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 3,
+            "report_status": "fail",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "fail": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ff/novdd/27C",
+                  "status": "fail",
+                  "code": null,
+                  "message": null
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-624941e4a9a8",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "c7i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "3",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 50,
+          "client_submitted_at": "2026-12-27T19:53:33.821637Z",
+          "client_launched_at": "2026-12-27T19:56:54.013254Z",
+          "client_status_terminal_at": "2026-12-27T19:57:56.135429Z",
+          "client_collected_at": "2026-12-27T19:57:57.042258Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.1",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set ngbehavior=hsa",
+                "set skywaterpdk",
+                "set ng_nomodcheck",
+                "option noinit",
+                "option klu"
+              ],
+              "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+            },
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 3,
+            "report_status": "fail",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "fail": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "sf/novdd/27C",
+                  "status": "fail",
+                  "code": "dc_homotopy_recovery",
+                  "message": "DC operating point recovered via dynamic gmin stepping"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-4416e59817fc",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "c7i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "3",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 16,
+          "client_submitted_at": "2026-12-27T19:53:33.822275Z",
+          "client_launched_at": "2026-12-27T19:55:32.461508Z",
+          "client_status_terminal_at": "2026-12-27T19:56:04.249494Z",
+          "client_collected_at": "2026-12-27T19:56:05.186510Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.1",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set ngbehavior=hsa",
+                "set skywaterpdk",
+                "set ng_nomodcheck",
+                "option noinit",
+                "option klu"
+              ],
+              "sha256": "sha256:dd6c9d88f97e74f2c0af710565501a9adef92ded9a853d457601295717ca03b8"
+            },
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 3,
+            "report_status": "fail",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "fail": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "fs/novdd/27C",
+                  "status": "fail",
+                  "code": null,
+                  "message": null
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        }
+      ],
+      "image_profile": "sim",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 5,
+        "job_unit_count": 1,
+        "per_unit_timeout_s": 10800,
+        "overhead_s": 120.0,
+        "job_bound_s": 10920.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": true,
+        "check": "warn",
+        "max_units_per_job": 0,
+        "recommended_hosts": null,
+        "warning": "batch job bound 10920s (options.timeout_s 10800s x 1 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. No remote.hosts value fits: a single unit's bound exceeds the ceiling -- lower options.timeout_s to at most 3480s",
+        "image_profile": "sim",
+        "split": true,
+        "effective_hosts": 5
+      },
+      "run": {
+        "declared_hosts": 5,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 5,
+        "first_launch": "2026-12-27T19:55:31.890099+00:00",
+        "last_terminal": "2026-12-27T19:57:56.135429+00:00",
+        "completed_units": 5,
+        "total_units": 5,
+        "complete": true
+      },
+      "job_ids": [
+        "klt-sim-d5dfd5e8ef97",
+        "klt-sim-bcee85e83298",
+        "klt-sim-39e1260b95dc",
+        "klt-sim-624941e4a9a8",
+        "klt-sim-4416e59817fc"
+      ],
+      "runner_compatibility": "match"
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 5,
+    "measurements_declared": 6,
+    "measurements_with_limits": 5,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[0,\"tt/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[1,\"ss/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[2,\"ff/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[3,\"sf/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.n_temp_points\",\"max\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.n_temp_points\",\"min\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.tc_ppm\",\"max\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_27\",\"max\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_27\",\"min\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_max\",\"max\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_max\",\"min\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_min\",\"max\"]",
+      "limit:[4,\"fs/novdd/27C\",\"main.vref_min\",\"min\"]",
+      "measurement:[0,\"tt/novdd/27C\",\"main.vref27\"]/observation",
+      "measurement:[1,\"ss/novdd/27C\",\"main.vref27\"]/observation",
+      "measurement:[2,\"ff/novdd/27C\",\"main.vref27\"]/observation",
+      "measurement:[3,\"sf/novdd/27C\",\"main.vref27\"]/observation",
+      "measurement:[4,\"fs/novdd/27C\",\"main.vref27\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"fs/novdd/27C\",\"main.vref27\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.1",
+    "klt_git_commit": "fcfe97c4918daab0d42f83bd5ec452f4f2e369a1",
+    "klt_reinstall_spec": "klayout-tools==0.10.1",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:19:48Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:3c0fa2f056f98848483416cfc0f7e87844e056634705d67afaf9940cfa2ce601",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "main.vref27",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.210325,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/27C",
+        "value": 1.210079
+      },
+      "max": {
+        "corner_id": "sf/novdd/27C",
+        "value": 1.212085
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_27",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf/novdd/27C",
+        "value": 1.212085,
+        "margin": 0.011914999999999898
+      },
+      "min": {
+        "corner_id": "ff/novdd/27C",
+        "value": 1.210079
+      },
+      "max": {
+        "corner_id": "sf/novdd/27C",
+        "value": 1.212085
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_min",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs/novdd/27C",
+        "value": 1.186081,
+        "margin": 0.010081000000000007
+      },
+      "min": {
+        "corner_id": "fs/novdd/27C",
+        "value": 1.186081
+      },
+      "max": {
+        "corner_id": "sf/novdd/27C",
+        "value": 1.189881
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.vref_max",
+      "unit": "V",
+      "limits": {
+        "max": 1.224,
+        "min": 1.176
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs/novdd/27C",
+        "value": 1.21778,
+        "margin": 0.006219999999999892
+      },
+      "min": {
+        "corner_id": "ff/novdd/27C",
+        "value": 1.216497
+      },
+      "max": {
+        "corner_id": "fs/novdd/27C",
+        "value": 1.21778
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.tc_ppm",
+      "unit": "ppm/degC",
+      "limits": {
+        "max": 50.0
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "fs/novdd/27C",
+        "value": 158.6985,
+        "margin": -108.6985
+      },
+      "min": {
+        "corner_id": "sf/novdd/27C",
+        "value": 138.4616
+      },
+      "max": {
+        "corner_id": "fs/novdd/27C",
+        "value": 158.6985
+      },
+      "step": "main"
+    },
+    {
+      "name": "main.n_temp_points",
+      "unit": null,
+      "limits": {
+        "max": 16,
+        "min": 16
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": 16.0,
+        "margin": 0.0
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 16.0
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 16.0
+      },
+      "step": "main"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.321,
+      "peak_rss_bytes": 188370944,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.210325,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.210325,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013674999999999882,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.186551,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.010550999999999977,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.216902,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.007098000000000049,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 151.9843,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -101.98429999999999,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-d5dfd5e8ef97/tt_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-d5dfd5e8ef97/tt_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/27C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.276,
+      "peak_rss_bytes": 188878848,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.210699,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.210699,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013301000000000007,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.186756,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.010755999999999988,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.217457,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.0065429999999999655,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 153.6864,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -103.68639999999999,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-bcee85e83298/ss_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-bcee85e83298/ss_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/27C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.622,
+      "peak_rss_bytes": 188542976,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.210079,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.210079,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013921000000000072,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.186566,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.010566000000000075,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.216497,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.007503000000000037,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 149.9059,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -99.9059,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-39e1260b95dc/ff_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-39e1260b95dc/ff_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/27C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.075,
+      "peak_rss_bytes": 188497920,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.212085,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.212085,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.011914999999999898,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.189881,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013881000000000032,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.217572,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.006427999999999878,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 138.4616,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -88.4616,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-624941e4a9a8/sf_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-624941e4a9a8/sf_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/27C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "fail",
+      "runtime_s": 3.325,
+      "peak_rss_bytes": 188428288,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "main.vref27",
+          "value": 1.21056,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_27",
+          "value": 1.21056,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.013439999999999896,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_min",
+          "value": 1.186081,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.010081000000000007,
+          "step": "main"
+        },
+        {
+          "name": "main.vref_max",
+          "value": 1.21778,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.006219999999999892,
+          "step": "main"
+        },
+        {
+          "name": "main.tc_ppm",
+          "value": 158.6985,
+          "unit": "ppm/degC",
+          "status": "fail",
+          "margin": -108.6985,
+          "step": "main"
+        },
+        {
+          "name": "main.n_temp_points",
+          "value": 16.0,
+          "unit": null,
+          "status": "pass",
+          "margin": 0.0,
+          "step": "main"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-4416e59817fc/fs_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-613/sim/pex-native/records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/klt-out/klt-sim-4416e59817fc/fs_novdd_27C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "main",
+          "kind": "dc",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-d5dfd5e8ef97",
+          "fleet_index": 0,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-bcee85e83298",
+          "fleet_index": 1,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-39e1260b95dc",
+          "fleet_index": 2,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-624941e4a9a8",
+          "fleet_index": 3,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-4416e59817fc",
+          "fleet_index": 4,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}

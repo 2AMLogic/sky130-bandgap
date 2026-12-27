@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "fail",
-  "netlist": "sim/output-voltage-tc-post-layout/netlist-snapshots/20261124-181216-d436ab4c.spice",
+  "netlist": "sim/output-voltage-tc-post-layout/netlist-snapshots/20261227-191637-333be490.spice",
   "corner_count": 15,
   "passed": 0,
   "failed": 15,
@@ -24,8 +24,8 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.json",
-        "sha256": "c6828fa067110bfc5b7f0675300c1157f48db189c6b4b767197b3b9db867cd5e"
+        "file": "sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.json",
+        "sha256": "2dd5994771701da0d0378c2a4e82b9ce3778799ece7482aaf594024661d53d56"
       }
     ],
     "excluded_measurements": {
@@ -34,10 +34,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:fdd93cbbd11b7a1181a6fd6e42a3cd9ea0bbf39ddceade424dff6b909382e78d",
+      "content_hash": "sha256:7f1efffeabbbdb70af141249ef30cc25fb1f4b8474083077b6dca4d4a65f446e",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/output-voltage-tc-post-layout/netlist-snapshots/20261124-181216-d436ab4c.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/output-voltage-tc-post-layout/netlist-snapshots/20261227-191637-333be490.spice)"
   },
   "measurements": [
     {
@@ -49,10 +49,10 @@
         "max": 1.224
       },
       "worst_case": {
-        "corner_id": "ss_27c_2.97v",
-        "value": 1.001846,
-        "margin": -0.17415399999999992,
-        "reason": "below min 1.176"
+        "corner_id": "sf_27c_3.63v",
+        "value": 1.229142,
+        "margin": -0.00514199999999998,
+        "reason": "above max 1.224"
       },
       "status": "fail"
     },
@@ -65,12 +65,11 @@
         "max": 1.224
       },
       "worst_case": {
-        "corner_id": "ss_27c_2.97v",
-        "value": 0.919979,
-        "margin": -0.25602099999999994,
-        "reason": "below min 1.176"
+        "corner_id": "sf_27c_3.63v",
+        "value": 1.211298,
+        "margin": 0.012701999999999991
       },
-      "status": "fail"
+      "status": "pass"
     },
     {
       "name": "vref_max",
@@ -81,10 +80,10 @@
         "max": 1.224
       },
       "worst_case": {
-        "corner_id": "ss_27c_2.97v",
-        "value": 1.051712,
-        "margin": -0.12428799999999995,
-        "reason": "below min 1.176"
+        "corner_id": "sf_27c_3.63v",
+        "value": 1.23266,
+        "margin": -0.008660000000000112,
+        "reason": "above max 1.224"
       },
       "status": "fail"
     }
@@ -102,26 +101,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.00284,
+          "value": 1.227153,
           "status": "fail",
-          "margin": -0.17315999999999998,
-          "reason": "below min 1.176"
+          "margin": -0.0031529999999999614,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9213056,
-          "status": "fail",
-          "margin": -0.2546944,
-          "reason": "below min 1.176"
+          "value": 1.20745,
+          "status": "pass",
+          "margin": 0.016550000000000065
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.052157,
+          "value": 1.231576,
           "status": "fail",
-          "margin": -0.12384299999999993,
-          "reason": "below min 1.176"
+          "margin": -0.007576000000000027,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -137,26 +135,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.002968,
+          "value": 1.227162,
           "status": "fail",
-          "margin": -0.17303199999999985,
-          "reason": "below min 1.176"
+          "margin": -0.003162000000000109,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9216941,
-          "status": "fail",
-          "margin": -0.2543059,
-          "reason": "below min 1.176"
+          "value": 1.207473,
+          "status": "pass",
+          "margin": 0.01652699999999996
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.052315,
+          "value": 1.23159,
           "status": "fail",
-          "margin": -0.12368500000000004,
-          "reason": "below min 1.176"
+          "margin": -0.007589999999999986,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -172,26 +169,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.003181,
+          "value": 1.227183,
           "status": "fail",
-          "margin": -0.17281899999999983,
-          "reason": "below min 1.176"
+          "margin": -0.003182999999999936,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9280319,
-          "status": "fail",
-          "margin": -0.2479680999999999,
-          "reason": "below min 1.176"
+          "value": 1.20752,
+          "status": "pass",
+          "margin": 0.01648000000000005
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.052517,
+          "value": 1.231611,
           "status": "fail",
-          "margin": -0.12348300000000001,
-          "reason": "below min 1.176"
+          "margin": -0.007611000000000034,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -207,26 +203,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.001846,
+          "value": 1.227638,
           "status": "fail",
-          "margin": -0.17415399999999992,
-          "reason": "below min 1.176"
+          "margin": -0.00363800000000003,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.919979,
-          "status": "fail",
-          "margin": -0.25602099999999994,
-          "reason": "below min 1.176"
+          "value": 1.207776,
+          "status": "pass",
+          "margin": 0.016224000000000016
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.051712,
+          "value": 1.23219,
           "status": "fail",
-          "margin": -0.12428799999999995,
-          "reason": "below min 1.176"
+          "margin": -0.00818999999999992,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -242,26 +237,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.001904,
+          "value": 1.227648,
           "status": "fail",
-          "margin": -0.17409600000000003,
-          "reason": "below min 1.176"
+          "margin": -0.0036480000000000956,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9200757,
-          "status": "fail",
-          "margin": -0.2559242999999999,
-          "reason": "below min 1.176"
+          "value": 1.207791,
+          "status": "pass",
+          "margin": 0.016208999999999918
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.051773,
+          "value": 1.232203,
           "status": "fail",
-          "margin": -0.12422699999999987,
-          "reason": "below min 1.176"
+          "margin": -0.00820299999999996,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -277,26 +271,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.001981,
+          "value": 1.227675,
           "status": "fail",
-          "margin": -0.17401899999999992,
-          "reason": "below min 1.176"
+          "margin": -0.003675000000000095,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9217431,
-          "status": "fail",
-          "margin": -0.2542568999999999,
-          "reason": "below min 1.176"
+          "value": 1.207837,
+          "status": "pass",
+          "margin": 0.016162999999999927
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.051865,
+          "value": 1.232228,
           "status": "fail",
-          "margin": -0.12413499999999988,
-          "reason": "below min 1.176"
+          "margin": -0.008228000000000124,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -312,26 +305,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.00432,
+          "value": 1.226806,
           "status": "fail",
-          "margin": -0.17167999999999983,
-          "reason": "below min 1.176"
+          "margin": -0.002806000000000086,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.922903,
-          "status": "fail",
-          "margin": -0.2530969999999999,
-          "reason": "below min 1.176"
+          "value": 1.207353,
+          "status": "pass",
+          "margin": 0.01664700000000008
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.05298,
+          "value": 1.231118,
           "status": "fail",
-          "margin": -0.12301999999999991,
-          "reason": "below min 1.176"
+          "margin": -0.007117999999999958,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -347,26 +339,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.004662,
+          "value": 1.226817,
           "status": "fail",
-          "margin": -0.171338,
-          "reason": "below min 1.176"
+          "margin": -0.0028170000000000694,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9268686,
-          "status": "fail",
-          "margin": -0.2491313999999999,
-          "reason": "below min 1.176"
+          "value": 1.207409,
+          "status": "pass",
+          "margin": 0.016591000000000022
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.053502,
+          "value": 1.231132,
           "status": "fail",
-          "margin": -0.122498,
-          "reason": "below min 1.176"
+          "margin": -0.007131999999999916,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -382,26 +373,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.006093,
+          "value": 1.226841,
           "status": "fail",
-          "margin": -0.16990700000000003,
-          "reason": "below min 1.176"
+          "margin": -0.0028410000000000935,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9461311,
-          "status": "fail",
-          "margin": -0.22986889999999993,
-          "reason": "below min 1.176"
+          "value": 1.207491,
+          "status": "pass",
+          "margin": 0.016508999999999885
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.054146,
+          "value": 1.231155,
           "status": "fail",
-          "margin": -0.1218539999999999,
-          "reason": "below min 1.176"
+          "margin": -0.0071550000000000225,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -417,26 +407,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.005551,
+          "value": 1.229114,
           "status": "fail",
-          "margin": -0.17044899999999985,
-          "reason": "below min 1.176"
+          "margin": -0.005114000000000063,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9233801,
-          "status": "fail",
-          "margin": -0.2526198999999999,
-          "reason": "below min 1.176"
+          "value": 1.211055,
+          "status": "pass",
+          "margin": 0.012944999999999984
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.05308,
+          "value": 1.232628,
           "status": "fail",
-          "margin": -0.12291999999999992,
-          "reason": "below min 1.176"
+          "margin": -0.00862800000000008,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -452,26 +441,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.006406,
+          "value": 1.229123,
           "status": "fail",
-          "margin": -0.16959400000000002,
-          "reason": "below min 1.176"
+          "margin": -0.005122999999999989,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9235587,
-          "status": "fail",
-          "margin": -0.2524413,
-          "reason": "below min 1.176"
+          "value": 1.211164,
+          "status": "pass",
+          "margin": 0.01283600000000007
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.054806,
+          "value": 1.232641,
           "status": "fail",
-          "margin": -0.12119400000000002,
-          "reason": "below min 1.176"
+          "margin": -0.00864100000000012,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -487,26 +475,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.007366,
+          "value": 1.229142,
           "status": "fail",
-          "margin": -0.16863399999999995,
-          "reason": "below min 1.176"
+          "margin": -0.00514199999999998,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.925935,
-          "status": "fail",
-          "margin": -0.250065,
-          "reason": "below min 1.176"
+          "value": 1.211298,
+          "status": "pass",
+          "margin": 0.012701999999999991
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.056921,
+          "value": 1.23266,
           "status": "fail",
-          "margin": -0.11907899999999993,
-          "reason": "below min 1.176"
+          "margin": -0.008660000000000112,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -522,26 +509,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.002891,
+          "value": 1.227337,
           "status": "fail",
-          "margin": -0.17310899999999996,
-          "reason": "below min 1.176"
+          "margin": -0.0033369999999999234,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.921166,
-          "status": "fail",
-          "margin": -0.2548339999999999,
-          "reason": "below min 1.176"
+          "value": 1.206893,
+          "status": "pass",
+          "margin": 0.017106999999999983
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.052988,
+          "value": 1.232273,
           "status": "fail",
-          "margin": -0.1230119999999999,
-          "reason": "below min 1.176"
+          "margin": -0.008272999999999975,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -557,26 +543,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.002922,
+          "value": 1.227348,
           "status": "fail",
-          "margin": -0.17307799999999984,
-          "reason": "below min 1.176"
+          "margin": -0.0033480000000001287,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9224163,
-          "status": "fail",
-          "margin": -0.25358369999999997,
-          "reason": "below min 1.176"
+          "value": 1.206901,
+          "status": "pass",
+          "margin": 0.017098999999999975
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.053029,
+          "value": 1.232288,
           "status": "fail",
-          "margin": -0.12297099999999994,
-          "reason": "below min 1.176"
+          "margin": -0.008288000000000073,
+          "reason": "above max 1.224"
         }
       ]
     },
@@ -592,26 +577,25 @@
         {
           "name": "vref_27",
           "unit": "V",
-          "value": 1.00313,
+          "value": 1.227374,
           "status": "fail",
-          "margin": -0.17286999999999986,
-          "reason": "below min 1.176"
+          "margin": -0.003373999999999988,
+          "reason": "above max 1.224"
         },
         {
           "name": "vref_min",
           "unit": "V",
-          "value": 0.9262332,
-          "status": "fail",
-          "margin": -0.24976679999999996,
-          "reason": "below min 1.176"
+          "value": 1.206936,
+          "status": "pass",
+          "margin": 0.017063999999999968
         },
         {
           "name": "vref_max",
           "unit": "V",
-          "value": 1.053228,
+          "value": 1.232311,
           "status": "fail",
-          "margin": -0.12277199999999988,
-          "reason": "below min 1.176"
+          "margin": -0.008310999999999957,
+          "reason": "above max 1.224"
         }
       ]
     }
