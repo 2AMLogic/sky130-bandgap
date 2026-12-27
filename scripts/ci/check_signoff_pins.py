@@ -78,6 +78,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
 # sys.path[0] is not this directory and the insert above is load-bearing.
+from check_artifact_manifests import MANIFEST_GLOB, check_manifest  # noqa: E402
 from content_hash import sha256_file_tagged  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -161,23 +162,63 @@ def envelope_input_hash(path: Path) -> str | None:
 
 
 def check_pin(key: str, citation: dict, declaration: dict, errors: list[str]) -> bool:
-    """Verify one pin's three-way agreement. Returns True when it holds."""
+    """Verify one pin's three-way agreement. Returns True when it holds.
+
+    An in-tree artifact is re-hashed from its committed bytes. A store-backed
+    one (`<manifest>#<entry>`, see `store_backed`) has no committed bytes to
+    hash, so the pin is checked against the sha256 its committed artifact
+    manifest records for that entry -- the strongest statement git can make
+    about those bytes; the harness that fetches them digest-checks the
+    download against the same manifest entry at use time.
+    """
     pin = citation["content_hash"]
     envelope_path = REPO_ROOT / citation["file"]
-    artifact_path = REPO_ROOT / declaration["describes"]
+    store = store_backed(declaration["describes"])
 
     if not envelope_path.is_file():
         errors.append(f"{key}: cited evidence file is missing: {citation['file']}")
         return False
-    if not artifact_path.is_file():
-        errors.append(
-            f"{key}: the artifact its pin describes is missing: "
-            f"{declaration['describes']} (signoff/pinned-inputs.json)"
-        )
-        return False
+    if store:
+        manifest_rel, entry_name = store
+        manifest_path = REPO_ROOT / manifest_rel
+        canonical = Path(MANIFEST_GLOB).parent / manifest_path.name
+        if (
+            manifest_rel != canonical.as_posix()
+            or not canonical.match(MANIFEST_GLOB)
+            or manifest_path.resolve() != REPO_ROOT.resolve() / canonical
+        ):
+            errors.append(f"{key}: expected a canonical {MANIFEST_GLOB} path, got {manifest_rel!r}")
+            return False
+        if not manifest_path.is_file():
+            errors.append(
+                f"{key}: the artifact manifest its pin describes is missing: "
+                f"{manifest_rel} (signoff/pinned-inputs.json)"
+            )
+            return False
+        # Share the artifact check's schema and URI rules. Its separate CI
+        # pass builds the tracked-byte inventory once across all manifests.
+        manifest_errors = check_manifest(manifest_path, tracked={})
+        if manifest_errors:
+            errors.extend(manifest_errors)
+            return False
+        actual = store_entry_sha256(manifest_path, entry_name)
+        if actual is None:
+            errors.append(
+                f"{key}: {manifest_rel} has no unique entry named {entry_name!r} "
+                f"(signoff/pinned-inputs.json)"
+            )
+            return False
+    else:
+        artifact_path = REPO_ROOT / declaration["describes"]
+        if not artifact_path.is_file():
+            errors.append(
+                f"{key}: the artifact its pin describes is missing: "
+                f"{declaration['describes']} (signoff/pinned-inputs.json)"
+            )
+            return False
+        actual = sha256_file_tagged(artifact_path)
 
     ok = True
-    actual = sha256_file_tagged(artifact_path)
     if actual != pin:
         errors.append(
             f"{key}: {declaration['describes']} no longer matches the pin in "
@@ -198,6 +239,41 @@ def check_pin(key: str, citation: dict, declaration: dict, errors: list[str]) ->
         )
         ok = False
     return ok
+
+
+def store_backed(describes: str) -> tuple[str, str] | None:
+    """Split a store-backed `describes` into (manifest relpath, entry name).
+
+    Since issue #440's operator ruling an evidence artifact's bytes live in
+    the fleet artifact store and git keeps only its manifest
+    (`manifests/artifacts/*.manifest.json`, validated by
+    check_artifact_manifests.py -- which also forbids committing the bytes).
+    Such a pin is declared `<manifest relpath>#<entry name>`, the citation
+    form `gds_source` records. Returns None for an in-tree path.
+    """
+    if "#" not in describes:
+        return None
+    manifest, _, entry = describes.partition("#")
+    if not manifest or not entry:
+        raise ValueError(f"store-backed `describes` needs `<manifest>#<entry>`: {describes!r}")
+    return manifest, entry
+
+
+def store_entry_sha256(manifest_path: Path, entry_name: str) -> str | None:
+    """`sha256:<hex>` recorded for `entry_name` by a committed artifact
+    manifest, or None when no unique entry carries that name."""
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    entries = [
+        entry
+        for entry in (manifest.get("entries") or [])
+        if isinstance(entry, dict) and entry.get("name") == entry_name
+    ]
+    if len(entries) != 1 or not isinstance(entries[0].get("sha256"), str):
+        return None
+    return f"sha256:{entries[0]['sha256']}"
 
 
 def main() -> int:
@@ -252,7 +328,13 @@ def main() -> int:
         + ")"
     )
     for key in sorted(set(citations) & set(declarations)):
-        print(f"  [OK] {key} -> {declarations[key]['describes']}")
+        describes = declarations[key]["describes"]
+        note = (
+            "  (store-backed: checked against the committed artifact manifest)"
+            if store_backed(describes)
+            else ""
+        )
+        print(f"  [OK] {key} -> {describes}{note}")
     return 0
 
 

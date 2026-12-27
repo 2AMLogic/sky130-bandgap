@@ -46,43 +46,121 @@ geometry. The PNP macros and MOS wrappers are described in the 2026-11-20 sectio
 `pex-netlist.spice` in a record is klt's `-o` file: with klt 0.8.0 it holds the extracted SPICE netlist, not a JSON report (written before the final stdout report);
 `pex-stdout.json` is the complete report.
 
-## Graph-resistance preflight on the active layout (#613)
+## Graph-resistance extraction on the active layout (#613)
 
 Run `sim/pex-native/run.sh <new-stamp> --resistance-graph --resistance-network`.
 The runner resolves the GDS named by `layout/bandgap-core/reports/LATEST` and
 checks store-backed bytes against the record's manifest. It checks the raw MOS
 wrappers against `flavour.json` and reads the resistor-leg networks from the
-extractor's report before submitting the two 15-corner matrices.
+extractor's report before submitting the two 15-corner matrices. The pin it
+extracts with is `layout/requirements.txt`'s, which is also what the post-layout
+benches' graph-mode snapshot key carries (`sim/bin/post_layout_common.py`,
+`resolve_parasitics_snapshot(extraction_mode="graph")`).
 
-The [2026-12-11 extraction](records/20261211-resistance-network/extract-only.json)
-used klt 0.10.0 and the pinned sky130A models on layout
-`20261124-181030-d436ab4c` (GDS SHA-256 `407a2c17…`). The original layout
-generator reproduced all 315,644 bytes and the manifest digest for this check.
-The raw extraction bound all 19 NFET and 54 PFET fingers to their expected 5 V
-wrappers. KLayout 0.30.14 and the release-tested 0.30.13 produced byte-identical
-extracted SPICE (SHA-256 `98a02d19…`). Across 156 nets, klt wrote 3 reduced
-networks, 142 graph-derived two-terminal resistances and 11 legacy networks. Each net's disposition and
-fallback reason are in `extraction.resistance_graph.nets[].network`.
+### Wheel qualification (2026-12-27, klt 0.10.1 on `20261215-112700-c25182b6`)
+
+The published `klayout-tools==0.10.1` wheel (release tag `v0.10.1`, commit
+`fcfe97c4`, KLayout 0.30.14) was qualified by extraction on the layout `LATEST`
+selects, `20261215-112700-c25182b6`: store-backed GDS SHA-256 `bbc68720…`
+(`manifests/artifacts/layout-bandgap-core-20261215-112700-c25182b6.manifest.json`),
+PDK binding `sky130A` at open_pdks `f6eeac7`, deck `sky130` released at
+`parasitic_corner: nominal`, `r_cut_ohm: null` (each landing takes the deck's
+characterized per-cut value, klayout-tools#6917). One extraction takes about
+17.5 minutes of single-core CPU on this GDS.
+
+The raw extraction bound all 22 NFET and 56 PFET fingers to the 5 V wrappers
+`flavour.json` expects (`mos-flavour.json`: clean). The per-card class census
+is 22 `nfet`, 56 `pfet`, 24 `pnp`, 145 `res_high_po` over 247 devices and
+158 nets.
 
 | Resistor-leg net | Graph terminals | Written to SPICE |
 |---|---:|---|
-| VB | 18 | Legacy star, `terminal_mismatch`. The eight MOS gates and two resistor terminals attach to ten star arms. |
+| VB | 10 | Reduced network, 45 pair resistors |
 | VBQ | 9 | Reduced network, 36 pair resistors |
-| VA | 25 | Legacy star, `terminal_mismatch` |
-| VOUT | 8 | Legacy star, `terminal_mismatch` |
+| VA | 17 | Reduced network, 136 pair resistors |
+| VOUT | 8 | Reduced network, 28 pair resistors |
 
-The runner stopped before fleet submission because three resistor-leg nets
-used a legacy star. The [item 7 measurement](records/20261120-pdk-bound/pex-stdout.json)
-still comes from the 2026-11-20 PDK-bound run.
+Across 158 nets klt wrote 11 reduced networks, 142 graph-derived two-terminal
+scalar resistances and 5 legacy stars. No resistor-leg net is among the
+fallbacks; each net's disposition and reason are in
+`extraction.resistance_graph.nets[].network` of the record's `extract-only.json`:
 
-A source build of tag `v0.10.1` (commit `fcfe97c4`) on KLayout 0.30.13
-wrote 45 pair resistors on VB, 36 on VBQ, 136 on VA and 15 on VOUT on the
-same GDS. The emitted SPICE confirms each count. Across the design, 10 nets
-used reduced networks, 142 used scalar resistances, and four used legacy
-networks. The tag's PyPI publish job was waiting on 2026-12-11. Issue #613
-tracks verifying the published wheel and measuring the shared snapshot on
-the fleet. [Tagged-source extraction summary](records/20261211-v0.10.1-tag/graph-summary.json)
-and [release tracker](https://github.com/2AMLogic/klayout-tools/issues/9388).
+| Net | Fallback reason |
+|---|---|
+| VDD, VSS | `graph_too_large` |
+| FH, NG, $179 | `terminal_mismatch` |
+
+### Native 15-corner record on the graph-derived netlist (2026-12-27)
+
+Record `records/20261227-192431-333be490/` is the measurement the qualification
+gates: both graph flags on the pinned 0.10.1 wheel, the same GDS (netlist
+SHA-256 `cfe7ad44…`, byte-identical to the qualification extraction and to the
+post-layout benches' shared snapshot), PDK binding and reference as above,
+15 corners on the batch fleet, 0 errored rows. It supersedes
+`records/20261120-pdk-bound/` as item 7's citation.
+
+**Outcome: item 7 stays `unmet`; the sign of the error flipped.** Against
+`delta-limits.json` (unchanged) `grade_deltas.py` finds 45 of 45 deltas out of
+limit (`graded-deltas.json`):
+
+| Observable | Limit | Extracted minus schematic, 15 corners | Pilot star model (`20261120-pdk-bound`) |
+|---|---:|---:|---:|
+| `vref_27` | 5 mV | +16.7 to +17.0 mV | -27.4 to -28.0 mV |
+| `vref_min` | 10 mV | +20.8 to +21.3 mV | -22.3 to -35.3 mV |
+| `vref_max` | 10 mV | +14.5 to +15.1 mV | -22.3 to -35.3 mV |
+
+A first run of the 15-corner command (`--resistance-graph --resistance-network`,
+started 18:18 UTC) lost one extracted-leg shard to fleet capacity
+(`lost_shard`: `batch-fleet-provision.sh` exit 75 at `ff_27c_3.63v`) and
+graded 42 of 42 measured deltas out of limit by the same margins; it was
+replaced by the complete record above before anything was committed.
+
+### What accounts for the nominal offset?
+
+The [simulated schematic](records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/netlist.cir#L44)
+models repeated resistor heads on **all three legs**. Each main resistor
+has a shortened body. A replica (e.g. `XR1_HD`) and a controlled source
+(`ER1_HD`) repeat the replica drop for the remaining contacts. Counting
+only the three main cards omits that compensation.
+
+At TT, 27 °C and 3.30 V, the local ngspice operating-point probe gave:
+
+| Circuit | VREF | Difference from schematic |
+|---|---:|---:|
+| Schematic | 1.210337 V | 0 |
+| Extracted as published | 1.227175 V | +16.838 mV |
+| Extracted with all 2,434 interconnect resistors contracted | 1.210337 V | 0 to displayed precision |
+| Extracted with only VB, VBQ, VA and VOUT contracted (245 resistors) | 1.237931 V | +27.594 mV |
+
+To reproduce, use `attribute_delta.probe_block` with `pexlib.side_block` on
+the record's pinned reference and `extracted.spice`. For each control,
+merge the endpoints of each selected R card into one node and remove that
+card before translation. Keep every device, capacitor and `Rvsubs_dctie`.
+These are single-point diagnostics. The 15-corner table above comes from
+the original temperature sweeps.
+
+At this bias the interconnect accounts for the offset. Shorting the four
+leg nets alone **raises** VREF by 10.756 mV, so their voltage drops partly
+compensate the effect of the other nets. #990 should isolate those other
+nets and their interactions before choosing a routing change.
+
+### Earlier extractions (kept for the comparison)
+
+The [2026-12-11 extraction](records/20261211-resistance-network/extract-only.json)
+used klt 0.10.0 and the pinned sky130A models on layout
+`20261124-181030-d436ab4c` (GDS SHA-256 `407a2c17…`). The raw extraction bound
+all 19 NFET and 54 PFET fingers to their expected 5 V wrappers. KLayout 0.30.14
+and the release-tested 0.30.13 produced byte-identical extracted SPICE
+(SHA-256 `98a02d19…`). Across 156 nets, klt wrote 3 reduced networks, 142
+graph-derived two-terminal resistances and 11 legacy networks. `VB`, `VA` and
+`VOUT` were legacy stars (`terminal_mismatch`): the eight MOS gates and two
+resistor terminals attach to ten star arms on `VB`. The runner stopped before
+fleet submission, which is why the 0.10.0 pin never produced a record.
+
+A source build of tag `v0.10.1` (commit `fcfe97c4`) on KLayout 0.30.13 wrote
+45 pair resistors on VB, 36 on VBQ, 136 on VA and 15 on VOUT on the same GDS
+([tagged-source extraction summary](records/20261211-v0.10.1-tag/graph-summary.json));
+the published wheel above reproduces that on the active layout.
 
 ## Pilot delta attribution (2026-11-07, issue #486)
 
@@ -343,9 +421,11 @@ nets report `resistance_source: legacy` (VB 5114.5357 Ω unchanged).
 | 95 Ω (geometry, no licon) | +1.695 mV |
 
   So one mis-sized ladder segment explains ≈ 20–30 mV of the −28.5 mV, and the
-  limit is 5 mV. Not re-graded: other corners, other rows, and the star-modelled
-  VA/VOUT nets. 2AMLogic/klayout-tools#5894 documented the over-count. Issue #613
-  tracks re-extraction with graph-derived resistance and the signoff re-run.
+  limit is 5 mV. Not re-graded at the time: other corners, other rows, and the
+  star-modelled VA/VOUT nets. 2AMLogic/klayout-tools#5894 documented the over-count.
+  Issue #613 is the re-extraction with graph-derived resistance and the signoff
+  re-run; its outcome (the `-28 mV` gone, a `+17 mV` residual in its place) is in
+  the graph-resistance section at the top of this file.
 
 ## PDK-bound re-run (2026-11-20, issue #614)
 

@@ -343,6 +343,50 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
 
 
 # --------------------------------------------------------------------------
+# Raw-card census of an extracted netlist (issue #613): the per-class device
+# count and parasitic card totals a `klt pex --extract-only` report does not
+# carry, read from klt's own per-card `* device instance` annotation
+# --------------------------------------------------------------------------
+
+# `* device instance $1 r0 *1 181.085,65.12 nfet` precedes every drawn device
+# card and names its class; the parasitic cards the same writer emits end at
+# the placeholder coordinate instead (`* device instance cc_VA_VB r0 *1 0,0`).
+_DEVICE_INSTANCE_RE = re.compile(
+    r"^\* device instance \S+ \S+ \S+ \S+\s+(?P<device_class>[A-Za-z_][\w.]*)\s*$"
+)
+_PARASITIC_CARD_RE = re.compile(r"^[RC]\S+")
+
+
+def spice_device_class_census(netlist_text: str) -> dict[str, int]:
+    """Per-class count of the drawn device cards in a klt-written SPICE
+    netlist, keyed by the class `klt extract`'s own `device_counts` uses
+    (nfet/pfet/pnp/res_high_po on this cell).
+
+    Read from the writer's `* device instance ... <class>` annotations, not
+    from the cards, so it stays independent of
+    `translate_extracted_netlist`'s card recognition -- the coverage guard
+    in `build_extracted_body` compares the two.
+    """
+    counts: dict[str, int] = {}
+    for line in netlist_text.splitlines():
+        m = _DEVICE_INSTANCE_RE.match(line.strip())
+        if m:
+            key = m.group("device_class")
+            counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def spice_parasitic_card_census(netlist_text: str) -> dict[str, int]:
+    """Count the `R` and `C` cards of a klt-written SPICE netlist (the
+    `r_count` / `c_count` `klt extract --parasitics` reports in its JSON)."""
+    counts = {"r_count": 0, "c_count": 0}
+    for line in join_continuations(netlist_text):
+        if _PARASITIC_CARD_RE.match(line.strip()):
+            counts["r_count" if line.lstrip()[0] == "R" else "c_count"] += 1
+    return counts
+
+
+# --------------------------------------------------------------------------
 # MOS flavour gate (issue #621): the PDK-bound extraction itself must bind
 # the thick-oxide wrappers, BEFORE any local translation runs
 # --------------------------------------------------------------------------

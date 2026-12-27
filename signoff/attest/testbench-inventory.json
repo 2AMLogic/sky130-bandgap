@@ -13,7 +13,7 @@
   "tools": {
     "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
     "ngspice": "see the `tools` block of each sim/*/records/*.json",
-    "klayout-tools": "0.10.0",
+    "klayout-tools": "0.10.1",
     "python": "3.9+, standard library only (sim/README.md)"
   },
   "harness": [
@@ -65,17 +65,17 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:51bfa6e63d57ab3fe298f81dcc8ac381cb34c39f7dc3d2ac795c4fe0869b38b7"
+      "content_hash": "sha256:c774b953680ab3d15c5b1b08047e364223a87d81a02ba6bab3a6429541b98c22"
     },
     {
       "path": "sim/bin/post_layout_runner.py",
       "role": "harness",
-      "content_hash": "sha256:615917a875686bc254c8463b99c80dc10c338a8f36a560c7403101ba0c685dd4"
+      "content_hash": "sha256:c8565eb4804900d818370d4f2f676871ddcc492ccb29851f37b707db0fcb3bf8"
     },
     {
       "path": "sim/bin/post_layout_spice.py",
       "role": "harness",
-      "content_hash": "sha256:a029edb9e72b7039519cbea5003cd9921a6ddac62e97b9080f86a79178408386"
+      "content_hash": "sha256:51867da67ec3cbe3982f5dc7e0e8f7c1d70914133153add12e2153c5a6243162"
     },
     {
       "path": "sim/bin/res_array_common.py",

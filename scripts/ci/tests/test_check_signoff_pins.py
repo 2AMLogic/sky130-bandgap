@@ -175,6 +175,112 @@ class PinCheckTestCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("needs both", output)
 
+    # -- store-backed artifacts (issue #440's ruling; issue #613 re-pointed
+    #    item 7 at a record whose GDS lives in the artifact store) ---------
+
+    STORE_MANIFEST = "manifests/artifacts/layout-r1.manifest.json"
+    STORE_ENTRY = "layout/staging/r1/block.gds"
+
+    def write_store_manifest(self, sha256_hex: str, name: str = STORE_ENTRY) -> None:
+        self.write_json(
+            self.STORE_MANIFEST,
+            {
+                "schema_version": 1,
+                "entries": [
+                    {
+                        "sha256": sha256_hex,
+                        "size": 1234,
+                        "kind": "evidence",
+                        "producer": {"tool": "klt", "version": "0.10.1"},
+                        "uri": f"artifact:evidence/x/{sha256_hex[:2]}/{sha256_hex}",
+                        "name": name,
+                    }
+                ],
+            },
+        )
+
+    def test_passes_for_a_store_backed_artifact_through_its_manifest_entry(self) -> None:
+        """The bytes are not in git; the committed manifest's entry is the
+        artifact's recorded hash, and it must equal the pin."""
+        (self.root / self.ARTIFACT).unlink()  # the bytes really are not committed
+        self.write_store_manifest(self.pin.removeprefix("sha256:"))
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("1/1 pinned citations", output)
+        self.assertIn("store-backed: checked against the committed artifact manifest", output)
+
+    def test_fails_when_the_store_entry_disagrees_with_the_pin(self) -> None:
+        self.write_store_manifest("0" * 64)
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("no longer matches the pin", output)
+        self.assertIn(f"sha256:{'0' * 64}", output)
+
+    def test_fails_when_the_store_entry_is_not_named_by_the_manifest(self) -> None:
+        self.write_store_manifest(self.pin.removeprefix("sha256:"), name="layout/other.gds")
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("no unique entry named", output)
+
+    def test_fails_when_the_store_manifest_is_missing(self) -> None:
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("artifact manifest its pin describes is missing", output)
+
+    def test_store_pin_requires_a_canonical_artifact_manifest(self) -> None:
+        self.write_store_manifest(self.pin.removeprefix("sha256:"))
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        canonical = self.root / self.STORE_MANIFEST
+        for path in (
+            "notes.json",
+            "manifests/artifacts/notes.json",
+            "other/layout.manifest.json",
+            f"./{self.STORE_MANIFEST}",
+            f"manifests/artifacts/../artifacts/{canonical.name}",
+            str(canonical),
+        ):
+            with self.subTest(path=path):
+                target = self.root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(canonical.read_bytes())
+                self.write_pinned_inputs([{"item": "7", "describes": f"{path}#{self.STORE_ENTRY}"}])
+                code, output = self.run_check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("canonical", output)
+
+    def test_a_matching_digest_without_artifact_metadata_fails(self) -> None:
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        entry = {"name": self.STORE_ENTRY, "sha256": self.pin.removeprefix("sha256:")}
+        self.write_json(self.STORE_MANIFEST, {"entries": [entry]})
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("schema", output)
+
+    def test_fails_on_a_malformed_store_backed_declaration(self) -> None:
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs([{"item": "7", "describes": f"{self.STORE_MANIFEST}#"}])
+        with self.assertRaises(ValueError):
+            self.run_check()
+
 
 class GraderIdentityTestCase(unittest.TestCase):
     """The single-source pin and released-wheel assertion (issue #338)."""
