@@ -72,9 +72,11 @@ fail-open-when-undetectable split, same `PROTECTION_SOURCE` side effect
 command does not source that script:
 
 ```bash
-DEFAULT=$(git -C <this-repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD | sed 's#^origin/##')
+DEFAULT=$(git -C <this-repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD | sed 's#^origin/##' || true)
 DEFAULT=${DEFAULT:-main}
-CUR=$(git -C <this-repo> symbolic-ref --short HEAD)
+# --no-commit lands nothing, so it needs no branch (the HEAD may be detached).
+CUR=""
+[ "${NO_COMMIT:-0}" = "1" ] || CUR=$(git -C <this-repo> symbolic-ref --short HEAD)
 
 # Try the rulesets API, fall back to legacy branch protection, and treat
 # ANY API failure or unparseable answer as protected — never assume
@@ -210,6 +212,14 @@ if [ "$LAND_SHAPE" = "tooling" ]; then
   # fast path (it reuses that worktree's current branch, typically
   # `feature/issue-$ISSUE_NUMBER`, and creates nothing new):
   BRANCH="$(git -C "$WT" symbolic-ref --short HEAD)"
+  # A reused worktree may be on the issue's own branch. Committing there is
+  # what the tooling shape exists to prevent, so accept only the tooling branch.
+  case "$BRANCH" in
+    "$WANT_BRANCH"|"feature/$WANT_BRANCH") ;;
+    *)
+      echo "ERROR: worktree '$WT' is on '$BRANCH', not the tooling branch — stopping before any update. Unset ISSUE_NUMBER to use a separate tooling worktree." >&2
+      exit 1 ;;
+  esac
   LAND="$WT"
 fi
 ```
@@ -226,7 +236,8 @@ The four shapes, and what each means for the rest of the run:
   a fresh worktree off `origin/$DEFAULT`; `$CUR` and local `$DEFAULT` are never
   touched. On the managed arm `$WT` is whatever `worktreePath` the helper
   **reports**, and a failed or unusable answer stops the run *before* any
-  update is applied.
+  update is applied. So does an existing issue worktree on any other branch;
+  unset `ISSUE_NUMBER` and select again to get a separate tooling worktree.
 - **`default`** — on the default branch, unprotected, and no `--branch`. The
   update is applied and committed in `<this-repo>` and landed on `$DEFAULT` by
   fast-forward.
@@ -418,7 +429,14 @@ costs one `git diff --name-only` per candidate file:
    it. Strip ANSI escapes if the preview ran in a TTY.
 
    ```bash
-   sed -nE 's/^[[:space:]]*would (update|sync)[[:space:]]+([^[:space:]]+).*$/\2/p' /tmp/update-tools-preview.txt \
+   sed -nE '/^[[:space:]]*would (update|sync)[[:space:]]+/{
+     s///
+     s/  \(execute bit missing\)$//
+     s/ \(Loom-managed label block\)$//
+     s/ \(remove decoy "version" field, #[0-9]+\)$//
+     s/ \(remove stale version header, [^)]*\)$//
+     p
+   }' /tmp/update-tools-preview.txt \
      > /tmp/update-tools-would-update.txt
    ```
 

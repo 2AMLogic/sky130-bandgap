@@ -117,7 +117,7 @@ class RepoSkillsIntegrationTests(unittest.TestCase):
         paths = self.scratch / "paths.txt"
         self.run_command("bash", "-e", "-c", block, cwd=self.repo,
                          env={"PREVIEW": str(saved), "PATHS": str(paths)})
-        return paths.read_text().split()
+        return paths.read_text().splitlines()
 
     def test_local_repo_skills_fixes_are_pinned(self):
         self.assertEqual(pinned_paths(), PATCHED)
@@ -128,14 +128,74 @@ class RepoSkillsIntegrationTests(unittest.TestCase):
         preview = (
             "  would sync a/changed.md\n"
             "  would sync a/hook.sh  (execute bit missing)\n"
+            "  would sync a/Local Notes (draft).md\n"
             "  would update roles/guide.md\n"
+            "  would update labels.yml (Loom-managed label block)\n"
+            "  would update package.json (remove decoy \"version\" field, #4285)\n"
+            "  would update a/old.md (remove stale version header, #1)\n"
             "  would add a/new.md\n"
             "  would create b/new.md\n"
             "  would remove b/old.md\n"
             "  unchanged a/same.md\n"
         )
-        self.assertEqual(self.rewrite_set(preview),
-                         ["a/changed.md", "a/hook.sh", "roles/guide.md"])
+        self.assertEqual(self.rewrite_set(preview), [
+            "a/changed.md", "a/hook.sh", "a/Local Notes (draft).md",
+            "roles/guide.md", "labels.yml", "package.json", "a/old.md",
+        ])
+
+    def selection_script(self, repo):
+        """The guide's checkout selection, from the first branch lookup on."""
+        update = REFERENCES / "update-tools-update.md"
+        script = (bash_block(update, "default_branch_requires_pr() {")
+                  + bash_block(update, 'LAND_SHAPE="uncommitted"'))
+        for placeholder, value in (("<this-repo>", str(repo)),
+                                   ("<tool>", "loom"), ("<new>", "9.0.1")):
+            script = script.replace(placeholder, value)
+        return script + 'printf "%s\\n" "$LAND_SHAPE" "$LAND"\n'
+
+    def selection_repo(self):
+        # The guide's <this-repo> placeholder is unquoted: no spaces here.
+        repo = self.scratch / "selection"
+        self.git(self.scratch, "init", "-q", "-b", "main", str(repo))
+        self.git(repo, "commit", "-q", "--allow-empty", "-m", "Initial")
+        self.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git(repo, "symbolic-ref", "refs/remotes/origin/HEAD",
+                 "refs/remotes/origin/main")
+        return repo
+
+    def test_uncommitted_selection_accepts_a_detached_head(self):
+        repo = self.selection_repo()
+        self.git(repo, "checkout", "-q", "--detach")
+        output = self.run_command(
+            "bash", "-e", "-o", "pipefail", "-c", self.selection_script(repo),
+            cwd=repo, env={"NO_COMMIT": "1"},
+        )
+        self.assertEqual(output.splitlines(), ["uncommitted", str(repo)])
+
+    def test_tooling_selection_refuses_an_issue_branch(self):
+        repo = self.selection_repo()
+        self.git(repo, "remote", "add", "origin", str(repo))
+        # Stand in for worktree.sh reusing an existing issue worktree.
+        issue = self.scratch / "issue-7"
+        self.git(repo, "worktree", "add", "-q", "-b", "feature/issue-7", str(issue))
+        helper = repo / ".loom/scripts/worktree.sh"
+        helper.parent.mkdir(parents=True)
+        helper.write_text(
+            "#!/bin/sh\n"
+            f"""printf '{{"worktreePath": "{issue}"}}\\n'\n""")
+        helper.chmod(0o755)
+        self.run_command(
+            "bash", "-e", "-o", "pipefail", "-c", self.selection_script(repo),
+            cwd=repo, env={"FORCE_BRANCH": "1", "ISSUE_NUMBER": "7"}, expected=1,
+        )
+        # Without an issue number the run gets its own tooling worktree.
+        output = self.run_command(
+            "bash", "-e", "-o", "pipefail", "-c", self.selection_script(repo),
+            cwd=repo, env={"FORCE_BRANCH": "1"},
+        )
+        land = Path(output.splitlines()[-1])
+        self.assertEqual(self.git(land, "branch", "--show-current"),
+                         "tooling/update-loom-9.0.1")
 
     def test_pins_survive_refresh_from_declared_source(self):
         # Needs a Repo Skills clone holding the declared commit; CI has none.
