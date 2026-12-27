@@ -14,7 +14,7 @@ this file only summarizes them. The T1 gap tracker is #436.
 ## Where it stands
 
 Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools
-0.10.0, `layout/requirements.txt`) grades **9 of 11 T1 items `met`**:
+0.10.1, `layout/requirements.txt`) grades **9 of 11 T1 items `met`**:
 
 | T1 item | Verdict | Evidence |
 |---|---|---|
@@ -24,7 +24,7 @@ Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools
 | 4 LVS clean | met | [`lvs.combined.json`](../layout/bandgap-core/reports/20261022-070000-e6e4be0/lvs.combined.json), 22/22 devices |
 | 5 Full corner verification | unmet, `check_failed` | 14 envelopes in `sim/signoff-envelopes/`; rows 1b, 3a, 3b and 8d fail |
 | 6 Monte Carlo | met | [`klt-yield.json`](../sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield.json): sample size sufficient on every measurement, negative control detected |
-| 7 Post-layout verification | unmet, `check_failed` | [`pex-stdout.json`](../sim/pex-native/records/20261120-pdk-bound/pex-stdout.json); 45 of 45 graded deltas out of limit |
+| 7 Post-layout verification | unmet, `check_failed` | [`pex-stdout.json`](../sim/pex-native/records/20261227-192431-333be490/pex-stdout.json); 45 of 45 graded deltas out of limit |
 | 8 Characterization report | met | `design/block-characterization-report.md` |
 | 9 Testbenches shipped | met | [`signoff/attest/item-9.evidence.json`](../signoff/attest/item-9.evidence.json) |
 | 10 Repo hygiene | met | [`signoff/attest/item-10.evidence.json`](../signoff/attest/item-10.evidence.json) |
@@ -32,27 +32,26 @@ Layout-complete, not spec-conformant. `klt signoff` (pinned klayout-tools
 
 The failing item-5 rows, in the repo's own row numbering:
 
-- **1b**, post-layout `vref_min` 0.920–0.946 V, below the 1.176 V floor at all
-  15 corners, with `vref_27` at 1.002–1.007 V
-  ([`20261124-181216-d436ab4c`](../sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md)).
+- **1b**, post-layout `vref_min` passes at 1.207–1.211 V. At all 15 corners,
+  `vref_27` and `vref_max` exceed the 1.224 V ceiling by 2.8 to 8.7 mV
+  ([`20261227-191637-333be490`](../sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md)).
 - **3a**, schematic box TC 142.44–158.97 ppm/°C at all 45 corners, against
   `< 50 ppm/°C`
   ([`20261112-072452-f9871d93`](../sim/output-voltage-tc/records/20261112-072452-f9871d93.md)).
-- **3b**, post-layout box TC 650.7–796.9 ppm/°C at all 15 corners (the row-1b
+- **3b**, post-layout box TC 105.3–125.4 ppm/°C at all 15 corners (the row-1b
   record).
-- **8d**, post-layout startup ramp: `t_start_s` was not found in the ngspice
-  output at all 15 corners at 125 °C, so the envelope fails 15 of 45 corners
-  and the record's own verdict is FAIL 45/45
-  ([`20261124-181545-d436ab4c`](../sim/startup-ramp-post-layout/records/20261124-181545-d436ab4c.md)).
+- **8d**, post-layout startup ramp passes 44 of 45 corners. The slow and fast
+  ramps at `sf, −40 °C, 2.97 V` take 1.026 ms and 1.410 ms against the
+  1 ms ceiling
+  ([`20261227-191637-333be490`](../sim/startup-ramp-post-layout/records/20261227-191637-333be490.md)).
 
-Row **4b** passes: post-layout PSRR is 66.02–80.13 dB against the 60 dB floor
+Row **4b** passes. Post-layout PSRR is 65.09–76.62 dB against the 60 dB floor
 at 45 of 45 corners
-([`20261216-121758-ae4c8352`](../sim/psrr-dc-post-layout/records/20261216-121758-ae4c8352.md)).
+([`20261227-191637-333be490`](../sim/psrr-dc-post-layout/records/20261227-191637-333be490.md)).
 
-The graded rows are not all measured on one cell. Rows 1b, 3b and 8d are
-measured on layout record `20261124-181030-d436ab4c`, row 4b on the
-eleven-device record `20261215-112700-c25182b6` that `LATEST` selects, and
-items 2, 3 and 11 cite the September record `20260923-070209-dbd57a9`.
+Rows 1b, 3b, 4b and 8d use the eleven-device layout `20261215-112700-c25182b6`
+that `LATEST` selects. Items 2, 3 and 11 cite the September record
+`20260923-070209-dbd57a9`.
 
 Three more ratified rows fail outside the report's `failed_rows`:
 
@@ -83,30 +82,26 @@ are +20.8 to +21.3 mV and +14.5 to +15.1 mV (limit 10 mV)
 ([`20261227-192431-333be490`](../sim/pex-native/records/20261227-192431-333be490/graded-deltas.json)),
 against -27.4 to -28.0 mV under the star model
 ([`20261120-pdk-bound`](../sim/pex-native/records/20261120-pdk-bound/graded-deltas.json)).
-Every resistor-leg net is a reduced network on that record (`VB` 45, `VBQ`
-36, `VA` 136, `VOUT` 28 pair resistors), so the residual is no longer the
-extractor's series-sum over-count; the ladder's 145 contacted unit segments
-against the reference's single card per resistor are the remaining structural
-difference. #990 attributes the 17 mV by probe and carries one bounded
-iteration. Row 1b moved with it: `vref_min` passes for the first time and
-`vref_27` / `vref_max` now sit 2.8 to 8.7 mV above 1.224 V at 15 of 15 corners
-([`20261227-191637-333be490`](../sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md)).
+
+The schematic models repeated head drops with a replica and a controlled
+source per leg. At TT, 27 °C, 3.30 V, contracting all interconnect brings
+the extracted output from 1.227175 V to the schematic's 1.210337 V.
+Contracting only VB, VBQ, VA and VOUT raises it to 1.237931 V
+([nominal controls](../sim/pex-native/README.md#what-accounts-for-the-nominal-offset)).
 
 ## Now
 
-1. **Attribute the +17 mV vref residual on the graph-derived netlist, then
-   iterate once (#990).** #613 landed the 0.10.1 pin, the graph-derived
+1. **Identify the interconnect nets driving the nominal +17 mV offset
+   and iterate once (#990).** #613 landed the 0.10.1 pin, the graph-derived
    extraction (`sim/pex-native/records/20261227-192431-333be490/`, item 7) and
    the seven post-layout rows re-measured on one shared graph-mode snapshot
    (`20261215-112700-c25182b6-pdk-klt0.10.1-graph`). Rows 4b, 5c, 6b and 8b
-   pass; row 8d went from 15/45 to 44/45 corners passing (the one miss is
+   pass; row 8d went from 30/45 to 44/45 corners passing (the one miss is
    #940's corner, below; the older record was also on the six-device
-   layout, so that move is the drawn injector and the extraction together). Item 7 and row 1b still fail, now with the
-   extracted reference ABOVE the schematic by about 17 mV at every corner.
-   Done when a recorded probe splits that 17 mV between the contacted-unit
-   ladder's head term and the legs' remaining interconnect resistance, and
-   one bounded layout iteration or reference decision record follows. No
-   limit moves.
+   layout, so both the injector and extraction changed).
+   For #990, isolate the interconnect outside the four ladder nets and
+   measure how the two groups interact. Use those probes to select one
+   bounded routing change and re-grade item 7 and row 1b at the existing limits.
 2. **Make post-layout startup time pass at `sf, −40 °C, 2.97 V` (#940).** This
    is row 8e of the characterization report, `sim/startup-time-post-layout`,
    not signoff row 8d. PR #948 (draft) narrows the startup sense transistor

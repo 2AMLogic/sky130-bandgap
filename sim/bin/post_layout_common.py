@@ -176,7 +176,9 @@ without re-deriving any of the above.
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -186,7 +188,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
-from content_hash import sha256_file  # noqa: E402
+from content_hash import sha256_file, sha256_file_tagged  # noqa: E402
 
 from post_layout_spice import (  # noqa: E402  (importers put sim/bin on sys.path first)
     PostLayoutError,
@@ -884,12 +886,61 @@ def run_klt_extract_parasitics(
     return spice_out, summary
 
 
+def _snapshot_pdk_matches(summary: dict, variant: str, commit: str) -> bool:
+    provenance = summary.get("provenance") or {}
+    pdk = provenance.get("pdk") or {}
+    return (
+        isinstance(pdk, dict)
+        and pdk.get("name") == variant
+        and commit != "unknown"
+        and _recorded_pdk_commit(summary) == commit
+    )
+
+
+def _qualify_graph_snapshot(
+    summary: dict, spice: Path, gds: Path, *, pdk_variant: str, pdk_commit: str, klt_version: str
+) -> None:
+    """Apply the same evidence checks before atomic publication and on every hit."""
+    if not isinstance(summary, dict):
+        raise PostLayoutError("expected a graph snapshot JSON object")
+    provenance = summary.get("provenance") or {}
+    extraction = summary.get("extraction") or {}
+    if not isinstance(provenance, dict) or not isinstance(extraction, dict):
+        raise PostLayoutError("invalid graph snapshot provenance or extraction")
+    graph = extraction.get("resistance_graph") or {}
+    if summary.get("extraction_mode") != EXTRACTION_MODE_GRAPH:
+        raise PostLayoutError(f"extraction_mode={summary.get('extraction_mode')!r}, expected graph")
+    if provenance.get("klt_version") != klt_version:
+        raise PostLayoutError(f"klt_version={provenance.get('klt_version')!r}, expected {klt_version}")
+    if not _snapshot_pdk_matches(summary, pdk_variant, pdk_commit):
+        raise PostLayoutError(
+            f"expected PDK {pdk_variant}@{pdk_commit}, found {provenance.get('pdk')!r}"
+        )
+    if not isinstance(graph, dict) or graph.get("resistance_network") is not True:
+        raise PostLayoutError("missing resistance_network: true")
+    nets = graph.get("nets")
+    if not isinstance(nets, list) or any(
+        not isinstance(net, dict) or not isinstance(net.get("network") or {}, dict)
+        for net in nets
+    ):
+        raise PostLayoutError("invalid resistance_graph.nets")
+    fallbacks = leg_networks_fallbacks(summary)
+    if fallbacks:
+        raise PostLayoutError(f"resistor-leg fallbacks: {', '.join(fallbacks)}")
+    layout = provenance.get("input")
+    if not isinstance(layout, dict) or layout.get("content_hash") != sha256_file_tagged(gds):
+        raise PostLayoutError(f"provenance.input.content_hash does not match {gds}")
+    if extraction.get("netlist_sha256") != sha256_file(spice):
+        raise PostLayoutError(f"extraction.netlist_sha256 does not match {spice}")
+
+
 def run_klt_pex_resistance_network(
     gds: Path,
     out_dir: Path,
     *,
     pdk_variant: str,
     klt_version: str,
+    pdk_commit: str,
     pdk_root: str | None = None,
     deck: str = "sky130",
     top: str = "bandgap_core_routed",
@@ -982,18 +1033,16 @@ def run_klt_pex_resistance_network(
             raise PostLayoutError(
                 f"klt pex --extract-only did not print a JSON object: {type(report).__name__}"
             )
-        provenance = report.get("provenance") or {}
-        if provenance.get("klt_version") != klt_version:
-            raise PostLayoutError(
-                f"klt pex ran as {provenance.get('klt_version')!r}, not the pinned release "
-                f"{klt_version!r}; refusing to publish a snapshot of an unqualified extractor"
-            )
+        summary = dict(report)
+        summary.setdefault("extraction_mode", EXTRACTION_MODE_GRAPH)
+        _qualify_graph_snapshot(
+            summary, spice_stage, gds, pdk_variant=pdk_variant,
+            pdk_commit=pdk_commit, klt_version=klt_version,
+        )
         spice_text = spice_stage.read_text()
         parasitics = spice_parasitic_card_census(spice_text)
         parasitics["model"] = "resistance-network"
         parasitics["resistance_graph"] = resistance_graph_summary(report)
-        summary = dict(report)
-        summary["extraction_mode"] = EXTRACTION_MODE_GRAPH
         summary["device_counts"] = spice_device_class_census(spice_text)
         summary["parasitics"] = parasitics
         summary["snapshot_adapter"] = {
@@ -1103,10 +1152,11 @@ def resolve_parasitics_snapshot(
       the key rather than silently reusing a snapshot of an older extractor.
       A hit must additionally record `extraction_mode: graph`, that same
       `provenance.klt_version`, `resistance_network: true`, and a
-      graph-derived network on every resistor-leg net; a directory on the
-      graph key that fails any of these is refused by name (append-only),
-      never extracted over and never simulated. A pin that names no release
-      version is refused before any lookup.
+      graph-derived network on every resistor-leg net. The report must
+      hash the selected GDS and adjacent SPICE. Benches search in the same
+      order under a shared lock and the first publisher owns the snapshot;
+      an invalid pair on this key blocks simulation and re-extraction.
+      A pin that names no release version is refused before any lookup.
     """
     if not isinstance(pdk_commit, str):
         raise TypeError("pdk_commit must be a string (use 'unknown' for an unresolved revision)")
@@ -1146,73 +1196,58 @@ def resolve_parasitics_snapshot(
         key_parts += [f"klt{klt_version}", extraction_mode]
     bound_key = "-".join(key_parts)
 
-    def _pdk_ok(summary: dict) -> bool:
-        pdk_meta = (summary.get("provenance") or {}).get("pdk") or {}
-        if pdk_meta.get("name") != pdk_variant:
-            return False
-        if pdk_commit == "unknown":
-            return False
-        return _recorded_pdk_commit(summary) == pdk_commit
-
-    def _provenance_ok(summary: dict) -> bool:
-        if not _pdk_ok(summary):
-            return False
-        if extraction_mode != EXTRACTION_MODE_GRAPH:
-            return True
-        graph = (summary.get("extraction") or {}).get("resistance_graph") or {}
-        return (
-            summary.get("extraction_mode") == EXTRACTION_MODE_GRAPH
-            and (summary.get("provenance") or {}).get("klt_version") == klt_version
-            and graph.get("resistance_network") is True
-            and not leg_networks_fallbacks(summary)
-        )
-
     local = local_snapshot_root / bound_key
+    if extraction_mode == EXTRACTION_MODE_GRAPH:
+        # Bench roots differ, so lock their common sim/ directory through
+        # publication. A waiter scans only after the staged rename or cleanup.
+        lock = os.open(SIM_DIR, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            candidates = set(SIM_DIR.glob(f"*/parasitics-snapshot/{bound_key}"))
+            candidates.add(local)
+            for candidate in sorted(candidates):
+                if not _has_existing_snapshot_target(candidate):
+                    continue
+                try:
+                    summary = json.loads((candidate / PEX_JSON_NAME).read_text())
+                    _qualify_graph_snapshot(
+                        summary, candidate / PEX_SPICE_NAME, gds, pdk_variant=pdk_variant,
+                        pdk_commit=pdk_commit, klt_version=klt_version,
+                    )
+                except (OSError, ValueError, PostLayoutError) as exc:
+                    raise PostLayoutError(
+                        f"{candidate} is not a qualified graph snapshot: {exc}; "
+                        "snapshots are append-only, refusing to extract over it"
+                    ) from exc
+                if candidate == local:
+                    return candidate, summary, "local"
+                return candidate, summary, f"reused:{candidate.relative_to(REPO_ROOT)}"
+
+            _spice, summary = run_klt_pex_resistance_network(
+                gds, local, top=PEX_TOP, pdk_variant=pdk_variant, pdk_root=pdk_root,
+                klt_version=klt_version, pdk_commit=pdk_commit,
+            )
+            return local, summary, "extracted"
+        finally:
+            os.close(lock)
+
     if (local / PEX_SPICE_NAME).is_file() and (local / PEX_JSON_NAME).is_file():
         summary = json.loads((local / PEX_JSON_NAME).read_text())
-        if _provenance_ok(summary):
+        if _snapshot_pdk_matches(summary, pdk_variant, pdk_commit):
             return local, summary, "local"
 
     for candidate in sorted(SIM_DIR.glob(f"*/parasitics-snapshot/{bound_key}")):
         if (candidate / PEX_SPICE_NAME).is_file() and (candidate / PEX_JSON_NAME).is_file():
             summary = json.loads((candidate / PEX_JSON_NAME).read_text())
-            if _provenance_ok(summary):
+            if _snapshot_pdk_matches(summary, pdk_variant, pdk_commit):
                 return candidate, summary, f"reused:{candidate.relative_to(REPO_ROOT)}"
 
     if _has_existing_snapshot_target(local):
-        if extraction_mode == EXTRACTION_MODE_GRAPH:
-            detail = ""
-            if (local / PEX_JSON_NAME).is_file():
-                try:
-                    found = json.loads((local / PEX_JSON_NAME).read_text())
-                    fallbacks = leg_networks_fallbacks(found)
-                    detail = (
-                        f"; it records extraction_mode={found.get('extraction_mode')!r}, "
-                        f"klt_version={(found.get('provenance') or {}).get('klt_version')!r}"
-                        + (f", resistor-leg fallbacks: {', '.join(fallbacks)}" if fallbacks else "")
-                    )
-                except json.JSONDecodeError:
-                    detail = "; its JSON is not valid JSON"
-            raise PostLayoutError(
-                f"{local} exists on the graph-mode key but is not a graph-derived "
-                f"snapshot of klt {klt_version}{detail}; snapshots are append-only, "
-                "refusing to extract over it"
-            )
         expected_pdk = f"{pdk_variant}@{pdk_commit}" if pdk_commit else pdk_variant
         raise PostLayoutError(
             f"{local} exists but does not match expected PDK provenance "
             f"({expected_pdk}); snapshots are append-only, refusing to extract over it"
         )
-    if extraction_mode == EXTRACTION_MODE_GRAPH:
-        _spice, summary = run_klt_pex_resistance_network(
-            gds,
-            local,
-            top=PEX_TOP,
-            pdk_variant=pdk_variant,
-            pdk_root=pdk_root,
-            klt_version=klt_version,
-        )
-        return local, summary, "extracted"
     _spice, summary = run_klt_extract_parasitics(
         gds, local, top=PEX_TOP, pdk_variant=pdk_variant, pdk_root=pdk_root
     )

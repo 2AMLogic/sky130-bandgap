@@ -243,6 +243,38 @@ class PinCheckTestCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("artifact manifest its pin describes is missing", output)
 
+    def test_store_pin_requires_a_canonical_artifact_manifest(self) -> None:
+        self.write_store_manifest(self.pin.removeprefix("sha256:"))
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        canonical = self.root / self.STORE_MANIFEST
+        for path in (
+            "notes.json",
+            "manifests/artifacts/notes.json",
+            "other/layout.manifest.json",
+            f"./{self.STORE_MANIFEST}",
+            f"manifests/artifacts/../artifacts/{canonical.name}",
+            str(canonical),
+        ):
+            with self.subTest(path=path):
+                target = self.root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(canonical.read_bytes())
+                self.write_pinned_inputs([{"item": "7", "describes": f"{path}#{self.STORE_ENTRY}"}])
+                code, output = self.run_check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("canonical", output)
+
+    def test_a_matching_digest_without_artifact_metadata_fails(self) -> None:
+        self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
+        self.write_pinned_inputs(
+            [{"item": "7", "describes": f"{self.STORE_MANIFEST}#{self.STORE_ENTRY}"}]
+        )
+        entry = {"name": self.STORE_ENTRY, "sha256": self.pin.removeprefix("sha256:")}
+        self.write_json(self.STORE_MANIFEST, {"entries": [entry]})
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("schema", output)
+
     def test_fails_on_a_malformed_store_backed_declaration(self) -> None:
         self.write_manifest({"7": {"file": self.ENVELOPE, "content_hash": self.pin}})
         self.write_pinned_inputs([{"item": "7", "describes": f"{self.STORE_MANIFEST}#"}])

@@ -109,26 +109,40 @@ limit (`graded-deltas.json`):
 | `vref_min` | 10 mV | +20.8 to +21.3 mV | -22.3 to -35.3 mV |
 | `vref_max` | 10 mV | +14.5 to +15.1 mV | -22.3 to -35.3 mV |
 
-So the star model's series-sum over-count on `VB` (about -20 to -30 mV of the
-old -28 mV, per the geometry check below) is gone, and what the corrected
-netlist exposes is a residual in the other direction: the extracted reference
-sits about 17 mV ABOVE the schematic at every corner. The interconnect networks
-are now the graph's own (every resistor-leg net reduced), so this residual is
-not the extractor's star approximation. The ladder's device cards are the
-remaining structural difference: the reference states each resistor as one
-`res_high_po` card with `L=<total>`, while the extraction writes 145
-separately contacted unit segments, each carrying the PDK model's head
-resistance (the per-primitive accounting DR-003 ratified as physical and
-`layout/matching-plan.md` Section 7nn measures). Attributing the 17 mV between
-that head term and the graph networks' remaining terminal-to-terminal
-resistance is a bounded follow-up (see `docs/ROADMAP.md`); the limits and this
-record are not edited to meet it.
-
-A first run of the same command (`--resistance-graph --resistance-network`,
+A first run of the 15-corner command (`--resistance-graph --resistance-network`,
 started 18:18 UTC) lost one extracted-leg shard to fleet capacity
 (`lost_shard`: `batch-fleet-provision.sh` exit 75 at `ff_27c_3.63v`) and
 graded 42 of 42 measured deltas out of limit by the same margins; it was
 replaced by the complete record above before anything was committed.
+
+### What accounts for the nominal offset?
+
+The [simulated schematic](records/20261227-192431-333be490/pex/measure/schematic/measure-schematic/v3.30/netlist.cir#L44)
+models repeated resistor heads on **all three legs**. Each main resistor
+has a shortened body. A replica (e.g. `XR1_HD`) and a controlled source
+(`ER1_HD`) repeat the replica drop for the remaining contacts. Counting
+only the three main cards omits that compensation.
+
+At TT, 27 °C and 3.30 V, the local ngspice operating-point probe gave:
+
+| Circuit | VREF | Difference from schematic |
+|---|---:|---:|
+| Schematic | 1.210337 V | 0 |
+| Extracted as published | 1.227175 V | +16.838 mV |
+| Extracted with all 2,434 interconnect resistors contracted | 1.210337 V | 0 to displayed precision |
+| Extracted with only VB, VBQ, VA and VOUT contracted (245 resistors) | 1.237931 V | +27.594 mV |
+
+To reproduce, use `attribute_delta.probe_block` with `pexlib.side_block` on
+the record's pinned reference and `extracted.spice`. For each control,
+merge the endpoints of each selected R card into one node and remove that
+card before translation. Keep every device, capacitor and `Rvsubs_dctie`.
+These are single-point diagnostics. The 15-corner table above comes from
+the original temperature sweeps.
+
+At this bias the interconnect accounts for the offset. Shorting the four
+leg nets alone **raises** VREF by 10.756 mV, so their voltage drops partly
+compensate the effect of the other nets. #990 should isolate those other
+nets and their interactions before choosing a routing change.
 
 ### Earlier extractions (kept for the comparison)
 

@@ -1817,7 +1817,7 @@ this cell: at 0.10.0, `klt pex --resistance-graph --resistance-network`
 wrote a reduced terminal network on `VBQ` and fell back to the legacy star
 on `VB`, `VA` and `VOUT` (`sim/pex-native/records/20261211-resistance-network/`);
 at 0.10.1 all four resistor-leg nets get their Kron-reduced network
-(`sim/pex-native/records/20261227-181832-8bddfbd3/`, on record
+(`sim/pex-native/records/20261227-192431-333be490/`, on record
 `20261215-112700-c25182b6`'s GDS `bbc68720…`: `VB` 45, `VBQ` 36, `VA` 136,
 `VOUT` 28 pair resistors; the flavour census 22/56 unchanged). The star
 model charges every conductor fragment of a net in series, so `VB`'s eight
@@ -1829,7 +1829,7 @@ What moved, and what deliberately did not:
 | Site | Change |
 | --- | --- |
 | `layout/requirements.txt`, `scripts/ci/check_signoff_freshness.py` | `klayout-tools==0.10.1`, moved together (the first is what `sim/pex-native/run.sh` and the post-layout snapshot resolver read; the second is the grader) |
-| `sim/pex-native/records/20261227-181832-8bddfbd3/` | the native 15-corner record on the graph-derived netlist (item 7's citation) |
+| `sim/pex-native/records/20261227-192431-333be490/` | the native 15-corner record on the graph-derived netlist (item 7's citation) |
 | `sim/*/parasitics-snapshot/20261215-112700-c25182b6-pdk-klt0.10.1-graph/` | the shared graph-mode snapshot the post-layout benches resolve (`-klt<version>-graph` is part of the snapshot key, so this bump is what retires the key) |
 | Every `layout/bandgap-core/reports/<record>/` | **unchanged.** `LATEST` still names `20261215-112700-c25182b6`, produced at 0.10.0; the records are append-only evidence and none of DRC, LVS, extraction or the flavour census is re-measured here. The next layout record runs at 0.10.1 and will state whether the generator or the decks moved. |
 

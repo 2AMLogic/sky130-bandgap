@@ -20,12 +20,15 @@ the committed snapshots and pex records are read only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Barrier
 from unittest.mock import patch
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -78,12 +81,14 @@ def graph_report(klt_version: str = KLT_VERSION, *, vb_written="reduced", networ
         "status": "not_checked",
         "schema_version": 2,
         "extraction": {
+            "netlist_sha256": hashlib.sha256(SPICE_GRAPH.encode()).hexdigest(),
             "deck": "sky130",
             "device_count": 2,
             "net_count": 5,
             "resistance_graph": {"r_cut_ohm": None, "resistance_network": network, "nets": nets},
         },
         "provenance": {
+            "input": {"content_hash": "sha256:" + hashlib.sha256(b"layout").hexdigest()},
             "klt_version": klt_version,
             "pdk": {"name": "sky130A", "version": f"open_pdks {PINNED_REV}"},
         },
@@ -99,7 +104,7 @@ def write_snapshot(snap_dir: Path, summary: dict, spice: str = "* spice\n") -> N
 def write_graph_snapshot(snap_dir: Path, report: dict) -> None:
     summary = dict(report)
     summary["extraction_mode"] = plc.EXTRACTION_MODE_GRAPH
-    write_snapshot(snap_dir, summary)
+    write_snapshot(snap_dir, summary, SPICE_GRAPH)
 
 
 class ScratchTree:
@@ -108,6 +113,8 @@ class ScratchTree:
 
     def __init__(self, testcase: unittest.TestCase):
         self.tmp = Path(testcase.enterContext(TemporaryDirectory()))
+        self.gds = self.tmp / "layout.gds"
+        self.gds.write_bytes(b"layout")
         self.local = self.tmp / "output-voltage-tc-post-layout" / "parasitics-snapshot"
         self.sibling = self.tmp / "psrr-dc-post-layout" / "parasitics-snapshot"
         testcase.enterContext(patch.object(plc, "SIM_DIR", self.tmp))
@@ -123,7 +130,7 @@ class ScratchTree:
     def resolve(self, mode=plc.EXTRACTION_MODE_GRAPH, local=None):
         return plc.resolve_parasitics_snapshot(
             self.local if local is None else local,
-            Path("unused.gds"),
+            self.gds,
             RECORD_ID,
             pdk_root="/test/pdks",
             pdk_variant="sky130A",
@@ -200,8 +207,8 @@ class GraphModeSelectsTheSharedSnapshot(unittest.TestCase):
         self.assertEqual((directory.name, source), (GRAPH_KEY, "extracted"))
         self.tree.extract_star.assert_not_called()
         self.tree.extract_graph.assert_called_once_with(
-            Path("unused.gds"), self.tree.local / GRAPH_KEY, top=plc.PEX_TOP,
-            pdk_variant="sky130A", pdk_root="/test/pdks", klt_version=KLT_VERSION,
+            self.tree.gds, self.tree.local / GRAPH_KEY, top=plc.PEX_TOP,
+            pdk_variant="sky130A", pdk_root="/test/pdks", klt_version=KLT_VERSION, pdk_commit=PINNED_REV,
         )
 
     def test_star_mode_does_not_see_a_graph_snapshot_of_the_same_record(self):
@@ -220,11 +227,13 @@ class GraphModeSelectsTheSharedSnapshot(unittest.TestCase):
         self.assertEqual(summary["provenance"]["klt_version"], KLT_VERSION)
         self.tree.extract_graph.assert_not_called()
 
-    def test_the_local_graph_snapshot_wins_over_the_sibling(self):
+    def test_present_duplicates_resolve_in_the_same_order_for_both_benches(self):
         write_graph_snapshot(self.tree.local / GRAPH_KEY, graph_report())
         write_graph_snapshot(self.tree.sibling / GRAPH_KEY, graph_report())
-        directory, _, source = self.tree.resolve()
-        self.assertEqual((directory, source), (self.tree.local / GRAPH_KEY, "local"))
+        winner = min(self.tree.local, self.tree.sibling) / GRAPH_KEY
+        for root in (self.tree.local, self.tree.sibling):
+            directory, _, _ = self.tree.resolve(local=root)
+            self.assertEqual(directory, winner)
 
     def test_a_pin_bump_moves_the_key_and_extracts_rather_than_reusing_the_old_wheel(self):
         write_graph_snapshot(self.tree.sibling / GRAPH_KEY, graph_report())
@@ -292,10 +301,24 @@ class MismatchedGraphSnapshotFailsExplicitly(unittest.TestCase):
         write_graph_snapshot(self.tree.local / GRAPH_KEY, report)
         self.assert_refused("VBQ: no graph network reported")
 
-    def test_a_mismatched_sibling_is_skipped_and_the_local_copy_is_refused(self):
+    def test_both_benches_refuse_the_same_invalid_first_pair(self):
         write_graph_snapshot(self.tree.sibling / GRAPH_KEY, graph_report("0.10.0"))
         write_graph_snapshot(self.tree.local / GRAPH_KEY, graph_report(vb_written="legacy"))
-        self.assert_refused("VB: terminal_mismatch")
+        for root in (self.tree.local, self.tree.sibling):
+            with self.assertRaisesRegex(plc.PostLayoutError, "VB: terminal_mismatch"):
+                self.tree.resolve(local=root)
+        self.tree.extract_graph.assert_not_called()
+
+    def test_changed_layout_is_refused_even_with_the_same_record_id(self):
+        write_graph_snapshot(self.tree.sibling / GRAPH_KEY, graph_report())
+        self.tree.gds.write_bytes(b"different layout")
+        self.assert_refused("content_hash")
+
+    def test_swapped_spice_is_refused_even_with_a_valid_graph_report(self):
+        directory = self.tree.local / GRAPH_KEY
+        write_graph_snapshot(directory, graph_report())
+        (directory / plc.PEX_SPICE_NAME).write_text("* star netlist")
+        self.assert_refused("netlist_sha256")
 
     def test_a_directory_on_the_graph_key_without_the_pair_is_refused(self):
         (self.tree.local / GRAPH_KEY).mkdir(parents=True)
@@ -317,6 +340,8 @@ class GraphExtraction(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(self.enterContext(TemporaryDirectory()))
         self.out = self.tmp / "parasitics-snapshot" / GRAPH_KEY
+        self.gds = self.tmp / "layout.gds"
+        self.gds.write_bytes(b"layout")
         self.report = graph_report()
         self.procs = []
 
@@ -330,9 +355,9 @@ class GraphExtraction(unittest.TestCase):
         )
 
     def extract(self, **overrides):
-        kwargs = dict(pdk_variant="sky130A", klt_version=KLT_VERSION, pdk_root="/test/pdks")
+        kwargs = dict(pdk_variant="sky130A", pdk_commit=PINNED_REV, klt_version=KLT_VERSION, pdk_root="/test/pdks")
         kwargs.update(overrides)
-        return plc.run_klt_pex_resistance_network(Path("layout.gds"), self.out, **kwargs)
+        return plc.run_klt_pex_resistance_network(self.gds, self.out, **kwargs)
 
     def test_the_pinned_wheel_is_invoked_with_both_graph_flags_and_the_pdk_binding(self):
         spice, summary = self.extract()
@@ -343,7 +368,7 @@ class GraphExtraction(unittest.TestCase):
         ])
         for flag, value in (("--pdk", "sky130A"), ("--pdk-root", "/test/pdks"), ("--top", plc.PEX_TOP)):
             self.assertEqual(cmd[cmd.index(flag) + 1], value)
-        self.assertEqual(cmd[-1], "layout.gds")
+        self.assertEqual(cmd[-1], str(self.gds))
         self.assertEqual(spice, self.out / plc.PEX_SPICE_NAME)
         self.assertEqual((self.out / plc.PEX_SPICE_NAME).read_text(), SPICE_GRAPH)
 
@@ -366,6 +391,60 @@ class GraphExtraction(unittest.TestCase):
         self.assertEqual(
             summary["snapshot_adapter"]["added_keys"],
             ["extraction_mode", "device_counts", "parasitics", "snapshot_adapter"],
+        )
+
+    def test_unqualified_extraction_leaves_the_key_available_for_retry(self):
+        for field, bad_report in (
+            ("VB: terminal_mismatch", graph_report(vb_written="legacy")),
+            ("resistance_network", graph_report(network=False)),
+            ("PDK", graph_report()),
+            ("resistance_graph.nets", graph_report()),
+            ("extraction_mode", graph_report()),
+            ("content_hash", graph_report()),
+            ("netlist_sha256", graph_report()),
+        ):
+            with self.subTest(field=field):
+                if field == "PDK":
+                    bad_report["provenance"]["pdk"]["version"] = "open_pdks stale"
+                elif field == "resistance_graph.nets":
+                    bad_report["extraction"]["resistance_graph"]["nets"] = [None]
+                elif field == "extraction_mode":
+                    bad_report["extraction_mode"] = plc.EXTRACTION_MODE_STAR
+                elif field == "content_hash":
+                    bad_report["provenance"]["input"]["content_hash"] = "sha256:" + "0" * 64
+                elif field == "netlist_sha256":
+                    bad_report["extraction"]["netlist_sha256"] = "0" * 64
+                self.report = bad_report
+                with self.assertRaisesRegex(plc.PostLayoutError, field):
+                    self.extract()
+                self.assertFalse(self.out.exists())
+                self.assertEqual(list(self.out.parent.iterdir()), [])
+        self.report = graph_report()
+        self.assertTrue(self.extract()[0].is_file())
+
+    def test_two_cold_benches_publish_once_and_reuse_the_same_pair(self):
+        start = Barrier(2)
+
+        def resolve(root):
+            start.wait(timeout=5)
+            return plc.resolve_parasitics_snapshot(
+                root, self.gds, RECORD_ID, pdk_variant="sky130A", pdk_commit=PINNED_REV,
+                extraction_mode=plc.EXTRACTION_MODE_GRAPH,
+            )
+
+        roots = [self.tmp / bench / "parasitics-snapshot" for bench in ("a", "b")]
+        with (
+            patch.object(plc, "SIM_DIR", self.tmp),
+            patch.object(plc, "REPO_ROOT", self.tmp),
+            patch.object(plc, "pinned_klt_version", return_value=KLT_VERSION),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            first, second = pool.map(resolve, roots)
+        self.run.assert_called_once()
+        self.assertEqual(first[:2], second[:2])
+        self.assertEqual(len(list(self.tmp.glob(f"*/parasitics-snapshot/{GRAPH_KEY}"))), 1)
+        self.assertCountEqual(
+            [first[2], second[2]], ["extracted", f"reused:{first[0].relative_to(self.tmp)}"]
         )
 
     def test_a_wheel_that_reports_another_version_is_not_published(self):

@@ -78,6 +78,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # `content_hash` is a sibling; scripts/ci/tests/* load this file by path, so
 # sys.path[0] is not this directory and the insert above is load-bearing.
+from check_artifact_manifests import MANIFEST_GLOB, check_manifest  # noqa: E402
 from content_hash import sha256_file_tagged  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -180,11 +181,25 @@ def check_pin(key: str, citation: dict, declaration: dict, errors: list[str]) ->
     if store:
         manifest_rel, entry_name = store
         manifest_path = REPO_ROOT / manifest_rel
+        canonical = Path(MANIFEST_GLOB).parent / manifest_path.name
+        if (
+            manifest_rel != canonical.as_posix()
+            or not canonical.match(MANIFEST_GLOB)
+            or manifest_path.resolve() != REPO_ROOT.resolve() / canonical
+        ):
+            errors.append(f"{key}: expected a canonical {MANIFEST_GLOB} path, got {manifest_rel!r}")
+            return False
         if not manifest_path.is_file():
             errors.append(
                 f"{key}: the artifact manifest its pin describes is missing: "
                 f"{manifest_rel} (signoff/pinned-inputs.json)"
             )
+            return False
+        # Share the artifact check's schema and URI rules. Its separate CI
+        # pass builds the tracked-byte inventory once across all manifests.
+        manifest_errors = check_manifest(manifest_path, tracked={})
+        if manifest_errors:
+            errors.extend(manifest_errors)
             return False
         actual = store_entry_sha256(manifest_path, entry_name)
         if actual is None:
