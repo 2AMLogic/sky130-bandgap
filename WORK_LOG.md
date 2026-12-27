@@ -10,8 +10,14 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #985**: chore(loom): resync installed Loom to v0.20.187
+- **PR #984**: chore(loom): resync installed Loom to v0.20.186
+
 ### 2026-12-25
 
+- **PR #983**: chore(loom): resync installed Loom to v0.20.184
 - **PR #981**: refactor(sim): retire the unbound startup snapshot replay
 - **PR #980**: docs: refresh ROADMAP.md to the 9-of-11 signoff report and the open work
 - **Issue #976** (closed): Remove the unreachable klt-0.5.0 startup replay from post-layout snapshot lookup
@@ -563,12 +569,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **Issue #440** (closed): Prune GDS blobs from superseded bandgap-core report runs
 - **PR #452**: fix(layout): snap drawn bus rects to the 5 nm grid for DRC-clean routed flow under klt 0.8.0
 - **Issue #448** (closed): Bump klayout-tools pin 0e2362bda730, acb0ae6c11e6 → 0.8.0
-
-### 2026-10-27
-
-- **PR #449**: build: pin klayout-tools==0.8.0 in layout requirements
-- **PR #438**: feat(sim): collect batch Monte Carlo reports into the untrimmed-Vref record
-- **Issue #437** (closed): monte-carlo-untrimmed: implement --backend batch record collection (blocks #435)
-- **PR #439**: feat(signoff): cite minted klt sim envelopes for T1 item 5
-- **Issue #434** (closed): T1 item 5 (Full corner verification): cite klt sim envelopes for every DR-005 ratified row
 
