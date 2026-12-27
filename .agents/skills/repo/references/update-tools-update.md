@@ -326,7 +326,9 @@ updater removes the detached preview worktree on exit.
 LAND_STATUS="$(git -C "$LAND" status --porcelain)" || exit 1
 [ -z "$LAND_STATUS" ] || { echo "Loom output mode requires a clean $LAND." >&2; exit 1; }
 LOOM_BASE="$(git -C "$LAND" rev-parse HEAD)" || exit 1
-LOOM_BRANCH="$(git -C "$LAND" symbolic-ref HEAD)" || exit 1
+# Only a commit needs a branch to land on. With --no-commit, a detached HEAD
+# leaves LOOM_BRANCH empty and LOOM_BASE pins the tree under review.
+LOOM_BRANCH="$(git -C "$LAND" symbolic-ref -q HEAD)" || [ "${NO_COMMIT:-0}" = "1" ] || exit 1
 LOOM_SOURCE_HEAD="$(git -C "$LOOM_SOURCE" rev-parse HEAD)" || exit 1
 LOOM_STAGE_ROOT="$(mktemp -d)" || exit 1
 LOOM_STAGE="$LOOM_STAGE_ROOT/resync"
@@ -346,7 +348,7 @@ the [Loom landing procedure](update-tools-landing.md#land-loom-output-mode) in
 place of the generic footprint and commit blocks.
 
 ```bash
-[ "$(git -C "$LAND" symbolic-ref HEAD)" = "$LOOM_BRANCH" ] || exit 1
+[ "$(git -C "$LAND" symbolic-ref -q HEAD || true)" = "$LOOM_BRANCH" ] || exit 1
 [ "$(git -C "$LAND" rev-parse HEAD)" = "$LOOM_BASE" ] || exit 1
 [ "$(git -C "$LOOM_SOURCE" rev-parse HEAD)" = "$LOOM_SOURCE_HEAD" ] || exit 1
 ( cd "$LAND" && ./.loom/scripts/resync-installed.sh \
@@ -355,7 +357,7 @@ git -C "$LOOM_STAGE" status --short
 ```
 
 A failed or blocked apply stops here. Keep any staging worktree the updater
-left for inspection. With `--no-commit` in a linked worktree, review the output
+left for inspection. With `--no-commit` in a linked worktree (on a branch or detached), review the output
 in `$LOOM_STAGE` and report that path to the operator. Skip the landing step.
 
 #### A `layout_version` bump needs the installer re-run, not resync
@@ -395,7 +397,7 @@ across the board:**
 
 #### Between the dry-run and the apply: flag repo-local modifications
 
-**A `would update` path that upstream never touched is a repo-local
+**A to-be-rewritten path (Loom `would update`, Repo Skills `would sync`) that upstream never touched is a repo-local
 modification about to be destroyed — diff the dry-run against upstream before
 applying.** A resync rewrites managed files wholesale, so any repo-local patch
 to one of them is silently reverted. That has already eaten the same
@@ -404,17 +406,19 @@ only thing that caught it was a session memory note — nothing in this flow
 (repo#405). The signal was in the dry-run output every time, and reading it
 costs one `git diff --name-only` per candidate file:
 
-1. **Capture the dry-run's `would update` set.** Exit `2` means drift was
-   found; the preview lines have the shape `  would update <rel>` (alongside
-   `would create` and `would remove`). Only `would update` can destroy local
-   content — a `would create` has nothing to overwrite yet.
+1. **Capture the dry-run's rewrite set.** Exit `2` means drift was
+   found. Loom prints `  would update <rel>` (alongside `would create` and
+   `would remove`); Repo Skills prints `  would sync <rel>` (alongside
+   `would add`). Only `would update` and `would sync` can destroy local
+   content — a new file has nothing to overwrite yet. Later steps call this
+   the `would update` set for both tools.
 
    Save the output of the applicable preview above and extract the paths
    from that saved output. Preserve the updater's exit status when capturing
    it. Strip ANSI escapes if the preview ran in a TTY.
 
    ```bash
-   sed -n 's/^[[:space:]]*would update[[:space:]]*//p' /tmp/update-tools-preview.txt \
+   sed -nE 's/^[[:space:]]*would (update|sync)[[:space:]]+([^[:space:]]+).*$/\2/p' /tmp/update-tools-preview.txt \
      > /tmp/update-tools-would-update.txt
    ```
 

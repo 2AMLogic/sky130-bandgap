@@ -14,6 +14,26 @@ ROOT = Path(__file__).resolve().parents[3]
 REPO_SKILLS = ROOT / ".claude/skills/repo"
 REFERENCES = REPO_SKILLS / "references"
 NOTE = ".claude/handoff.md"
+PINS = ROOT / ".repo/resync-ignore"
+# Installed Repo Skills files that carry fixes the declared source lacks.
+PATCHED = {
+    f"{tree}/repo/references/{name}.md"
+    for tree in (".claude/skills", ".agents/skills")
+    for name in ("guard-config", "handoff-runtimes",
+                 "update-tools-landing", "update-tools-update")
+} | {
+    ".agents/skills/repo-handoff/SKILL.md",
+    ".agents/skills/repo-update-tools/SKILL.md",
+    ".claude/commands/repo/handoff.md",
+    ".claude/commands/repo/update-tools.md",
+    ".claude/skills/repo/hooks/guard-agy-bridge.sh",
+    ".claude/skills/repo/hooks/session-start-handoff.sh",
+}
+
+
+def pinned_paths():
+    lines = (line.split("#")[0].strip() for line in PINS.read_text().splitlines())
+    return {line for line in lines if line}
 
 
 def bash_block(path, marker):
@@ -83,6 +103,66 @@ class RepoSkillsIntegrationTests(unittest.TestCase):
             self.claude_hook, cwd=self.agents, env=env,
             stdin=json.dumps({"cwd": str(self.agents), "source": "startup"}),
         )
+
+    def rewrite_set(self, preview):
+        """Run the guide's extractor over a saved updater preview."""
+        # The extractor sits in a list item, so its fence is indented.
+        update = (REFERENCES / "update-tools-update.md").read_text()
+        (block,) = re.findall(
+            r"^ *```bash\n( *sed -nE [^`]*would-update\.txt\n)", update, re.M)
+        saved = self.scratch / "preview.txt"
+        saved.write_text(preview)
+        block = block.replace("/tmp/update-tools-preview.txt", '"$PREVIEW"')
+        block = block.replace("/tmp/update-tools-would-update.txt", '"$PATHS"')
+        paths = self.scratch / "paths.txt"
+        self.run_command("bash", "-e", "-c", block, cwd=self.repo,
+                         env={"PREVIEW": str(saved), "PATHS": str(paths)})
+        return paths.read_text().split()
+
+    def test_local_repo_skills_fixes_are_pinned(self):
+        self.assertEqual(pinned_paths(), PATCHED)
+        for path in PATCHED:
+            self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_rewrite_set_covers_both_updaters(self):
+        preview = (
+            "  would sync a/changed.md\n"
+            "  would sync a/hook.sh  (execute bit missing)\n"
+            "  would update roles/guide.md\n"
+            "  would add a/new.md\n"
+            "  would create b/new.md\n"
+            "  would remove b/old.md\n"
+            "  unchanged a/same.md\n"
+        )
+        self.assertEqual(self.rewrite_set(preview),
+                         ["a/changed.md", "a/hook.sh", "roles/guide.md"])
+
+    def test_pins_survive_refresh_from_declared_source(self):
+        # Needs a Repo Skills clone holding the declared commit; CI has none.
+        source = os.environ.get("REPO_SKILLS_SOURCE")
+        if not source:
+            self.skipTest("set REPO_SKILLS_SOURCE to a Repo Skills source clone")
+        commit = json.loads((REPO_SKILLS / "install-metadata.json").read_text())["commit"]
+        clone = self.scratch / "skills source"
+        self.git(self.scratch, "clone", "-q", source, str(clone))
+        self.git(clone, "checkout", "-q", commit)
+        for tree in (".claude/skills/repo", ".claude/commands/repo", ".agents", ".repo"):
+            shutil.copytree(ROOT / tree, self.repo / tree, symlinks=True)
+        for name in (".gitignore", "CLAUDE.md"):
+            shutil.copy2(ROOT / name, self.repo)
+        self.git(self.repo, "add", ".")
+        self.git(self.repo, "commit", "-qm", "Install Repo Skills")
+
+        resync = str(self.repo / ".claude/skills/repo/scripts/resync-installed.sh")
+        self.run_command(resync, "--source", str(clone), cwd=self.repo)
+        for path in PATCHED:
+            self.assertEqual((self.repo / path).read_bytes(), (ROOT / path).read_bytes(), path)
+
+        # Without the pins, the real preview must name every file at risk.
+        (self.repo / ".repo/resync-ignore").unlink()
+        preview = self.run_command(resync, "--dry-run", "--source", str(clone),
+                                   cwd=self.repo, expected=2)
+        self.assertEqual(set(self.rewrite_set(preview)), PATCHED)
 
     def test_local_handoff_preflight_and_runtime_output(self):
         self.set_up_handoff()
@@ -205,6 +285,24 @@ git -C "$LOOM_STAGE" --literal-pathspecs add -- .loom/hooks/example.sh .loom/ins
         self.assertEqual(self.git(self.repo, "status", "--porcelain"), "")
         self.assertEqual(self.git(land, "status", "--porcelain"), "")
         self.assertEqual(self.git(self.repo, "worktree", "list").count("\n"), 1)
+
+        # --no-commit from a detached linked worktree leaves output for review.
+        review = self.scratch / "detached worktree"
+        self.git(self.repo, "worktree", "add", "-q", "--detach", str(review), land_base)
+        env = {"LAND": str(review), "LOOM_SOURCE": str(source), "NO_COMMIT": "1"}
+        output = self.run_command(
+            "bash", "-e", "-o", "pipefail", "-c",
+            preview + apply + 'printf "STAGE=%s\\n" "$LOOM_STAGE"\n',
+            cwd=self.repo, env=env,
+        )
+        self.assertIn("hooks/example.sh", self.rewrite_set(output))
+        staged = Path(re.search(r"^STAGE=(.+)$", output, re.M).group(1))
+        self.assertEqual((staged / ".loom/hooks/example.sh").read_text(), hook.read_text())
+        self.assertEqual(self.git(staged, "rev-parse", "HEAD"), land_base)
+        self.assertEqual(self.git(review, "status", "--porcelain"), "")
+        # A committing run still requires a branch.
+        self.run_command("bash", "-e", "-c", preview, cwd=self.repo,
+                         env=env | {"NO_COMMIT": "0"}, expected=1)
 
 
 if __name__ == "__main__":
