@@ -629,6 +629,45 @@ class PostLayoutTestbenchSelection(unittest.TestCase):
         self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
         self.assertTestbench("sim/psrr-dc/testbench/tb_repointed.sch", self.WRAPPED_TAIL)
 
+    def test_every_bench_hands_the_extraction_mode_to_the_snapshot_resolver(self):
+        """Issue #613: `--resistance-network` on any of the seven wrappers
+        reaches `build_extracted_body()` as graph mode, so every bench given
+        the flag resolves the same graph-derived snapshot; without it the
+        historical star mode is handed over, unchanged."""
+        for slug, manifest in MANIFEST.items():
+            with self.subTest(bench=slug):
+                self.link_manifest(manifest)
+                self.extract.reset_mock()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(self.wrapper(slug).run([]), 0)
+                self.assertEqual(
+                    self.extract.call_args.kwargs.get("extraction_mode"), "star"
+                )
+                self.extract.reset_mock()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(self.wrapper(slug).run(["--resistance-network"]), 0)
+                self.assertEqual(
+                    self.extract.call_args.kwargs.get("extraction_mode"), "graph"
+                )
+
+    def test_the_record_names_the_graph_extraction_and_its_extractor(self):
+        """A graph-mode record's `provenance_source` cites the pex extraction
+        and the klt release that wrote the snapshot, not the star model."""
+        self.link_manifest("psrr-dc")
+        provenance = dict(self.LAYOUT_PROVENANCE)
+        provenance["parasitics_snapshot"] = {
+            "source": "fixture", "extraction_mode": "graph", "klt_version": "0.10.1",
+        }
+        self.extract.return_value = (BODY, provenance)
+        self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
+        source = self.captured["experiment_fields"]["provenance_source"]
+        self.assertIn(
+            "layout/fixture.gds via `klt pex --extract-only --resistance-graph "
+            "--resistance-network` (klt 0.10.1) (layout record 20260101-000000-abcdef12)",
+            source,
+        )
+        self.assertNotIn("klt extract --parasitics", source)
+
 
 class ModuleBoundaryTest(unittest.TestCase):
     """Issue #803: the runner and its two runner-only imports left
@@ -709,6 +748,8 @@ class ModuleBoundaryTest(unittest.TestCase):
                 "injector_cards",
                 "injector_inventory",
                 "parse_subckt_ports",
+                "spice_device_class_census",
+                "spice_parasitic_card_census",
                 "strip_schematic_subckts",
                 "translate_extracted_netlist",
             ],
@@ -729,6 +770,8 @@ class ModuleBoundaryTest(unittest.TestCase):
         self.assertEqual(
             sorted(alias.name for alias in seam.names),
             [
+                "EXTRACTION_MODE_GRAPH",
+                "EXTRACTION_MODE_STAR",
                 "PostLayoutError",
                 "REPO_ROOT",
                 "SIM_DIR",

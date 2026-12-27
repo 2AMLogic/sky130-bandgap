@@ -167,6 +167,11 @@ without re-deriving any of the above.
    DUTs. The first bench to run for a layout record commits the snapshot
    under its own `parasitics-snapshot/<layout-record-id>-pdk/`; later benches
    find and reuse it in place rather than re-extracting a second copy.
+   The extraction identity is part of that key (issue #613): a second
+   extraction of the same GDS with graph-derived net resistance
+   (`--resistance-network`, the pinned wheel's `klt pex --extract-only`)
+   lands under `<layout-record-id>-pdk-klt<version>-graph/`, beside the
+   star snapshot, and every bench resolves the same one for that identity.
 """
 
 from __future__ import annotations
@@ -192,6 +197,8 @@ from post_layout_spice import (  # noqa: E402  (importers put sim/bin on sys.pat
     injector_cards,
     injector_inventory,
     parse_subckt_ports,
+    spice_device_class_census,
+    spice_parasitic_card_census,
     strip_schematic_subckts,
     translate_extracted_netlist,
 )
@@ -708,6 +715,80 @@ def _snapshot_key_tag(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", value)
 
 
+# --------------------------------------------------------------------------
+# extraction identity (issue #613): star parasitics vs the graph-derived
+# resistance network, at a pinned klt release
+# --------------------------------------------------------------------------
+
+#: `klt extract --parasitics --pdk`: one lumped series R per net, distributed
+#: as a star across that net's device terminals. The historical snapshot mode.
+EXTRACTION_MODE_STAR = "star"
+#: `klt pex --extract-only --resistance-graph --resistance-network --pdk` on
+#: the PINNED wheel: every multi-terminal net whose graph solved gets its
+#: Kron-reduced terminal network written in place of the star.
+EXTRACTION_MODE_GRAPH = "graph"
+EXTRACTION_MODES = (EXTRACTION_MODE_STAR, EXTRACTION_MODE_GRAPH)
+
+#: The nets between the resistor legs' terminals (pexlib.RESISTOR_LEG_PINS):
+#: the star over-counts their dead gate straps in series, which is what the
+#: graph network exists to fix, so a graph-mode snapshot that fell back to a
+#: legacy star on any of them is not the qualified extraction.
+RESISTOR_LEG_NETS = ("VOUT", "VA", "VB", "VBQ")
+_GRAPH_NETWORK_OK = ("reduced", "scalar")
+
+_KLT_RELEASE_PIN_RE = re.compile(r"^klayout-tools==([A-Za-z0-9][A-Za-z0-9.+!]*)\s*$")
+
+
+def pinned_klt_version(repo_root: Path | None = None) -> str:
+    """The release version of `layout/requirements.txt`'s active
+    `klayout-tools==<version>` pin (the one reader `layout_common` serves
+    the layout harnesses and `sim/pex-native/run.sh` with), or "" when the
+    file names no such release requirement (absent, or a direct-reference
+    pin, which names no release version to key a snapshot on)."""
+    root = REPO_ROOT if repo_root is None else repo_root
+    sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
+    import layout_common  # noqa: E402  (layout/'s own pin reader, issue #758)
+
+    m = _KLT_RELEASE_PIN_RE.match(layout_common.klt_requirements_pin(root))
+    return m.group(1) if m else ""
+
+
+def resistance_graph_summary(report: dict) -> dict:
+    """Distill `extraction.resistance_graph.nets[]` of a `klt pex` report into
+    the per-mode counts and the resistor-leg nets' written networks, so a
+    record's provenance can state which nets took the graph and which fell
+    back, with the reason, without carrying the full pair matrices."""
+    nets = ((report.get("extraction") or {}).get("resistance_graph") or {}).get("nets") or []
+    by_written: dict[str, int] = {}
+    for entry in nets:
+        written = (entry.get("network") or {}).get("written") or "unreported"
+        by_written[written] = by_written.get(written, 0) + 1
+    legs = {}
+    for entry in nets:
+        if entry.get("net") in RESISTOR_LEG_NETS:
+            network = entry.get("network") or {}
+            legs[entry["net"]] = {
+                "written": network.get("written"),
+                "resistor_count": network.get("resistor_count"),
+                "fallback_reason": network.get("fallback_reason"),
+            }
+    return {"net_count": len(nets), "by_written": by_written, "resistor_leg_nets": legs}
+
+
+def leg_networks_fallbacks(summary: dict) -> list[str]:
+    """Resistor-leg nets of a graph-mode snapshot that did not take a
+    graph-derived network, each as `<net>: <reason>`, read from klt's own
+    `extraction.resistance_graph.nets[]` in the snapshot summary."""
+    legs = resistance_graph_summary(summary)["resistor_leg_nets"]
+    failures = []
+    for net in RESISTOR_LEG_NETS:
+        written = (legs.get(net) or {}).get("written")
+        if written not in _GRAPH_NETWORK_OK:
+            reason = (legs.get(net) or {}).get("fallback_reason") or "no graph network reported"
+            failures.append(f"{net}: {reason}")
+    return failures
+
+
 def run_klt_extract_parasitics(
     gds: Path,
     out_dir: Path,
@@ -802,6 +883,145 @@ def run_klt_extract_parasitics(
         raise
     return spice_out, summary
 
+
+def run_klt_pex_resistance_network(
+    gds: Path,
+    out_dir: Path,
+    *,
+    pdk_variant: str,
+    klt_version: str,
+    pdk_root: str | None = None,
+    deck: str = "sky130",
+    top: str = "bandgap_core_routed",
+    timeout: int = 3600,
+) -> tuple[Path, dict]:
+    """Run the PINNED wheel's `klt pex --extract-only --resistance-graph
+    --resistance-network --pdk` against `gds` and publish the graph-derived
+    netlist plus its report as a snapshot in `out_dir`. Returns
+    (spice_path, summary).
+
+    Graph mode (issue #613): `klt extract --parasitics` only ATTACHES the
+    terminal-pair matrix to its JSON; the Kron-reduced network is written to
+    SPICE by `klt pex --resistance-network` alone, so this is the one
+    extraction the benches can simulate. The wheel is taken from the release
+    pin (`uvx --from klayout-tools==<klt_version>`), never from the host
+    tool, so the snapshot's `provenance.klt_version` is the pin by
+    construction and the pin bump is what retires a snapshot.
+
+    The pex report has no measurement leg (exit 4, `status: not_checked`) and
+    carries no per-class `device_counts` or parasitic totals, so the summary
+    written beside the netlist is the report plus three keys this module
+    adds, all read back off the netlist klt wrote and declared under
+    `snapshot_adapter.added_keys` so no reader mistakes them for klt's own:
+    `extraction_mode`, `device_counts` (from klt's per-card class
+    annotations, via `spice_device_class_census`) and `parasitics`
+    (`r_count`/`c_count` from the cards, and the `resistance_graph`
+    distillation `build_extracted_body` cites).
+
+    Staging and publication follow `run_klt_extract_parasitics`: a failed or
+    interrupted attempt leaves no partial `out_dir`, and existing non-empty
+    evidence is never overwritten.
+    """
+    if not klt_version:
+        raise PostLayoutError(
+            "graph-mode extraction needs a release klt pin "
+            "(klayout-tools==<version>) in layout/requirements.txt"
+        )
+    if _has_existing_snapshot_target(out_dir):
+        raise PostLayoutError(
+            f"{out_dir} already exists and is non-empty; "
+            "snapshots are append-only, refusing to overwrite"
+        )
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.tmp-", dir=out_dir.parent))
+    spice_out = out_dir / f"{top}.pex.spice"
+    try:
+        spice_stage = stage_dir / f"{top}.pex.spice"
+        cmd = [
+            "uvx",
+            "--from",
+            f"klayout-tools=={klt_version}",
+            "klt",
+            "pex",
+            "--extract-only",
+            "--resistance-graph",
+            "--resistance-network",
+            "--deck",
+            deck,
+            "--top",
+            top,
+            "--format",
+            "json",
+            "-o",
+            str(spice_stage),
+        ]
+        if pdk_variant:
+            cmd += ["--pdk", pdk_variant]
+            if pdk_root:
+                cmd += ["--pdk-root", pdk_root]
+        cmd.append(str(gds))
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except FileNotFoundError as exc:
+            raise PostLayoutError(f"uvx not found on PATH: {exc}") from exc
+        # 0 = nothing to check, 4 = `not_checked` (extract-only has no delta rows).
+        if proc.returncode not in (0, 4):
+            raise PostLayoutError(
+                f"klt pex --extract-only --resistance-network failed (rc={proc.returncode})\n"
+                f"  cmd: {' '.join(cmd)}\n  stdout: {proc.stdout[-4000:]}\n  stderr: {proc.stderr[-4000:]}"
+            )
+        if not spice_stage.is_file():
+            raise PostLayoutError(f"klt pex --extract-only did not produce {spice_stage}")
+        try:
+            report = json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:
+            raise PostLayoutError(
+                f"klt pex --extract-only --format json did not print valid JSON: {exc}"
+            ) from exc
+        if not isinstance(report, dict):
+            raise PostLayoutError(
+                f"klt pex --extract-only did not print a JSON object: {type(report).__name__}"
+            )
+        provenance = report.get("provenance") or {}
+        if provenance.get("klt_version") != klt_version:
+            raise PostLayoutError(
+                f"klt pex ran as {provenance.get('klt_version')!r}, not the pinned release "
+                f"{klt_version!r}; refusing to publish a snapshot of an unqualified extractor"
+            )
+        spice_text = spice_stage.read_text()
+        parasitics = spice_parasitic_card_census(spice_text)
+        parasitics["model"] = "resistance-network"
+        parasitics["resistance_graph"] = resistance_graph_summary(report)
+        summary = dict(report)
+        summary["extraction_mode"] = EXTRACTION_MODE_GRAPH
+        summary["device_counts"] = spice_device_class_census(spice_text)
+        summary["parasitics"] = parasitics
+        summary["snapshot_adapter"] = {
+            "kind": "klt-pex-extract-only",
+            "added_keys": ["extraction_mode", "device_counts", "parasitics", "snapshot_adapter"],
+            "note": (
+                "the pex report verbatim plus the listed keys, which this repo adds from "
+                "the netlist klt wrote (sim/bin/post_layout_common.py, issue #613)"
+            ),
+        }
+        json_stage = stage_dir / f"{top}.pex.json"
+        json_stage.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+        if _has_existing_snapshot_target(out_dir):
+            raise PostLayoutError(
+                f"{out_dir} appeared while extracting; "
+                "snapshots are append-only, refusing to overwrite"
+            )
+        try:
+            stage_dir.replace(out_dir)
+        except OSError as exc:
+            raise PostLayoutError(
+                f"failed to publish parasitics snapshot to {out_dir}: {exc}"
+            ) from exc
+    except BaseException:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+    return spice_out, summary
+
 # --------------------------------------------------------------------------
 # generic per-bench post-layout runner (module docstring points 4 and 5)
 # --------------------------------------------------------------------------
@@ -830,9 +1050,11 @@ def resolve_parasitics_snapshot(
     *,
     pdk_variant: str,
     pdk_commit: str,
+    extraction_mode: str = EXTRACTION_MODE_STAR,
 ) -> tuple[Path, dict, str]:
-    """Find (or produce) the `klt extract --parasitics --pdk` snapshot for one
-    layout record. Returns (snapshot_dir, summary, source).
+    """Find (or produce) the PDK-bound parasitics snapshot for one layout
+    record under one extraction identity. Returns (snapshot_dir, summary,
+    source).
 
     `pdk_variant` and `pdk_commit` are REQUIRED (keyword-only; issues #967
     and #938): the PDK variant and open_pdks revision the caller already
@@ -866,6 +1088,25 @@ def resolve_parasitics_snapshot(
     (refused by `sim/`'s append-only rule) or silently simulate fixed
     resistor cards from an unbound netlist. The pre-#614 unbound snapshots stay where they are:
     the committed records that measured them keep pointing at them.
+
+    `extraction_mode` extends that identity (issue #613). A snapshot is
+    identified by the layout record, the PDK binding AND the extractor mode,
+    so a second extraction of the same GDS is a new artifact rather than one
+    the resolver can never reach:
+
+    - `EXTRACTION_MODE_STAR` (default) is the key and the lookup above,
+      unchanged; the committed `-pdk` snapshots keep resolving for the
+      records that cite them.
+    - `EXTRACTION_MODE_GRAPH` appends `-klt<version>-graph`, where
+      `<version>` is `layout/requirements.txt`'s release pin (the wheel
+      `run_klt_pex_resistance_network` extracts with), so a pin bump retires
+      the key rather than silently reusing a snapshot of an older extractor.
+      A hit must additionally record `extraction_mode: graph`, that same
+      `provenance.klt_version`, `resistance_network: true`, and a
+      graph-derived network on every resistor-leg net; a directory on the
+      graph key that fails any of these is refused by name (append-only),
+      never extracted over and never simulated. A pin that names no release
+      version is refused before any lookup.
     """
     if not isinstance(pdk_commit, str):
         raise TypeError("pdk_commit must be a string (use 'unknown' for an unresolved revision)")
@@ -873,6 +1114,19 @@ def resolve_parasitics_snapshot(
         raise TypeError(
             "pdk_variant must be a nonempty string (the resolved PDK variant, pdk.variant)"
         )
+    if extraction_mode not in EXTRACTION_MODES:
+        raise TypeError(
+            f"extraction_mode must be one of {EXTRACTION_MODES}, not {extraction_mode!r}"
+        )
+    klt_version = ""
+    if extraction_mode == EXTRACTION_MODE_GRAPH:
+        klt_version = pinned_klt_version()
+        if not klt_version:
+            raise PostLayoutError(
+                "graph-mode parasitics need a release klt pin "
+                "(klayout-tools==<version>) in layout/requirements.txt; "
+                "found none -- refusing to key a snapshot on an unidentified extractor"
+            )
 
     # The default key `<id>-pdk` belongs to the PINNED variant and PINNED
     # revision. A snapshot is only reusable when its recorded provenance.pdk
@@ -886,6 +1140,10 @@ def resolve_parasitics_snapshot(
         key_parts.append(_snapshot_key_tag(pdk_variant))
     if pdk_commit and pinned_commit and pdk_commit != pinned_commit:
         key_parts.append(_snapshot_key_tag(pdk_commit))
+    if extraction_mode == EXTRACTION_MODE_GRAPH:
+        # The release version is path-safe as matched above (PEP 440 release
+        # characters only), so it goes into the key verbatim: `-klt0.10.1-`.
+        key_parts += [f"klt{klt_version}", extraction_mode]
     bound_key = "-".join(key_parts)
 
     def _pdk_ok(summary: dict) -> bool:
@@ -896,24 +1154,65 @@ def resolve_parasitics_snapshot(
             return False
         return _recorded_pdk_commit(summary) == pdk_commit
 
+    def _provenance_ok(summary: dict) -> bool:
+        if not _pdk_ok(summary):
+            return False
+        if extraction_mode != EXTRACTION_MODE_GRAPH:
+            return True
+        graph = (summary.get("extraction") or {}).get("resistance_graph") or {}
+        return (
+            summary.get("extraction_mode") == EXTRACTION_MODE_GRAPH
+            and (summary.get("provenance") or {}).get("klt_version") == klt_version
+            and graph.get("resistance_network") is True
+            and not leg_networks_fallbacks(summary)
+        )
+
     local = local_snapshot_root / bound_key
     if (local / PEX_SPICE_NAME).is_file() and (local / PEX_JSON_NAME).is_file():
         summary = json.loads((local / PEX_JSON_NAME).read_text())
-        if _pdk_ok(summary):
+        if _provenance_ok(summary):
             return local, summary, "local"
 
     for candidate in sorted(SIM_DIR.glob(f"*/parasitics-snapshot/{bound_key}")):
         if (candidate / PEX_SPICE_NAME).is_file() and (candidate / PEX_JSON_NAME).is_file():
             summary = json.loads((candidate / PEX_JSON_NAME).read_text())
-            if _pdk_ok(summary):
+            if _provenance_ok(summary):
                 return candidate, summary, f"reused:{candidate.relative_to(REPO_ROOT)}"
 
     if _has_existing_snapshot_target(local):
+        if extraction_mode == EXTRACTION_MODE_GRAPH:
+            detail = ""
+            if (local / PEX_JSON_NAME).is_file():
+                try:
+                    found = json.loads((local / PEX_JSON_NAME).read_text())
+                    fallbacks = leg_networks_fallbacks(found)
+                    detail = (
+                        f"; it records extraction_mode={found.get('extraction_mode')!r}, "
+                        f"klt_version={(found.get('provenance') or {}).get('klt_version')!r}"
+                        + (f", resistor-leg fallbacks: {', '.join(fallbacks)}" if fallbacks else "")
+                    )
+                except json.JSONDecodeError:
+                    detail = "; its JSON is not valid JSON"
+            raise PostLayoutError(
+                f"{local} exists on the graph-mode key but is not a graph-derived "
+                f"snapshot of klt {klt_version}{detail}; snapshots are append-only, "
+                "refusing to extract over it"
+            )
         expected_pdk = f"{pdk_variant}@{pdk_commit}" if pdk_commit else pdk_variant
         raise PostLayoutError(
             f"{local} exists but does not match expected PDK provenance "
             f"({expected_pdk}); snapshots are append-only, refusing to extract over it"
         )
+    if extraction_mode == EXTRACTION_MODE_GRAPH:
+        _spice, summary = run_klt_pex_resistance_network(
+            gds,
+            local,
+            top=PEX_TOP,
+            pdk_variant=pdk_variant,
+            pdk_root=pdk_root,
+            klt_version=klt_version,
+        )
+        return local, summary, "extracted"
     _spice, summary = run_klt_extract_parasitics(
         gds, local, top=PEX_TOP, pdk_variant=pdk_variant, pdk_root=pdk_root
     )
@@ -927,6 +1226,7 @@ def build_extracted_body(
     local_snapshot_root: Path,
     wrapped_schematic: str,
     layout_selection: LayoutSelection | None = None,
+    extraction_mode: str = EXTRACTION_MODE_STAR,
 ) -> tuple[list[str], dict]:
     """Netlist the (unmodified) schematic testbench, then swap its
     `bandgap_core`/`error_amp` subckt definitions for the translated,
@@ -938,6 +1238,11 @@ def build_extracted_body(
     provenance then use exactly that record, GDS and reference (issue #869).
     Without one `LATEST` is resolved here, as the benches with no record
     precondition have always done.
+
+    `extraction_mode` selects the parasitics snapshot identity
+    (`resolve_parasitics_snapshot`, issue #613); the mode, the extractor
+    version and the per-net graph result are cited under
+    `parasitics_snapshot` so a record states which extraction it measured.
     """
     if layout_selection is None:
         layout_selection = select_latest_layout(LAYOUT_BANDGAP_CORE_DIR)
@@ -955,6 +1260,7 @@ def build_extracted_body(
         pinned_variant=pdk.pin["variant"],
         pdk_commit=pdk.installed_commit,
         pinned_commit=pdk.pin["open_pdks_commit"],
+        extraction_mode=extraction_mode,
     )
     spice_path = pex_dir / PEX_SPICE_NAME
     pex_text = spice_path.read_text()
@@ -1018,6 +1324,24 @@ def build_extracted_body(
     body = (tb_body_text + "\n\n" + wrapper + "\n" + core_block + "\n").splitlines()
 
     lvs_status = layout_record_lvs_status(layout_record_dir, layout_record_id)
+    parasitics_snapshot = {
+        "spice": str(spice_path.relative_to(REPO_ROOT)),
+        "json": str((pex_dir / PEX_JSON_NAME).relative_to(REPO_ROOT)),
+        "source": pex_source,
+        "extraction_mode": extraction_mode,
+        "pex_spice_sha256": sha256_file(spice_path),
+        "r_count": pex_summary.get("parasitics", {}).get("r_count"),
+        "c_count": pex_summary.get("parasitics", {}).get("c_count"),
+        "total_resistance_ohm": pex_summary.get("parasitics", {}).get("total_resistance_ohm"),
+        "total_capacitance_ff": pex_summary.get("parasitics", {}).get("total_capacitance_ff"),
+    }
+    if extraction_mode == EXTRACTION_MODE_GRAPH:
+        # Which extractor wrote it and which nets took the graph (issue #613):
+        # the resolver has already refused a fallback on a resistor-leg net.
+        parasitics_snapshot["klt_version"] = (pex_summary.get("provenance") or {}).get("klt_version")
+        parasitics_snapshot["resistance_graph"] = (pex_summary.get("parasitics") or {}).get(
+            "resistance_graph"
+        )
     provenance = {
         "layout_record_id": layout_record_id,
         "layout_record": str((layout_record_dir / "record.md").relative_to(REPO_ROOT)),
@@ -1025,16 +1349,7 @@ def build_extracted_body(
         "layout_gds_source": gds_source,
         "layout_reference": reference_source,
         "layout_lvs": lvs_status,
-        "parasitics_snapshot": {
-            "spice": str(spice_path.relative_to(REPO_ROOT)),
-            "json": str((pex_dir / PEX_JSON_NAME).relative_to(REPO_ROOT)),
-            "source": pex_source,
-            "pex_spice_sha256": sha256_file(spice_path),
-            "r_count": pex_summary.get("parasitics", {}).get("r_count"),
-            "c_count": pex_summary.get("parasitics", {}).get("c_count"),
-            "total_resistance_ohm": pex_summary.get("parasitics", {}).get("total_resistance_ohm"),
-            "total_capacitance_ff": pex_summary.get("parasitics", {}).get("total_capacitance_ff"),
-        },
+        "parasitics_snapshot": parasitics_snapshot,
         "mos_flavour_gate": flavour_gate,
         "device_translation_counts": counts,
         # The selected record's own combined LVS verdict (issue #621): null
