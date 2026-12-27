@@ -449,6 +449,14 @@ def run_post_layout_experiment(
         claim_split=claim_split,
         error=cr.HarnessError,
     )
+    if args.resistance_network:
+        # Every manifest's claim names the star extraction it was written
+        # for; a graph-mode record measured the graph-derived netlist, so the
+        # claim says what it measured (issue #613).
+        claim_text = claim_text.replace(
+            "klt extract --parasitics",
+            "klt pex --extract-only --resistance-graph --resistance-network",
+        )
 
     class _Args:
         quick = False

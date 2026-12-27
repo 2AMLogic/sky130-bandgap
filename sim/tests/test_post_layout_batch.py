@@ -652,14 +652,19 @@ class PostLayoutTestbenchSelection(unittest.TestCase):
 
     def test_the_record_names_the_graph_extraction_and_its_extractor(self):
         """A graph-mode record's `provenance_source` cites the pex extraction
-        and the klt release that wrote the snapshot, not the star model."""
+        and the klt release that wrote the snapshot, not the star model, and
+        its claim -- every manifest's claim names the star extraction it was
+        written for -- says the same."""
         self.link_manifest("psrr-dc")
         provenance = dict(self.LAYOUT_PROVENANCE)
         provenance["parasitics_snapshot"] = {
             "source": "fixture", "extraction_mode": "graph", "klt_version": "0.10.1",
         }
         self.extract.return_value = (BODY, provenance)
-        self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                self.wrapper("psrr-dc-post-layout").run(["--resistance-network"]), 0
+            )
         source = self.captured["experiment_fields"]["provenance_source"]
         self.assertIn(
             "layout/fixture.gds via `klt pex --extract-only --resistance-graph "
@@ -667,6 +672,13 @@ class PostLayoutTestbenchSelection(unittest.TestCase):
             source,
         )
         self.assertNotIn("klt extract --parasitics", source)
+        self.assertNotIn(
+            "klt extract --parasitics", self.captured["experiment_fields"]["claim"]
+        )
+        self.assertIn("--resistance-network", self.captured["experiment_fields"]["claim"])
+        # Star mode (the default) keeps the manifests' wording verbatim.
+        self.assertEqual(self.run_bench("psrr-dc-post-layout"), 0)
+        self.assertIn("klt extract --parasitics", self.captured["experiment_fields"]["claim"])
 
 
 class ModuleBoundaryTest(unittest.TestCase):
