@@ -937,7 +937,7 @@ VARIANTS = ["schematic", "extracted", "extracted_model_R", "array_parasitics_onl
 
 
 def fake_pdk():
-    return mock.Mock(lib_file="/fake/pdk/sky130.lib.spice")
+    return mock.Mock(variant="sky130A", lib_file="/fake/pdk/sky130.lib.spice")
 
 
 class AttributeDelta(unittest.TestCase):
@@ -1181,6 +1181,23 @@ class AttributeNets(unittest.TestCase):
                     self.an.run_nominal(GRAPH_RECORD, ["schematic"])
             probe.assert_not_called()
 
+    def test_local_probes_reject_same_revision_wrong_variant(self):
+        pin = self.an.sim_common.load_corner_run().load_pin()
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root)
+        PexNative._write_fake_pdk(root, "sky130B", pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n")
+        with mock.patch.dict(os.environ, {"PDK": "sky130B"}), \
+                mock.patch("shutil.which", return_value="/fake/ngspice"), \
+                mock.patch.object(self.an.ad, "probe_block") as nominal, \
+                mock.patch.object(self.an.sim_common, "run_ngspice") as bench:
+            for run, args in ((self.an.run_nominal, ()), (self.an.run_bench, (("tt", 3.3),))):
+                with self.subTest(run=run.__name__), self.assertRaisesRegex(
+                    pexlib.PexNativeError, "expected PDK sky130A, found sky130B"
+                ):
+                    run(GRAPH_RECORD, ["schematic"], *args)
+            nominal.assert_not_called()
+            bench.assert_not_called()
+
     def test_run_nominal_probes_schematic_then_variants_after_validating_names(self):
         with mock.patch.object(self.an.sim_common, "check_pdk_and_ngspice", return_value=fake_pdk()), \
                 mock.patch.object(self.an.ad, "probe_block", side_effect=lambda block, pdk, workdir, name, corner:
@@ -1286,12 +1303,29 @@ class AttributeNets(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": pin["variant"]}))
         return pexlib.sha256_file(pdk / pin["ngspice_lib"])
 
+    def fleet_test_outcome(self, group, lib_sha, sample_value):
+        import batch_sim
+
+        source = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep/full/v3.30/klt-report.json"
+        report = json.loads(source.read_text())
+        env = report["environment"]
+        env["netlist_sha256"] = pexlib.sha256_file(group.netlist_path)
+        env["models_lib_sha256"] = lib_sha
+        # The five processes now fit one job. Its flat receipt can omit corner membership.
+        job = env["remote"]["fleet"][0]
+        job["runner_models_lib_sha256"] = lib_sha
+        job["corner_ids"] = None
+        env["remote"] = job
+        for c in report["corners"]:
+            c["measurements"].extend({"name": f"main.{n}", "value": sample_value} for n in self.an.SAMPLES)
+        (group.dir / "klt-report.json").write_text(json.dumps(report))
+        return batch_sim.GroupOutcome(group, "", "", 0, 0, report, None)
+
     def test_scaled_sweep_decks_and_names_round_trip(self):
         import batch_sim
 
         variants = ["scale:links=.5", "scale:links=5", "scale:links=0.5"]
         names = ["schematic", *variants]
-        source = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep/full/v3.30/klt-report.json"
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         lib_sha = self.use_sweep_test_pdk(root / "pdk")
 
@@ -1304,23 +1338,7 @@ class AttributeNets(unittest.TestCase):
                 card = next(line for line in deck.splitlines() if line.startswith("R_10_t0 "))
                 self.assertAlmostEqual(float(card.split()[-1]), original * factor, places=5)
             self.assertEqual(decks[1], decks[3])
-            outcomes = []
-            for i, g in enumerate(groups):
-                report = json.loads(source.read_text())
-                env = report["environment"]
-                env["netlist_sha256"] = pexlib.sha256_file(g.netlist_path)
-                env["models_lib_sha256"] = lib_sha
-                # The five processes now fit one job, whose receipt is flat.
-                job = env["remote"]["fleet"][0]
-                job["runner_models_lib_sha256"] = lib_sha
-                # An unsharded receipt may leave corner membership implicit.
-                job["corner_ids"] = None
-                env["remote"] = job
-                for c in report["corners"]:
-                    c["measurements"].extend({"name": f"main.{n}", "value": float(i)} for n in self.an.SAMPLES)
-                (g.dir / "klt-report.json").write_text(json.dumps(report))
-                outcomes.append(batch_sim.GroupOutcome(g, "", "", 0, 0, report, None))
-            return outcomes
+            return [self.fleet_test_outcome(g, lib_sha, float(i)) for i, g in enumerate(groups)]
 
         out = root / "sweep"
         with mock.patch.object(batch_sim, "collect", side_effect=collect):
@@ -1328,7 +1346,22 @@ class AttributeNets(unittest.TestCase):
         self.assertEqual(set(live["corners"]), set(names))
         for i, name in enumerate(names):
             self.assertEqual(live["corners"][name]["tt_27c_3.30v"]["vref_t"], [float(i)] * len(self.an.TEMPS))
-        self.assertEqual(self.an.replay(out), live)
+        manifest = out / "sweep-inputs.json"
+        inputs = json.loads(manifest.read_text())
+        self.assertEqual(inputs["netlist_sha256"], {
+            name: {"3.30": pexlib.sha256_file(out / directory / "v3.30/netlist.cir")}
+            for directory, name in inputs["variants"].items()
+        })
+        # New runs can replay from the saved inputs alone. Older manifests use the source record.
+        self.assertEqual(self.an.replay(out, root / "absent-record"), live)
+        without_decks = {key: value for key, value in inputs.items() if key != "netlist_sha256"}
+        manifest.write_text(json.dumps(without_decks))
+        with self.assertRaisesRegex(pexlib.PexNativeError, "netlist_sha256"):
+            self.an.replay(out)
+        del without_decks["version"]  # the first manifest format was unversioned
+        manifest.write_text(json.dumps(without_decks))
+        self.assertEqual(self.an.replay(out, GRAPH_RECORD), live)
+        manifest.write_text(json.dumps(inputs))
         # Replacing both the client and worker digests still disagrees with the saved pin.
         for report_path in out.glob("*/*/klt-report.json"):
             report = json.loads(report_path.read_text())
@@ -1337,6 +1370,56 @@ class AttributeNets(unittest.TestCase):
             report_path.write_text(json.dumps(report))
         with self.assertRaisesRegex(pexlib.PexNativeError, "client models_lib_sha256"):
             self.an.replay(out)
+
+    def test_live_and_replay_reject_swapped_variant_or_supply_directories(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lib_sha = self.use_sweep_test_pdk(root / "pdk")
+        for swap in ("variant", "supply"):
+            with self.subTest(swap=swap):
+                out = root / swap
+
+                def collect(groups):
+                    # A complete report and its adjacent netlist agree even after a swap.
+                    left = out / "full/v2.97"
+                    right = out / ("no_R1_links/v2.97" if swap == "variant" else "full/v3.63")
+                    outcomes = [self.fleet_test_outcome(g, lib_sha, float(i)) for i, g in enumerate(groups)]
+                    left.rename(out / "swap")
+                    right.rename(left)
+                    (out / "swap").rename(right)
+                    for o in outcomes:
+                        o.report = json.loads((o.group.dir / "klt-report.json").read_text())
+                    return outcomes
+
+                with mock.patch.object(batch_sim, "collect", side_effect=collect):
+                    with self.assertRaisesRegex(pexlib.PexNativeError, "full.*netlist_sha256"):
+                        self.an.run_sweep(GRAPH_RECORD, out, [2.97, 3.63], list(pexlib.PROCESSES),
+                                          ["full", "no:R1_links"], 0)
+                with self.assertRaisesRegex(pexlib.PexNativeError, "full.*netlist_sha256"):
+                    self.an.replay(out)
+
+    def test_overlapping_sweeps_preserve_staged_inputs(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root / "pdk")
+        out = root / "staging"
+        out.mkdir()
+        other_record = GRAPH_RECORD.parent / "20261120-pdk-bound"
+
+        def collect(groups):
+            paths = [out / "sweep-inputs.json", *(g.netlist_path for g in groups), *(g.request_path for g in groups)]
+            before = [p.read_bytes() for p in paths]
+            with mock.patch.object(batch_sim, "collect") as second_collect:
+                with self.assertRaisesRegex(pexlib.PexNativeError, "output directory"):
+                    self.an.run_sweep(other_record, out, [3.3], ["ss"], ["full"], 0)
+                second_collect.assert_not_called()
+            self.assertEqual([p.read_bytes() for p in paths], before)
+            raise StopIteration
+
+        with mock.patch.object(batch_sim, "collect", side_effect=collect), self.assertRaises(StopIteration):
+            self.an.run_sweep(GRAPH_RECORD, out, [3.3], ["tt"], ["full"], 0)
 
     def test_replay_refuses_an_ambiguous_legacy_scale_directory(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1349,10 +1432,10 @@ class AttributeNets(unittest.TestCase):
 
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.use_sweep_test_pdk(root / "pdk")
-        args = (GRAPH_RECORD, root / "sweep", [3.3], list(pexlib.PROCESSES), ["schematic"], 0)
+        args = ([3.3], list(pexlib.PROCESSES), ["schematic"], 0)
         with mock.patch.object(batch_sim, "collect", side_effect=StopIteration) as collect:
             with self.assertRaises(StopIteration):
-                self.an.run_sweep(*args)
+                self.an.run_sweep(GRAPH_RECORD, root / "sweep", *args)
             group, = collect.call_args.args[0]
             request = json.loads(group.request_path.read_text())
             timeout = request["options"]["timeout_s"]
@@ -1364,7 +1447,7 @@ class AttributeNets(unittest.TestCase):
             collect.reset_mock()
             with mock.patch.object(batch_sim, "POST_LAYOUT_BATCH_TIMEOUT_S", batch_sim.FLEET_JOB_CEILING_S):
                 with self.assertRaisesRegex(batch_sim.BatchError, "exceeds the fleet"):
-                    self.an.run_sweep(*args)
+                    self.an.run_sweep(GRAPH_RECORD, root / "over-budget", *args)
             with self.assertRaisesRegex(pexlib.PexNativeError, "share a two-decimal corner ID"):
                 self.an.run_sweep(GRAPH_RECORD, root / "sweep", [3.3, 3.301], ["tt"], ["schematic"], 0)
             collect.assert_not_called()
@@ -1409,6 +1492,10 @@ class AttributeNets(unittest.TestCase):
             shutil.copyfile(root / "full/v3.30/klt-report.json", group / "klt-report.json")
             with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links.*netlist_sha256"):
                 self.an.replay(root)
+            # A pre-manifest run must still reject a matching deck/report pair under the wrong name.
+            shutil.copyfile(root / "full/v3.30/netlist.cir", group / "netlist.cir")
+            with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links.*netlist_sha256"):
+                self.an.replay(root)
 
     def test_partial_sweep_is_refused_not_ranged(self):
         """A lost shard, a missing corner or a missing reading must stop the
@@ -1419,9 +1506,10 @@ class AttributeNets(unittest.TestCase):
         self.assertIn("fail", {c["status"] for c in report["corners"]})
         deck = sweep / "netlist.cir"
         control = ("schematic", 3.3, report, request, deck)
-        self.an.sweep_doc([control])
+        deck_hashes = {name: {"3.30": pexlib.sha256_file(deck)} for name in ("schematic", "full")}
+        self.an.sweep_doc([control], deck_hashes)
         with self.assertRaisesRegex(pexlib.PexNativeError, "netlist_sha256"):
-            self.an.sweep_doc([("schematic", 3.3, dict(report, environment={}), request, deck)])
+            self.an.sweep_doc([("schematic", 3.3, dict(report, environment={}), request, deck)], deck_hashes)
 
         def lost(r):
             r["corners"][1].update(status="error", measurements=[], diagnostics=[{"code": "lost_shard"}])
@@ -1438,7 +1526,7 @@ class AttributeNets(unittest.TestCase):
                 broken = json.loads(json.dumps(report))
                 damage(broken)
                 with self.assertRaises(pexlib.PexNativeError):
-                    self.an.sweep_doc([control, ("full", 3.3, broken, request, deck)])
+                    self.an.sweep_doc([control, ("full", 3.3, broken, request, deck)], deck_hashes)
         row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
         with self.assertRaises(pexlib.PexNativeError):
             self.an.render({"corners": {"schematic": {"tt_27c_3.30v": row, "ss_27c_3.30v": row},

@@ -163,18 +163,31 @@ the net into one), or rescales a group's cards (`scale:<G>=<f>`).
     python3 -I sim/pex-native/attribute_nets.py replay --out DIR          # rebuild sweep.json from DIR's reports
     python3 -I sim/pex-native/attribute_nets.py render --out FILE.json    # markdown for a sweep/bench document
 
-Each new sweep saves the requested variant names, directories, supplies and
-pinned client model-library digest in `sweep-inputs.json`. For example,
-`scale:links=.5` and `scale:links=5` have separate decks. Each corner uses
-the 600 s post-layout budget. All five processes at one supply fit on one
-worker with a 3,120 s bound under the 3,600 s fleet ceiling.
+Give each sweep an empty output directory. The command reserves it before
+staging the first deck. A second invocation using the same directory exits
+before it can overwrite a pending request. Before submission, `sweep-inputs.json`
+records the requested names and directories, the supplies, the SHA-256 of the
+deck for each variant at each supply, and the pinned client model-library digest.
+For example, `scale:links=.5` and `scale:links=5` have separate decks.
 
-Before folding voltages, `sweep` and `replay` match each report to its
-`netlist.cir`, check the model-library digest and comparison status on every
-worker, and verify the worker's executed PDK variant and open_pdks revision
-against `sim/pdk.json`. For the archived sweep that predates the manifest,
-the expected library digest comes from the independently recorded #613
-post-layout control (`sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.json`).
+Each corner uses the 600 s post-layout budget. All five default processes at
+one supply fit on one worker with a 3,120 s bound under the 3,600 s fleet
+ceiling. A sharded run (for example, all seven processes in `sim/pdk.json`)
+requires a KLT receipt that lists each worker's `corner_ids`. The pinned
+0.10.1 client omitted those IDs in the sharded #613 receipt. Its model
+evidence cannot establish which worker simulated each corner.
+
+During collection and replay, the saved deck and the report must both match
+the digest for the requested variant and supply. For runs that predate deck
+digests, replay regenerates the expected decks from the source record. Pass
+`replay --record DIR` if the sweep used a different record from the default.
+
+`nominal`, `bench` and `sweep` all require the PDK variant and open_pdks
+revision in `sim/pdk.json`. Collection and replay also verify every worker's
+executed variant, revision, model-library digest and comparison status.
+For the archived sweep that predates the manifest, the expected library
+digest comes from the independently recorded #613 post-layout control
+(`sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.json`).
 Replay rejects old scaled directories with ambiguous names such as `scale_links_5`.
 `render` reads a saved summary. To verify the raw fleet evidence, run
 `replay` first and render its output.
