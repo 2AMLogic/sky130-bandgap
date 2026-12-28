@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #457**: fix: select item-5 corner records by netlist match; re-mint 8a from main's injector
+- **Issue #456** (closed): T1 item 5 (Full corner verification): re-mint row 8a startup-stability from a record of main's injector, not the DR-018 three-high candidate
+- **PR #455**: chore: move superseded bandgap-core report GDS to artifact store
+- **Issue #440** (closed): Prune GDS blobs from superseded bandgap-core report runs
+- **PR #452**: fix(layout): snap drawn bus rects to the 5 nm grid for DRC-clean routed flow under klt 0.8.0
+- **Issue #448** (closed): Bump klayout-tools pin 0e2362bda730, acb0ae6c11e6 → 0.8.0
+
 ### 2026-10-27
 
 - **PR #449**: build: pin klayout-tools==0.8.0 in layout requirements

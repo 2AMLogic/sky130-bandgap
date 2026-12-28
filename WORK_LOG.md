@@ -10,6 +10,22 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #998**: chore(loom): resync installed Loom to v0.20.196
+- **PR #996**: pex-native: share the resistor-leg network rule with post-layout extraction
+- **PR #997**: refactor(sim): share staged snapshot publication across post-layout extractors
+- **PR #993**: pex-native: attribute the graph-mode residual to the resistor-chain interconnect (#990)
+- **Issue #995** (closed): Share the resistor-leg network check between native PEX and post-layout extraction
+- **Issue #994** (closed): Share atomic snapshot publication across the two post-layout extractors
+- **Issue #990** (closed): Row 1b / item 7: isolate the interconnect contributions to the +17 mV VREF offset and iterate once
+
+### 2026-12-27
+
+- **PR #991**: Re-extract with graph-derived net resistance on klt 0.10.1 and re-measure items 5 and 7 (#613)
+- **PR #988**: Bump Repo Skills 0.29.29 -> 0.31.2
+- **Issue #613** (closed): T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches
+
 ### 2026-12-26
 
 - **PR #985**: chore(loom): resync installed Loom to v0.20.187
@@ -560,13 +576,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 ### 2026-10-31
 
 - **PR #461**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-28
-
-- **PR #457**: fix: select item-5 corner records by netlist match; re-mint 8a from main's injector
-- **Issue #456** (closed): T1 item 5 (Full corner verification): re-mint row 8a startup-stability from a record of main's injector, not the DR-018 three-high candidate
-- **PR #455**: chore: move superseded bandgap-core report GDS to artifact store
-- **Issue #440** (closed): Prune GDS blobs from superseded bandgap-core report runs
-- **PR #452**: fix(layout): snap drawn bus rects to the 5 nm grid for DRC-clean routed flow under klt 0.8.0
-- **Issue #448** (closed): Bump klayout-tools pin 0e2362bda730, acb0ae6c11e6 → 0.8.0
 
