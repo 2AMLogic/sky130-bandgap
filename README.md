@@ -130,7 +130,8 @@ points. Per-corner values:
 Not covered, so do not rely on it:
 
 - **The drawn layout.** Load was not simulated on the extracted netlist, whose
-  unloaded output is already below the target (see Status above).
+  unloaded output is already outside the target, on the high side (see Status
+  above).
 - **Anything but the DC operating point.** Startup, load steps, loop stability,
   noise and PSRR with a load attached are unmeasured.
 - **Mismatch and component spread.** No Monte Carlo, no `ll`/`hh` resistor
