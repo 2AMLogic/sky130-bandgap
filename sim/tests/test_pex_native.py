@@ -315,8 +315,8 @@ class PexNative(unittest.TestCase):
             return next(entry for entry in nets if entry["net"] == "VB")
 
         scalar = {"written": "scalar"}
+        nameless = {"network": reduced}
         cases = [
-            ("as committed", edited(lambda nets: None), 0, ""),
             ("scalar on the four legs", edited(networks(VOUT=scalar, VA=scalar, VB=scalar, VBQ=scalar)), 0, ""),
             ("fallback on an unrelated net", edited(networks(VSS=legacy)), 0, ""),
             ("legacy fallback on VB", edited(networks(VB=legacy)), 1, refused + "VB: terminal_mismatch"),
@@ -324,17 +324,41 @@ class PexNative(unittest.TestCase):
             ("null VB network", edited(networks(VB=None)), 1, refused + "VB: no graph network reported"),
             ("later duplicate VB fallback", edited(lambda nets: nets.append({"net": "VB", "network": legacy})),
              1, refused + "VB: terminal_mismatch"),
-            ("nameless entry", edited(lambda nets: nets.append({"network": reduced})),
-             1, "REFUSED: invalid resistance_graph.nets entry: "),
+            ("nameless entry", edited(lambda nets: nets.append(nameless)),
+             1, f"REFUSED: invalid resistance_graph.nets entry: {nameless!r}"),
             ("malformed VB network", edited(networks(VB="reduced")),
              1, "REFUSED: VB: invalid resistance_graph network: 'reduced'"),
         ]
-        unreported = [f"{net}: no graph network reported" for net in ("VOUT", "VA", "VB", "VBQ")]
-        for path in sorted((PEX / "records").glob("*/extract-only.json")):
-            if path.parent.name != GRAPH_QUALIFIED_DIR:
-                cases.append((f"committed {path.parent.name}", json.loads(path.read_text()), 1,
-                              refused + ("VOUT: terminal_mismatch, VA: terminal_mismatch, VB: terminal_mismatch"
-                                         if path.parent.name == "20261211-resistance-network" else ", ".join(unreported))))
+        for written in (["legacy"], {"mode": "legacy"}):
+            malformed = {"written": written, "fallback_reason": "terminal_mismatch"}
+            cases.extend([
+                (f"VB with written={written!r}", edited(networks(VB=malformed)),
+                 1, refused + "VB: terminal_mismatch"),
+                (f"VB with written={written!r} and no reason", edited(networks(VB={"written": written})),
+                 1, refused + "VB: no graph network reported"),
+                (f"unrelated net with written={written!r}", edited(networks(VSS=malformed)), 0, ""),
+                (f"superseded VB with written={written!r}",
+                 edited(lambda nets: nets.insert(0, {"net": "VB", "network": malformed})), 0, ""),
+            ])
+
+        # These are the six historical reports compared against the original
+        # CLI in #995. New records may have different, valid dispositions.
+        unreported = refused + ", ".join(
+            f"{net}: no graph network reported" for net in ("VOUT", "VA", "VB", "VBQ")
+        )
+        record_verdicts = {
+            "20261106-pilot": (1, unreported),
+            "20261115-distributed-rc": (1, unreported),
+            "20261115-distributed-rc-r2": (1, unreported),
+            "20261120-pdk-bound": (1, unreported),
+            "20261211-resistance-network": (
+                1, refused + "VOUT: terminal_mismatch, VA: terminal_mismatch, VB: terminal_mismatch"
+            ),
+            GRAPH_QUALIFIED_DIR: (0, ""),
+        }
+        for stamp, (code, stderr) in record_verdicts.items():
+            path = PEX / "records" / stamp / "extract-only.json"
+            cases.append((f"committed {stamp}", json.loads(path.read_text()), code, stderr))
         with tempfile.TemporaryDirectory() as tmp:
             for label, report, code, stderr in cases:
                 with self.subTest(case=label):
@@ -344,8 +368,18 @@ class PexNative(unittest.TestCase):
                                         capture_output=True, text=True)
                     self.assertEqual(rc.returncode, code, rc.stderr)
                     self.assertEqual(rc.stdout, "ok\n" if code == 0 else "")
-                    self.assertTrue(rc.stderr.startswith(stderr), rc.stderr)
-                    self.assertNotIn("Traceback", rc.stderr)
+                    self.assertEqual(rc.stderr, f"{stderr}\n" if stderr else "")
+
+    def test_network_check_preserves_report_when_normalizing_written(self):
+        from check_inputs import check_leg_networks
+
+        report = copy.deepcopy(GRAPH_QUALIFIED)
+        nets = report["extraction"]["resistance_graph"]["nets"]
+        nets.append({"net": "VB", "network": {"written": ["legacy"], "fallback_reason": "terminal_mismatch"}})
+        original = copy.deepcopy(report)
+        with self.assertRaisesRegex(pexlib.PexNativeError, r"VB: terminal_mismatch$"):
+            check_leg_networks(report)
+        self.assertEqual(report, original)
 
     @staticmethod
     def _write_fake_pdk(root: Path, variant: str, ngspice_lib: str, sources: str | None) -> Path:
@@ -412,6 +446,7 @@ class PexNative(unittest.TestCase):
         flavour_expected=None,
         raw_netlist=None,
         legacy_net=None,
+        extra_graph_entries=(),
         six_device=False,
     ):
         """Run run.sh from `tmp_path/outside` against a stand-in checkout at
@@ -479,6 +514,7 @@ class PexNative(unittest.TestCase):
             if net == legacy_net:
                 network = {"written": "legacy", "fallback_reason": "terminal_mismatch"}
             nets.append({"net": net, "network": network})
+        nets.extend(extra_graph_entries)
         graph_report.write_text(
             json.dumps({"extraction": {"resistance_graph": {"nets": nets}}})
         )
@@ -578,6 +614,33 @@ class PexNative(unittest.TestCase):
             self.assertNotEqual(rc.returncode, 0)
             self.assertIn("VB: terminal_mismatch", rc.stderr)
             self.assertEqual(len(calls), 1)
+
+    def test_malformed_graph_entries_stop_before_batch(self):
+        reduced = {"written": "reduced"}
+        cases = [
+            ({"net": ["VSS"], "network": reduced}, "invalid resistance_graph.nets entry:"),
+            ({"net": {"name": "VSS"}, "network": reduced}, "invalid resistance_graph.nets entry:"),
+        ]
+        for written in (["legacy"], {"mode": "legacy"}):
+            cases.append((
+                {"net": "VB", "network": {"written": written, "fallback_reason": "terminal_mismatch"}},
+                "resistor-leg nets lack graph-derived resistance: VB: terminal_mismatch",
+            ))
+        for entry, diagnostic in cases:
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, _ = self._run_sh_in_fixture(
+                    Path(tmp),
+                    "klayout-tools==0.10.0",
+                    "--resistance-graph",
+                    "--resistance-network",
+                    flavour_expected={"nfet": 0, "pfet": 0},
+                    extra_graph_entries=[entry],
+                )
+                self.assertEqual(rc.returncode, 1, rc.stderr)
+                self.assertIn(f"REFUSED: {diagnostic}", rc.stderr)
+                self.assertNotIn("Traceback", rc.stderr)
+                self.assertEqual(len(calls), 1)
+                self.assertNotIn("--measure-command", calls[0])
 
     def test_graph_run_refuses_missing_flavour_before_extracting(self):
         """Issue #903: no flavour.json means no MOS census; refuse, don't skip."""

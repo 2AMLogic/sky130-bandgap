@@ -30,14 +30,29 @@ def check_leg_networks(report):
     CLI refuses on its own: a malformed `nets[]` entry, refused with a
     diagnostic rather than a traceback (issue #995).
     """
-    graph = report["extraction"].get("resistance_graph", {})
-    for entry in graph.get("nets", []):
-        if not isinstance(entry, dict) or "net" not in entry:
+    extraction = report["extraction"]
+    graph = extraction.get("resistance_graph", {})
+    nets = graph.get("nets", [])
+    checked_nets = []
+    for entry in nets:
+        if not isinstance(entry, dict) or not isinstance(entry.get("net"), str):
             raise pexlib.PexNativeError(f"invalid resistance_graph.nets entry: {entry!r}")
-        if not isinstance(entry.get("network") or {}, dict):
+        network = entry.get("network") or {}
+        if not isinstance(network, dict):
             raise pexlib.PexNativeError(
                 f"{entry['net']}: invalid resistance_graph network: {entry['network']!r}"
             )
+        # The shared helper counts written modes using dictionary keys. An
+        # array or object is an unreported disposition for qualification,
+        # but its net and fallback reason must still reach the shared rule.
+        if isinstance(network.get("written"), (list, dict)):
+            entry = dict(entry, network=dict(network, written=None))
+        checked_nets.append(entry)
+    if checked_nets != nets:
+        # Keep the caller's extraction report intact.
+        graph = dict(graph, nets=checked_nets)
+        extraction = dict(extraction, resistance_graph=graph)
+        report = dict(report, extraction=extraction)
     failures = post_layout_common.leg_networks_fallbacks(report)
     if failures:
         raise pexlib.PexNativeError(
