@@ -176,6 +176,7 @@ without re-deriving any of the above.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import os
@@ -697,6 +698,43 @@ def _has_existing_snapshot_target(path: Path) -> bool:
     return (not path.is_dir()) or any(path.iterdir())
 
 
+@contextlib.contextmanager
+def _staged_snapshot(out_dir: Path):
+    """Stage a snapshot in a sibling temporary directory and publish it to
+    `out_dir` by one atomic rename, or leave nothing behind.
+
+    Yields the stage directory for the caller to write the snapshot into.
+    `out_dir` is refused up front when it already holds evidence and checked
+    again just before the rename, so existing evidence stays append-only.
+    Any error or interruption -- from the caller's body or from the rename
+    itself -- removes the stage, so a failed attempt leaves no partial or
+    empty `out_dir` blocking a retry.
+    """
+    if _has_existing_snapshot_target(out_dir):
+        raise PostLayoutError(
+            f"{out_dir} already exists and is non-empty; "
+            "snapshots are append-only, refusing to overwrite"
+        )
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.tmp-", dir=out_dir.parent))
+    try:
+        yield stage_dir
+        if _has_existing_snapshot_target(out_dir):
+            raise PostLayoutError(
+                f"{out_dir} appeared while extracting; "
+                "snapshots are append-only, refusing to overwrite"
+            )
+        try:
+            stage_dir.replace(out_dir)
+        except OSError as exc:
+            raise PostLayoutError(
+                f"failed to publish parasitics snapshot to {out_dir}: {exc}"
+            ) from exc
+    except BaseException:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+
+
 def _recorded_pdk_commit(summary: dict) -> str | None:
     """Extract the `open_pdks <commit>` revision from `provenance.pdk.version`.
 
@@ -810,21 +848,13 @@ def run_klt_extract_parasitics(
     wrappers by drawn flavour marker) instead of writing generic LVS class
     cards. The summary's ``provenance.pdk`` records the resolved install.
 
-    Extraction is staged in a sibling temporary directory and atomically
-    published to `out_dir` only once both `.pex.spice` and `.pex.json` are
-    valid, so a failed or interrupted attempt leaves no partial or empty
+    Staging and atomic publication go through `_staged_snapshot`, shared with
+    graph mode: a failed or interrupted attempt leaves no partial or empty
     `out_dir` blocking a retry while existing non-empty evidence stays
     append-only.
     """
-    if _has_existing_snapshot_target(out_dir):
-        raise PostLayoutError(
-            f"{out_dir} already exists and is non-empty; "
-            "snapshots are append-only, refusing to overwrite"
-        )
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    stage_dir = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.tmp-", dir=out_dir.parent))
     spice_out = out_dir / f"{top}.pex.spice"
-    try:
+    with _staged_snapshot(out_dir) as stage_dir:
         spice_stage = stage_dir / f"{top}.pex.spice"
         cmd = [
             "klt",
@@ -869,20 +899,6 @@ def run_klt_extract_parasitics(
             summary["netlist_path"] = str(spice_out)
         json_stage = stage_dir / f"{top}.pex.json"
         json_stage.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
-        if _has_existing_snapshot_target(out_dir):
-            raise PostLayoutError(
-                f"{out_dir} appeared while extracting; "
-                "snapshots are append-only, refusing to overwrite"
-            )
-        try:
-            stage_dir.replace(out_dir)
-        except OSError as exc:
-            raise PostLayoutError(
-                f"failed to publish parasitics snapshot to {out_dir}: {exc}"
-            ) from exc
-    except BaseException:
-        shutil.rmtree(stage_dir, ignore_errors=True)
-        raise
     return spice_out, summary
 
 
@@ -974,24 +990,17 @@ def run_klt_pex_resistance_network(
     (`r_count`/`c_count` from the cards, and the `resistance_graph`
     distillation `build_extracted_body` cites).
 
-    Staging and publication follow `run_klt_extract_parasitics`: a failed or
-    interrupted attempt leaves no partial `out_dir`, and existing non-empty
-    evidence is never overwritten.
+    Staging and publication go through `_staged_snapshot`, shared with
+    `run_klt_extract_parasitics`: a failed or interrupted attempt leaves no
+    partial `out_dir`, and existing non-empty evidence is never overwritten.
     """
     if not klt_version:
         raise PostLayoutError(
             "graph-mode extraction needs a release klt pin "
             "(klayout-tools==<version>) in layout/requirements.txt"
         )
-    if _has_existing_snapshot_target(out_dir):
-        raise PostLayoutError(
-            f"{out_dir} already exists and is non-empty; "
-            "snapshots are append-only, refusing to overwrite"
-        )
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    stage_dir = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.tmp-", dir=out_dir.parent))
     spice_out = out_dir / f"{top}.pex.spice"
-    try:
+    with _staged_snapshot(out_dir) as stage_dir:
         spice_stage = stage_dir / f"{top}.pex.spice"
         cmd = [
             "uvx",
@@ -1062,20 +1071,6 @@ def run_klt_pex_resistance_network(
         }
         json_stage = stage_dir / f"{top}.pex.json"
         json_stage.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
-        if _has_existing_snapshot_target(out_dir):
-            raise PostLayoutError(
-                f"{out_dir} appeared while extracting; "
-                "snapshots are append-only, refusing to overwrite"
-            )
-        try:
-            stage_dir.replace(out_dir)
-        except OSError as exc:
-            raise PostLayoutError(
-                f"failed to publish parasitics snapshot to {out_dir}: {exc}"
-            ) from exc
-    except BaseException:
-        shutil.rmtree(stage_dir, ignore_errors=True)
-        raise
     return spice_out, summary
 
 # --------------------------------------------------------------------------
