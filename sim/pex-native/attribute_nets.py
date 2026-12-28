@@ -50,6 +50,8 @@ import sim_common  # noqa: E402
 import pexlib  # noqa: E402
 
 DEFAULT_RECORD = HERE / "records" / "20261227-192431-333be490"
+# The pre-manifest sweep used the same pinned PDK as #613's post-layout control.
+LEGACY_MODEL_RECORD = HERE.parent / "output-voltage-tc-post-layout/records/20261227-191637-333be490.json"
 LEG_PINS = ("VB", "VBQ", "VA", "VOUT")
 #: leg name -> (start pin, end pin) of the chain, as the extracted units are wired
 LEGS = {"R1": ("VB", "VBQ"), "R2A": ("VOUT", "VA"), "R2B": ("VOUT", "VB")}
@@ -433,28 +435,34 @@ def run_sweep(record: Path, out: Path, supplies: list[float], processes: list[st
     ext = (record / "extracted.spice").read_text()
     ref = pexlib.record_reference(record).read_text()
     ordered = ordered_names(ext, names)
-    pin = {**pdk.pin, "variant": pdk.variant}
+    if pdk.variant != pdk.pin["variant"]:
+        raise pexlib.PexNativeError(f"sweep: expected PDK {pdk.pin['variant']}, found {pdk.variant}")
+    # Only the variant prefix contains a colon. Keep decimal points, equals
+    # signs, underscores and plus signs so each requested spelling has its own deck.
+    labels = {name.replace(":", "_", 1): name for name in ordered}
+    supplies = list(dict.fromkeys(supplies))
+    if len({f"{v:.2f}" for v in supplies}) != len(supplies):
+        raise pexlib.PexNativeError("sweep: requested supplies share a two-decimal corner ID")
+    matrix = [cr.Corner(p, 27.0, v) for v in supplies for p in processes]
     spiceinit = cr.SPICEINIT_FILE.read_text()
     groups = []
-    labels: dict[str, str] = {}
-    for name in ordered:
-        labels[re.sub(r"[^A-Za-z0-9]+", "_", name)] = name
+    for directory, name in labels.items():
         if name == "schematic":
             block = pexlib.side_block("schematic", ref)
         else:
             block = pexlib.side_block("extracted", build(ext, plan(ext, name)))
-        for supply in supplies:
-            matrix = [cr.Corner(p, 27.0, supply) for p in processes]
-            groups += batch_sim.build_groups(
-                exp, pin, matrix, pexlib.dut_body(block), spiceinit, out / re.sub(r"[^A-Za-z0-9]+", "_", name),
-                batch_sim.DEFAULT_BATCH_TIMEOUT_S, capacity_wait_s=capacity_wait_s,
-                runner_version_check="warn", poll_interval_s=30.0,
-            )
+        groups.extend(batch_sim.build_groups(
+            exp, pdk.pin, matrix, pexlib.dut_body(block), spiceinit, out / directory,
+            batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S, enforce_job_ceiling=True,
+            capacity_wait_s=capacity_wait_s, runner_version_check="warn", poll_interval_s=30.0,
+        ))
+    inputs = {"variants": labels, "supplies": supplies, "models_lib_sha256": pexlib.sha256_file(pdk.lib_file)}
+    (out / "sweep-inputs.json").write_text(json.dumps(inputs, indent=2) + "\n")
     outcomes = batch_sim.collect(groups)
     return sweep_doc([
         (labels[o.group.dir.parent.name], o.group.supply_v, o.report, o.group.request, o.group.netlist_path)
         for o in outcomes
-    ])
+    ], inputs["models_lib_sha256"])
 
 
 OBSERVABLES = ("vref_27", "vref_min", "vref_max", "tc_ppm")
@@ -477,16 +485,53 @@ def add_temperature_samples(cr, exp):
     return exp
 
 
-def sweep_doc(rows: list[tuple[str, float, dict, dict, Path]]) -> dict:
+def check_worker_models(report: dict, pin: dict, lib_sha: str, context: str) -> None:
+    """Verify the model library and executed PDK for each job contributing corners."""
+    import batch_sim
+
+    env = report["environment"]
+    if not isinstance(lib_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", lib_sha):
+        raise pexlib.PexNativeError(f"{context}: missing or invalid expected models_lib_sha256")
+    if env.get("models_lib_sha256") != lib_sha:
+        raise pexlib.PexNativeError(f"{context}: client models_lib_sha256 differs from the expected {lib_sha!r}")
+    remote = env.get("remote") or {}
+    jobs = batch_sim.fleet_jobs(remote)
+    if not jobs or any(not job.get("job_id") for job in jobs):
+        raise pexlib.PexNativeError(f"{context}: missing fleet worker evidence")
+    stamp = f"open_pdks {pin['open_pdks_commit']}"
+    for job in jobs:
+        worker = f"{context}, worker {job.get('job_id')}"
+        digest = job.get("runner_models_lib_sha256")
+        status = (job.get("models_lib_comparison") or {}).get("status")
+        if digest != lib_sha or status != "match":
+            raise pexlib.PexNativeError(
+                f"{worker}: runner_models_lib_sha256 {digest!r}, comparison {status!r}, expected {lib_sha}")
+        worker_env = job.get("worker_environment") or {}
+        pdk = worker_env.get("pdk") or {}
+        if (pdk.get("variant") != pin["variant"] or pdk.get("stamp_scope") != "executed"
+                or stamp not in (pdk.get("stamp_text") or "").splitlines()
+                or (worker_env.get("pdk_stamp_comparison") or {}).get("status") == "mismatch"):
+            raise pexlib.PexNativeError(f"{worker}: expected executed {pin['variant']} at {stamp}")
+    if isinstance(remote.get("fleet"), list) or remote.get("corner_ids") is not None:
+        covered = sorted(cid for job in jobs for cid in job.get("corner_ids") or [])
+        if covered != sorted(c["corner_id"] for c in report["corners"]):
+            raise pexlib.PexNativeError(f"{context}: fleet worker evidence does not cover the reported corners")
+
+
+def sweep_doc(rows: list[tuple[str, float, dict, dict, Path]], lib_sha: str | None = None) -> dict:
     """Fold (variant, supply, klt report, request, deck) rows into the sweep document."""
     import batch_sim
 
+    pin = sim_common.load_corner_run().load_pin()
+    if lib_sha is None:
+        lib_sha = json.loads(LEGACY_MODEL_RECORD.read_text())["execution"]["local_pinned_lib_sha256"]
     corners: dict[str, dict[str, dict]] = {}
     for name, supply, report, request, deck in rows:
+        context = f"sweep {name} {supply:.2f} V"
         digest = (report.get("environment") or {}).get("netlist_sha256")
         if not deck.is_file() or digest != pexlib.sha256_file(deck):
-            raise pexlib.PexNativeError(
-                f"sweep {name} {supply:.2f} V: report netlist_sha256 {digest!r} does not match {deck}")
+            raise pexlib.PexNativeError(f"{context}: report netlist_sha256 {digest!r} does not match {deck}")
+        check_worker_models(report, pin, lib_sha, context)
         expected = sorted((p, t) for p in request["corners"]["process"] for t in request["corners"]["temperature_c"])
         got = sorted((kc["process"], kc["temperature_c"]) for kc in report["corners"])
         if got != expected:
@@ -535,19 +580,35 @@ def require_same_corners(corners: dict[str, dict]) -> None:
 def replay(out: Path) -> dict:
     """Rebuild a finished sweep's document from the reports and requests a
     `sweep --out DIR` left behind, without resubmitting anything."""
+    directories = {p.name: p for p in sorted(out.iterdir()) if p.is_dir()}
+    manifest = out / "sweep-inputs.json"
+    lib_sha = None
+    if manifest.is_file():
+        inputs = json.loads(manifest.read_text())
+        lib_sha = inputs.get("models_lib_sha256") or ""
+        groups = []
+        for directory, name in inputs["variants"].items():
+            if directory not in directories or name.replace(":", "_", 1) != directory:
+                raise pexlib.PexNativeError(f"replay: missing or mislabeled variant directory {directory!r}")
+            for supply in inputs["supplies"]:
+                groups.append((name, directories[directory] / f"v{supply:.2f}"))
+    else:
+        if any(directory.startswith("scale_") for directory in directories):
+            raise pexlib.PexNativeError("replay: scaled variants need sweep-inputs.json to verify their names")
+        groups = [(_variant_name(directory), group)
+                  for directory, variant in directories.items()
+                  for group in sorted(variant.iterdir()) if group.is_dir()]
     rows = []
-    for variant in sorted(p for p in out.iterdir() if p.is_dir()):
-        name = _variant_name(variant.name)
-        for group in sorted(p for p in variant.iterdir() if p.is_dir()):
-            report, request = group / "klt-report.json", group / "request.json"
-            if not (report.is_file() and request.is_file()):
-                raise pexlib.PexNativeError(f"replay: {group} has no klt-report.json + request.json")
-            supply = float(group.name.removeprefix("v"))
-            rows.append((name, supply, json.loads(report.read_text()), json.loads(request.read_text()),
-                         group / "netlist.cir"))
+    for name, group in groups:
+        report, request = group / "klt-report.json", group / "request.json"
+        if not (report.is_file() and request.is_file()):
+            raise pexlib.PexNativeError(f"replay: {group} has no klt-report.json + request.json")
+        supply = float(group.name.removeprefix("v"))
+        rows.append((name, supply, json.loads(report.read_text()), json.loads(request.read_text()),
+                     group / "netlist.cir"))
     if not rows:
         raise pexlib.PexNativeError(f"replay: no variant directories under {out}")
-    return sweep_doc(rows)
+    return sweep_doc(rows, lib_sha)
 
 
 # --------------------------------------------------------------------------

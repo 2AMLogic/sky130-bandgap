@@ -1279,6 +1279,123 @@ class AttributeNets(unittest.TestCase):
                 with self.assertRaisesRegex(pexlib.PexNativeError, "incomplete temperature samples"):
                     self.an.render(doc)
 
+    def use_sweep_test_pdk(self, root):
+        pin = self.an.sim_common.load_corner_run().load_pin()
+        pdk = PexNative._write_fake_pdk(root, pin["variant"], pin["ngspice_lib"],
+                                        f"open_pdks {pin['open_pdks_commit']}\n")
+        self.enterContext(mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": pin["variant"]}))
+        return pexlib.sha256_file(pdk / pin["ngspice_lib"])
+
+    def test_scaled_sweep_decks_and_names_round_trip(self):
+        import batch_sim
+
+        variants = ["scale:links=.5", "scale:links=5", "scale:links=0.5"]
+        names = ["schematic", *variants]
+        source = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep/full/v3.30/klt-report.json"
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lib_sha = self.use_sweep_test_pdk(root / "pdk")
+
+        def collect(groups):
+            # Read the staged files only after *all* the requests have been written.
+            self.assertEqual(len({g.netlist_path for g in groups}), len(names))
+            decks = [g.netlist_path.read_text() for g in groups]
+            original = next(r for name, _, _, r in self.an.parasitic_cards(self.text) if name == "R_10_t0")
+            for deck, factor in zip(decks[1:], (0.5, 5.0, 0.5), strict=True):
+                card = next(line for line in deck.splitlines() if line.startswith("R_10_t0 "))
+                self.assertAlmostEqual(float(card.split()[-1]), original * factor, places=5)
+            self.assertEqual(decks[1], decks[3])
+            outcomes = []
+            for i, g in enumerate(groups):
+                report = json.loads(source.read_text())
+                env = report["environment"]
+                env["netlist_sha256"] = pexlib.sha256_file(g.netlist_path)
+                env["models_lib_sha256"] = lib_sha
+                # The five processes now fit one job, whose receipt is flat.
+                job = env["remote"]["fleet"][0]
+                job["runner_models_lib_sha256"] = lib_sha
+                # An unsharded receipt may leave corner membership implicit.
+                job["corner_ids"] = None
+                env["remote"] = job
+                for c in report["corners"]:
+                    c["measurements"].extend({"name": f"main.{n}", "value": float(i)} for n in self.an.SAMPLES)
+                (g.dir / "klt-report.json").write_text(json.dumps(report))
+                outcomes.append(batch_sim.GroupOutcome(g, "", "", 0, 0, report, None))
+            return outcomes
+
+        out = root / "sweep"
+        with mock.patch.object(batch_sim, "collect", side_effect=collect):
+            live = self.an.run_sweep(GRAPH_RECORD, out, [3.3], list(pexlib.PROCESSES), variants, 0)
+        self.assertEqual(set(live["corners"]), set(names))
+        for i, name in enumerate(names):
+            self.assertEqual(live["corners"][name]["tt_27c_3.30v"]["vref_t"], [float(i)] * len(self.an.TEMPS))
+        self.assertEqual(self.an.replay(out), live)
+        # Replacing both the client and worker digests still disagrees with the saved pin.
+        for report_path in out.glob("*/*/klt-report.json"):
+            report = json.loads(report_path.read_text())
+            report["environment"]["models_lib_sha256"] = "0" * 64
+            report["environment"]["remote"]["runner_models_lib_sha256"] = "0" * 64
+            report_path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(pexlib.PexNativeError, "client models_lib_sha256"):
+            self.an.replay(out)
+
+    def test_replay_refuses_an_ambiguous_legacy_scale_directory(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "scale_links_5").mkdir()
+        with self.assertRaisesRegex(pexlib.PexNativeError, "scaled variants need sweep-inputs.json"):
+            self.an.replay(root)
+
+    def test_sweep_requests_use_post_layout_budget_and_enforce_ceiling_before_submission(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root / "pdk")
+        args = (GRAPH_RECORD, root / "sweep", [3.3], list(pexlib.PROCESSES), ["schematic"], 0)
+        with mock.patch.object(batch_sim, "collect", side_effect=StopIteration) as collect:
+            with self.assertRaises(StopIteration):
+                self.an.run_sweep(*args)
+            group, = collect.call_args.args[0]
+            request = json.loads(group.request_path.read_text())
+            timeout = request["options"]["timeout_s"]
+            hosts = request["remote"]["hosts"]
+            self.assertEqual(timeout, batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S)
+            self.assertEqual(hosts, 1)
+            self.assertLessEqual(batch_sim.job_bound_s(len(group.corners), timeout, hosts),
+                                 batch_sim.FLEET_JOB_CEILING_S)
+            collect.reset_mock()
+            with mock.patch.object(batch_sim, "POST_LAYOUT_BATCH_TIMEOUT_S", batch_sim.FLEET_JOB_CEILING_S):
+                with self.assertRaisesRegex(batch_sim.BatchError, "exceeds the fleet"):
+                    self.an.run_sweep(*args)
+            with self.assertRaisesRegex(pexlib.PexNativeError, "share a two-decimal corner ID"):
+                self.an.run_sweep(GRAPH_RECORD, root / "sweep", [3.3, 3.301], ["tt"], ["schematic"], 0)
+            collect.assert_not_called()
+
+    def test_replay_rejects_wrong_or_missing_worker_models(self):
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep"
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("schematic", "no_R1_links"):
+            shutil.copytree(sweep / name, root / name, ignore=shutil.ignore_patterns("klt-out"))
+        report_file = root / "no_R1_links/v3.30/klt-report.json"
+        original = report_file.read_text()
+        self.an.replay(root)
+        for change in ("digest", "comparison", "missing_digest", "revision", "missing_worker"):
+            with self.subTest(change=change):
+                report = json.loads(original)
+                workers = report["environment"]["remote"]["fleet"]
+                worker = workers[-1]
+                if change == "digest":
+                    worker["runner_models_lib_sha256"] = "0" * 64
+                elif change == "comparison":
+                    worker["models_lib_comparison"]["status"] = "mismatch"
+                elif change == "missing_digest":
+                    del worker["runner_models_lib_sha256"]
+                elif change == "revision":
+                    worker["worker_environment"]["pdk"]["stamp_text"] = "open_pdks other"
+                else:
+                    workers.pop()
+                report_file.write_text(json.dumps(report))
+                with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links"):
+                    self.an.replay(root)
+
     def test_replay_rejects_complete_report_from_another_deck(self):
         sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep"
         with tempfile.TemporaryDirectory() as tmp:
