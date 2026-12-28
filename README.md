@@ -8,25 +8,43 @@ xschem + ngspice analog flow.
 ![fleet burndown](https://raw.githubusercontent.com/2AMLogic/2am/main/fleet-metrics/charts/sky130-bandgap.svg)
 
 **Status: active development, not spec-conformant.** The routed bandgap core
-passes DRC, HV DRC and ERC. All 15 declared met1 nets are connected, including
-VDD, and all 32 amplifier PFET fingers checked by the extraction match their
-schematic nets. LVS still reports five mismatches. [Layout record](layout/bandgap-core/reports/20261124-181030-d436ab4c/record.md)
+passes DRC, HV DRC and supply/tie ERC. All 18 declared met1 nets are routed, and
+the amplifier terminal census is clean. LVS with device combination reports
+`match`, with five non-error entries.
+[Layout record](layout/bandgap-core/reports/20261215-112700-c25182b6/record.md)
 
-Repairing the VDD trunk restored regulation. Across 15 process and supply
-corners at 27 °C, the extracted reference delivers 1.002–1.007 V against the
-1.176–1.224 V target. The cause of the shortfall is open. All seven post-layout
-benches report an overall failure. The block has yet to reach tape-out or
-silicon measurement. [Output-voltage and TC record](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md)
+**Post-layout `vref` reads high.** In the netlist extracted from that layout
+(a model, not silicon), `vref` at 27 °C is **1.2268–1.2291 V** across 15 process
+and supply corners, about 2 % above the 1.20 V nominal. Over −40…125 °C,
+`vref_min` is 1.2069–1.2113 V, `vref_max` is 1.2311–1.2327 V and box TC is
+105–125 ppm/°C. Spec row 1b (1.176–1.224 V) still **fails 15/15**, on the high
+side. [Output-voltage and TC record](sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md)
+
+The earlier 1.002–1.007 V reading is superseded. That shortfall was an
+extraction artifact, from how `klt`'s scalar per-net resistance was spread over
+terminals (single-corner probes in [#974](https://github.com/2AMLogic/sky130-bandgap/issues/974);
+graph-based re-extraction in [#613](https://github.com/2AMLogic/sky130-bandgap/issues/613) / [PR #991](https://github.com/2AMLogic/sky130-bandgap/pull/991)).
+The remaining +17 mV against the schematic is attributed to resistor-chain
+interconnect; how much of it is a head/contact term counted twice is an
+unconfirmed hypothesis
+([pex-native attribution](sim/pex-native/README.md)). The extractor's resistor
+terminal convention ([klayout-tools#11573](https://github.com/2AMLogic/klayout-tools/issues/11573)) has not been re-measured
+here; [#1003](https://github.com/2AMLogic/sky130-bandgap/issues/1003) tracks that. Treat 1.227–1.229 V as the current
+extracted reading, not a settled silicon expectation.
+
+The output-voltage/TC and both startup-timing post-layout benches (ramp and
+time) report an overall failure. The block has yet to reach tape-out or silicon
+measurement.
 
 The table combines the schematic verdicts in section 2 of the
 [characterization report](design/block-characterization-report.md) with the
-post-layout measurements on the repaired routing.
+post-layout measurements. Rows for other benches may cite earlier records.
 
 | Spec row | Verdict | Where |
 |---|---|---|
-| Output reference, ±2% untrimmed | Schematic **PASS 45/45**; mismatch MC graded on three separate layers — evidence **present**, ≥50% harness sanity floor **PASS** (81–97% yield inside the window; 9 710 / 5 000 / 5 000 converged draws at −40 / 27 / 125 °C on the 2026-12-19 campaign under the `f6eeac7` pin), **DR-005 3σ spec FAIL** (mean±3σ falls outside [1.176, 1.224] V at all three temperatures; `tt_mm` is local-mismatch only, no joint process×mismatch evidence; see `sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.md`; failure diagnosis and correction scenarios: `sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r5.md`). Post-layout **FAIL 15/15** at 27 °C (1.002–1.007 V) | report rows 1a–1c. [Output and TC](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md) |
+| Output reference, ±2% untrimmed | Schematic **PASS 45/45**; mismatch MC graded on three separate layers — evidence **present**, ≥50% harness sanity floor **PASS** (81–97% yield inside the window; 9 710 / 5 000 / 5 000 converged draws at −40 / 27 / 125 °C on the 2026-12-19 campaign under the `f6eeac7` pin), **DR-005 3σ spec FAIL** (mean±3σ falls outside [1.176, 1.224] V at all three temperatures; `tt_mm` is local-mismatch only, no joint process×mismatch evidence; see `sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.md`; failure diagnosis and correction scenarios: `sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r5.md`). Post-layout (extracted, not silicon) **FAIL 15/15**, high: `vref_27` 1.2268–1.2291 V, `vref_min`/`vref_max` 1.2069–1.2113 / 1.2311–1.2327 V | report rows 1a–1c. [Output and TC](sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md) |
 | Trim | Two layers, graded separately. **DR-002 engineering checks: PASS** (schematic-level, 15/15 corners) — monotonic, downward span 38.46–38.75 mV, LSB 2.404–2.422 mV/code (≤ 3.000), re-derived at the current `n_r2=51` design. **DR-005 ratified-spec qualification: FAIL** — range ≥ ±5% not demonstrated (0 mV up, 38.46–38.75 mV = 3.2% down, vs 60 mV each way; DR-002 certifies downward trim only), ≥ 5-bit coverage not demonstrated (17 codes = 4.09 bits); resolution ≤ 0.25%/step passes (0.2025%). The "magnitude only" wording is undefined in DR-005 (narrow operator question disclosed, range not waived). A post-layout extracted-chain trim check is not yet done | report row 2; `sim/trim-lsb-chained/records/20261008-163545-ffa415c-dr005-qualification.md` |
-| Temp coefficient, `< 50 ppm/°C` | **FAIL at every corner**. Schematic box TC is 142–159 ppm/°C. The extracted layout measures 651–797 ppm/°C across 15 corners. | report rows 3a–3b. [DR-009](spec/decision-records/DR-009-tc-floor-disposition-defer-curvature-correction.md), [Output and TC](sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.md) |
+| Temp coefficient, `< 50 ppm/°C` | **FAIL at every corner**. Schematic box TC is 142–159 ppm/°C. The extracted layout reads 105–125 ppm/°C across 15 corners. | report rows 3a–3b. [DR-009](spec/decision-records/DR-009-tc-floor-disposition-defer-curvature-correction.md), [Output and TC](sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.md) |
 | PSRR, `> 60 dB` DC–1 kHz | The bare-core schematic **passes 45/45** corners. With the level-flag injector, the schematic **passes 45/45** (worst 65.64 dB) and its eleven-device layout **passes 45/45** (worst 66.02 dB). On the earlier diode-connected injector the schematic failed 24/45 and its layout 27/45. | report rows 4a, 4b and 4d. [DR-022](spec/decision-records/DR-022-startup-injector-level-flag-clamp-clears-psrr-but-fails-startup-stability-standing-current-and-latched-revision-loses-eviction.md), [Post-layout PSRR record](sim/psrr-dc-post-layout/records/20261216-121758-ae4c8352.md) |
 | Supply, 3.3 V ±10% | Schematic operability and line regulation **PASS**. On the eleven-device layout the post-layout sweep measures 0.0034–0.031 %/V; line regulation **passes 15/15** (0.026–0.231 mV against 48 mV). Four 125 °C corners miss the bench’s 1.14 V nominal-output sanity floor by 2.8–3.9 mV, so the record reads 11/15. | report rows 5–5c. [Line regulation](sim/line-regulation-post-layout/records/20261216-122107-ae4c8352.md) |
 | Iq, `< 50 µA` | Schematic **PASS 45/45**. Extracted Iq is 10.16–18.32 µA across all 45 corners. The bench records **15/45 failures** on its separate 1 V reference-voltage floor. | report rows 6a–6c. [Quiescent current](sim/quiescent-current-post-layout/records/20261124-181542-d436ab4c.md) |
