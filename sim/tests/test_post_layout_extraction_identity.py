@@ -517,6 +517,99 @@ class GraphExtraction(unittest.TestCase):
         self.run.assert_not_called()
 
 
+class SharedStagedPublication(unittest.TestCase):
+    """Both extractors publish through one `_staged_snapshot` (issue #994), so
+    the destination checks and the cleanup behave identically in star and
+    graph mode: evidence that appears mid-extraction is never overwritten,
+    a failed rename is reported, and an interruption after a partial SPICE
+    write leaves neither a snapshot nor a sibling stage."""
+
+    MODES = (plc.EXTRACTION_MODE_STAR, plc.EXTRACTION_MODE_GRAPH)
+
+    def setUp(self):
+        self.tmp = Path(self.enterContext(TemporaryDirectory()))
+        self.gds = self.tmp / "layout.gds"
+        self.gds.write_bytes(b"layout")
+
+    def destination(self, mode):
+        return self.tmp / mode / "parasitics-snapshot" / "key"
+
+    def extract(self, mode):
+        out = self.destination(mode)
+        if mode == plc.EXTRACTION_MODE_STAR:
+            return plc.run_klt_extract_parasitics(self.gds, out, pdk_variant="sky130A")
+        return plc.run_klt_pex_resistance_network(
+            self.gds, out, pdk_variant="sky130A", pdk_commit=PINNED_REV, klt_version=KLT_VERSION
+        )
+
+    def completing_run(self, mode, after_write):
+        """A `subprocess.run` stand-in for `mode` that writes the netlist,
+        calls `after_write`, then returns a report that passes publication."""
+
+        def run(cmd, capture_output, text, timeout):
+            Path(cmd[cmd.index("-o") + 1]).write_text(SPICE_GRAPH)
+            after_write()
+            rc, report = (0, {}) if mode == plc.EXTRACTION_MODE_STAR else (4, graph_report())
+            return subprocess.CompletedProcess(cmd, rc, json.dumps(report), "")
+
+        return run
+
+    def assert_only_stage_free(self, out, *names):
+        self.assertEqual(sorted(p.name for p in out.iterdir()), sorted(names))
+        self.assertEqual(list(out.parent.glob(f".{out.name}.tmp-*")), [])
+
+    def test_evidence_that_appears_mid_extraction_is_never_overwritten(self):
+        for mode in self.MODES:
+            with self.subTest(mode=mode):
+                out = self.destination(mode)
+
+                def occupy():
+                    out.mkdir()
+                    (out / "keep").write_text("evidence")
+
+                with patch.object(plc.subprocess, "run", side_effect=self.completing_run(mode, occupy)):
+                    with self.assertRaisesRegex(plc.PostLayoutError, "appeared while extracting"):
+                        self.extract(mode)
+                self.assert_only_stage_free(out, "keep")
+                self.assertEqual((out / "keep").read_text(), "evidence")
+
+    def test_a_failed_rename_is_reported_and_leaves_no_stage(self):
+        for mode in self.MODES:
+            with self.subTest(mode=mode):
+                out = self.destination(mode)
+                with (
+                    patch.object(plc.subprocess, "run", side_effect=self.completing_run(mode, lambda: None)),
+                    patch.object(plc.Path, "replace", side_effect=OSError("cross-device link")),
+                ):
+                    with self.assertRaisesRegex(plc.PostLayoutError, "failed to publish"):
+                        self.extract(mode)
+                self.assertFalse(out.exists())
+                self.assertEqual(list(out.parent.iterdir()), [])
+
+    def test_an_interruption_after_a_partial_spice_write_leaves_nothing_behind(self):
+        def interrupted(cmd, capture_output, text, timeout):
+            Path(cmd[cmd.index("-o") + 1]).write_text("* partial spice\n")
+            raise KeyboardInterrupt
+
+        for mode in self.MODES:
+            with self.subTest(mode=mode):
+                out = self.destination(mode)
+                with patch.object(plc.subprocess, "run", side_effect=interrupted):
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.extract(mode)
+                self.assertFalse(out.exists())
+                self.assertEqual(list(out.parent.iterdir()), [])
+
+    def test_a_completed_extraction_publishes_the_pair_and_no_stage(self):
+        for mode in self.MODES:
+            with self.subTest(mode=mode):
+                out = self.destination(mode)
+                with patch.object(plc.subprocess, "run", side_effect=self.completing_run(mode, lambda: None)):
+                    spice, _summary = self.extract(mode)
+                self.assertEqual(spice, out / plc.PEX_SPICE_NAME)
+                self.assert_only_stage_free(out, plc.PEX_SPICE_NAME, plc.PEX_JSON_NAME)
+
+
 class CardCensus(unittest.TestCase):
     """The two netlist reads the graph-mode summary adds, against committed
     klt output: the per-card class annotation and the R/C card counts."""
