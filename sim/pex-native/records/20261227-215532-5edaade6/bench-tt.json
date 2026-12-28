@@ -1,0 +1,57 @@
+{
+  "corner": {
+    "process": "tt",
+    "supply_v": 3.3,
+    "temp_c": 27.0
+  },
+  "results": {
+    "full": {
+      "tc_ppm": 119.1054,
+      "vref_27": 1.227162,
+      "vref_max": 1.23159,
+      "vref_min": 1.207473
+    },
+    "no:R1_links": {
+      "tc_ppm": 83.30617,
+      "vref_27": 1.318735,
+      "vref_max": 1.32177,
+      "vref_min": 1.303643
+    },
+    "no:R2_links": {
+      "tc_ppm": 374.6913,
+      "vref_27": 1.12462,
+      "vref_max": 1.148189,
+      "vref_min": 1.07866
+    },
+    "no:legpins": {
+      "tc_ppm": 97.96836,
+      "vref_27": 1.237918,
+      "vref_max": 1.240982,
+      "vref_min": 1.220972
+    },
+    "no:links": {
+      "tc_ppm": 178.561,
+      "vref_27": 1.198508,
+      "vref_max": 1.207061,
+      "vref_min": 1.171749
+    },
+    "no:rails": {
+      "tc_ppm": 118.8604,
+      "vref_27": 1.227246,
+      "vref_max": 1.231656,
+      "vref_min": 1.207587
+    },
+    "no:rest": {
+      "tc_ppm": 118.9783,
+      "vref_27": 1.227215,
+      "vref_max": 1.231634,
+      "vref_min": 1.207542
+    },
+    "schematic": {
+      "tc_ppm": 151.9843,
+      "vref_27": 1.210325,
+      "vref_max": 1.216902,
+      "vref_min": 1.186551
+    }
+  }
+}

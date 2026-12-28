@@ -937,7 +937,7 @@ VARIANTS = ["schematic", "extracted", "extracted_model_R", "array_parasitics_onl
 
 
 def fake_pdk():
-    return mock.Mock(lib_file="/fake/pdk/sky130.lib.spice")
+    return mock.Mock(variant="sky130A", lib_file="/fake/pdk/sky130.lib.spice")
 
 
 class AttributeDelta(unittest.TestCase):
@@ -1042,6 +1042,511 @@ class AttributeDelta(unittest.TestCase):
         loaded = set(data["loaded"])
         for forbidden in ("measure_command", "sim_common", "batch_sim"):
             self.assertNotIn(forbidden, loaded)
+
+
+NET_FIXTURE = """.SUBCKT bandgap_core_routed D1 D2 FH FL GDRV NE NG PN TAIL VA VB VBQ VDD VOUT VSS
+X$1 VOUT__t0 \\$5__t0 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1
+X$2 \\$5__t1 VA__t0 VSS__t2 sky130_fd_pr__res_high_po l=5 w=1
+X$3 VSS__t3 VSS__t4 VA__t1 sky130_fd_pr__pnp_05v5_W0p68L0p68
+X$4 GDRV__t0 VDD__t0 VOUT__t1 VSS__t5 sky130_fd_pr__pfet_g5v0d10v5 L=2 W=8
+R_5_t0 \\$5__t0 \\$5 100
+R_5_t1 \\$5__t1 \\$5 100
+RVA_g0 VA__t0 VA__t1 40
+RVOUT_g0 VOUT__t0 VOUT__t1 7
+RGDRV_t0 GDRV__t0 GDRV 3
+C_5 \\$5 vsubs 1e-15
+CVA VA vsubs 2e-15
+Rvsubs_dctie vsubs 0 1e+12
+.ENDS bandgap_core_routed
+"""
+
+GRAPH_RECORD = PEX / "records" / "20261227-192431-333be490"
+
+
+class AttributeNets(unittest.TestCase):
+    """issue #990: `attribute_nets.py` net groups, contraction and the what-if variants."""
+
+    def setUp(self):
+        import attribute_nets
+
+        self.an = attribute_nets
+        self.text = (GRAPH_RECORD / "extracted.spice").read_text()
+
+    def test_groups_partition_every_parasitic_net(self):
+        groups = self.an.classify(self.text)
+        self.assertEqual({g: len(n) for g, n in groups.items()},
+                         {"R1_links": 6, "R2A_links": 68, "R2B_links": 68, "VB": 1, "VBQ": 1, "VA": 1, "VOUT": 1,
+                          "VDD": 1, "VSS": 1, "amp": 4, "GDRV": 1, "injector": 5})
+        self.assertEqual((len(groups["R1_links"]), len(groups["R2A_links"]), len(groups["R2B_links"])), (6, 68, 68))
+        every = [n for ns in groups.values() for n in ns]
+        self.assertEqual(len(every), 158)
+        self.assertEqual(len(set(every)), 158)
+        self.assertEqual(set(groups["amp"]), {"D1", "D2", "PN", "TAIL"})
+        self.assertIn("$179", groups["injector"])
+        self.assertEqual(sum(1 for _n, a, _b, _v in self.an.parasitic_cards(self.text)), 2434)
+
+    def test_link_totals_and_leg_pin_pairs_on_committed_record(self):
+        out = self.an.run_groups(self.text)
+        self.assertAlmostEqual(out["legs"]["R1_links"]["link_ohm_total"], 2435.7, places=1)
+        self.assertAlmostEqual(out["legs"]["R2A_links"]["link_ohm_total"], 28127.0, places=1)
+        self.assertAlmostEqual(out["legs"]["R2B_links"]["link_ohm_total"], 27973.9, places=1)
+        self.assertEqual(out["legs"]["R1_links"]["n_nets"], 6)
+        vb = out["legs"]["VB"]["pairs"][0]
+        self.assertEqual(vb["units"], ["X$231", "X$241"])  # R2B's last unit and R1's first unit
+        self.assertAlmostEqual(vb["ohm"], 453.45, places=2)
+        self.assertAlmostEqual(out["legs"]["VOUT"]["pairs"][0]["ohm"], 435.49, places=2)
+
+    def test_leg_pin_pair_equals_extractor_pair_matrix(self):
+        """The effective R from the written cards equals the extractor's
+        `pair_resistance_ohm` entry at the named terminal indices (the matrix
+        is indexed like `terminals`, not like the SPICE `__t<n>` suffix)."""
+        report = json.loads((GRAPH_RECORD / "extract-only.json").read_text())
+        nets = {n["net"].replace("\\", ""): n for n in report["extraction"]["resistance_graph"]["nets"]}
+        pairs = self.an.leg_pairs(self.text, self.an.classify(self.text))
+        # pin -> SPICE node -> index into that net's `terminals`
+        for pin, a, b, at_a, at_b, ohm in (
+                ("VB", "VB__t8", "VB__t9", "device@189.6650,24.7000", "device@259.9900,49.3000", 453.45),
+                ("VOUT", "VOUT__t0", "VOUT__t7", "device@64.8250,1.3000", "device@74.6450,1.3000", 435.49)):
+            terminals, matrix = nets[pin]["terminals"], nets[pin]["pair_resistance_ohm"]
+            self.assertEqual(pairs[pin]["resistor_nodes"], [a, b])
+            self.assertEqual(pairs[pin]["pairs"][0]["ohm"], ohm)
+            self.assertAlmostEqual(matrix[terminals.index(at_a)][terminals.index(at_b)], ohm, places=2)
+        # one resistor terminal and eight emitters (all via landings): each
+        # pair is a matrix entry, the tied-group figure is not
+        for pin, at, tied, lo, hi in (("VA", "device@194.9850,24.7000", 336.9, 345, 348),
+                                      ("VBQ", "device@269.8100,51.9000", 246.0, 253, 262)):
+            terminals, matrix = nets[pin]["terminals"], nets[pin]["pair_resistance_ohm"]
+            row = matrix[terminals.index(at)]
+            entries = sorted(row[i] for i, t in enumerate(terminals) if t.startswith("via@"))
+            group = pairs[pin]["emitter_group"]
+            self.assertEqual(len(group["nodes"]), 8)
+            self.assertEqual(len(entries), 8)
+            for mine, theirs in zip(sorted(group["pair_ohm"]), entries):
+                self.assertAlmostEqual(mine, theirs, places=2)
+            self.assertTrue(lo - 0.5 < entries[0] <= entries[-1] < hi + 0.5, entries)
+            self.assertAlmostEqual(group["tied_ohm"], tied, places=1)
+            self.assertNotIn(group["tied_ohm"], {round(v, 2) for r in matrix for v in r if v})
+
+    def test_contract_merges_terminals_into_the_hub_and_keeps_devices(self):
+        out = self.an.contract(NET_FIXTURE, {"$5"})
+        self.assertNotIn("R_5_t0", out)
+        self.assertIn("X$1 VOUT__t0 \\$5 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("X$2 \\$5 VA__t0 VSS__t2 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("RVA_g0 VA__t0 VA__t1 40", out)  # another net's cards stay
+        self.assertIn("C_5 \\$5 vsubs 1e-15", out)
+        self.assertIn("Rvsubs_dctie vsubs 0 1e+12", out)
+        out = self.an.contract(NET_FIXTURE, {"VA"})
+        self.assertIn("X$2 \\$5__t1 VA VSS__t2 sky130_fd_pr__res_high_po l=5 w=1", out)
+        self.assertIn("X$3 VSS__t3 VSS__t4 VA sky130_fd_pr__pnp_05v5_W0p68L0p68", out)
+        self.assertNotIn("RVA_g0", out)
+        self.assertIn("R_5_t0 \\$5__t0 \\$5 100", out)
+
+    def test_contract_passes_through_the_shared_translator(self):
+        block = pexlib.side_block("extracted", self.an.contract(NET_FIXTURE, {"$5", "VA"}))
+        self.assertIn("X$1 VOUT__t0 \\$5 VSS__t1 sky130_fd_pr__res_high_po l=5 w=1", block)
+        self.assertIn("CVA VA VSS 2e-15", block)  # the translator's substrate tie rename still applies
+
+    def test_variants_move_both_r2_legs_links_together(self):
+        table = self.an.variants(self.text)
+        groups = self.an.classify(self.text)
+        self.assertEqual(table["no:R2_links"]["contract"], set(groups["R2A_links"]) | set(groups["R2B_links"]))
+        self.assertEqual(len(table["only:links"]["contract"]), 158 - 142)
+        self.assertEqual(len(table["none"]["contract"]), 158)
+        self.assertEqual(table["full"], {"contract": set(), "scale": {}})
+        self.assertEqual(len(table["no:rest"]["contract"]), 10)
+        self.assertEqual(len(table["only:R2_links"]["contract"]), 22)
+        self.assertNotIn("R2A_links", table)  # never one leg alone: the loop senses their difference
+
+    def test_scale_variants_rescale_only_the_named_groups(self):
+        p = self.an.plan(self.text, "scale:links=0.5")
+        self.assertEqual((len(p["contract"]), len(p["scale"]), set(p["scale"].values())), (0, 142, {0.5}))
+        out = self.an.build(NET_FIXTURE, {"contract": set(), "scale": {"$5": 0.5, "VA": 0.2}})
+        self.assertIn("R_5_t0 \\$5__t0 \\$5 50", out)
+        self.assertIn("RVA_g0 VA__t0 VA__t1 8", out)
+        self.assertIn("RVOUT_g0 VOUT__t0 VOUT__t1 7", out)
+        p = self.an.plan(self.text, "scale:links=0.1+legpins=0.2")
+        self.assertEqual((len(p["scale"]), sum(1 for f in p["scale"].values() if f == 0.1)), (146, 142))
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.plan(self.text, "scale:bogus=1")
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.plan(self.text, "no:bogus")
+
+    def test_nominal_rejects_mismatched_pdk_before_probing(self):
+        cr = self.an.sim_common.load_corner_run()
+        pin = cr.load_pin()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.an.ad, "probe_block") as probe:
+            PexNative._write_fake_pdk(Path(tmp), pin["variant"], pin["ngspice_lib"], "open_pdks other\n")
+            with mock.patch.dict(os.environ, {"PDK_ROOT": tmp, "PDK": pin["variant"]}):
+                with self.assertRaisesRegex(cr.HarnessError, "open_pdks other"):
+                    self.an.run_nominal(GRAPH_RECORD, ["schematic"])
+            probe.assert_not_called()
+
+    def test_local_probes_reject_same_revision_wrong_variant(self):
+        pin = self.an.sim_common.load_corner_run().load_pin()
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root)
+        PexNative._write_fake_pdk(root, "sky130B", pin["ngspice_lib"], f"open_pdks {pin['open_pdks_commit']}\n")
+        with mock.patch.dict(os.environ, {"PDK": "sky130B"}), \
+                mock.patch("shutil.which", return_value="/fake/ngspice"), \
+                mock.patch.object(self.an.ad, "probe_block") as nominal, \
+                mock.patch.object(self.an.sim_common, "run_ngspice") as bench:
+            for run, args in ((self.an.run_nominal, ()), (self.an.run_bench, (("tt", 3.3),))):
+                with self.subTest(run=run.__name__), self.assertRaisesRegex(
+                    pexlib.PexNativeError, "expected PDK sky130A, found sky130B"
+                ):
+                    run(GRAPH_RECORD, ["schematic"], *args)
+            nominal.assert_not_called()
+            bench.assert_not_called()
+
+    def test_run_nominal_probes_schematic_then_variants_after_validating_names(self):
+        with mock.patch.object(self.an.sim_common, "check_pdk_and_ngspice", return_value=fake_pdk()), \
+                mock.patch.object(self.an.ad, "probe_block", side_effect=lambda block, pdk, workdir, name, corner:
+                                  {"VREF": 1.0 + 0.001 * len(block)}) as probe:
+            with self.assertRaises(pexlib.PexNativeError):
+                self.an.run_nominal(GRAPH_RECORD, ["full", "no:bogus"])
+            probe.assert_not_called()
+            res = self.an.run_nominal(GRAPH_RECORD, ["scale:links=0.5", "no:R1_links", "no:R1_links"])
+            cold = self.an.run_nominal(GRAPH_RECORD, ["full"], ("tt", -40.0, 3.30))
+        self.assertEqual(cold["corner"], {"process": "tt", "temp_c": -40.0, "supply_v": 3.30})
+        self.assertEqual(probe.call_args.args[-1], ("tt", -40.0, 3.30))
+        self.assertEqual(list(res["results"]), ["schematic", "scale:links=0.5", "no:R1_links"])
+        self.assertEqual(res["corner"], {"process": "tt", "temp_c": 27.0, "supply_v": 3.30})
+        self.assertIsNone(res["results"]["schematic"]["variant_sha256"])
+        self.assertEqual(len(res["results"]["no:R1_links"]["contracted_nets"]), 6)
+        self.assertEqual(res["results"]["scale:links=0.5"]["contracted_nets"], [])
+        self.assertLess(res["results"]["no:R1_links"]["variant_sha256"], "g")  # a sha256 hex digest
+        blocks = [c.args[0] for c in probe.call_args_list]
+        self.assertIn(".param n_r1=7", blocks[0])  # the schematic side keeps the reference's params
+        self.assertNotIn(".param n_r1=7", blocks[1])
+
+    def test_md_nominal_prints_signed_shifts(self):
+        md = self.an.md_nominal({"results": {
+            "schematic": {"VREF": 1.21, "contracted_nets": []},
+            "full": {"VREF": 1.2268, "contracted_nets": []},
+            "no:VB": {"VREF": 1.2334, "contracted_nets": ["VB"]},
+            "scale:links=0.5": {"VREF": 1.214, "contracted_nets": []},
+        }})
+        self.assertIn("| `full` | 0 nets | 1.226800 | +16.800 | +0.000 |", md)
+        self.assertIn("| `no:VB` | 1 nets | 1.233400 | +23.400 | +6.600 |", md)
+        self.assertIn("| `scale:links=0.5` | none (cards rescaled) | 1.214000 | +4.000 | -12.800 |", md)
+        subset = self.an.md_nominal({"results": {"schematic": {"VREF": 1.21}, "none": {
+            "VREF": 1.21, "contracted_nets": []}}})
+        self.assertIn("| `none` | 0 nets | 1.210000 | +0.000 | — |", subset)
+
+    def test_md_sweep_ranges_each_observable_against_the_schematic_variant(self):
+        """Directory labels from an older sweep (`no_R2_links`) read as the
+        variant name (`no:R2_links`)."""
+        md = self.an.md_sweep({"corners": {
+            "schematic": {"tt_27c_3.30v": {"vref_27": 1.2103, "vref_min": 1.1865, "vref_max": 1.2169},
+                          "ss_27c_3.30v": {"vref_27": 1.2107, "vref_min": 1.1868, "vref_max": 1.2175}},
+            "full": {"tt_27c_3.30v": {"vref_27": 1.2272, "vref_min": 1.2075, "vref_max": 1.2316},
+                     "ss_27c_3.30v": {"vref_27": 1.2276, "vref_min": 1.2078, "vref_max": 1.2322}},
+            "no_R2_links": {"tt_27c_3.30v": {"vref_27": 1.1246, "vref_min": 1.11, "vref_max": 1.13},
+                            "ss_27c_3.30v": {"vref_27": 1.1250, "vref_min": 1.1103, "vref_max": 1.1306}},
+        }})
+        self.assertIn("| `full` | +16.900 … +16.900 | +21.000 … +21.000 | +14.700 … +14.700 |", md)
+        self.assertIn("| `no:R2_links` | -85.700 … -85.700 | -76.500 … -76.500 | -86.900 … -86.900 |", md)
+        self.assertIn("| `no:R2_links` | 1.124600 | 1.110000 | 1.130000 | -85.700 / -76.500 / -86.900 | "
+                      "-102.600 / -97.500 / -101.600 |", md)
+        self.assertEqual(self.an._variant_name("scale_links_0.5"), "scale_links_0.5")
+        self.assertIn("| tt_27c_3.30v | vref_min | 1.186500 | 1.207500 | 1.176–1.224 PASS | +21.000 | 10 FAIL |", md)
+
+    def test_md_sweep_heads_the_tt_table_with_the_swept_supply(self):
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        md = self.an.md_sweep({"corners": {"schematic": {"tt_27c_2.97v": row}, "full": {"tt_27c_2.97v": row}}})
+        self.assertIn("tt / 2.97 V vref_27", md)
+        self.assertNotIn("3.30", md)
+
+    def test_bench_renders_selected_process_and_individual_net(self):
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        md = self.an.render({"corner": {"process": "ss", "temp_c": 27.0, "supply_v": 3.3},
+                             "results": {"schematic": row, "no:VB": dict(row, vref_27=1.22)}})
+        self.assertIn("| `no:VB` | +10.000 … +10.000 |", md)
+        self.assertIn("ss / 3.30 V vref_27", md)
+        self.assertIn("| `no:VB` | 1.220000 |", md)
+
+    def test_sampled_benches_compare_at_full_extrema_and_reproduce_controls(self):
+        records = GRAPH_RECORD.parent
+        baseline = json.loads((GRAPH_RECORD / "graded-deltas.json").read_text())["rows"]
+        cold = json.loads((records / "20261227-215532-5edaade6/extrema-cold.json").read_text())["results"]
+        for supply in ("2.97", "3.30", "3.63"):
+            with self.subTest(supply=supply):
+                bench = records / "20261227-233621-3ac6dc4a" / f"bench-tt-{supply}.json"
+                doc = json.loads(bench.read_text())
+                cid = f"tt_27c_{supply}v"
+                rows = doc["results"]
+                self.assertEqual(set(rows), {"full", "schematic", "no:R1_links", "no:R2_links", "no:legpins"})
+                controls = [r for r in baseline if r["corner_id"] == cid]
+                self.assertEqual(len(controls), 3)
+                for r in controls:
+                    self.assertEqual(rows["full"][r["observable"]], r["extracted"])
+                    self.assertEqual(rows["schematic"][r["observable"]], r["schematic"])
+                for name, row in rows.items():
+                    samples = row["vref_t"]
+                    self.assertEqual(len(samples), len(self.an.TEMPS))
+                    self.assertEqual((min(samples), max(samples)), (row["vref_min"], row["vref_max"]))
+                    if supply == "3.30":
+                        self.assertEqual(samples[0], cold[name]["VREF"])
+                md = self.an.render(doc)
+                self.assertIn(f"{cid}, same temperature (mV) | -40 °C | -18 °C | 26 °C | 125 °C |", md)
+                if supply == "3.30":
+                    self.assertIn("full − `no:R1_links` | -73.311 | -79.711 | -91.327 | -114.297 |", md)
+                    self.assertIn("full − schematic | +13.853 | +14.905 |", md)
+                rows["schematic"]["vref_t"].pop()
+                with self.assertRaisesRegex(pexlib.PexNativeError, "incomplete temperature samples"):
+                    self.an.render(doc)
+
+    def use_sweep_test_pdk(self, root):
+        pin = self.an.sim_common.load_corner_run().load_pin()
+        pdk = PexNative._write_fake_pdk(root, pin["variant"], pin["ngspice_lib"],
+                                        f"open_pdks {pin['open_pdks_commit']}\n")
+        self.enterContext(mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": pin["variant"]}))
+        return pexlib.sha256_file(pdk / pin["ngspice_lib"])
+
+    def fleet_test_outcome(self, group, lib_sha, sample_value):
+        import batch_sim
+
+        source = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep/full/v3.30/klt-report.json"
+        report = json.loads(source.read_text())
+        env = report["environment"]
+        env["netlist_sha256"] = pexlib.sha256_file(group.netlist_path)
+        env["models_lib_sha256"] = lib_sha
+        # The five processes now fit one job. Its flat receipt can omit corner membership.
+        job = env["remote"]["fleet"][0]
+        job["runner_models_lib_sha256"] = lib_sha
+        job["corner_ids"] = None
+        env["remote"] = job
+        for c in report["corners"]:
+            c["measurements"].extend({"name": f"main.{n}", "value": sample_value} for n in self.an.SAMPLES)
+        (group.dir / "klt-report.json").write_text(json.dumps(report))
+        return batch_sim.GroupOutcome(group, "", "", 0, 0, report, None)
+
+    def test_scaled_sweep_decks_and_names_round_trip(self):
+        import batch_sim
+
+        variants = ["scale:links=.5", "scale:links=5", "scale:links=0.5"]
+        names = ["schematic", *variants]
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lib_sha = self.use_sweep_test_pdk(root / "pdk")
+
+        def collect(groups):
+            # Read the staged files only after *all* the requests have been written.
+            self.assertEqual(len({g.netlist_path for g in groups}), len(names))
+            decks = [g.netlist_path.read_text() for g in groups]
+            original = next(r for name, _, _, r in self.an.parasitic_cards(self.text) if name == "R_10_t0")
+            for deck, factor in zip(decks[1:], (0.5, 5.0, 0.5), strict=True):
+                card = next(line for line in deck.splitlines() if line.startswith("R_10_t0 "))
+                self.assertAlmostEqual(float(card.split()[-1]), original * factor, places=5)
+            self.assertEqual(decks[1], decks[3])
+            return [self.fleet_test_outcome(g, lib_sha, float(i)) for i, g in enumerate(groups)]
+
+        out = root / "sweep"
+        with mock.patch.object(batch_sim, "collect", side_effect=collect):
+            live = self.an.run_sweep(GRAPH_RECORD, out, [3.3], list(pexlib.PROCESSES), variants, 0)
+        self.assertEqual(set(live["corners"]), set(names))
+        for i, name in enumerate(names):
+            self.assertEqual(live["corners"][name]["tt_27c_3.30v"]["vref_t"], [float(i)] * len(self.an.TEMPS))
+        manifest = out / "sweep-inputs.json"
+        inputs = json.loads(manifest.read_text())
+        self.assertEqual(inputs["netlist_sha256"], {
+            name: {"3.30": pexlib.sha256_file(out / directory / "v3.30/netlist.cir")}
+            for directory, name in inputs["variants"].items()
+        })
+        # New runs can replay from the saved inputs alone. Older manifests use the source record.
+        self.assertEqual(self.an.replay(out, root / "absent-record"), live)
+        without_decks = {key: value for key, value in inputs.items() if key != "netlist_sha256"}
+        manifest.write_text(json.dumps(without_decks))
+        with self.assertRaisesRegex(pexlib.PexNativeError, "netlist_sha256"):
+            self.an.replay(out)
+        del without_decks["version"]  # the first manifest format was unversioned
+        manifest.write_text(json.dumps(without_decks))
+        self.assertEqual(self.an.replay(out, GRAPH_RECORD), live)
+        manifest.write_text(json.dumps(inputs))
+        # Replacing both the client and worker digests still disagrees with the saved pin.
+        for report_path in out.glob("*/*/klt-report.json"):
+            report = json.loads(report_path.read_text())
+            report["environment"]["models_lib_sha256"] = "0" * 64
+            report["environment"]["remote"]["runner_models_lib_sha256"] = "0" * 64
+            report_path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(pexlib.PexNativeError, "client models_lib_sha256"):
+            self.an.replay(out)
+
+    def test_live_and_replay_reject_swapped_variant_or_supply_directories(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        lib_sha = self.use_sweep_test_pdk(root / "pdk")
+        for swap in ("variant", "supply"):
+            with self.subTest(swap=swap):
+                out = root / swap
+
+                def collect(groups):
+                    # A complete report and its adjacent netlist agree even after a swap.
+                    left = out / "full/v2.97"
+                    right = out / ("no_R1_links/v2.97" if swap == "variant" else "full/v3.63")
+                    outcomes = [self.fleet_test_outcome(g, lib_sha, float(i)) for i, g in enumerate(groups)]
+                    left.rename(out / "swap")
+                    right.rename(left)
+                    (out / "swap").rename(right)
+                    for o in outcomes:
+                        o.report = json.loads((o.group.dir / "klt-report.json").read_text())
+                    return outcomes
+
+                with mock.patch.object(batch_sim, "collect", side_effect=collect):
+                    with self.assertRaisesRegex(pexlib.PexNativeError, "full.*netlist_sha256"):
+                        self.an.run_sweep(GRAPH_RECORD, out, [2.97, 3.63], list(pexlib.PROCESSES),
+                                          ["full", "no:R1_links"], 0)
+                with self.assertRaisesRegex(pexlib.PexNativeError, "full.*netlist_sha256"):
+                    self.an.replay(out)
+
+    def test_overlapping_sweeps_preserve_staged_inputs(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root / "pdk")
+        out = root / "staging"
+        out.mkdir()
+        other_record = GRAPH_RECORD.parent / "20261120-pdk-bound"
+
+        def collect(groups):
+            paths = [out / "sweep-inputs.json", *(g.netlist_path for g in groups), *(g.request_path for g in groups)]
+            before = [p.read_bytes() for p in paths]
+            with mock.patch.object(batch_sim, "collect") as second_collect:
+                with self.assertRaisesRegex(pexlib.PexNativeError, "output directory"):
+                    self.an.run_sweep(other_record, out, [3.3], ["ss"], ["full"], 0)
+                second_collect.assert_not_called()
+            self.assertEqual([p.read_bytes() for p in paths], before)
+            raise StopIteration
+
+        with mock.patch.object(batch_sim, "collect", side_effect=collect), self.assertRaises(StopIteration):
+            self.an.run_sweep(GRAPH_RECORD, out, [3.3], ["tt"], ["full"], 0)
+
+    def test_replay_refuses_an_ambiguous_legacy_scale_directory(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "scale_links_5").mkdir()
+        with self.assertRaisesRegex(pexlib.PexNativeError, "scaled variants need sweep-inputs.json"):
+            self.an.replay(root)
+
+    def test_sweep_requests_use_post_layout_budget_and_enforce_ceiling_before_submission(self):
+        import batch_sim
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.use_sweep_test_pdk(root / "pdk")
+        args = ([3.3], list(pexlib.PROCESSES), ["schematic"], 0)
+        with mock.patch.object(batch_sim, "collect", side_effect=StopIteration) as collect:
+            with self.assertRaises(StopIteration):
+                self.an.run_sweep(GRAPH_RECORD, root / "sweep", *args)
+            group, = collect.call_args.args[0]
+            request = json.loads(group.request_path.read_text())
+            timeout = request["options"]["timeout_s"]
+            hosts = request["remote"]["hosts"]
+            self.assertEqual(timeout, batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S)
+            self.assertEqual(hosts, 1)
+            self.assertLessEqual(batch_sim.job_bound_s(len(group.corners), timeout, hosts),
+                                 batch_sim.FLEET_JOB_CEILING_S)
+            collect.reset_mock()
+            with mock.patch.object(batch_sim, "POST_LAYOUT_BATCH_TIMEOUT_S", batch_sim.FLEET_JOB_CEILING_S):
+                with self.assertRaisesRegex(batch_sim.BatchError, "exceeds the fleet"):
+                    self.an.run_sweep(GRAPH_RECORD, root / "over-budget", *args)
+            with self.assertRaisesRegex(pexlib.PexNativeError, "share a two-decimal corner ID"):
+                self.an.run_sweep(GRAPH_RECORD, root / "sweep", [3.3, 3.301], ["tt"], ["schematic"], 0)
+            collect.assert_not_called()
+
+    def test_replay_rejects_wrong_or_missing_worker_models(self):
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6/sweep"
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("schematic", "no_R1_links"):
+            shutil.copytree(sweep / name, root / name, ignore=shutil.ignore_patterns("klt-out"))
+        report_file = root / "no_R1_links/v3.30/klt-report.json"
+        original = report_file.read_text()
+        self.an.replay(root)
+        for change in ("digest", "comparison", "missing_digest", "revision", "missing_worker"):
+            with self.subTest(change=change):
+                report = json.loads(original)
+                workers = report["environment"]["remote"]["fleet"]
+                worker = workers[-1]
+                if change == "digest":
+                    worker["runner_models_lib_sha256"] = "0" * 64
+                elif change == "comparison":
+                    worker["models_lib_comparison"]["status"] = "mismatch"
+                elif change == "missing_digest":
+                    del worker["runner_models_lib_sha256"]
+                elif change == "revision":
+                    worker["worker_environment"]["pdk"]["stamp_text"] = "open_pdks other"
+                else:
+                    workers.pop()
+                report_file.write_text(json.dumps(report))
+                with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links"):
+                    self.an.replay(root)
+
+    def test_replay_rejects_complete_report_from_another_deck(self):
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("schematic", "full", "no_R1_links"):
+                group = root / name / "v3.30"
+                group.mkdir(parents=True)
+                for filename in ("request.json", "netlist.cir", "klt-report.json"):
+                    shutil.copyfile(sweep / name / "v3.30" / filename, group / filename)
+            self.an.replay(root)
+            shutil.copyfile(root / "full/v3.30/klt-report.json", group / "klt-report.json")
+            with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links.*netlist_sha256"):
+                self.an.replay(root)
+            # A pre-manifest run must still reject a matching deck/report pair under the wrong name.
+            shutil.copyfile(root / "full/v3.30/netlist.cir", group / "netlist.cir")
+            with self.assertRaisesRegex(pexlib.PexNativeError, "no:R1_links.*netlist_sha256"):
+                self.an.replay(root)
+
+    def test_partial_sweep_is_refused_not_ranged(self):
+        """A lost shard, a missing corner or a missing reading must stop the
+        fold; an out-of-limit (`fail`) corner is a valid result."""
+        sweep = GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep" / "full" / "v3.30"
+        report = json.loads((sweep / "klt-report.json").read_text())
+        request = json.loads((sweep / "request.json").read_text())
+        self.assertIn("fail", {c["status"] for c in report["corners"]})
+        deck = sweep / "netlist.cir"
+        control = ("schematic", 3.3, report, request, deck)
+        deck_hashes = {name: {"3.30": pexlib.sha256_file(deck)} for name in ("schematic", "full")}
+        self.an.sweep_doc([control], deck_hashes)
+        with self.assertRaisesRegex(pexlib.PexNativeError, "netlist_sha256"):
+            self.an.sweep_doc([("schematic", 3.3, dict(report, environment={}), request, deck)], deck_hashes)
+
+        def lost(r):
+            r["corners"][1].update(status="error", measurements=[], diagnostics=[{"code": "lost_shard"}])
+
+        def dropped(r):
+            del r["corners"][1]
+
+        def unread(r):
+            r["corners"][1]["measurements"] = [m for m in r["corners"][1]["measurements"]
+                                               if not m["name"].endswith("vref_min")]
+
+        for damage in (lost, dropped, unread):
+            with self.subTest(damage=damage.__name__):
+                broken = json.loads(json.dumps(report))
+                damage(broken)
+                with self.assertRaises(pexlib.PexNativeError):
+                    self.an.sweep_doc([control, ("full", 3.3, broken, request, deck)], deck_hashes)
+        row = {"vref_27": 1.21, "vref_min": 1.19, "vref_max": 1.22}
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.render({"corners": {"schematic": {"tt_27c_3.30v": row, "ss_27c_3.30v": row},
+                                        "full": {"tt_27c_3.30v": row}}})
+
+    def test_replay_rebuilds_the_committed_sweep_from_its_reports(self):
+        """The record's `sweep/` is the evidence; `replay` must turn it back
+        into the document the README tables were read from."""
+        doc = self.an.replay(GRAPH_RECORD.parent / "20261227-215532-5edaade6" / "sweep")
+        corners = doc["corners"]
+        self.assertEqual(len(corners), 11)
+        self.assertEqual({len(v) for v in corners.values()}, {5})
+        self.assertTrue(all(c["job_ids"] for v in corners.values() for c in v.values()))
+        tt = "tt_27c_3.30v"
+        self.assertEqual([round(1e3 * (corners["full"][tt][o] - corners["schematic"][tt][o]), 3)
+                          for o in ("vref_27", "vref_min", "vref_max")], [16.837, 20.922, 14.688])
+        self.assertEqual([round(1e3 * (corners["none"][tt][o] - corners["schematic"][tt][o]), 3)
+                          for o in ("vref_27", "vref_min", "vref_max")], [0.0, 0.004, 0.0])
+        with self.assertRaises(pexlib.PexNativeError):
+            self.an.replay(GRAPH_RECORD)  # no variant directories there
 
 
 class GeometryProbe(unittest.TestCase):

@@ -326,12 +326,14 @@ def variants(extracted_text: str, reference_text: str) -> dict[str, str]:
     }
 
 
-def probe_deck(block: str, pdk_lib: str) -> str:
-    process, supply = PROBE_CORNER
+def probe_deck(block: str, pdk_lib: str, corner: tuple[str, float, float] | None = None) -> str:
+    """One operating-point deck; `corner` is `(process, temp_c, supply_v)`,
+    defaulting to the tt / 27 C / 3.30 V probe."""
+    process, temp, supply = corner or (PROBE_CORNER[0], 27.0, PROBE_CORNER[1])
     manifest = json.loads(pexlib.EXPERIMENT_JSON.read_text())
-    head = [f"* attribute_delta probe {process} 27C {supply:.2f}V", f".param vsup={supply}"]
+    head = [f"* attribute_delta probe {process} {temp:g}C {supply:.2f}V", f".param vsup={supply}"]
     head += [f".option {o}" for o in manifest["deck"].get("options") or []]
-    head += [".temp 27", f'.lib "{pdk_lib}" {process}']
+    head += [f".temp {temp:g}", f'.lib "{pdk_lib}" {process}']
     control = [".control", "save all", "op"]
     for label in PROBE_KEYS:
         control.append(f"print v({PROBE_NODES[label]})")
@@ -339,12 +341,14 @@ def probe_deck(block: str, pdk_lib: str) -> str:
     return "\n".join(head + pexlib.dut_body(block) + [""] + control)
 
 
-def probe_block(block: str, pdk, workdir: Path, name: str = "probe") -> dict[str, float]:
-    """ONE tt/27C op probe of `block`: a single sequential local `ngspice -b`
-    (a debug probe, never a grid). Returns {VREF, VA, VB, VBQ, dVBE}; if ngspice
-    omits any node (non-convergence, unknown subckt, ...) raise RuntimeError
-    carrying the log tail."""
-    log = _run_ngspice(probe_deck(block, str(pdk.lib_file)), workdir)
+def probe_block(block: str, pdk, workdir: Path, name: str = "probe",
+                corner: tuple[str, float, float] | None = None) -> dict[str, float]:
+    """ONE operating-point op probe of `block` at `corner` (default the tt/27C
+    probe): a single sequential local `ngspice -b` (a debug probe, never a
+    grid). Returns {VREF, VA, VB, VBQ, dVBE}; if ngspice omits any node
+    (non-convergence, unknown subckt, ...) raise RuntimeError carrying the
+    log tail."""
+    log = _run_ngspice(probe_deck(block, str(pdk.lib_file), corner), workdir)
     by_node = {m.group(1): float(m.group(2))
                for m in re.finditer(rf"^v\((\S+)\)\s*=\s*({_FLOAT})\s*$", log, re.M)}
     vals = {k: by_node[PROBE_NODES[k]] for k in PROBE_KEYS if PROBE_NODES[k] in by_node}
