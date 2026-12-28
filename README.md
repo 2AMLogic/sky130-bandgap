@@ -81,6 +81,44 @@ frequency-qualified form gf180-bandgap uses (`> 60 dB DC–1 kHz` target,
 `> 30 dB @ 1 MHz` stretch) as of DR-006 — closing the one deferred
 port-parity gap DR-005 flagged.
 
+## DC load on VREF
+
+**A 600 kΩ divider from VREF to ground (about 2 µA) is within the supported
+load, at schematic level.** The supported steady-state load is **500 kΩ or
+more to ground** (at most about 2.45 µA), with VREF moving **no more than
+1 mV** from its open-circuit value.
+
+This is a characterized rating from simulation. It is not a row of the
+ratified target table below and does not change that table.
+
+Measured over 45 points (tt/ss/ff/sf/fs × −40/27/125 °C × 2.97/3.30/3.63 V),
+with each loaded value compared to the unloaded value at the same point. "Core"
+is `design/bandgap_core.sch`; "with injector" adds
+`design/startup_injector.sch`.
+
+| Circuit | Load | VREF range (V) | Worst shift from unloaded | Worst-shift corner |
+|---|---|---|---|---|
+| Core | none | 1.18603–1.21754 | — | — |
+| Core | 600 kΩ | 1.18614–1.21763 | +0.122 mV | sf, 125 °C, 2.97 V |
+| Core | 500 kΩ | 1.18616–1.21764 | +0.147 mV | sf, 125 °C, 2.97 V |
+| With injector | none | 1.18608–1.21755 | — | — |
+| With injector | 600 kΩ | 1.18619–1.21763 | +0.110 mV | fs, 125 °C, 2.97 V |
+| With injector | 500 kΩ | 1.18621–1.21764 | +0.133 mV | fs, 125 °C, 2.97 V |
+
+No unloaded point fails: all are inside 1.176–1.224 V, and so are all loaded
+points. Per-corner values:
+[load-regulation record](sim/load-regulation/records/20261228-221204-b9809c90.md).
+
+Not covered, so do not rely on it:
+
+- **The drawn layout.** Load was not simulated on the extracted netlist, whose
+  unloaded output is already below the target (see Status above).
+- **Anything but the DC operating point.** Startup, load steps, loop stability,
+  noise and PSRR with a load attached are unmeasured.
+- **Mismatch and component spread.** No Monte Carlo, no `ll`/`hh` resistor
+  corners, ideal load resistor, trim code 0 only.
+- **Loads below 500 kΩ, capacitive loads, and current sourced into VREF.**
+
 ## Environment setup
 
 Bootstrapping the open-source flow (xschem + ngspice + sky130 PDK via
