@@ -40,7 +40,7 @@
     {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:2fb7472bf71ce66c6b78fd5ac9cdca4d6f26b98d459b7174c4be3b82de109373"
+      "content_hash": "sha256:e1591a8708f52cc609cb37d1cd1606f71830ad1592f6ff40f233430ed4070745"
     },
     {
       "path": "sim/bin/corner-run.py",
@@ -161,6 +161,22 @@
           "path": "sim/line-regulation-post-layout/run_post_layout_linereg.py",
           "role": "runner",
           "content_hash": "sha256:6ba32cde6ed73ec1b7db1eff6761bc0117d9d77c1874f3121dc568782c98f725"
+        }
+      ]
+    },
+    {
+      "directory": "sim/load-regulation",
+      "cold_start": "python3 sim/bin/corner-run.py sim/load-regulation",
+      "files": [
+        {
+          "path": "sim/load-regulation/experiment.json",
+          "role": "experiment",
+          "content_hash": "sha256:e9fb8dd5ba06800f32d7b0a3f4d40f12d6cdb2d4cfbca3b790861a8b73bbe953"
+        },
+        {
+          "path": "sim/load-regulation/testbench/tb_vref_loadreg.sch",
+          "role": "testbench",
+          "content_hash": "sha256:8ec00a70cfdd9c7945ddafbeffd6847ecdc0d040c04875ef087c79289e02672b"
         }
       ]
     },

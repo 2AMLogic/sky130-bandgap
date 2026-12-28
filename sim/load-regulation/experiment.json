@@ -1,0 +1,140 @@
+{
+  "slug": "load-regulation",
+  "title": "DC load regulation: untrimmed VREF with 600 kohm and 500 kohm to ground",
+  "claim": "README.md section 'DC load on VREF' (issue #1001): at schematic level, a resistor of 500 kohm or more from VREF to ground moves VREF by no more than 1 mV from its open-circuit value and leaves it inside 1.20 V +/-2%, over the sim/line-regulation PVT matrix. A characterized rating, not a row of the ratified target table.",
+  "provenance": "schematic",
+  "provenance_source": "sim/load-regulation/testbench/tb_vref_loadreg.sch",
+  "schematic": "testbench/tb_vref_loadreg.sch",
+  "statistical_convention": "N/A (corner-matrix claim)",
+  "corners": {
+    "process": [
+      "tt",
+      "ss",
+      "ff",
+      "sf",
+      "fs"
+    ],
+    "temperature_c": [
+      -40,
+      27,
+      125
+    ],
+    "supply_v": [
+      2.97,
+      3.3,
+      3.63
+    ]
+  },
+  "quick_subset": [
+    [
+      "tt",
+      27,
+      3.3
+    ]
+  ],
+  "deck": {
+    "options": [
+      "wnflag=1",
+      "reltol=1e-6",
+      "vntol=1e-9",
+      "abstol=1e-15"
+    ],
+    "params": {},
+    "analyses": [
+      "op"
+    ]
+  },
+  "measurements": [
+    {
+      "name": "vref_b_open",
+      "expr": "v(vref_b0)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "Unloaded baseline, bare core, against the ratified 1.20 V +/-2% window. A failure here is baseline error, not load regulation."
+    },
+    {
+      "name": "vref_b_600k",
+      "expr": "v(vref_b600)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "bare core with 600 kohm to ground, same window."
+    },
+    {
+      "name": "shift_b_600k_mv",
+      "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+      "unit": "mV",
+      "min": -1.0,
+      "max": 1.0,
+      "note": "Loaded minus unloaded at the matched PVT point, bare core, 600 kohm. 1 mV is the load-shift tolerance README.md states."
+    },
+    {
+      "name": "vref_b_500k",
+      "expr": "v(vref_b500)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "bare core with 500 kohm to ground, same window."
+    },
+    {
+      "name": "shift_b_500k_mv",
+      "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+      "unit": "mV",
+      "min": -1.0,
+      "max": 1.0,
+      "note": "Loaded minus unloaded at the matched PVT point, bare core, 500 kohm. 1 mV is the load-shift tolerance README.md states."
+    },
+    {
+      "name": "vref_i_open",
+      "expr": "v(vref_i0)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "Unloaded baseline, core + startup injector, against the ratified 1.20 V +/-2% window. A failure here is baseline error, not load regulation."
+    },
+    {
+      "name": "vref_i_600k",
+      "expr": "v(vref_i600)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "core + startup injector with 600 kohm to ground, same window."
+    },
+    {
+      "name": "shift_i_600k_mv",
+      "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+      "unit": "mV",
+      "min": -1.0,
+      "max": 1.0,
+      "note": "Loaded minus unloaded at the matched PVT point, core + startup injector, 600 kohm. 1 mV is the load-shift tolerance README.md states."
+    },
+    {
+      "name": "vref_i_500k",
+      "expr": "v(vref_i500)",
+      "unit": "V",
+      "min": 1.176,
+      "max": 1.224,
+      "note": "core + startup injector with 500 kohm to ground, same window."
+    },
+    {
+      "name": "shift_i_500k_mv",
+      "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+      "unit": "mV",
+      "min": -1.0,
+      "max": 1.0,
+      "note": "Loaded minus unloaded at the matched PVT point, core + startup injector, 500 kohm. 1 mV is the load-shift tolerance README.md states."
+    }
+  ],
+  "spread_checks": [
+    {
+      "measurement": "vref_b_open",
+      "min_spread": 0.005,
+      "note": "VREF must move across the matrix, else the corner knobs are not reaching the simulator."
+    }
+  ],
+  "notes": [
+    "Solver tolerances match sim/line-regulation (see its bench header): shifts here are sub-millivolt.",
+    "The supply axis runs as three real corner points (45 points), not as an in-deck sweep."
+  ]
+}
