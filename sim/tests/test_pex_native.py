@@ -1,6 +1,7 @@
 """Tests for sim/pex-native (issue #335): reference composition, the input
 checks (one negative fixture each) and the pinned-klt resistor dialect."""
 
+import copy
 import inspect
 import json
 import os
@@ -19,6 +20,11 @@ import pexlib  # noqa: E402
 import post_layout_spice  # noqa: E402
 
 REF = (PEX / "reference" / "bandgap_core_composed.spice").read_text()
+
+#: The record whose extract-only report took the graph-derived network on all
+#: four resistor legs (issue #613): the base of the `network` CLI's cases.
+GRAPH_QUALIFIED_DIR = "20261227-192431-333be490"
+GRAPH_QUALIFIED = json.loads((PEX / "records" / GRAPH_QUALIFIED_DIR / "extract-only.json").read_text())
 
 
 def extracted(ports=pexlib.ROUTED_PORTS) -> str:
@@ -262,6 +268,84 @@ class PexNative(unittest.TestCase):
             manifest["evidence"]["7"]["content_hash"],
             report["provenance"]["input"]["content_hash"],
         )
+
+    def test_network_check_takes_the_resistor_leg_rule_from_the_shared_helper(self):
+        """Issue #995: which nets must take a graph-derived network, and which
+        dispositions count, is `post_layout_common.leg_networks_fallbacks()`
+        -- the post-layout snapshot qualification's own rule -- so the two
+        paths cannot drift. The native check only wraps it: the helper's
+        verdict is reported verbatim under the native error prefix, for
+        whatever nets and reasons the helper names."""
+        import post_layout_common as plc
+        from check_inputs import check_leg_networks
+
+        good = json.loads((PEX / "records/20261227-192431-333be490/extract-only.json").read_text())
+        with mock.patch.object(plc, "leg_networks_fallbacks", wraps=plc.leg_networks_fallbacks) as helper:
+            check_leg_networks(good)
+        helper.assert_called_once_with(good)
+        verdict = ["ZZ: made_up_reason"]
+        with mock.patch.object(plc, "leg_networks_fallbacks", return_value=verdict) as helper:
+            with self.assertRaisesRegex(
+                pexlib.PexNativeError,
+                r"^resistor-leg nets lack graph-derived resistance: ZZ: made_up_reason$",
+            ):
+                check_leg_networks(good)
+        helper.assert_called_once_with(good)
+
+    def test_network_cli_verdicts_survive_delegating_to_the_shared_helper(self):
+        """Issue #995: the isolated `network` CLI, run under `-I` as run.sh
+        runs it, keeps every verdict the native check gave before it
+        delegated -- over the committed extract-only reports and the edited
+        variants of the graph-qualified one -- while a malformed `nets[]`
+        entry is refused with a diagnostic instead of a traceback."""
+        reduced = {"written": "reduced"}
+        legacy = {"written": "legacy", "fallback_reason": "terminal_mismatch"}
+        refused = "REFUSED: resistor-leg nets lack graph-derived resistance: "
+
+        def edited(change):
+            report = copy.deepcopy(GRAPH_QUALIFIED)
+            change(report["extraction"]["resistance_graph"]["nets"])
+            return report
+
+        def networks(**by_net):
+            return lambda nets: [entry.update(network=by_net[entry["net"]])
+                                 for entry in nets if entry.get("net") in by_net]
+
+        def vb(nets):
+            return next(entry for entry in nets if entry["net"] == "VB")
+
+        scalar = {"written": "scalar"}
+        cases = [
+            ("as committed", edited(lambda nets: None), 0, ""),
+            ("scalar on the four legs", edited(networks(VOUT=scalar, VA=scalar, VB=scalar, VBQ=scalar)), 0, ""),
+            ("fallback on an unrelated net", edited(networks(VSS=legacy)), 0, ""),
+            ("legacy fallback on VB", edited(networks(VB=legacy)), 1, refused + "VB: terminal_mismatch"),
+            ("missing VB", edited(lambda nets: nets.remove(vb(nets))), 1, refused + "VB: no graph network reported"),
+            ("null VB network", edited(networks(VB=None)), 1, refused + "VB: no graph network reported"),
+            ("later duplicate VB fallback", edited(lambda nets: nets.append({"net": "VB", "network": legacy})),
+             1, refused + "VB: terminal_mismatch"),
+            ("nameless entry", edited(lambda nets: nets.append({"network": reduced})),
+             1, "REFUSED: invalid resistance_graph.nets entry: "),
+            ("malformed VB network", edited(networks(VB="reduced")),
+             1, "REFUSED: VB: invalid resistance_graph network: 'reduced'"),
+        ]
+        unreported = [f"{net}: no graph network reported" for net in ("VOUT", "VA", "VB", "VBQ")]
+        for path in sorted((PEX / "records").glob("*/extract-only.json")):
+            if path.parent.name != GRAPH_QUALIFIED_DIR:
+                cases.append((f"committed {path.parent.name}", json.loads(path.read_text()), 1,
+                              refused + ("VOUT: terminal_mismatch, VA: terminal_mismatch, VB: terminal_mismatch"
+                                         if path.parent.name == "20261211-resistance-network" else ", ".join(unreported))))
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, report, code, stderr in cases:
+                with self.subTest(case=label):
+                    path = Path(tmp) / "extract-only.json"
+                    path.write_text(json.dumps(report))
+                    rc = subprocess.run([sys.executable, "-I", str(PEX / "check_inputs.py"), "network", "--report", str(path)],
+                                        capture_output=True, text=True)
+                    self.assertEqual(rc.returncode, code, rc.stderr)
+                    self.assertEqual(rc.stdout, "ok\n" if code == 0 else "")
+                    self.assertTrue(rc.stderr.startswith(stderr), rc.stderr)
+                    self.assertNotIn("Traceback", rc.stderr)
 
     @staticmethod
     def _write_fake_pdk(root: Path, variant: str, ngspice_lib: str, sources: str | None) -> Path:

@@ -16,22 +16,29 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pexlib
+import post_layout_common
 from post_layout_spice import PostLayoutError, check_parasitics_mos_flavour
 
 
 def check_leg_networks(report):
-    """Gate the fleet run on the resistance model actually written to SPICE."""
+    """Gate the fleet run on the resistance model actually written to SPICE.
+
+    Which nets must take a graph-derived network, and which dispositions
+    count, is `post_layout_common.leg_networks_fallbacks()` -- the rule the
+    post-layout snapshot qualification applies to the same report (issue
+    #613), so the two paths cannot drift. This wrapper adds what the native
+    CLI refuses on its own: a malformed `nets[]` entry, refused with a
+    diagnostic rather than a traceback (issue #995).
+    """
     graph = report["extraction"].get("resistance_graph", {})
-    networks = {
-        entry["net"]: entry.get("network", {}) for entry in graph.get("nets", [])
-    }
-    failures = []
-    for pin in pexlib.RESISTOR_LEG_PINS:
-        network = networks.get(pin) or {}
-        if network.get("written") not in ("reduced", "scalar"):
-            failures.append(
-                f"{pin}: {network.get('fallback_reason') or 'no graph network reported'}"
+    for entry in graph.get("nets", []):
+        if not isinstance(entry, dict) or "net" not in entry:
+            raise pexlib.PexNativeError(f"invalid resistance_graph.nets entry: {entry!r}")
+        if not isinstance(entry.get("network") or {}, dict):
+            raise pexlib.PexNativeError(
+                f"{entry['net']}: invalid resistance_graph network: {entry['network']!r}"
             )
+    failures = post_layout_common.leg_networks_fallbacks(report)
     if failures:
         raise pexlib.PexNativeError(
             "resistor-leg nets lack graph-derived resistance: " + ", ".join(failures)
