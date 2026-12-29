@@ -10,8 +10,20 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #1013**: chore(loom): resync installed Loom to v0.20.203
+- **PR #1008**: docs: decline use of this reference on 1.8 V supplies
+- **PR #1007**: chore(loom): resync installed Loom to v0.20.200
+- **PR #1006**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #1000** (closed): Consumer need: a voltage reference that runs from 1.8 V, or a recorded decline
+
 ### 2026-12-28
 
+- **PR #1005**: docs: state the DC load VREF may drive (600 kΩ is supported, schematic level)
+- **PR #1004**: docs: publish the current post-layout vref and retire the superseded 1.00 V record
+- **Issue #1001** (closed): Consumer need: state the DC load vref may drive (no output-load row)
+- **Issue #1002** (closed): Publish the current post-layout vref (docs still cite a superseded 1.00 V record and call its cause open)
 - **PR #998**: chore(loom): resync installed Loom to v0.20.196
 - **PR #996**: pex-native: share the resistor-leg network rule with post-layout extraction
 - **PR #997**: refactor(sim): share staged snapshot publication across post-layout extractors
