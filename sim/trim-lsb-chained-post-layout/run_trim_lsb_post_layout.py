@@ -36,6 +36,7 @@ import json
 import re
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -76,6 +77,8 @@ FINE_PER_LEG = 20
 FINE_COLUMNS = 10
 
 TITLE = "DR-002 fine-trim steps on the extracted routed layout (issue #1010)"
+
+IN_FLIGHT = 17  # requests in flight at once (fleet-side work; instance launch dominates the wall time)
 
 CONSTRUCTION_NOTE = (
     "Code 0 is the extraction as drawn. Codes -1..-16 are CONSTRUCTED: on each leg the last fine unit's `VA`/`VB` "
@@ -159,6 +162,9 @@ def segment_index(unit_xy: tuple[float, float], all_xy: list[tuple[float, float]
 def build_tap_map(body: list[str], sizing: dict) -> dict:
     """{"chains": {leg: [...]}, "taps": {code: {leg: {...}}}} from the extracted body."""
     units = resistor_units(body)
+    for name, u in units.items():
+        if net_of(u["nodes"][0]) == net_of(u["nodes"][1]):
+            raise TapMapError(f"{name} is shorted on net {net_of(u['nodes'][0])}")
     fine_um = sizing["r_lseg_trim"]
     all_xy = [u["xy"] for u in units.values() if u["length_um"] == fine_um]
     if int(sizing["n_r2_fine"]) != FINE_PER_LEG or len(all_xy) != 2 * FINE_PER_LEG:
@@ -279,6 +285,36 @@ def determination(checks: list[dict]) -> list[str]:
         ok = sum(1 for c in mine if c["pass"])
         out.append(f"- `{name}`: **{'PASS' if ok == len(mine) else 'FAIL'}** ({ok}/{len(mine)} corners)")
     return out
+
+
+def run_batch(groups, attempts: int = 4) -> list:
+    """Every request through the fleet, `IN_FLIGHT` at a time. A request that
+    returned no report (a launch the client could not confirm, say) is retried
+    with `klt sim --resume`, which re-attaches to the recorded job instead of
+    submitting a second one. Nothing runs locally."""
+    done: dict = {}
+    for attempt in range(1, attempts + 1):
+        pending = [g for g in groups if g.dir not in done]
+        if not pending:
+            break
+        with ThreadPoolExecutor(max_workers=IN_FLIGHT) as pool:
+            futures = [pool.submit(batch_sim.run_klt, g) for g in pending]
+            for future in as_completed(futures):
+                o = future.result()
+                if o.report is None:
+                    print(f"  attempt {attempt}: {o.group.dir.name}: {o.error}", flush=True)
+                    o.group.resume = (o.group.dir / "klt-out" / "batch-receipt.json").is_file()
+                    continue
+                done[o.group.dir] = o
+                print(f"  [{len(done):>2}/{len(groups)}] {o.group.dir.name} status={o.report.get('status')}", flush=True)
+    missing = [g.dir.name for g in groups if g.dir not in done]
+    if missing:
+        raise batch_sim.BatchError(f"no report after {attempts} attempts for {missing}; no record written")
+    outcomes = [done[g.dir] for g in groups]
+    dead = [o.group.dir.name for o in outcomes if batch_sim.job_died_before_simulating(o.report)]
+    if dead:
+        raise batch_sim.BatchError(f"job(s) died before simulating: {dead}; no record written")
+    return outcomes
 
 
 def build_body(args, pdk, run_dir: Path) -> tuple[list[str], dict]:
@@ -453,10 +489,13 @@ def verify(args) -> int:
     body, layout_provenance = build_body(args, pdk, run_dir)
     tap_map = build_tap_map(body, sizing)
     check_tap_map(body, tap_map, sizing)
-    groups, by_dir = write_groups(body, tap_map, pin, run_dir / "requests", args.timeout)
+    requests_dir = Path(args.resume_requests).resolve() if args.resume_requests else run_dir / "requests"
+    groups, by_dir = write_groups(body, tap_map, pin, requests_dir, args.timeout)
+    for g in groups:
+        g.resume = (g.dir / "klt-out" / "batch-receipt.json").is_file()
     print(f"record id  : {record_id}")
     print(f"layout     : {layout_provenance['layout_record_id']}")
-    print(f"requests   : {len(groups)} under {(run_dir / 'requests').relative_to(REPO_ROOT)}")
+    print(f"requests   : {len(groups)} under {requests_dir.relative_to(REPO_ROOT)}")
     if args.dry_run:
         print("(dry run: nothing submitted, nothing written under sim/ records)")
         return 0
@@ -464,7 +503,7 @@ def verify(args) -> int:
     record_paths = setup_record_paths(HERE, record_id, with_snapshot=True)
     _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
     try:
-        outcomes = rt.run_batch(groups)
+        outcomes = run_batch(groups)
     except batch_sim.BatchError as err:
         print(f"{SLUG}: batch error: {err}", file=sys.stderr)
         return 1
@@ -535,6 +574,9 @@ def verify(args) -> int:
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_common_args(p, timeout_default=batch_sim.POST_LAYOUT_BATCH_TIMEOUT_S)
+    p.add_argument("--resume-requests", metavar="DIR", default=None,
+                   help="re-attach to the fleet jobs an interrupted run submitted from DIR (its requests/ "
+                        "directory); klt refuses a request or netlist that has changed")
     return verify(p.parse_args(argv))
 
 
