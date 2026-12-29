@@ -1091,7 +1091,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:fdd7b4fe765a29fdc1cff7830f9f8e1bd287f5c27f8331d5fd9d981f0471b3f1",
+        "content_hash": "sha256:a6626a304a09d0ed06a39b8dae5ea156778e1d1d5eec54deaaddf7c8d50802dd",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1100,7 +1100,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:fdd7b4fe765a29fdc1cff7830f9f8e1bd287f5c27f8331d5fd9d981f0471b3f1",
+          "content_hash": "sha256:a6626a304a09d0ed06a39b8dae5ea156778e1d1d5eec54deaaddf7c8d50802dd",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"

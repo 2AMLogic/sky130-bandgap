@@ -99,6 +99,14 @@ frequency-qualified form gf180-bandgap uses (`> 60 dB DC–1 kHz` target,
 `> 30 dB @ 1 MHz` stretch) as of DR-006 — closing the one deferred
 port-parity gap DR-005 flagged.
 
+## Not for 1.8 V supplies
+
+**Do not select this block for a 1.8 V ±10% (1.62–1.98 V) rail, including for
+operation from −40 to 125 °C.** The reason is the supply voltage: the only
+supply range this block supports is **2.97–3.63 V** (3.3 V ±10%), as scoped by
+[DR-001](spec/decision-records/DR-001-supply-flavor-scope.md). A 1.8 V
+reference would be a separate proposal, with no delivery commitment.
+
 ## DC load on VREF
 
 **A 600 kΩ divider from VREF to ground (about 2 µA) is within the supported
