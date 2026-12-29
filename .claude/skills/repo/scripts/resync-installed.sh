@@ -23,6 +23,15 @@
 # These are the same three codes /repo:update-tools already documents for Loom's
 # resync, so a caller can drive either tool with one branch.
 #
+# LINKED CONSUMERS (INSTALLER-CONTRACT.md L7, repo#880) write nothing here. When
+# .repo/install-metadata.json records `"mode": "linked"`, the installed surfaces
+# are symlinks into the machine's link root and the version in force is whatever
+# the channel points at: this script exits 0 with "linked: nothing to refresh"
+# when the consumer's layout_version matches the channel's, 2 when it differs
+# (re-link with `install.sh --link`), and 1 when the channel is missing from the
+# link root. In copy mode, a destination reached through a symlinked parent
+# directory is skipped by name for the same reason — see sync_one().
+#
 # WHAT IT TOUCHES — the pure-copy surface map install.sh writes, plus ONE
 # targeted field edit (not a copy — see the CLAUDE.md entry under OUT OF SCOPE
 # below for the split) it shares with install.sh:
@@ -38,8 +47,12 @@
 #   .claude/commands/repo/<cmd>.md                      <- commands/repo/<cmd>.md
 #   .agents/skills/repo/SKILL.md                        <- skills/repo/SKILL.md (Codex form)
 #   .agents/skills/repo-<cmd>/SKILL.md                  <- commands/repo/<cmd>.md (Codex form)
-#   (.agents/skills/repo/references/ is removed: pre-#676 layout, marker-gated)
-#   CLAUDE.md (REPO-SKILLS block, restamped to $VERSION) <- targeted field edit, not a copy
+#   .claude/skills/repo/references/*.md                 <- skills/repo/references/*.md (when present)
+#   .agents/skills/repo/references/*.md                 <- skills/repo/references/*.md (Codex form, when
+#     present; source-backed files are kept, only unbacked pre-#676 copies are removed, marker-gated)
+#   .claude/skills/repo/hooks/guard-agy-bridge.sh       <- hooks/repo/guard-agy-bridge.sh (covered by hooks/*.sh)
+#   AGENTS.md (REPO-SKILLS block, managed skills only)  <- version-token restamp in a separate regular file
+#   CLAUDE.md (REPO-SKILLS block)                       <- version-token restamp, through a symlink to AGENTS.md
 #
 # The Codex half is refreshed ONLY when it is already installed and carries this
 # package's ownership marker. A repo installed before Codex packaging existed, or
@@ -48,16 +61,21 @@
 # to adopt it (that is what the layout_version warning below is telling you).
 #
 # EXPLICITLY OUT OF SCOPE (owned by install.sh / uninstall.sh, not by resync),
-# WITH ONE NARROW EXCEPTION for CLAUDE.md's version token (repo#407):
+# WITH ONE NARROW EXCEPTION for the pointer blocks' version token (repo#407):
 #   .claude/settings.json  - hook wiring is a JSON merge into a file the consumer
 #                            also owns; re-run install.sh if the wiring is missing
-#   CLAUDE.md              - the REPO-SKILLS marker block's BOILERPLATE PROSE
+#   .agents/hooks.json     - the Antigravity (agy) hook wiring is a JSON merge into a
+#                            file the consumer also owns, the same class as
+#                            .claude/settings.json: resync ships guard-agy-bridge.sh
+#                            but does NOT wire it; re-run install.sh if the agy hooks
+#                            are missing (/repo:handoff's step-0 agy preflight reports it)
+#   CLAUDE.md / AGENTS.md  - the REPO-SKILLS marker blocks' BOILERPLATE PROSE
 #                            (wording, structure) is install.sh's alone — a full
 #                            block rewrite only ever happens there. Resync DOES
 #                            own the "v<version>" token inside that block, the
 #                            same way it already owns install-metadata.json's
-#                            version field: every run restamps the whole block
-#                            to the source's current $VERSION, so the two can
+#                            version field: every run restamps that token to
+#                            the source's current $VERSION, so the two can
 #                            never disagree (the bug this exception fixes: a
 #                            resync from N->M used to leave metadata at M while
 #                            this block kept reading vN). A block that was never
@@ -84,12 +102,9 @@
 # what the list deliberately does NOT cover (metadata, settings.json,
 # .gitignore, CLAUDE.md's marker block).
 #
-# IT NEVER UNINSTALLS. There is no code path in this file that removes a file in
-# the target: the only `rm` calls target temp files this script itself created.
-# A file under the installed surfaces with no counterpart in the source (a
-# consumer-local command, a command dropped upstream, a stale copy) is reported
-# and LEFT ALONE. Removing installed surfaces is uninstall.sh's job, and it must
-# stay a separate, explicit action — a refresh that can delete is not a refresh.
+# Consumer-local files with no source counterpart are reported and left alone.
+# Stale per-command Codex skills are an ownership-gated exception: only the
+# generated SKILL.md and its otherwise empty directory may be removed.
 #
 # RESOLVING THE SOURCE (contract C6 order, implemented rather than restated):
 #   1. --source <path>, when given.
@@ -122,6 +137,9 @@
 # a consumer-side script must not hard-depend on a tool the consumer may lack.
 
 set -uo pipefail
+
+# An exported CDPATH redirects each relative `cd` below to a same-named directory on that path and echoes it into the capture (repo#926).
+unset CDPATH
 
 RED=''; GREEN=''; BLUE=''; YELLOW=''; NC=''
 if [[ -t 1 ]]; then
@@ -182,7 +200,7 @@ json_bool() {  # <file> <key> -> true|false, or empty
 }
 
 json_number() {  # <file> <key> -> numeric value, or empty
-  [[ -f "$1" ]] || return 0
+  [[ -f "$1" ]] || return 1
   if have_jq; then
     jq -r --arg k "$2" 'if (.[$k]? | type) == "number" then (.[$k] | tostring) else empty end' "$1" 2>/dev/null
   else
@@ -215,6 +233,43 @@ SKILL_ROOT="$TARGET/.claude/skills/repo"
 METADATA="$SKILL_ROOT/install-metadata.json"
 SIDECAR="$SKILL_ROOT/.install-local.json"
 
+# ---------------------------------------------------------------------------
+# Linked mode (INSTALLER-CONTRACT.md L7, repo#880). Decided BEFORE the copy-mode
+# metadata is consulted: in a linked consumer .claude/skills/repo is a committed
+# symlink into a channel, so the copy-mode metadata does not exist there — and
+# any write this script made would land in the link root, which is read-only to
+# sessions and shared by every consumer on the machine. There is nothing to
+# refresh: the payload a linked consumer runs IS the channel's version tree, and
+# moving that is `install.sh --host --activate`. Re-linking is the consumer's
+# one action, and only when the SET OF LINKS (layout_version) changed.
+#
+# Writes nothing on any path. Exit 0 = layouts agree ("linked: nothing to
+# refresh"); 2 = they differ (re-link); 1 = the channel is missing from the
+# link root (host-install it first). --dry-run reports identically.
+# ---------------------------------------------------------------------------
+LINKED_METADATA="$TARGET/.repo/install-metadata.json"
+if [[ -f "$LINKED_METADATA" && "$(json_string "$LINKED_METADATA" mode)" == linked ]]; then
+  LINK_ROOT="$(json_string "$LINKED_METADATA" link_root)"
+  LINK_CHANNEL="$(json_string "$LINKED_METADATA" channel)"
+  LINK_LAYOUT="$(json_number "$LINKED_METADATA" layout_version)"
+  [[ -n "$LINK_LAYOUT" ]] || LINK_LAYOUT="(none)"
+  LINK_CHANNEL_HOME="$LINK_ROOT/repo/$LINK_CHANNEL"
+  if [[ -z "$LINK_ROOT" || -z "$LINK_CHANNEL" || ! -e "$LINK_CHANNEL_HOME/VERSION" ]]; then
+    die "Linked consumer, but the channel '$LINK_CHANNEL' is missing from the link root (expected $LINK_CHANNEL_HOME/VERSION).
+        Nothing was written. Host-install it on this machine: install.sh --host --root $(printf %q "${LINK_ROOT:-<link-root>}") --channel $(printf %q "$LINK_CHANNEL")"
+  fi
+  LINK_CHANNEL_LAYOUT="$(tr -d '[:space:]' <"$LINK_CHANNEL_HOME/layout_version" 2>/dev/null)"
+  [[ -n "$LINK_CHANNEL_LAYOUT" ]] || LINK_CHANNEL_LAYOUT="(none)"
+  if [[ "$LINK_LAYOUT" != "$LINK_CHANNEL_LAYOUT" ]]; then
+    echo -e "${RED}✗ Linked consumer: layout_version differs — this repo was linked at $LINK_LAYOUT, channel '$LINK_CHANNEL' on this machine is $LINK_CHANNEL_LAYOUT. Nothing was written.
+  Re-link to adopt the channel's layout: <source>/install.sh --link=$(printf %q "$LINK_CHANNEL") --root $(printf %q "$LINK_ROOT") $(printf %q "$TARGET")${NC}" >&2
+    exit 2
+  fi
+  LINK_CHANNEL_VERSION="$(tr -d '[:space:]' <"$LINK_CHANNEL_HOME/VERSION" 2>/dev/null)"
+  echo -e "${GREEN}✓ linked: nothing to refresh${NC} (linked at layout $LINK_LAYOUT; channel '$LINK_CHANNEL' at $LINK_CHANNEL_HOME is $LINK_CHANNEL_VERSION)"
+  exit 0
+fi
+
 # Same markers install.sh/uninstall.sh use for the CLAUDE.md REPO-SKILLS block
 # (install.sh:68-69, uninstall.sh:21-22) — not hoisted into a shared lib, so
 # redefined identically here, same as those two already do independently.
@@ -239,6 +294,21 @@ fi
 if [[ ! -f "$METADATA" ]]; then
   die "No Repo Skills install found in $TARGET (expected .claude/skills/repo/install-metadata.json).
        resync refreshes an existing install; run <source>/install.sh '$TARGET' to install it first."
+fi
+
+if [[ ! -r "$METADATA" ]] || ! cat "$METADATA" >/dev/null 2>&1; then
+  die "Cannot read $METADATA — refusing to resync with default install options.
+       Nothing was written. Fix permissions on .claude/skills/repo/install-metadata.json or re-run <source>/install.sh '$TARGET'."
+fi
+
+if have_jq; then
+  if ! jq -se 'length == 1 and (.[0] | type == "object")' "$METADATA" >/dev/null 2>&1; then
+    die "Cannot parse $METADATA as a JSON object — refusing to resync with default install options.
+       Nothing was written. Repair .claude/skills/repo/install-metadata.json or re-run <source>/install.sh '$TARGET'."
+  fi
+elif ! grep -q '[^[:space:]]' "$METADATA" 2>/dev/null; then
+  die "Cannot parse $METADATA (file is empty) — refusing to resync with default install options.
+       Nothing was written. Repair .claude/skills/repo/install-metadata.json or re-run <source>/install.sh '$TARGET'."
 fi
 
 # ---------------------------------------------------------------------------
@@ -340,12 +410,32 @@ fi
 # "refresh what we can", which is strictly better than refusing; this one would
 # degrade toward silently overwriting files the consumer declared theirs, which
 # is worse than doing nothing at all and is precisely the failure repo#511 fixed.
+#
+# The same refusal for the same reason when the lib predates the SECOND pin
+# list (repo#1377): a clone older than v0.29.0 ships a resync_ignore_load()
+# that reads the legacy location alone, so a non-empty .repo/resync-ignore loads
+# nothing and every file pinned there is overwritten — in apply, and reported
+# `would sync` in a preview. resync_ignore_pin_lists() arrived in the commit
+# that taught the loader that location, so its absence is the capability
+# boundary. The shared formatter a `pinned` line prefers is younger (#1289) and
+# stays optional below.
 if [[ -f "$SOURCE_ROOT/lib/resync-ignore.sh" ]]; then
   # shellcheck source=../../lib/resync-ignore.sh
   source "$SOURCE_ROOT/lib/resync-ignore.sh"
+  if [[ -s "$TARGET/.repo/resync-ignore" ]] && ! declare -F resync_ignore_pin_lists >/dev/null; then
+    die "$TARGET/.repo/resync-ignore declares repo-owned paths, but $SOURCE_ROOT/lib/resync-ignore.sh
+         cannot read that list — it predates the second pin-list location and would overwrite every
+         file pinned there. Update the source clone (or pass --source /path/to/a/current/repo-skills)
+         and retry. Nothing was written."
+  fi
   resync_ignore_load "$TARGET"
-elif [[ -s "$TARGET/.claude/skills/repo/resync-ignore" ]]; then
-  die "$TARGET/.claude/skills/repo/resync-ignore declares repo-owned paths, but $SOURCE_ROOT/lib/resync-ignore.sh
+elif [[ -s "$TARGET/.claude/skills/repo/resync-ignore" || -s "$TARGET/.repo/resync-ignore" ]]; then
+  # The lib is absent here, so both pin-list locations are spelled literally.
+  _old_pin_lists=""
+  for _old_pin_rel in .claude/skills/repo/resync-ignore .repo/resync-ignore; do
+    [[ -s "$TARGET/$_old_pin_rel" ]] && _old_pin_lists+="${_old_pin_lists:+, }$TARGET/$_old_pin_rel"
+  done
+  die "$_old_pin_lists declares repo-owned paths, but $SOURCE_ROOT/lib/resync-ignore.sh
        is missing — that clone predates the pin list and would overwrite every pinned file.
        Pull that clone (or pass --source /path/to/a/current/repo-skills) and retry. Nothing was written."
 else
@@ -356,8 +446,25 @@ else
   resync_ignore_warn_dead_pins() { return 0; }
 fi
 
-# The CLAUDE.md marker-block surgery primitive (repo#38) — the only sanctioned
-# way to touch the REPO-SKILLS block, shared with install.sh/uninstall.sh.
+# The pin list(s) a `pinned` report line names — the file(s) that actually exist
+# in the target, joined with ", " by the lib's ONE shared formatter
+# (resync_ignore_pin_lists_txt), the same function install.sh's and
+# uninstall.sh's diagnostics call. Computed once. A `--source` clone older than
+# that formatter still ships resync_ignore_pin_lists(), so its list is joined
+# here the same way rather than misreported; with neither, fall back to the
+# legacy path.
+RESYNC_PIN_LISTS_TXT=""
+if declare -F resync_ignore_pin_lists_txt >/dev/null; then
+  RESYNC_PIN_LISTS_TXT="$(resync_ignore_pin_lists_txt "$TARGET")"
+elif declare -F resync_ignore_pin_lists >/dev/null; then
+  while IFS= read -r _pin_list_rel; do
+    [[ -n "$_pin_list_rel" ]] && RESYNC_PIN_LISTS_TXT+="${RESYNC_PIN_LISTS_TXT:+, }$_pin_list_rel"
+  done < <(resync_ignore_pin_lists "$TARGET")
+fi
+[[ -n "$RESYNC_PIN_LISTS_TXT" ]] || RESYNC_PIN_LISTS_TXT="$RESYNC_IGNORE_REL"
+
+# The marker validation and byte-preserving read are shared with the
+# install.sh/uninstall.sh block writer (repo#38).
 # Soft-sourced like the two above: an older source clone that predates this
 # primitive can still resync every other surface; it just leaves the version
 # token in CLAUDE.md's block for install.sh to catch up on the next full run.
@@ -412,16 +519,6 @@ else
   GUARD_POLICY=""
 fi
 
-# A layout bump means destinations moved or a metadata field changed meaning —
-# things a pure file refresh cannot fix. Warn loudly and keep going (the refresh
-# is still an improvement over stale files) rather than refusing outright.
-INSTALLED_LAYOUT="$(json_number "$METADATA" layout_version)"
-if [[ -n "$INSTALLED_LAYOUT" && "$INSTALLED_LAYOUT" != "$REPO_SKILLS_LAYOUT_VERSION" ]]; then
-  warn "Layout version differs (installed $INSTALLED_LAYOUT, source $REPO_SKILLS_LAYOUT_VERSION):"
-  warn "a resync only refreshes file contents. Re-run '$SOURCE_ROOT/install.sh $TARGET' to pick up"
-  warn "moved destinations or changed wiring."
-fi
-
 # ---------------------------------------------------------------------------
 # Build the plan. Parallel arrays (not associative) so this runs on bash 3.2,
 # which is still what macOS ships.
@@ -433,6 +530,10 @@ plan() {  # <source-rel> <dest-rel> <exec:0|1> [transform: render|codex-skill|co
 }
 
 plan "skills/repo/SKILL.md"                 ".claude/skills/repo/SKILL.md"                    0
+for _ref in "$SOURCE_ROOT"/skills/repo/references/*.md; do
+  [[ -f "$_ref" ]] || continue
+  plan "skills/repo/references/$(basename "$_ref")" ".claude/skills/repo/references/$(basename "$_ref")" 0
+done
 # Only planned when the recorded install decision says the guard was actually
 # installed (repo#490) — a target that deferred to another tool's guard at
 # install time (GUARD_HOOK_INSTALLED=false) never had this file, and a resync
@@ -444,6 +545,7 @@ if [[ "$GUARD_HOOK_INSTALLED" == true ]]; then
   plan "hooks/repo/guard-destructive.sh"      ".claude/skills/repo/hooks/guard-destructive.sh"  1
 fi
 plan "hooks/repo/session-start-handoff.sh"  ".claude/skills/repo/hooks/session-start-handoff.sh" 1
+plan "hooks/repo/guard-agy-bridge.sh"       ".claude/skills/repo/hooks/guard-agy-bridge.sh"      1
 plan "scripts/repo/repo-scrub-forks.sh"     ".claude/skills/repo/scripts/repo-scrub-forks.sh" 1
 plan "scripts/repo/repo-org-policy.py"      ".claude/skills/repo/scripts/repo-org-policy.py" 1
 plan "scripts/repo/repo-optimize-ci.py"     ".claude/skills/repo/scripts/repo-optimize-ci.py" 1
@@ -495,6 +597,10 @@ if [[ "$CODEX_EMITTER" == true ]] && codex_skill_is_managed "$TARGET/$CODEX_SKIL
     die "The source cannot safely migrate local Codex references. Update the source clone and retry."
   fi
   plan "skills/repo/SKILL.md" "$CODEX_SKILL_REL/SKILL.md" 0 codex-skill
+  for _ref in "$SOURCE_ROOT"/skills/repo/references/*.md; do
+    [[ -f "$_ref" ]] || continue
+    plan "skills/repo/references/$(basename "$_ref")" "$CODEX_REFERENCES_REL/$(basename "$_ref")" 0
+  done
   while IFS= read -r cmd; do
     [[ -n "$cmd" ]] || continue
     # Per-command skills (repo#676). A repo-<verb> dir someone else authored
@@ -504,6 +610,29 @@ if [[ "$CODEX_EMITTER" == true ]] && codex_skill_is_managed "$TARGET/$CODEX_SKIL
       plan "commands/repo/$cmd.md" "$_cmd_dir/SKILL.md" 0 codex-command
     fi
   done <<<"$COMMANDS"
+fi
+
+# A partial reinstall can leave the managed copies at different layouts.
+# Use the legacy fallback only if the metadata was read and had no layout.
+layout_for_stamp() {
+  local metadata="$1" legacy_layout="$2" layout
+  if ! layout="$(json_number "$metadata" layout_version)" || [[ -z "${layout:-$legacy_layout}" ]]; then
+    warn "Could not determine layout_version for ${metadata#"$TARGET"/} — version stamp skipped"
+    return 1
+  fi
+  layout="${layout:-$legacy_layout}"
+  if [[ "$layout" != "$REPO_SKILLS_LAYOUT_VERSION" ]]; then
+    warn "Layout version differs (${metadata#"$TARGET"/} records $layout, source $REPO_SKILLS_LAYOUT_VERSION)."
+    warn "A resync only refreshes file contents. Re-run '$SOURCE_ROOT/install.sh $TARGET' to pick up"
+    warn "moved destinations or changed wiring. The recorded layout_version is intentionally left at $layout."
+  fi
+  printf '%s\n' "$layout"
+}
+
+CLAUDE_LAYOUT="$(layout_for_stamp "$METADATA" "$REPO_SKILLS_LAYOUT_VERSION")" || CLAUDE_LAYOUT=""
+CODEX_LAYOUT=""
+if [[ -n "$CODEX_ROOT" && -f "$CODEX_ROOT/install-metadata.json" ]]; then
+  CODEX_LAYOUT="$(layout_for_stamp "$CODEX_ROOT/install-metadata.json" "$CLAUDE_LAYOUT")" || CODEX_LAYOUT=""
 fi
 
 # Deferred self-update: this script is one of the files it refreshes, so it goes
@@ -535,6 +664,12 @@ emit() {
   esac
 }
 
+# exec_bit_missing <exec:0|1> <dest-abs> — true when the plan requires the
+# destination to be executable and it is not. The mode half of "in sync"
+# (repo#1460): install.sh marks every hook and helper executable, so a copy
+# whose bytes match but which nobody can run is drift, not `unchanged`.
+exec_bit_missing() { [[ "$1" == 1 && ! -x "$2" ]]; }
+
 sync_one() {  # <source-rel> <dest-rel> <exec:0|1> <transform>
   local src="$SOURCE_ROOT/$1" dst="$TARGET/$2" is_exec="$3" xform="$4" tmp dstdir
 
@@ -544,7 +679,7 @@ sync_one() {  # <source-rel> <dest-rel> <exec:0|1> <transform>
   # retired" a clean `pinned` line rather than a confusing `skipped (no
   # counterpart in source)` one.
   if resync_ignore_is_pinned "$2"; then
-    N_PINNED=$((N_PINNED + 1)); report "pinned" "$YELLOW" "$2" "repo-owned via $RESYNC_IGNORE_REL"; return
+    N_PINNED=$((N_PINNED + 1)); report "pinned" "$YELLOW" "$2" "repo-owned via $RESYNC_PIN_LISTS_TXT"; return
   fi
 
   if [[ ! -f "$src" ]]; then
@@ -555,6 +690,23 @@ sync_one() {  # <source-rel> <dest-rel> <exec:0|1> <transform>
   # contract dogfooding depends on.
   if [[ -L "$dst" ]]; then
     N_SKIPPED=$((N_SKIPPED + 1)); report "skipped" "$YELLOW" "$2" "symlinked (dev-mode install)"; return
+  fi
+  # A symlinked PARENT (repo#880). The check above covers a destination that is
+  # itself a link; it does not cover a DIRECTORY on the way to the destination
+  # being one. In a linked consumer .claude/skills/repo points into the link
+  # root, so a write "into" it would land in the read-only tree every consumer
+  # on the machine shares — and a resync that can write there is not a refresh
+  # of this repo. Walk every component between the target root and the
+  # destination's directory; any link skips the file, under --dry-run too.
+  if [[ "$2" == */* ]]; then
+    local _rel_dir="${2%/*}" _probe="$TARGET" _comp
+    IFS='/' read -ra _sync_parents <<<"$_rel_dir"
+    for _comp in "${_sync_parents[@]}"; do
+      _probe="$_probe/$_comp"
+      if [[ -L "$_probe" ]]; then
+        N_SKIPPED=$((N_SKIPPED + 1)); report "skipped" "$YELLOW" "$2" "symlinked parent (${_probe#"$TARGET"/} is a link)"; return
+      fi
+    done
   fi
 
   if [[ "$DRY_RUN" == true ]]; then
@@ -570,7 +722,11 @@ sync_one() {  # <source-rel> <dest-rel> <exec:0|1> <transform>
     if [[ ! -e "$dst" ]]; then
       N_CREATED=$((N_CREATED + 1)); report "would add" "$GREEN" "$2"
     elif cmp -s "$tmp" "$dst"; then
-      N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$2"
+      if exec_bit_missing "$is_exec" "$dst"; then
+        N_UPDATED=$((N_UPDATED + 1)); report "would sync" "$GREEN" "$2" "execute bit missing"
+      else
+        N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$2"
+      fi
     else
       N_UPDATED=$((N_UPDATED + 1)); report "would sync" "$GREEN" "$2"
     fi
@@ -596,122 +752,137 @@ sync_one() {  # <source-rel> <dest-rel> <exec:0|1> <transform>
     report "FAILED" "$RED" "$2" "unsubstituted ${RENDER_LEAKED[*]}"; return
   fi
 
-  local existed=false
+  local existed=false detail=""
   [[ -e "$dst" ]] && existed=true
   if [[ "$existed" == true ]] && cmp -s "$tmp" "$dst"; then
-    rm -f "$tmp"
-    N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$2"
-    return
+    if ! exec_bit_missing "$is_exec" "$dst"; then
+      rm -f "$tmp"
+      N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$2"
+      return
+    fi
+    # Preserve the copy's permissions on the staged inode. Changing the
+    # installed inode directly would also change any consumer-local hard links.
+    if ! cp -p "$dst" "$tmp" 2>/dev/null; then
+      rm -f "$tmp"
+      N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$2 (copy failed)")
+      report "FAILED" "$RED" "$2" "cannot stage permission repair"; return
+    fi
+    detail="execute bit restored"
   fi
 
-  [[ "$is_exec" == 1 ]] && chmod +x "$tmp" 2>/dev/null
+  # chmod can return success without making the file executable (for example
+  # under umask 0111 or on a noexec mount). Verify before publishing the copy.
+  if [[ "$is_exec" == 1 ]] && { ! chmod +x "$tmp" 2>/dev/null || exec_bit_missing "$is_exec" "$tmp"; }; then
+    rm -f "$tmp"
+    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$2 (not executable)")
+    report "FAILED" "$RED" "$2" "cannot make executable"; return
+  fi
   if ! mv -f "$tmp" "$dst" 2>/dev/null; then
     rm -f "$tmp"
     N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$2 (rename failed)"); report "FAILED" "$RED" "$2" "cannot replace"; return
   fi
   if [[ "$existed" == true ]]; then
-    N_UPDATED=$((N_UPDATED + 1)); report "synced" "$GREEN" "$2"
+    N_UPDATED=$((N_UPDATED + 1)); report "synced" "$GREEN" "$2" "$detail"
   else
     N_CREATED=$((N_CREATED + 1)); report "added" "$GREEN" "$2"
   fi
 }
 
-# sync_claude_md_block — the ONE targeted field edit this script makes (repo#407):
-# restamp the REPO-SKILLS block's "v<version>" token in CLAUDE.md to $VERSION.
-# Not a sync_one() candidate: the destination isn't a copy of a source file, it's
-# a marker span inside a consumer-owned file, so this reuses
-# claude_md_block_rewrite() (repo#38) directly instead.
-#
-# Silently does nothing when:
-#   - CLAUDE.md has no REPO-SKILLS block at all (never installed, or removed) —
-#     resync must not add one, same as the Codex surface's opt-in-only gate.
-#   - the commands destination is gitignored — mirrors install.sh's own skip.
-#   - the source clone predates lib/claude-md-block.sh (CLAUDE_MD_BLOCK_AVAILABLE).
-# A present-but-unresolvable marker layout (repo#38's failure mode: another
-# tool's block glued onto this one with no intervening newline) is reported as
-# a FAILURE, exactly like install.sh's own refusal-and-warn — never guessed at.
-sync_claude_md_block() {
-  local dst="$TARGET/CLAUDE.md" rel="CLAUDE.md" block_file scratch dstdir
+# _sync_md_block <target-file> <display-path> <dest-gitignored>
+# Restamp the installed version in the validated marker span. Preserve the
+# rest of the file, including edits inside the block and its line endings.
+_sync_md_block() {
+  local dst="$1" rel="$2" dest_gitignored="$3" tmp dstdir mode
+  local content prefix body suffix match replacement
+  local version_line='(This repository has \[Repo Skills\]\(https://github[.]com/(2AMLogic|rjwalters)/repo\) v)([0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.+-]+)?|unknown) installed'
 
-  [[ "$CLAUDE_MD_BLOCK_AVAILABLE" == true ]] || return
-  [[ -f "$dst" ]] && grep -qF "$MARKER_BEGIN" "$dst" 2>/dev/null || return
-
-  if [[ "$CLAUDE_MD_DEST_GITIGNORED" == true ]]; then
+  if [[ "$dest_gitignored" == true ]]; then
     N_SKIPPED=$((N_SKIPPED + 1))
     report "skipped" "$YELLOW" "$rel" "commands destination is gitignored"
     return
   fi
 
-  if ! block_file="$(mktemp)"; then
-    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (staging failed)")
-    report "FAILED" "$RED" "$rel" "cannot stage block content"; return
+  if ! claude_md_block_validate "$dst" "$MARKER_BEGIN" "$MARKER_END"; then
+    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel ($CLAUDE_MD_BLOCK_ERROR)")
+    report "FAILED" "$RED" "$rel" "$CLAUDE_MD_BLOCK_ERROR"
+    return
   fi
-  # Mirrors install.sh's BLOCK_FILE verbatim (install.sh:806-816) so a resynced
-  # block is byte-identical to a freshly-installed one, boilerplate included —
-  # only $VERSION is expected to actually differ run to run.
-  {
-    echo "$MARKER_BEGIN"
-    echo "This repository has [Repo Skills](https://github.com/2AMLogic/repo) v$VERSION installed —"
-    echo "general repository hygiene and environment commands invoked as \`/repo:<command>\`. Run"
-    echo "\`/repo:help\` for the command list, or see \`.claude/skills/repo/SKILL.md\` for the full"
-    echo "guide. Hygiene commands apply safe, reversible fixes by default and report each"
-    echo "change; run with \`--ask\` to review first, and \`--prune\` to allow irreversible"
-    echo "removals. Managed by \`install.sh\` — edit outside the markers only."
-    echo "$MARKER_END"
-  } >"$block_file"
-
+  content="$_CLAUDE_MD_SLURPED"
+  prefix="${content%%"$MARKER_BEGIN"*}"
+  suffix="${content#*"$MARKER_END"}"
+  body="${content#*"$MARKER_BEGIN"}"
+  body="${body%%"$MARKER_END"*}"
+  if ! [[ "$body" =~ $version_line ]]; then
+    N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$rel"
+    return
+  fi
+  match="${BASH_REMATCH[0]}"
+  replacement="${BASH_REMATCH[1]}$VERSION installed"
+  # Keep the existing legacy owner migration for the Claude pointer (#859).
+  if [[ "$rel" == CLAUDE.md && -n "${_CLAUDE_MD_LEGACY_LINK:-}" ]]; then
+    replacement="${replacement/"$_CLAUDE_MD_LEGACY_LINK"/$_CLAUDE_MD_CURRENT_LINK}"
+  fi
+  if [[ "$match" == "$replacement" ]]; then
+    N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$rel"
+    return
+  fi
   if [[ "$DRY_RUN" == true ]]; then
-    # Candidate lands in the shared off-to-the-side $SCRATCH dir, same as
-    # sync_one()'s dry-run candidates — never inside $TARGET, so "--dry-run
-    # writes nothing" holds for this surface too.
-    [[ -n "$SCRATCH" ]] || SCRATCH="$(mktemp -d)"
-    scratch="$SCRATCH/CLAUDE.md.candidate"
-    cp "$dst" "$scratch"
-    if ! claude_md_block_rewrite "$scratch" "$MARKER_BEGIN" "$MARKER_END" "$block_file"; then
-      N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (${CLAUDE_MD_BLOCK_ERROR:-marker layout unresolved})")
-      report "FAILED" "$RED" "$rel" "${CLAUDE_MD_BLOCK_ERROR:-marker layout unresolved}"
-      rm -f "$block_file" "$CLAUDE_MD_BLOCK_BACKUP"; return
-    fi
-    rm -f "$CLAUDE_MD_BLOCK_BACKUP"
-    if cmp -s "$scratch" "$dst"; then
-      N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$rel"
-    else
-      N_UPDATED=$((N_UPDATED + 1)); report "would sync" "$GREEN" "$rel"
-    fi
-    rm -f "$block_file"
+    N_UPDATED=$((N_UPDATED + 1)); report "would sync" "$GREEN" "$rel"
     return
   fi
 
   dstdir="$(dirname "$dst")"
-  if ! scratch="$(mktemp "$dstdir/.resync-installed.XXXXXX" 2>/dev/null)"; then
-    rm -f "$block_file"
+  if ! tmp="$(mktemp "$dstdir/.resync-installed.XXXXXX" 2>/dev/null)"; then
     N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (staging failed)")
     report "FAILED" "$RED" "$rel" "cannot stage in $dstdir"; return
   fi
-  cp "$dst" "$scratch"
-
-  if ! claude_md_block_rewrite "$scratch" "$MARKER_BEGIN" "$MARKER_END" "$block_file"; then
-    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (${CLAUDE_MD_BLOCK_ERROR:-marker layout unresolved})")
-    report "FAILED" "$RED" "$rel" "${CLAUDE_MD_BLOCK_ERROR:-marker layout unresolved}"
-    rm -f "$block_file" "$scratch" "$CLAUDE_MD_BLOCK_BACKUP"; return
-  fi
-  rm -f "$CLAUDE_MD_BLOCK_BACKUP"
-
-  if cmp -s "$scratch" "$dst"; then
-    N_UNCHANGED=$((N_UNCHANGED + 1)); report "unchanged" "" "$rel"
-    rm -f "$block_file" "$scratch"; return
+  if ! printf '%s' "$prefix$MARKER_BEGIN${body/"$match"/$replacement}$MARKER_END$suffix" >"$tmp"; then
+    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (write failed)")
+    report "FAILED" "$RED" "$rel" "cannot stage version token"
+    rm -f "$tmp"; return
   fi
 
-  # $scratch already validated + rewritten, and lives next to $dst — the same
-  # same-filesystem atomic rename sync_one() uses, applied to a file this
-  # function staged rather than one sync_one() rendered.
-  if ! mv -f "$scratch" "$dst" 2>/dev/null; then
+  # Restore the consumer's access mode before publishing the staged file.
+  if ! mode="$(stat -Lc '%a' "$dst" 2>/dev/null || stat -Lf '%Lp' "$dst")" ||
+     ! chmod "$mode" "$tmp"; then
+    N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (permissions)")
+    report "FAILED" "$RED" "$rel" "cannot preserve file permissions"
+    rm -f "$tmp"; return
+  fi
+
+  if ! mv -f "$tmp" "$dst" 2>/dev/null; then
+    rm -f "$tmp"
     N_FAILED=$((N_FAILED + 1)); FAILED_PATHS+=("$rel (rename failed)")
     report "FAILED" "$RED" "$rel" "cannot replace"
-    rm -f "$block_file" "$scratch"; return
+    return
   fi
-  rm -f "$block_file"
   N_UPDATED=$((N_UPDATED + 1)); report "synced" "$GREEN" "$rel"
+}
+
+sync_claude_md_block() {
+  local dst="$TARGET/CLAUDE.md" agents="$TARGET/AGENTS.md"
+  [[ "$CLAUDE_MD_BLOCK_AVAILABLE" == true ]] || return
+  [[ -f "$dst" ]] && grep -qF "$MARKER_BEGIN" "$dst" 2>/dev/null || return
+  if [[ -L "$dst" ]]; then
+    if [[ ! -L "$agents" && "$dst" -ef "$agents" ]]; then
+      dst="$agents"
+    else
+      N_SKIPPED=$((N_SKIPPED + 1)); report "skipped" "$YELLOW" "CLAUDE.md" "symlinked instructions"
+      return
+    fi
+  fi
+  _sync_md_block "$dst" "CLAUDE.md" "$CLAUDE_MD_DEST_GITIGNORED"
+}
+
+sync_agents_md_block() {
+  local dst="$TARGET/AGENTS.md" dest_ignored=false
+  [[ "$CLAUDE_MD_BLOCK_AVAILABLE" == true && -n "$CODEX_ROOT" ]] || return
+  [[ -f "$dst" && ! -L "$dst" && ! "$TARGET/CLAUDE.md" -ef "$dst" ]] \
+    && grep -qF "$MARKER_BEGIN" "$dst" 2>/dev/null || return
+  if git -C "$TARGET" check-ignore -q "$CODEX_SKILL_REL/SKILL.md" 2>/dev/null; then
+    dest_ignored=true
+  fi
+  _sync_md_block "$dst" "AGENTS.md" "$dest_ignored"
 }
 
 info "Repo Skills resync: $SOURCE_ROOT ($VERSION @ $COMMIT) → $TARGET"
@@ -730,6 +901,7 @@ say ""
 # "the last line synced is the plan's last entry" is not surprised by a report
 # line for a file that was never part of PLAN_SRC/PLAN_DST in the first place.
 sync_claude_md_block
+sync_agents_md_block
 
 i=0
 while [[ $i -lt ${#PLAN_SRC[@]} ]]; do
@@ -755,14 +927,14 @@ if declare -F retire_owned_installed_files >/dev/null; then
     if [[ -e "$TARGET/$_retired_rel" || -L "$TARGET/$_retired_rel" ]] && resync_ignore_is_pinned "$_retired_rel"; then
       N_PINNED=$((N_PINNED + 1))
       RETIRED_PATHS+=("$_retired_rel")
-      report "pinned" "$YELLOW" "$_retired_rel" "repo-owned via $RESYNC_IGNORE_REL"
+      report "pinned" "$YELLOW" "$_retired_rel" "repo-owned via $RESYNC_PIN_LISTS_TXT"
     fi
   done
   if [[ "$CODEX_MANAGED" == true ]]; then
     _retired_skill="$RETIRED_CODEX_SKILL_DIR/SKILL.md"
     if codex_skill_is_managed "$TARGET/$_retired_skill" --include-pinned && resync_ignore_is_pinned "$_retired_skill"; then
       N_PINNED=$((N_PINNED + 1))
-      report "pinned" "$YELLOW" "$_retired_skill" "repo-owned via $RESYNC_IGNORE_REL"
+      report "pinned" "$YELLOW" "$_retired_skill" "repo-owned via $RESYNC_PIN_LISTS_TXT"
     fi
   fi
   _retired_status=0
@@ -798,9 +970,11 @@ report_codex_removal() {
 }
 
 report_legacy_reference() {
+  # The orphan scan also visits references/. Exclude paths already reported here.
+  RETIRED_PATHS+=("$2")
   if [[ "$1" == pinned ]]; then
     N_PINNED=$((N_PINNED + 1))
-    report "pinned" "$YELLOW" "$2" "repo-owned via $RESYNC_IGNORE_REL"
+    report "pinned" "$YELLOW" "$2" "repo-owned via $RESYNC_PIN_LISTS_TXT"
   else
     report_codex_removal "$2" "pre-#676 layout; now the repo-<verb> skills"
   fi
@@ -813,6 +987,41 @@ if [[ -n "$CODEX_ROOT" && -d "$TARGET/$CODEX_REFERENCES_REL" ]]; then
   fi
 fi
 
+# List only immediate entries other than the exact generated filename. find
+# includes dotfiles and distinguishes an unreadable directory from an empty one.
+# Its -name comparison is case-sensitive even under Bash's nocasematch option.
+stale_skill_dir_local_entries() {
+  [[ -r "$1" && -x "$1" && ! -L "$1" ]] || return 1
+  find "$1" -mindepth 1 -maxdepth 1 ! -name SKILL.md -print
+}
+
+# Stage the marker in a private sibling directory, then remove only an empty
+# directory. If a consumer adds an entry before rmdir, restore the original
+# marker without overwriting a replacement. Leave staging intact on a failed
+# restore so the operator can recover it.
+remove_stale_skill_dir() (
+  local dir="$1" backup="$2"
+  cd -P -- "$dir" || return 1
+  [[ . -ef "$dir" && ! -L "$dir" ]] && codex_skill_is_managed ./SKILL.md --include-pinned || return 1
+  mkdir -m 700 -- "$backup" || return 1
+  if ! mv -- ./SKILL.md "$backup/"; then
+    rmdir -- "$backup"
+    return 1
+  fi
+  if [[ . -ef "$dir" && ! -L "$dir" ]] &&
+     codex_skill_is_managed "$backup/SKILL.md" --include-pinned && rmdir -- "$dir"; then
+    rm -f -- "$backup/SKILL.md" && rmdir -- "$backup"
+    return
+  fi
+  if [[ . -ef "$dir" && ! -L "$dir" ]] &&
+     mv -n -- "$backup/SKILL.md" ./ && [[ ! -e "$backup/SKILL.md" && ! -L "$backup/SKILL.md" ]]; then
+    rmdir -- "$backup"
+  else
+    warn "Could not restore the stale skill marker for $dir. Inspect $backup."
+  fi
+  return 1
+)
+
 # Stale per-command Codex skills (repo#676): a marker-managed repo-<verb>/ whose
 # verb is no longer in this install's command set (a filtered install, or a verb
 # retired upstream) is removed. Unmarked directories are someone else's and stay.
@@ -821,18 +1030,32 @@ if [[ -n "$CODEX_ROOT" ]]; then
     _d="${_d%/}"
     [[ -d "$_d" ]] || continue
     [[ "$_d" == "$CODEX_ROOT" ]] && continue
-    codex_skill_is_managed "$_d/SKILL.md" --include-pinned || continue
     # The retirement list owns this path, including its repo-owned pin.
     [[ "${_d#"$TARGET"/}" == "${RETIRED_CODEX_SKILL_DIR:-}" ]] && continue
     _verb="${_d##*/}"; _verb="${_verb#"$CODEX_COMMAND_SLUG_PREFIX"}"
     grep -qxF "$_verb" <<<"$COMMANDS" && continue
+    _backup="${_d%/*}/.repo-skills-stale.${_d##*/}"
+    if [[ -e "$_backup" || -L "$_backup" ]]; then
+      N_FAILED=$((N_FAILED + 1))
+      FAILED_PATHS+=("${_d#"$TARGET"/}/ (pending stale skill removal; inspect $_backup)")
+      continue
+    fi
+    codex_skill_is_managed "$_d/SKILL.md" --include-pinned || continue
     _skill_rel="${_d#"$TARGET"/}/SKILL.md"
     if resync_ignore_is_pinned "$_skill_rel"; then
       N_PINNED=$((N_PINNED + 1))
-      report "pinned" "$YELLOW" "$_skill_rel" "repo-owned via $RESYNC_IGNORE_REL"
+      report "pinned" "$YELLOW" "$_skill_rel" "repo-owned via $RESYNC_PIN_LISTS_TXT"
       continue
     fi
-    if [[ "$DRY_RUN" != true ]] && ! rm -rf -- "$_d"; then
+    if ! _entries="$(stale_skill_dir_local_entries "$_d" 2>/dev/null)"; then
+      report "kept" "$YELLOW" "${_d#"$TARGET"/}/" "verb not in this install; could not inspect directory contents"
+      continue
+    fi
+    if [[ -n "$_entries" ]]; then
+      report "kept" "$YELLOW" "${_d#"$TARGET"/}/" "verb not in this install; holds local files — inspect before removing"
+      continue
+    fi
+    if [[ "$DRY_RUN" != true ]] && ! remove_stale_skill_dir "$_d" "$_backup"; then
       N_FAILED=$((N_FAILED + 1))
       FAILED_PATHS+=("${_d#"$TARGET"/}/ (stale skill removal failed)")
       continue
@@ -847,7 +1070,15 @@ fi
 # ---------------------------------------------------------------------------
 ORPHANS=()
 ORPHAN_DIRS=("$TARGET/.claude/commands/repo" "$SKILL_ROOT" "$SKILL_ROOT/hooks" "$SKILL_ROOT/scripts")
-[[ -n "$CODEX_ROOT" ]] && ORPHAN_DIRS+=("$CODEX_ROOT")
+if [[ -d "$SOURCE_ROOT/skills/repo/references" ]]; then
+  [[ -d "$SKILL_ROOT/references" ]] && ORPHAN_DIRS+=("$SKILL_ROOT/references")
+fi
+if [[ -n "$CODEX_ROOT" ]]; then
+  ORPHAN_DIRS+=("$CODEX_ROOT")
+  if [[ -d "$SOURCE_ROOT/skills/repo/references" && -d "$CODEX_ROOT/references" ]]; then
+    ORPHAN_DIRS+=("$CODEX_ROOT/references")
+  fi
+fi
 for d in "${ORPHAN_DIRS[@]}"; do
   [[ -d "$d" ]] || continue
   for f in "$d"/*; do
@@ -922,27 +1153,43 @@ policy_kept() {
   [[ "$GUARD_POLICY" != disabled ]] || grep -q '"guardHook"' "$1"
 }
 
-stamp_metadata() {
-  local tmp
-  tmp="$(mktemp "$SKILL_ROOT/.install-metadata.XXXXXX")" || { warn "Could not stage install-metadata.json — version stamp skipped"; return; }
-  metadata_tracked_json "$VERSION" "$COMMIT" "${DEV_INSTALL:-false}" "${FILTERED:-false}" "$COMMANDS" "$GUARD_HOOK_INSTALLED" "$GUARD_POLICY" "$TAG" >"$tmp"
+# keep_layout <staged-file> <layout> — rewrite the staged file's layout_version
+# line to <layout> (repo#1306). Done here, on the staged copy, so the installer's
+# own emitter in lib/metadata.sh is untouched. Portable: no `sed -i`.
+keep_layout() {
+  local staged="$1" layout="$2" tmp staged_layout
+  tmp="$(mktemp "$staged.XXXXXX")" || return 1
+  if sed "s/^\\( *\"layout_version\": \\)[0-9][0-9]*/\\1$layout/" "$staged" >"$tmp" &&
+     staged_layout="$(json_number "$tmp" layout_version)" &&
+     [[ "$staged_layout" == "$layout" ]] &&
+     mv -f "$tmp" "$staged"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
+stamp_metadata() {  # <installed metadata path> <known layout>
+  local dest="$1" layout="$2" tmp rel
+  rel="${dest#"$TARGET"/}"
+  tmp="$(mktemp "${dest%/*}/.install-metadata.XXXXXX")" || { warn "Could not stage $rel — version stamp skipped"; return; }
+  if ! metadata_tracked_json "$VERSION" "$COMMIT" "${DEV_INSTALL:-false}" "${FILTERED:-false}" "$COMMANDS" "$GUARD_HOOK_INSTALLED" "$GUARD_POLICY" "$TAG" >"$tmp"; then
+    rm -f "$tmp"
+    warn "Could not write staged $rel — version stamp skipped"
+    return
+  fi
+  if [[ "$layout" != "$REPO_SKILLS_LAYOUT_VERSION" ]] && ! keep_layout "$tmp" "$layout"; then
+    rm -f "$tmp"
+    warn "Could not preserve layout_version in $rel — version stamp skipped"
+    return
+  fi
   if ! policy_kept "$tmp"; then
     rm -f "$tmp"
     warn "$SOURCE_ROOT/lib/metadata.sh cannot record \"guardHook\": \"disabled\" — metadata left as is so the"
     warn "guard opt-out is not lost. Pull that source clone and resync again."
     return
   fi
-  mv -f "$tmp" "$METADATA" 2>/dev/null || { rm -f "$tmp"; warn "Could not update install-metadata.json — version stamp skipped"; }
-
-  # The Codex surface carries its own copy of the same tracked metadata (same
-  # emitter, same C5 guarantees), so it must be re-stamped alongside or it would
-  # keep claiming the version it was installed at.
-  [[ -n "$CODEX_ROOT" && -f "$CODEX_ROOT/install-metadata.json" ]] || return 0
-  tmp="$(mktemp "$CODEX_ROOT/.install-metadata.XXXXXX")" || { warn "Could not stage $CODEX_SKILL_REL/install-metadata.json — version stamp skipped"; return; }
-  metadata_tracked_json "$VERSION" "$COMMIT" "${DEV_INSTALL:-false}" "${FILTERED:-false}" "$COMMANDS" "$GUARD_HOOK_INSTALLED" "$GUARD_POLICY" "$TAG" >"$tmp"
-  policy_kept "$tmp" || { rm -f "$tmp"; return 0; }
-  mv -f "$tmp" "$CODEX_ROOT/install-metadata.json" 2>/dev/null \
-    || { rm -f "$tmp"; warn "Could not update $CODEX_SKILL_REL/install-metadata.json — version stamp skipped"; }
+  mv -f "$tmp" "$dest" 2>/dev/null || { rm -f "$tmp"; warn "Could not update $rel — version stamp skipped"; }
 }
 
 stamp_sidecar() {
@@ -958,7 +1205,10 @@ stamp_sidecar() {
 CHANGED=$((N_CREATED + N_UPDATED + N_RETIRED + N_REMOVED + N_RETIRED_COMMANDS))
 
 if [[ "$DRY_RUN" != true && "$N_FAILED" -eq 0 ]]; then
-  stamp_metadata
+  [[ -n "$CLAUDE_LAYOUT" ]] && stamp_metadata "$METADATA" "$CLAUDE_LAYOUT"
+  if [[ -n "$CODEX_LAYOUT" && -f "$CODEX_ROOT/install-metadata.json" ]]; then
+    stamp_metadata "$CODEX_ROOT/install-metadata.json" "$CODEX_LAYOUT"
+  fi
   stamp_sidecar
 fi
 

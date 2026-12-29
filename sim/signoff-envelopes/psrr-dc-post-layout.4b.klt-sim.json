@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "pass",
-  "netlist": "sim/psrr-dc-post-layout/netlist-snapshots/20261216-121758-ae4c8352.spice",
+  "netlist": "sim/psrr-dc-post-layout/netlist-snapshots/20261227-191637-333be490.spice",
   "corner_count": 45,
   "passed": 45,
   "failed": 0,
@@ -24,8 +24,8 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/psrr-dc-post-layout/records/20261216-121758-ae4c8352.json",
-        "sha256": "858b3c3c2d17701b83b9ce31297a2fcbf73b33225e15ddc9610543ccb5c41a80"
+        "file": "sim/psrr-dc-post-layout/records/20261227-191637-333be490.json",
+        "sha256": "ca37b8427d58cc798e4e94a7205577a435a1246e4c47328aa1cc84dd79e43d9f"
       }
     ],
     "excluded_measurements": {
@@ -38,10 +38,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:71d087b1899249b12692041181fed34d65ab58b9d999f1d097d6df27de9254f2",
+      "content_hash": "sha256:c4f3fc71160e825ede536e18f9ab5dd830ee07b7169ee526f305600879876712",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/psrr-dc-post-layout/netlist-snapshots/20261216-121758-ae4c8352.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/psrr-dc-post-layout/netlist-snapshots/20261227-191637-333be490.spice)"
   },
   "measurements": [
     {
@@ -53,8 +53,8 @@
       },
       "worst_case": {
         "corner_id": "sf_125c_3.63v",
-        "value": 67.44172,
-        "margin": 7.441720000000004
+        "value": 66.9664,
+        "margin": 6.966399999999993
       },
       "status": "pass"
     },
@@ -67,8 +67,8 @@
       },
       "worst_case": {
         "corner_id": "sf_125c_3.63v",
-        "value": 66.01813,
-        "margin": 6.018129999999999
+        "value": 65.08896,
+        "margin": 5.08896
       },
       "status": "pass"
     },
@@ -81,8 +81,8 @@
       },
       "worst_case": {
         "corner_id": "sf_125c_3.63v",
-        "value": 66.01813,
-        "margin": 6.018129999999999
+        "value": 65.08896,
+        "margin": 5.08896
       },
       "status": "pass"
     }
@@ -100,23 +100,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.45696,
+          "value": 88.07749,
           "status": "pass",
-          "margin": 28.456959999999995
+          "margin": 28.077489999999997
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.56298,
+          "value": 67.675,
           "status": "pass",
-          "margin": 9.562979999999996
+          "margin": 7.674999999999997
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.56298,
+          "value": 67.675,
           "status": "pass",
-          "margin": 9.562979999999996
+          "margin": 7.674999999999997
         }
       ]
     },
@@ -132,23 +132,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 85.93291,
+          "value": 85.45852,
           "status": "pass",
-          "margin": 25.932910000000007
+          "margin": 25.458519999999993
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.26192,
+          "value": 68.35534,
           "status": "pass",
-          "margin": 10.261920000000003
+          "margin": 8.355339999999998
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.26192,
+          "value": 68.35534,
           "status": "pass",
-          "margin": 10.261920000000003
+          "margin": 8.355339999999998
         }
       ]
     },
@@ -164,23 +164,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 82.86342,
+          "value": 82.34216,
           "status": "pass",
-          "margin": 22.863420000000005
+          "margin": 22.342160000000007
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.84242,
+          "value": 68.9384,
           "status": "pass",
-          "margin": 10.842420000000004
+          "margin": 8.938400000000001
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.84242,
+          "value": 68.9384,
           "status": "pass",
-          "margin": 10.842420000000004
+          "margin": 8.938400000000001
         }
       ]
     },
@@ -196,23 +196,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 97.70045,
+          "value": 97.86079,
           "status": "pass",
-          "margin": 37.700450000000004
+          "margin": 37.860789999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.01027,
+          "value": 68.11947,
           "status": "pass",
-          "margin": 10.010270000000006
+          "margin": 8.119470000000007
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.01027,
+          "value": 68.11947,
           "status": "pass",
-          "margin": 10.010270000000006
+          "margin": 8.119470000000007
         }
       ]
     },
@@ -228,23 +228,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 87.46689,
+          "value": 87.06586,
           "status": "pass",
-          "margin": 27.466890000000006
+          "margin": 27.06586
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.59973,
+          "value": 68.70009,
           "status": "pass",
-          "margin": 10.599729999999994
+          "margin": 8.700090000000003
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.59973,
+          "value": 68.70009,
           "status": "pass",
-          "margin": 10.599729999999994
+          "margin": 8.700090000000003
         }
       ]
     },
@@ -260,23 +260,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 81.57208,
+          "value": 81.07703,
           "status": "pass",
-          "margin": 21.57208
+          "margin": 21.077029999999993
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.96527,
+          "value": 69.1099,
           "status": "pass",
-          "margin": 10.965270000000004
+          "margin": 9.109899999999996
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.96527,
+          "value": 69.1099,
           "status": "pass",
-          "margin": 10.965270000000004
+          "margin": 9.109899999999996
         }
       ]
     },
@@ -292,23 +292,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.78065,
+          "value": 88.68733,
           "status": "pass",
-          "margin": 28.780649999999994
+          "margin": 28.687330000000003
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.46648,
+          "value": 68.63239,
           "status": "pass",
-          "margin": 10.466480000000004
+          "margin": 8.632390000000001
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.46648,
+          "value": 68.63239,
           "status": "pass",
-          "margin": 10.466480000000004
+          "margin": 8.632390000000001
         }
       ]
     },
@@ -324,23 +324,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 80.19109,
+          "value": 79.7845,
           "status": "pass",
-          "margin": 20.191090000000003
+          "margin": 19.784499999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.57747,
+          "value": 68.82921,
           "status": "pass",
-          "margin": 10.577470000000005
+          "margin": 8.829210000000003
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.57747,
+          "value": 68.82921,
           "status": "pass",
-          "margin": 10.577470000000005
+          "margin": 8.829210000000003
         }
       ]
     },
@@ -356,23 +356,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 74.94544,
+          "value": 74.48003,
           "status": "pass",
-          "margin": 14.945440000000005
+          "margin": 14.48003
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.99115,
+          "value": 68.47982,
           "status": "pass",
-          "margin": 9.991150000000005
+          "margin": 8.479820000000004
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.99115,
+          "value": 68.47982,
           "status": "pass",
-          "margin": 9.991150000000005
+          "margin": 8.479820000000004
         }
       ]
     },
@@ -388,23 +388,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 90.21017,
+          "value": 89.42405,
           "status": "pass",
-          "margin": 30.210170000000005
+          "margin": 29.424049999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 73.27063,
+          "value": 70.58074,
           "status": "pass",
-          "margin": 13.270629999999997
+          "margin": 10.580740000000006
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 73.27063,
+          "value": 70.58074,
           "status": "pass",
-          "margin": 13.270629999999997
+          "margin": 10.580740000000006
         }
       ]
     },
@@ -420,23 +420,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 85.71265,
+          "value": 84.9419,
           "status": "pass",
-          "margin": 25.712649999999996
+          "margin": 24.941900000000004
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 75.67649,
+          "value": 72.61795,
           "status": "pass",
-          "margin": 15.676490000000001
+          "margin": 12.617949999999993
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 75.67649,
+          "value": 72.61795,
           "status": "pass",
-          "margin": 15.676490000000001
+          "margin": 12.617949999999993
         }
       ]
     },
@@ -452,23 +452,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 81.34148,
+          "value": 80.64398,
           "status": "pass",
-          "margin": 21.341480000000004
+          "margin": 20.64398
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 77.37148,
+          "value": 74.30431,
           "status": "pass",
-          "margin": 17.371480000000005
+          "margin": 14.304310000000001
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 77.37148,
+          "value": 74.30431,
           "status": "pass",
-          "margin": 17.371480000000005
+          "margin": 14.304310000000001
         }
       ]
     },
@@ -484,23 +484,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 105.4575,
+          "value": 103.4532,
           "status": "pass",
-          "margin": 45.457499999999996
+          "margin": 43.453199999999995
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 75.072,
+          "value": 71.95621,
           "status": "pass",
-          "margin": 15.072000000000003
+          "margin": 11.956209999999999
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 75.072,
+          "value": 71.95621,
           "status": "pass",
-          "margin": 15.072000000000003
+          "margin": 11.956209999999999
         }
       ]
     },
@@ -516,23 +516,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 86.17831,
+          "value": 85.37894,
           "status": "pass",
-          "margin": 26.178309999999996
+          "margin": 25.37894
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 78.17026,
+          "value": 74.47213,
           "status": "pass",
-          "margin": 18.17026
+          "margin": 14.472130000000007
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 78.17026,
+          "value": 74.47213,
           "status": "pass",
-          "margin": 18.17026
+          "margin": 14.472130000000007
         }
       ]
     },
@@ -548,23 +548,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 79.51315,
+          "value": 78.84091,
           "status": "pass",
-          "margin": 19.513149999999996
+          "margin": 18.840909999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 78.37512,
+          "value": 75.63094,
           "status": "pass",
-          "margin": 18.375119999999995
+          "margin": 15.630939999999995
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 78.37512,
+          "value": 75.63094,
           "status": "pass",
-          "margin": 18.375119999999995
+          "margin": 15.630939999999995
         }
       ]
     },
@@ -580,23 +580,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 126.8194,
+          "value": 136.9644,
           "status": "pass",
-          "margin": 66.8194
+          "margin": 76.96440000000001
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 78.26343,
+          "value": 74.20677,
           "status": "pass",
-          "margin": 18.26343
+          "margin": 14.206770000000006
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 78.26343,
+          "value": 74.20677,
           "status": "pass",
-          "margin": 18.26343
+          "margin": 14.206770000000006
         }
       ]
     },
@@ -612,23 +612,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 81.48872,
+          "value": 80.84896,
           "status": "pass",
-          "margin": 21.48872
+          "margin": 20.848960000000005
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 80.12877,
+          "value": 76.62423,
           "status": "pass",
-          "margin": 20.128770000000003
+          "margin": 16.624229999999997
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 80.12877,
+          "value": 76.62423,
           "status": "pass",
-          "margin": 20.128770000000003
+          "margin": 16.624229999999997
         }
       ]
     },
@@ -644,23 +644,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 74.73219,
+          "value": 74.15276,
           "status": "pass",
-          "margin": 14.732190000000003
+          "margin": 14.15276
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 74.80079,
+          "value": 73.91427,
           "status": "pass",
-          "margin": 14.800790000000006
+          "margin": 13.914270000000002
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 74.73219,
+          "value": 73.91427,
           "status": "pass",
-          "margin": 14.732190000000003
+          "margin": 13.914270000000002
         }
       ]
     },
@@ -676,23 +676,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.24005,
+          "value": 87.84303,
           "status": "pass",
-          "margin": 28.240049999999997
+          "margin": 27.84303
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.48881,
+          "value": 67.62608,
           "status": "pass",
-          "margin": 9.48881
+          "margin": 7.626080000000002
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.48881,
+          "value": 67.62608,
           "status": "pass",
-          "margin": 9.48881
+          "margin": 7.626080000000002
         }
       ]
     },
@@ -708,23 +708,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 85.59966,
+          "value": 85.12029,
           "status": "pass",
-          "margin": 25.59966
+          "margin": 25.120289999999997
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.17723,
+          "value": 68.29723,
           "status": "pass",
-          "margin": 10.177229999999994
+          "margin": 8.297229999999999
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.17723,
+          "value": 68.29723,
           "status": "pass",
-          "margin": 10.177229999999994
+          "margin": 8.297229999999999
         }
       ]
     },
@@ -740,23 +740,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 82.25654,
+          "value": 81.73392,
           "status": "pass",
-          "margin": 22.25654
+          "margin": 21.733919999999998
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.72247,
+          "value": 68.85248,
           "status": "pass",
-          "margin": 10.722470000000001
+          "margin": 8.85248
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.72247,
+          "value": 68.85248,
           "status": "pass",
-          "margin": 10.722470000000001
+          "margin": 8.85248
         }
       ]
     },
@@ -772,23 +772,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 95.24892,
+          "value": 95.18274,
           "status": "pass",
-          "margin": 35.24892
+          "margin": 35.182739999999995
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.91448,
+          "value": 68.05191,
           "status": "pass",
-          "margin": 9.914479999999998
+          "margin": 8.051910000000007
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.91448,
+          "value": 68.05191,
           "status": "pass",
-          "margin": 9.914479999999998
+          "margin": 8.051910000000007
         }
       ]
     },
@@ -804,23 +804,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 86.51008,
+          "value": 86.08936,
           "status": "pass",
-          "margin": 26.510080000000002
+          "margin": 26.08936
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.4855,
+          "value": 68.61769,
           "status": "pass",
-          "margin": 10.485500000000002
+          "margin": 8.617689999999996
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.4855,
+          "value": 68.61769,
           "status": "pass",
-          "margin": 10.485500000000002
+          "margin": 8.617689999999996
         }
       ]
     },
@@ -836,23 +836,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 80.60142,
+          "value": 80.10177,
           "status": "pass",
-          "margin": 20.601420000000005
+          "margin": 20.101770000000002
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.78211,
+          "value": 68.97388,
           "status": "pass",
-          "margin": 10.782110000000003
+          "margin": 8.973879999999994
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.78211,
+          "value": 68.97388,
           "status": "pass",
-          "margin": 10.782110000000003
+          "margin": 8.973879999999994
         }
       ]
     },
@@ -868,23 +868,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 77.77818,
+          "value": 77.39418,
           "status": "pass",
-          "margin": 17.778180000000006
+          "margin": 17.394180000000006
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.69991,
+          "value": 68.06226,
           "status": "pass",
-          "margin": 9.699910000000003
+          "margin": 8.062259999999995
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.69991,
+          "value": 68.06226,
           "status": "pass",
-          "margin": 9.699910000000003
+          "margin": 8.062259999999995
         }
       ]
     },
@@ -900,23 +900,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 74.26169,
+          "value": 73.81725,
           "status": "pass",
-          "margin": 14.261690000000002
+          "margin": 13.817250000000001
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.31032,
+          "value": 67.85205,
           "status": "pass",
-          "margin": 9.310320000000004
+          "margin": 7.8520500000000055
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.31032,
+          "value": 67.85205,
           "status": "pass",
-          "margin": 9.310320000000004
+          "margin": 7.8520500000000055
         }
       ]
     },
@@ -932,23 +932,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 70.8267,
+          "value": 70.38907,
           "status": "pass",
-          "margin": 10.826700000000002
+          "margin": 10.389070000000004
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 68.17584,
+          "value": 67.00416,
           "status": "pass",
-          "margin": 8.175839999999994
+          "margin": 7.004159999999999
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 68.17584,
+          "value": 67.00416,
           "status": "pass",
-          "margin": 8.175839999999994
+          "margin": 7.004159999999999
         }
       ]
     },
@@ -964,23 +964,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.58417,
+          "value": 88.24337,
           "status": "pass",
-          "margin": 28.58417
+          "margin": 28.24337
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.38849,
+          "value": 67.51133,
           "status": "pass",
-          "margin": 9.388490000000004
+          "margin": 7.511330000000001
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.38849,
+          "value": 67.51133,
           "status": "pass",
-          "margin": 9.388490000000004
+          "margin": 7.511330000000001
         }
       ]
     },
@@ -996,23 +996,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 86.28273,
+          "value": 85.8238,
           "status": "pass",
-          "margin": 26.28273
+          "margin": 25.823800000000006
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.09947,
+          "value": 68.2032,
           "status": "pass",
-          "margin": 10.099469999999997
+          "margin": 8.203199999999995
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.09947,
+          "value": 68.2032,
           "status": "pass",
-          "margin": 10.099469999999997
+          "margin": 8.203199999999995
         }
       ]
     },
@@ -1028,23 +1028,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 83.79306,
+          "value": 83.28305,
           "status": "pass",
-          "margin": 23.793059999999997
+          "margin": 23.283050000000003
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.73434,
+          "value": 68.82881,
           "status": "pass",
-          "margin": 10.734340000000003
+          "margin": 8.828810000000004
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.73434,
+          "value": 68.82881,
           "status": "pass",
-          "margin": 10.734340000000003
+          "margin": 8.828810000000004
         }
       ]
     },
@@ -1060,23 +1060,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 100.3796,
+          "value": 101.0103,
           "status": "pass",
-          "margin": 40.379599999999996
+          "margin": 41.0103
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.84347,
+          "value": 67.96467,
           "status": "pass",
-          "margin": 9.843469999999996
+          "margin": 7.964669999999998
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.84347,
+          "value": 67.96467,
           "status": "pass",
-          "margin": 9.843469999999996
+          "margin": 7.964669999999998
         }
       ]
     },
@@ -1092,23 +1092,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.12706,
+          "value": 87.75925,
           "status": "pass",
-          "margin": 28.12706
+          "margin": 27.759249999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.44636,
+          "value": 68.55753,
           "status": "pass",
-          "margin": 10.446359999999999
+          "margin": 8.55753
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.44636,
+          "value": 68.55753,
           "status": "pass",
-          "margin": 10.446359999999999
+          "margin": 8.55753
         }
       ]
     },
@@ -1124,23 +1124,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 82.76688,
+          "value": 82.28921,
           "status": "pass",
-          "margin": 22.76688
+          "margin": 22.289209999999997
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.90219,
+          "value": 69.03575,
           "status": "pass",
-          "margin": 10.902190000000004
+          "margin": 9.035749999999993
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.90219,
+          "value": 69.03575,
           "status": "pass",
-          "margin": 10.902190000000004
+          "margin": 9.035749999999993
         }
       ]
     },
@@ -1156,23 +1156,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 71.15859,
+          "value": 70.73483,
           "status": "pass",
-          "margin": 11.158590000000004
+          "margin": 10.734830000000002
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 67.77041,
+          "value": 66.51333,
           "status": "pass",
-          "margin": 7.770409999999998
+          "margin": 6.513329999999996
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 67.77041,
+          "value": 66.51333,
           "status": "pass",
-          "margin": 7.770409999999998
+          "margin": 6.513329999999996
         }
       ]
     },
@@ -1188,23 +1188,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 69.15575,
+          "value": 68.69725,
           "status": "pass",
-          "margin": 9.155749999999998
+          "margin": 8.697249999999997
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 66.96229,
+          "value": 65.88178,
           "status": "pass",
-          "margin": 6.962289999999996
+          "margin": 5.881780000000006
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 66.96229,
+          "value": 65.88178,
           "status": "pass",
-          "margin": 6.962289999999996
+          "margin": 5.881780000000006
         }
       ]
     },
@@ -1220,23 +1220,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 67.44172,
+          "value": 66.9664,
           "status": "pass",
-          "margin": 7.441720000000004
+          "margin": 6.966399999999993
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 66.01813,
+          "value": 65.08896,
           "status": "pass",
-          "margin": 6.018129999999999
+          "margin": 5.08896
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 66.01813,
+          "value": 65.08896,
           "status": "pass",
-          "margin": 6.018129999999999
+          "margin": 5.08896
         }
       ]
     },
@@ -1252,23 +1252,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 88.22872,
+          "value": 87.81733,
           "status": "pass",
-          "margin": 28.228719999999996
+          "margin": 27.81733
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 69.6975,
+          "value": 67.8087,
           "status": "pass",
-          "margin": 9.697500000000005
+          "margin": 7.808700000000002
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 69.6975,
+          "value": 67.8087,
           "status": "pass",
-          "margin": 9.697500000000005
+          "margin": 7.808700000000002
         }
       ]
     },
@@ -1284,23 +1284,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 85.39123,
+          "value": 84.90171,
           "status": "pass",
-          "margin": 25.391229999999993
+          "margin": 24.901709999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.37384,
+          "value": 68.46935,
           "status": "pass",
-          "margin": 10.373840000000001
+          "margin": 8.469350000000006
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.37384,
+          "value": 68.46935,
           "status": "pass",
-          "margin": 10.373840000000001
+          "margin": 8.469350000000006
         }
       ]
     },
@@ -1316,23 +1316,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 81.74577,
+          "value": 81.21385,
           "status": "pass",
-          "margin": 21.745769999999993
+          "margin": 21.213849999999994
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.87492,
+          "value": 68.991,
           "status": "pass",
-          "margin": 10.874920000000003
+          "margin": 8.991
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.87492,
+          "value": 68.991,
           "status": "pass",
-          "margin": 10.874920000000003
+          "margin": 8.991
         }
       ]
     },
@@ -1348,23 +1348,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 94.66224,
+          "value": 94.53707,
           "status": "pass",
-          "margin": 34.66224
+          "margin": 34.53707
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.13678,
+          "value": 68.24435,
           "status": "pass",
-          "margin": 10.136780000000002
+          "margin": 8.244349999999997
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.13678,
+          "value": 68.24435,
           "status": "pass",
-          "margin": 10.136780000000002
+          "margin": 8.244349999999997
         }
       ]
     },
@@ -1380,23 +1380,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 86.08868,
+          "value": 85.65317,
           "status": "pass",
-          "margin": 26.088679999999997
+          "margin": 25.653170000000003
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.69201,
+          "value": 68.79728,
           "status": "pass",
-          "margin": 10.692009999999996
+          "margin": 8.79728
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.69201,
+          "value": 68.79728,
           "status": "pass",
-          "margin": 10.692009999999996
+          "margin": 8.79728
         }
       ]
     },
@@ -1412,23 +1412,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 79.94959,
+          "value": 79.43938,
           "status": "pass",
-          "margin": 19.94959
+          "margin": 19.43938
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.90696,
+          "value": 69.09269,
           "status": "pass",
-          "margin": 10.906959999999998
+          "margin": 9.092690000000005
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.90696,
+          "value": 69.09269,
           "status": "pass",
-          "margin": 10.906959999999998
+          "margin": 9.092690000000005
         }
       ]
     },
@@ -1444,23 +1444,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 105.8751,
+          "value": 103.4377,
           "status": "pass",
-          "margin": 45.8751
+          "margin": 43.43770000000001
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.64404,
+          "value": 68.78231,
           "status": "pass",
-          "margin": 10.644040000000004
+          "margin": 8.782309999999995
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.64404,
+          "value": 68.78231,
           "status": "pass",
-          "margin": 10.644040000000004
+          "margin": 8.782309999999995
         }
       ]
     },
@@ -1476,23 +1476,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 84.96962,
+          "value": 84.60458,
           "status": "pass",
-          "margin": 24.969620000000006
+          "margin": 24.60458
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 71.01975,
+          "value": 69.17686,
           "status": "pass",
-          "margin": 11.019750000000002
+          "margin": 9.176860000000005
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 71.01975,
+          "value": 69.17686,
           "status": "pass",
-          "margin": 11.019750000000002
+          "margin": 9.176860000000005
         }
       ]
     },
@@ -1508,23 +1508,23 @@
         {
           "name": "psrr_dc",
           "unit": "dB",
-          "value": 75.817,
+          "value": 75.62076,
           "status": "pass",
-          "margin": 15.816999999999993
+          "margin": 15.620760000000004
         },
         {
           "name": "psrr_1k",
           "unit": "dB",
-          "value": 70.34172,
+          "value": 68.83213,
           "status": "pass",
-          "margin": 10.341719999999995
+          "margin": 8.832130000000006
         },
         {
           "name": "psrr_band_min",
           "unit": "dB",
-          "value": 70.34172,
+          "value": 68.83213,
           "status": "pass",
-          "margin": 10.341719999999995
+          "margin": 8.832130000000006
         }
       ]
     }

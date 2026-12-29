@@ -1,0 +1,82 @@
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * mixed-r1 branch probe: the pinned bench's own sweep at ss, outer 125 c,
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -4.00000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+No. of Data Rows : 16
+   * mixed-r1 branch probe: the pinned bench's own sweep at ss, outer 125 c,
+   DC transfer characteristic  Sat Dec 19 23:32:24  2026
+--------------------------------------------------------------------------------
+Index   temp-sweep      v(vref)         
+--------------------------------------------------------------------------------
+0	-4.00000e+01	1.208922e+00	
+1	-2.90000e+01	1.209671e+00	
+2	-1.80000e+01	1.209940e+00	
+3	-7.00000e+00	1.209789e+00	
+4	4.000000e+00	1.209283e+00	
+5	1.500000e+01	1.208492e+00	
+6	2.600000e+01	1.207489e+00	
+7	3.700000e+01	1.206356e+00	
+8	4.800000e+01	1.205175e+00	
+9	5.900000e+01	1.204035e+00	
+10	7.000000e+01	1.203029e+00	
+11	8.100000e+01	1.202255e+00	
+12	9.200000e+01	4.130922e+00	
+13	1.030000e+02	4.115642e+00	
+14	1.140000e+02	4.100017e+00	
+15	1.250000e+02	4.084056e+00	
+   * mixed-r1 branch probe: the pinned bench's own sweep at ss, outer 125 c,
+   DC transfer characteristic  Sat Dec 19 23:32:24  2026
+--------------------------------------------------------------------------------
+Index   temp-sweep      i(v1)           
+--------------------------------------------------------------------------------
+0	-4.00000e+01	-2.00639e-05	
+1	-2.90000e+01	-2.10299e-05	
+2	-1.80000e+01	-2.19731e-05	
+3	-7.00000e+00	-2.28956e-05	
+4	4.000000e+00	-2.37995e-05	
+5	1.500000e+01	-2.46874e-05	
+6	2.600000e+01	-2.55621e-05	
+7	3.700000e+01	-2.64266e-05	
+8	4.800000e+01	-2.72842e-05	
+9	5.900000e+01	-2.81384e-05	
+10	7.000000e+01	-2.89928e-05	
+11	8.100000e+01	-2.98512e-05	
+12	9.200000e+01	3.433534e-03	
+13	1.030000e+02	3.434595e-03	
+14	1.140000e+02	3.435616e-03	
+15	1.250000e+02	3.436598e-03	
+ngspice-47 done

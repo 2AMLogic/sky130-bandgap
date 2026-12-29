@@ -1,0 +1,6598 @@
+{
+  "author": "313063438+loom-fleet-dispatch[bot]@users.noreply.github.com",
+  "corners": [
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_-40c_2.97v",
+      "elapsed_s": 3.505,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216466
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216555
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0887094
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216573
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1067125
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216466
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216555
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08863975
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216573
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1066323
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_-40c_3.30v",
+      "elapsed_s": 3.423,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216479
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216565
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0863811
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216582
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1038848
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216479
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216565
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08629282
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216583
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1037832
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "tt/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_-40c_3.63v",
+      "elapsed_s": 3.124,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216498
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216583
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08521239
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.2166
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.102476
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216498
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216583
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08510556
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216601
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.102353
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_27c_2.97v",
+      "elapsed_s": 3.489,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210329
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210428
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09859876
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210448
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.118914
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21033
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210429
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09841782
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210449
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1187042
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_27c_3.30v",
+      "elapsed_s": 3.626,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210335
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21043
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09520891
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21045
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.114766
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210337
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210432
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09499677
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210451
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1145201
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "tt/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_27c_3.63v",
+      "elapsed_s": 3.123,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210354
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210448
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09345664
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210467
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1126017
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210356
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210449
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0932129
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210468
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.112319
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_125c_2.97v",
+      "elapsed_s": 3.479,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186365
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186483
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1176517
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186507
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.142089
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186537
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186635
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09828979
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186657
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1195055
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_125c_3.30v",
+      "elapsed_s": 3.374,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186357
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186468
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1108998
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186491
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1337841
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186551
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.18664
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08942046
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186659
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1087294
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "tt/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "tt_125c_3.63v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/tt_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186374
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186481
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.107153
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186503
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1292461
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.18659
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186674
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08350448
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186692
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1016596
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "tt",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_-40c_2.97v",
+      "elapsed_s": 3.482,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217077
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217166
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08898519
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217184
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1069999
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217077
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217166
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08891859
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217184
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1069232
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_-40c_3.30v",
+      "elapsed_s": 3.424,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217086
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217171
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08473557
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217188
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1018809
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217086
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217171
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08464886
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217188
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.101781
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ss/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_-40c_3.63v",
+      "elapsed_s": 3.124,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217105
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217187
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08171026
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217203
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09826081
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217106
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217187
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08160288
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217204
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09813711
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_27c_2.97v",
+      "elapsed_s": 3.469,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210707
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210806
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0986227
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210826
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1189292
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210708
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210806
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09851673
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210827
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1188063
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_27c_3.30v",
+      "elapsed_s": 3.371,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21071
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210803
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09278071
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210822
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1118307
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210711
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210803
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09265214
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210822
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1116816
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ss/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_27c_3.63v",
+      "elapsed_s": 3.123,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210731
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21082
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08912239
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210838
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1073923
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210732
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210821
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08897052
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210839
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1072162
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_125c_2.97v",
+      "elapsed_s": 3.455,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186664
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186781
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1172599
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186805
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1416328
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186754
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186861
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1072175
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186884
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1299171
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_125c_3.30v",
+      "elapsed_s": 3.372,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186655
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186762
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1076386
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186785
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1298843
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186756
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186853
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09649818
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186873
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1168868
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ss/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ss_125c_3.63v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ss_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186679
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186781
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1020837
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186802
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1231362
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186792
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186882
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08980713
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186901
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1088124
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ss",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_2.97v",
+      "elapsed_s": 3.533,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216013
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216099
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08629356
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216117
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1038984
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216013
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.2161
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08621857
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216117
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1038121
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_3.30v",
+      "elapsed_s": 3.422,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216026
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21611
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08414652
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216127
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1012969
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216027
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216111
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08405251
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216128
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1011887
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ff/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_-40c_3.63v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216047
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21613
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0830889
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216147
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1000199
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216047
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21613
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08297585
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216147
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09988975
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_2.97v",
+      "elapsed_s": 3.481,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210081
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210177
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09615339
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210197
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1160312
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210083
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210179
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09577059
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210199
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1155875
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_3.30v",
+      "elapsed_s": 3.373,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210088
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210181
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09308454
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.2102
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1122659
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210091
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210184
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09264153
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210203
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1117525
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ff/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_27c_3.63v",
+      "elapsed_s": 3.121,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210109
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210201
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09157187
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21022
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1104056
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210113
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210204
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09106717
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210223
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1098206
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_2.97v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186174
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186289
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1151914
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186313
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1391535
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186523
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186598
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.07524054
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186616
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09256684
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_3.30v",
+      "elapsed_s": 2.772,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186169
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186279
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1092791
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186301
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1319119
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186566
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.18663
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.06463829
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186646
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.07985286
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "ff/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "ff_125c_3.63v",
+      "elapsed_s": 2.771,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/ff_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186191
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186297
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1056817
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186319
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1275345
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186636
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186693
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.05621545
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186706
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.06984574
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "ff",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_-40c_2.97v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216799
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216892
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09260793
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216911
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1112744
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.2168
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216892
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09254173
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216911
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1111981
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_-40c_3.30v",
+      "elapsed_s": 2.821,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216811
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216901
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08986074
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216919
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1079279
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216812
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216901
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08977528
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21692
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1078295
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "sf/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_-40c_3.63v",
+      "elapsed_s": 2.723,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216829
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216917
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08851571
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216935
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1063023
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216829
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216918
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08841103
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.216935
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1061818
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_27c_2.97v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212087
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212189
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.102423
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21221
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1234564
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212093
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212195
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1015104
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212215
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1223983
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_27c_3.30v",
+      "elapsed_s": 2.819,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.21209
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212188
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0980951
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212208
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1181366
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212098
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212195
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09704478
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212214
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1169187
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "sf/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_27c_3.63v",
+      "elapsed_s": 2.722,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212106
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212202
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09613363
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212221
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1157309
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212114
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212209
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09494192
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.212229
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.114349
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_125c_2.97v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189076
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189198
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.121528
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189223
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1467609
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189796
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189836
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.04011709
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189848
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.05179277
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_125c_3.30v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189062
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189175
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1131074
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189198
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1364122
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189881
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189903
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.02204013
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189911
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.03017229
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "sf/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "sf_125c_3.63v",
+      "elapsed_s": 2.721,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/sf_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189072
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189181
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1089427
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189203
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1313392
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.189994
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.190002
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.008003561
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.190007
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0135758
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "sf",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_2.97v",
+      "elapsed_s": 2.771,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_-40c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217509
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217594
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08498301
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217611
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1023606
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217509
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217594
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08490713
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217612
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1022733
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_3.30v",
+      "elapsed_s": 2.771,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_-40c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217523
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217605
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08297762
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217622
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0999323
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217523
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217606
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08288344
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217623
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09982385
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "fs/novdd/-40C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_-40c_3.63v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_-40c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217544
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217626
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.08198937
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217643
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09874183
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217545
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217626
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0818766
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.217643
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09861196
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": -40.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [
+          {
+            "code": "dc_homotopy_recovery",
+            "message": "DC operating point recovered via dynamic gmin stepping",
+            "recovered_via": "dynamic_gmin_stepping",
+            "severity": "info"
+          }
+        ],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_2.97v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_27c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210562
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210658
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09536467
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210677
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1150877
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210563
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210658
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.0952809
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210678
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1149907
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_3.30v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_27c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210571
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210663
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09252787
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210682
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1116087
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210571
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210664
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09242752
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210683
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1114923
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "fs/novdd/27C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_27c_3.63v",
+      "elapsed_s": 2.719,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_27c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210594
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210685
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09115656
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210704
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1099095
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210595
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210686
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09103952
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.210705
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1097738
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": 27.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_2.97v",
+      "elapsed_s": 2.769,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_125c_2.97v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.18603
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186145
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1153871
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186169
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1393758
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186079
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186189
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1099567
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186212
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1330424
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 2.97,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_3.30v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_125c_3.30v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186028
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186137
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1098571
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.18616
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1326087
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186081
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186185
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1039643
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186207
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1257354
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.3,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    },
+    {
+      "batch": {
+        "diagnostics": [],
+        "failure": null,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_corner_id": "fs/novdd/125C",
+        "klt_status": "pass"
+      },
+      "corner_id": "fs_125c_3.63v",
+      "elapsed_s": 2.77,
+      "killed_by_signal": null,
+      "killed_by_signal_name": null,
+      "log": "sim/load-regulation/corners/20261228-221204-b9809c90/fs_125c_3.63v.log",
+      "measurements": [
+        {
+          "expr": "v(vref_b0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186053
+        },
+        {
+          "expr": "v(vref_b600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186159
+        },
+        {
+          "expr": "(v(vref_b600)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.106318
+        },
+        {
+          "expr": "v(vref_b500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_b_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186181
+        },
+        {
+          "expr": "(v(vref_b500)-v(vref_b0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_b_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1283034
+        },
+        {
+          "expr": "v(vref_i0)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_open",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186112
+        },
+        {
+          "expr": "v(vref_i600)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_600k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186212
+        },
+        {
+          "expr": "(v(vref_i600)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_600k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.09979502
+        },
+        {
+          "expr": "v(vref_i500)",
+          "max": 1.224,
+          "min": 1.176,
+          "name": "vref_i_500k",
+          "pass": true,
+          "reason": "",
+          "unit": "V",
+          "value": 1.186233
+        },
+        {
+          "expr": "(v(vref_i500)-v(vref_i0))*1e3",
+          "max": 1.0,
+          "min": -1.0,
+          "name": "shift_i_500k_mv",
+          "pass": true,
+          "reason": "",
+          "unit": "mV",
+          "value": 0.1207005
+        }
+      ],
+      "ngspice_exit": null,
+      "pass": true,
+      "process": "fs",
+      "supply_v": 3.63,
+      "temperature_c": 125.0,
+      "timed_out": false,
+      "timeout_s": 200
+    }
+  ],
+  "execution": {
+    "backend": "batch",
+    "blockers": [],
+    "collected_at": "2026-12-28T22:22:12Z",
+    "corner_runtime_max_s": 3.6,
+    "corner_runtime_median_s": 3.1,
+    "corner_runtime_min_s": 2.7,
+    "corner_runtime_sum_s": 138.3,
+    "jobs": [
+      {
+        "collected_at": "2026-12-28T22:21:14Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.5,
+        "corner_runtime_min_s": 2.8,
+        "corner_runtime_sum_s": 47.3,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 19,
+        "job_id": "klt-sim-ed3c0b48a344",
+        "job_ids": [
+          "klt-sim-ed3c0b48a344"
+        ],
+        "klt_client_version": "0.10.15.dev615+ga14b44f11295",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "c2ca3ff045503c1aa9bfe4111dce70c70d1cacbc12875ef35896e1e4bd9be080",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-12-26T06:19:48Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 528.0,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 0,
+            "requested_s": 3600.0,
+            "source": "request",
+            "waited_s": 0.0
+          },
+          "client_collected_at": "2026-12-28T22:21:14.020285Z",
+          "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+          "client_launched_at": "2026-12-28T22:20:37.316865Z",
+          "client_status_terminal_at": "2026-12-28T22:21:11.435567Z",
+          "client_submitted_at": "2026-12-28T22:12:26.804107Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C",
+            "ss/novdd/-40C",
+            "ss/novdd/27C",
+            "ss/novdd/125C",
+            "ff/novdd/-40C",
+            "ff/novdd/27C",
+            "ff/novdd/125C",
+            "sf/novdd/-40C",
+            "sf/novdd/27C",
+            "sf/novdd/125C",
+            "fs/novdd/-40C",
+            "fs/novdd/27C",
+            "fs/novdd/125C"
+          ],
+          "elapsed_seconds": 19,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "c7i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 3120.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 17,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 200,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-ed3c0b48a344",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "c2ca3ff045503c1aa9bfe4111dce70c70d1cacbc12875ef35896e1e4bd9be080"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "d36bb63349851aa8c7d17ea14633cc55152f870c5e1cf4b6cc45721ec91b4187",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-1001/sim/build/load-regulation/20261228-221204-b9809c90/batch/v2.97/klt-report.json",
+        "submit_to_collect_wall_s": 547.0,
+        "submitted_at": "2026-12-28T22:12:07Z",
+        "supply_v": 2.97
+      },
+      {
+        "collected_at": "2026-12-28T22:20:56Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.6,
+        "corner_runtime_min_s": 2.8,
+        "corner_runtime_sum_s": 46.9,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 19,
+        "job_id": "klt-sim-189d959ef7d7",
+        "job_ids": [
+          "klt-sim-189d959ef7d7"
+        ],
+        "klt_client_version": "0.10.15.dev615+ga14b44f11295",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "486c780cc94e9754a55fa1e0353395a0860a9371c1269572ccd03d89f892f05e",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-12-26T06:19:48Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 510.1,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 3600.0,
+            "source": "request",
+            "waited_s": 21.859
+          },
+          "client_collected_at": "2026-12-28T22:20:56.130347Z",
+          "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+          "client_launched_at": "2026-12-28T22:20:19.015668Z",
+          "client_status_terminal_at": "2026-12-28T22:20:53.680265Z",
+          "client_submitted_at": "2026-12-28T22:12:27.132399Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C",
+            "ss/novdd/-40C",
+            "ss/novdd/27C",
+            "ss/novdd/125C",
+            "ff/novdd/-40C",
+            "ff/novdd/27C",
+            "ff/novdd/125C",
+            "sf/novdd/-40C",
+            "sf/novdd/27C",
+            "sf/novdd/125C",
+            "fs/novdd/-40C",
+            "fs/novdd/27C",
+            "fs/novdd/125C"
+          ],
+          "elapsed_seconds": 19,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "c7i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 3120.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 17,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 200,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-189d959ef7d7",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "486c780cc94e9754a55fa1e0353395a0860a9371c1269572ccd03d89f892f05e"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "d36bb63349851aa8c7d17ea14633cc55152f870c5e1cf4b6cc45721ec91b4187",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-1001/sim/build/load-regulation/20261228-221204-b9809c90/batch/v3.30/klt-report.json",
+        "submit_to_collect_wall_s": 529.1,
+        "submitted_at": "2026-12-28T22:12:07Z",
+        "supply_v": 3.3
+      },
+      {
+        "collected_at": "2026-12-28T22:22:12Z",
+        "corner_count": 15,
+        "corner_runtime_max_s": 3.1,
+        "corner_runtime_min_s": 2.7,
+        "corner_runtime_sum_s": 44.2,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 18,
+        "job_id": "klt-sim-3756ee6eb626",
+        "job_ids": [
+          "klt-sim-3756ee6eb626"
+        ],
+        "klt_client_version": "0.10.15.dev615+ga14b44f11295",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "ec4f483b462d014d702d0ad401e6a78b06d1817048d3d97cdc3c04ce0caef5d7",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-12-26T06:19:48Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 586.9,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 3600.0,
+            "source": "request",
+            "waited_s": 19.089
+          },
+          "client_collected_at": "2026-12-28T22:22:12.321082Z",
+          "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+          "client_launched_at": "2026-12-28T22:21:38.823589Z",
+          "client_status_terminal_at": "2026-12-28T22:22:10.943328Z",
+          "client_submitted_at": "2026-12-28T22:12:24.721267Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C",
+            "ss/novdd/-40C",
+            "ss/novdd/27C",
+            "ss/novdd/125C",
+            "ff/novdd/-40C",
+            "ff/novdd/27C",
+            "ff/novdd/125C",
+            "sf/novdd/-40C",
+            "sf/novdd/27C",
+            "sf/novdd/125C",
+            "fs/novdd/-40C",
+            "fs/novdd/27C",
+            "fs/novdd/125C"
+          ],
+          "elapsed_seconds": 18,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "c7i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 3120.0,
+            "job_unit_count": 15,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 17,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 200,
+            "recommended_hosts": 1,
+            "unit_count": 15
+          },
+          "job_id": "klt-sim-3756ee6eb626",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "ec4f483b462d014d702d0ad401e6a78b06d1817048d3d97cdc3c04ce0caef5d7"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "d36bb63349851aa8c7d17ea14633cc55152f870c5e1cf4b6cc45721ec91b4187",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-1001/sim/build/load-regulation/20261228-221204-b9809c90/batch/v3.63/klt-report.json",
+        "submit_to_collect_wall_s": 604.9,
+        "submitted_at": "2026-12-28T22:12:07Z",
+        "supply_v": 3.63
+      }
+    ],
+    "klt_client": "klt 0.10.15.dev615+ga14b44f11295",
+    "local_pinned_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "mechanism": "klt sim --backend batch (2am EDA batch fleet, Spot)",
+    "remote_ami_ids": [
+      "None"
+    ],
+    "remote_engine_versions": [
+      "47"
+    ],
+    "remote_instance_types": [
+      "c7i.4xlarge"
+    ],
+    "remote_pdk_matches_pin": true,
+    "submit_to_collect_wall_s": 604.9,
+    "submitted_at": "2026-12-28T22:12:07Z",
+    "timing_note": "elapsed_s per corner is the remote engine wall clock reported by klt (runtime_s). job_elapsed_s is the fleet harness's own job time. queue_provision_and_transfer_s = submit-to-collect wall minus job_elapsed_s (S3 upload, Spot acquisition/boot, polling granularity, download).",
+    "worker_environments": {
+      "d36bb63349851aa8c7d17ea14633cc55152f870c5e1cf4b6cc45721ec91b4187": {
+        "capture": "ok",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "diagnostics": [],
+        "engine_build_comparison": {
+          "digest": "mismatch",
+          "status": "match"
+        },
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "ngspice_init": {
+          "lines": [
+            "set num_threads=1",
+            "set ngbehavior=hsa",
+            "set skywaterpdk",
+            "set ng_nomodcheck",
+            "option noinit",
+            "option klu"
+          ],
+          "sha256": "sha256:806d838b1b8fd2e7816b4c70bfea015065614b274b3dd02eb85b89cad43e0c19",
+          "source": "request"
+        },
+        "omp_num_threads": null,
+        "pdk": {
+          "install": null,
+          "models_staged": false,
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_scope": "executed",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "store_layout": "flat",
+          "variant": "sky130A"
+        },
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "simulator": {
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+          "binary_source": "PATH",
+          "requested_binary": "ngspice",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok"
+        },
+        "threads_per_worker": 1
+      }
+    }
+  },
+  "experiment": {
+    "claim": "README.md section 'DC load on VREF' (issue #1001): at schematic level, a resistor of 500 kohm or more from VREF to ground moves VREF by no more than 1 mV from its open-circuit value and leaves it inside 1.20 V +/-2%, over the sim/line-regulation PVT matrix. A characterized rating, not a row of the ratified target table.",
+    "provenance": "schematic",
+    "provenance_source": "sim/load-regulation/testbench/tb_vref_loadreg.sch",
+    "slug": "load-regulation",
+    "statistical_convention": "N/A (corner-matrix claim)",
+    "title": "DC load regulation: untrimmed VREF with 600 kohm and 500 kohm to ground"
+  },
+  "git": {
+    "branch": "feature/issue-1001",
+    "dirty": false,
+    "sha": "b9809c90"
+  },
+  "jobs": null,
+  "links": {
+    "artifact_manifest": "manifests/artifacts/load-regulation-20261228-221204-b9809c90.manifest.json",
+    "corners_dir": "sim/load-regulation/corners/20261228-221204-b9809c90/",
+    "json": "sim/load-regulation/records/20261228-221204-b9809c90.json",
+    "manifest": "sim/load-regulation/experiment.json",
+    "netlist_snapshot": "sim/load-regulation/netlist-snapshots/20261228-221204-b9809c90.spice",
+    "record": "sim/load-regulation/records/20261228-221204-b9809c90.md",
+    "testbench": "sim/load-regulation/testbench/tb_vref_loadreg.sch"
+  },
+  "matrix": {
+    "is_subset": false,
+    "n_points": 45,
+    "point_ids": [
+      "tt_-40c_2.97v",
+      "tt_-40c_3.30v",
+      "tt_-40c_3.63v",
+      "tt_27c_2.97v",
+      "tt_27c_3.30v",
+      "tt_27c_3.63v",
+      "tt_125c_2.97v",
+      "tt_125c_3.30v",
+      "tt_125c_3.63v",
+      "ss_-40c_2.97v",
+      "ss_-40c_3.30v",
+      "ss_-40c_3.63v",
+      "ss_27c_2.97v",
+      "ss_27c_3.30v",
+      "ss_27c_3.63v",
+      "ss_125c_2.97v",
+      "ss_125c_3.30v",
+      "ss_125c_3.63v",
+      "ff_-40c_2.97v",
+      "ff_-40c_3.30v",
+      "ff_-40c_3.63v",
+      "ff_27c_2.97v",
+      "ff_27c_3.30v",
+      "ff_27c_3.63v",
+      "ff_125c_2.97v",
+      "ff_125c_3.30v",
+      "ff_125c_3.63v",
+      "sf_-40c_2.97v",
+      "sf_-40c_3.30v",
+      "sf_-40c_3.63v",
+      "sf_27c_2.97v",
+      "sf_27c_3.30v",
+      "sf_27c_3.63v",
+      "sf_125c_2.97v",
+      "sf_125c_3.30v",
+      "sf_125c_3.63v",
+      "fs_-40c_2.97v",
+      "fs_-40c_3.30v",
+      "fs_-40c_3.63v",
+      "fs_27c_2.97v",
+      "fs_27c_3.30v",
+      "fs_27c_3.63v",
+      "fs_125c_2.97v",
+      "fs_125c_3.30v",
+      "fs_125c_3.63v"
+    ],
+    "points": [
+      [
+        "tt",
+        -40.0,
+        2.97
+      ],
+      [
+        "tt",
+        -40.0,
+        3.3
+      ],
+      [
+        "tt",
+        -40.0,
+        3.63
+      ],
+      [
+        "tt",
+        27.0,
+        2.97
+      ],
+      [
+        "tt",
+        27.0,
+        3.3
+      ],
+      [
+        "tt",
+        27.0,
+        3.63
+      ],
+      [
+        "tt",
+        125.0,
+        2.97
+      ],
+      [
+        "tt",
+        125.0,
+        3.3
+      ],
+      [
+        "tt",
+        125.0,
+        3.63
+      ],
+      [
+        "ss",
+        -40.0,
+        2.97
+      ],
+      [
+        "ss",
+        -40.0,
+        3.3
+      ],
+      [
+        "ss",
+        -40.0,
+        3.63
+      ],
+      [
+        "ss",
+        27.0,
+        2.97
+      ],
+      [
+        "ss",
+        27.0,
+        3.3
+      ],
+      [
+        "ss",
+        27.0,
+        3.63
+      ],
+      [
+        "ss",
+        125.0,
+        2.97
+      ],
+      [
+        "ss",
+        125.0,
+        3.3
+      ],
+      [
+        "ss",
+        125.0,
+        3.63
+      ],
+      [
+        "ff",
+        -40.0,
+        2.97
+      ],
+      [
+        "ff",
+        -40.0,
+        3.3
+      ],
+      [
+        "ff",
+        -40.0,
+        3.63
+      ],
+      [
+        "ff",
+        27.0,
+        2.97
+      ],
+      [
+        "ff",
+        27.0,
+        3.3
+      ],
+      [
+        "ff",
+        27.0,
+        3.63
+      ],
+      [
+        "ff",
+        125.0,
+        2.97
+      ],
+      [
+        "ff",
+        125.0,
+        3.3
+      ],
+      [
+        "ff",
+        125.0,
+        3.63
+      ],
+      [
+        "sf",
+        -40.0,
+        2.97
+      ],
+      [
+        "sf",
+        -40.0,
+        3.3
+      ],
+      [
+        "sf",
+        -40.0,
+        3.63
+      ],
+      [
+        "sf",
+        27.0,
+        2.97
+      ],
+      [
+        "sf",
+        27.0,
+        3.3
+      ],
+      [
+        "sf",
+        27.0,
+        3.63
+      ],
+      [
+        "sf",
+        125.0,
+        2.97
+      ],
+      [
+        "sf",
+        125.0,
+        3.3
+      ],
+      [
+        "sf",
+        125.0,
+        3.63
+      ],
+      [
+        "fs",
+        -40.0,
+        2.97
+      ],
+      [
+        "fs",
+        -40.0,
+        3.3
+      ],
+      [
+        "fs",
+        -40.0,
+        3.63
+      ],
+      [
+        "fs",
+        27.0,
+        2.97
+      ],
+      [
+        "fs",
+        27.0,
+        3.3
+      ],
+      [
+        "fs",
+        27.0,
+        3.63
+      ],
+      [
+        "fs",
+        125.0,
+        2.97
+      ],
+      [
+        "fs",
+        125.0,
+        3.3
+      ],
+      [
+        "fs",
+        125.0,
+        3.63
+      ]
+    ],
+    "process": [
+      "tt",
+      "ss",
+      "ff",
+      "sf",
+      "fs"
+    ],
+    "subset_reason": "",
+    "supply_v": [
+      2.97,
+      3.3,
+      3.63
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ]
+  },
+  "overall_blockers": [],
+  "overall_pass": true,
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib_file": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice",
+    "matches_pin": true,
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "root": "/home/ubuntu/.ciel",
+    "variant": "sky130A"
+  },
+  "record_id": "20261228-221204-b9809c90",
+  "spread_checks": [
+    {
+      "measurement": "vref_b_open",
+      "min_spread": 0.005,
+      "n": 45,
+      "note": "VREF must move across the matrix, else the corner knobs are not reaching the simulator.",
+      "observed_spread": 0.03151599999999988,
+      "pass": true,
+      "reason": ""
+    }
+  ],
+  "supersedes": "20261228-210158-b3c24637",
+  "timestamp": "2026-12-28T22:12:04Z",
+  "tools": {
+    "klt": "klt 0.10.15.dev615+ga14b44f11295",
+    "ngspice": "ngspice-47 (remote, batch fleet c7i.4xlarge; not the dispatch host's ngspice)",
+    "platform": "Linux 7.0.0-1021-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  }
+}

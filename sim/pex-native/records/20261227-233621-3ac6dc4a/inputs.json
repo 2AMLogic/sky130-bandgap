@@ -1,0 +1,33 @@
+{
+  "artifacts_sha256": {
+    "bench-tt-2.97.json": "df67b54aca55f1f49259afc9eb2ae63b33f7dd820eb425b8f275a425926e0361",
+    "bench-tt-3.30.json": "9d6d6fcc7f81bec2c053f99d736acc1af55e8443f592f8891f5c66f750982424",
+    "bench-tt-3.63.json": "e6fda678cfdd0101cd33d17257c2e01e91c17e18b8afe18b82b438b7d067f741"
+  },
+  "kind": "Issue #990, sequential local TT diagnostics with the output-voltage-tc bench. Each vref_t array follows temperatures_c. Supply and process are in corner. No new fleet receipts or signoff run.",
+  "ngspice": "** ngspice-47 : Circuit level simulation program",
+  "pdk_pin": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "reference_sha256": "c178e808b321779b944e36a67588b2ebc4025cec3259727f600639f0838b0854",
+  "simulator_input_commit": "3ac6dc4a822118037a5447e46204ef1e87954c11",
+  "simulator_input_script_sha256": "9396f79826e28dc3b774f0f137005369849739a1b613c3c13dae5ae7f2b21601",
+  "source_extracted_sha256": "cfe7ad44b3c29ffe1191125a6cab95b8103fd30417342440920a425cf26e55e0",
+  "source_record": "sim/pex-native/records/20261227-192431-333be490",
+  "temperatures_c": [
+    -40,
+    -29,
+    -18,
+    -7,
+    4,
+    15,
+    26,
+    37,
+    48,
+    59,
+    70,
+    81,
+    92,
+    103,
+    114,
+    125
+  ]
+}

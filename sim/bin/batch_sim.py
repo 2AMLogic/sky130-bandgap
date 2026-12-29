@@ -69,6 +69,7 @@ BATCH_ENABLED_SLUGS = frozenset({
     "psrr-dc",
     "quiescent-current",
     "line-regulation",
+    "load-regulation",
     "output-voltage-tc",
     "startup-ramp",
     "startup-time",

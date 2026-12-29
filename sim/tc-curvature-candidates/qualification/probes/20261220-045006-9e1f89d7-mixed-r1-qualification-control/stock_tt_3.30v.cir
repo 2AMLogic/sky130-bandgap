@@ -1,0 +1,13 @@
+* qualification control: stock core, tt, 3.30 V, the pinned sweep
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include /home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-958/sim/tc-curvature-candidates/qualification/probes/20261220-045006-9e1f89d7-mixed-r1-qualification-control/netlist_3.30v.cir
+.temp -40
+.control
+save all
+set wr_singlescale
+set wr_vecnames
+dc temp -40 125 11
+wrdata /home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-958/sim/tc-curvature-candidates/qualification/probes/20261220-045006-9e1f89d7-mixed-r1-qualification-control/stock_tt_3.30v.txt v(vref) v1#branch v(xbg.va) v(xbg.vb) v(xbg.vbq) e.xbg.er1_hd#branch e.xbg.er2a_hd#branch e.xbg.er2b_hd#branch
+quit
+.endc
+.end

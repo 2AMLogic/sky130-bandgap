@@ -1,0 +1,36 @@
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * mixed-r1 branch probe: sf, 2.97 v, finer continuation into the sweep point
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -7.00000e+00Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+No. of Data Rows : 3
+  * mixed-r1 branch probe: sf, 2.97 v, finer continuation into the sweep point
+  DC transfer characteristic  Sat Dec 19 23:32:20  2026
+--------------------------------------------------------------------------------
+Index   temp-sweep      v(vref)         
+--------------------------------------------------------------------------------
+0	-7.00000e+00	1.213274e+00	
+1	-1.50000e+00	1.213254e+00	
+2	4.000000e+00	-4.61107e+02	
+  * mixed-r1 branch probe: sf, 2.97 v, finer continuation into the sweep point
+  DC transfer characteristic  Sat Dec 19 23:32:20  2026
+--------------------------------------------------------------------------------
+Index   temp-sweep      i(v1)           
+--------------------------------------------------------------------------------
+0	-7.00000e+00	-2.32808e-05	
+1	-1.50000e+00	-2.37417e-05	
+2	4.000000e+00	-3.76265e-03	
+ngspice-47 done

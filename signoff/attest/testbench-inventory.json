@@ -13,7 +13,7 @@
   "tools": {
     "xschem": "3.4.7 (built from source by .github/workflows/pdk-smoke.yml)",
     "ngspice": "see the `tools` block of each sim/*/records/*.json",
-    "klayout-tools": "0.10.0",
+    "klayout-tools": "0.10.1",
     "python": "3.9+, standard library only (sim/README.md)"
   },
   "harness": [
@@ -40,7 +40,7 @@
     {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:2fb7472bf71ce66c6b78fd5ac9cdca4d6f26b98d459b7174c4be3b82de109373"
+      "content_hash": "sha256:e1591a8708f52cc609cb37d1cd1606f71830ad1592f6ff40f233430ed4070745"
     },
     {
       "path": "sim/bin/corner-run.py",
@@ -55,7 +55,7 @@
     {
       "path": "sim/bin/mc_batch.py",
       "role": "harness",
-      "content_hash": "sha256:3ba76a95098decf952ad6488239cb9599c051ad927abc2dee2d05cbb83ad8d36"
+      "content_hash": "sha256:a67a9c5597cb6eedb97fdfbdd0f7f77a9cadcceb47d160345e667b82df8ce178"
     },
     {
       "path": "sim/bin/mc_common.py",
@@ -65,17 +65,17 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:35f4cbe4cc4b28cfa2ae52e20fb930138ad0d36732ee08a61a099c7b1c35471b"
+      "content_hash": "sha256:3a855c77bcf53ea5cbbbfe0831b977b8564c3ab0f5a0ccc26fca7bc258c71d32"
     },
     {
       "path": "sim/bin/post_layout_runner.py",
       "role": "harness",
-      "content_hash": "sha256:9403dbd3ff89dc1fe5f50e39dae2f2560e945608331d3d0583a50ee3246c7786"
+      "content_hash": "sha256:c8565eb4804900d818370d4f2f676871ddcc492ccb29851f37b707db0fcb3bf8"
     },
     {
       "path": "sim/bin/post_layout_spice.py",
       "role": "harness",
-      "content_hash": "sha256:50a1b8d7de68fc008c19cb49953b5cfe7208b1e2b548628fc20e7218e9398cb7"
+      "content_hash": "sha256:51867da67ec3cbe3982f5dc7e0e8f7c1d70914133153add12e2153c5a6243162"
     },
     {
       "path": "sim/bin/res_array_common.py",
@@ -165,13 +165,29 @@
       ]
     },
     {
+      "directory": "sim/load-regulation",
+      "cold_start": "python3 sim/bin/corner-run.py sim/load-regulation",
+      "files": [
+        {
+          "path": "sim/load-regulation/experiment.json",
+          "role": "experiment",
+          "content_hash": "sha256:e9fb8dd5ba06800f32d7b0a3f4d40f12d6cdb2d4cfbca3b790861a8b73bbe953"
+        },
+        {
+          "path": "sim/load-regulation/testbench/tb_vref_loadreg.sch",
+          "role": "testbench",
+          "content_hash": "sha256:8ec00a70cfdd9c7945ddafbeffd6847ecdc0d040c04875ef087c79289e02672b"
+        }
+      ]
+    },
+    {
       "directory": "sim/monte-carlo-untrimmed",
       "cold_start": "python3 sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
       "files": [
         {
           "path": "sim/monte-carlo-untrimmed/run_mc_untrimmed.py",
           "role": "runner",
-          "content_hash": "sha256:a35395ea1feb76c4477bd496f4f89f21a5a042c4e189918ddab145a42a0325b4"
+          "content_hash": "sha256:81a32fd312c2154a62ffcf65b3db4282420dc578098d93a335a41f97ed2ab002"
         }
       ]
     },
@@ -520,7 +536,7 @@
         {
           "path": "sim/startup-time-post-layout/run_post_layout_startup_time.py",
           "role": "runner",
-          "content_hash": "sha256:b78724a4e650ac6305ed3c77a87ef532c66e0ccc271fea7746e88644a9e7b9f4"
+          "content_hash": "sha256:6b27b904cafd20ad391b45da1ea2525be8047943719022af64f8ef6cefe5f0ac"
         }
       ]
     },
@@ -531,7 +547,12 @@
         {
           "path": "sim/tc-curvature-candidates/run_candidates.py",
           "role": "runner",
-          "content_hash": "sha256:0777c83e589039e5530dad1b3c95286e16773350785dc8348c9d351c33123edf"
+          "content_hash": "sha256:618eb02add6f798fd6c87bddcc66249097c9297ddf439763300ee7af283f1512"
+        },
+        {
+          "path": "sim/tc-curvature-candidates/run_qualification.py",
+          "role": "runner",
+          "content_hash": "sha256:032d85ac9ce52ed17c559ff0573aad6250025e5d8dab84608625821bc2f7760b"
         }
       ]
     },

@@ -513,20 +513,21 @@ def is_batch(execution: dict | None) -> bool:
     return (execution or {}).get("backend") == "batch"
 
 
-def seed_mechanism(execution: dict | None, seed_a: int, seed_b: int) -> str:
+def seed_mechanism(execution: dict | None, seed_a: int, seed_b: int | None) -> str:
     """How this run's draws were seeded, for the record's "Reproducible:" line.
 
     The local path runs a `.control` `setseed` / `reset` loop. The batch path
     has klt derive every sample's own `.options seed=` from the request's
     `monte_carlo.seed`, so a batch record that says `setseed` names a mechanism
     that did not run (issue #523). The local wording is unchanged."""
+    second_seed = f" (second-seed point uses {seed_b})" if seed_b is not None else ""
     if is_batch(execution):
         return (
-            f"klt `monte_carlo` seed {seed_a} (second-seed point uses {seed_b}); klt derives "
+            f"klt `monte_carlo` seed {seed_a}{second_seed}; klt derives "
             f"each sample's own `.options seed=` from it, so a batch run reproduces the "
             f"statistics of a local run of the same seed, not its individual draws"
         )
-    return f"`setseed {seed_a}` (second-seed point uses {seed_b})"
+    return f"`setseed {seed_a}`{second_seed}"
 
 
 def seed_label(execution: dict | None, seed: int) -> str:

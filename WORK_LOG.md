@@ -10,8 +10,83 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #998**: chore(loom): resync installed Loom to v0.20.196
+- **PR #996**: pex-native: share the resistor-leg network rule with post-layout extraction
+- **PR #997**: refactor(sim): share staged snapshot publication across post-layout extractors
+- **PR #993**: pex-native: attribute the graph-mode residual to the resistor-chain interconnect (#990)
+- **Issue #995** (closed): Share the resistor-leg network check between native PEX and post-layout extraction
+- **Issue #994** (closed): Share atomic snapshot publication across the two post-layout extractors
+- **Issue #990** (closed): Row 1b / item 7: isolate the interconnect contributions to the +17 mV VREF offset and iterate once
+
+### 2026-12-27
+
+- **PR #991**: Re-extract with graph-derived net resistance on klt 0.10.1 and re-measure items 5 and 7 (#613)
+- **PR #988**: Bump Repo Skills 0.29.29 -> 0.31.2
+- **Issue #613** (closed): T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches
+
+### 2026-12-26
+
+- **PR #985**: chore(loom): resync installed Loom to v0.20.187
+- **PR #984**: chore(loom): resync installed Loom to v0.20.186
+
+### 2026-12-25
+
+- **PR #983**: chore(loom): resync installed Loom to v0.20.184
+- **PR #981**: refactor(sim): retire the unbound startup snapshot replay
+- **PR #980**: docs: refresh ROADMAP.md to the 9-of-11 signoff report and the open work
+- **Issue #976** (closed): Remove the unreachable klt-0.5.0 startup replay from post-layout snapshot lookup
+- **Issue #979** (closed): Refresh docs/ROADMAP.md: its Now items are all closed and its T1 count and failing rows are out of date
+
+### 2026-12-24
+
+- **PR #977**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+
+- **Issue #974** (closed): Post-layout Vref reads 2.6–3.5 V on every corner of the #670 runs: rule out an extraction or harness fault
+
+### 2026-12-22
+
+- **PR #972**: refactor(sim): require PDK variant in post-layout snapshot lookup
+- **Issue #967** (closed): Require the resolved PDK variant in post-layout snapshot lookup
+- **PR #970**: chore(loom): resync installed Loom to v0.20.165
+- **PR #966**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **PR #969**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-20
+
+- **PR #965**: refactor(sim): require the extracted port order in build_core_wrapper
+- **Issue #962** (closed): Require the extracted port order when building XCORE wrappers
+- **PR #963**: feat(sim): qualify the mixed-r1 TC sweep sample by sample and check the xhigh-poly resistor TC
+- **PR #961**: feat(sim): derive the DR-005 row 1c failure diagnosis from committed evidence
+- **Issue #958** (closed): Qualify mixed-r1 TC compensation: resolve invalid sweep operating points and verify resistor TC
+- **PR #957**: feat(sim): screen three TC-correction candidates at 45 corners
+- **Issue #615** (closed): T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first")
+
+### 2026-12-19
+
+- **PR #955**: docs(spec): finish DR-021 on the yield-campaign Monte Carlo evidence
+- **PR #953**: feat: mint a sized yield campaign with a negative control
+- **Issue #370** (closed): Re-qualify reference records under open_pdks f6eeac7 (follow-up to #369)
+- **Issue #435** (closed): T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control
+- **PR #925**: docs(sim): record the smoke run's original fleet launch job IDs
+- **Issue #444** (closed): monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
+
+### 2026-12-18
+
+- **PR #951**: refactor(sim): require PDK revision in post-layout snapshot lookup
+- **Issue #938** (closed): Require the resolved PDK revision for post-layout snapshot lookup
+
 ### 2026-12-16
 
+- **PR #950**: Bump Repo Skills 0.27.8 -> 0.29.20
+- **PR #949**: chore(loom): resync installed Loom to v0.20.144
+- **PR #947**: refactor: select post-layout testbench from the experiment manifest
+- **PR #946**: fix(sim): read each DR-005 corner file once for draws and digest
+- **Issue #942** (closed): Use the experiment manifest for post-layout testbench selection
+- **Issue #944** (closed): Read Monte Carlo corner evidence once for DR-005 qualification
 - **PR #943**: docs: document staging item-5 inputs before signoff regeneration
 - **PR #939**: feat(sim): post-layout benches on the revision-4 parasitics extraction
 - **PR #921**: chore(loom): resync installed Loom to v0.20.136
@@ -501,75 +576,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 ### 2026-10-31
 
 - **PR #461**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-28
-
-- **PR #457**: fix: select item-5 corner records by netlist match; re-mint 8a from main's injector
-- **Issue #456** (closed): T1 item 5 (Full corner verification): re-mint row 8a startup-stability from a record of main's injector, not the DR-018 three-high candidate
-- **PR #455**: chore: move superseded bandgap-core report GDS to artifact store
-- **Issue #440** (closed): Prune GDS blobs from superseded bandgap-core report runs
-- **PR #452**: fix(layout): snap drawn bus rects to the 5 nm grid for DRC-clean routed flow under klt 0.8.0
-- **Issue #448** (closed): Bump klayout-tools pin 0e2362bda730, acb0ae6c11e6 → 0.8.0
-
-### 2026-10-27
-
-- **PR #449**: build: pin klayout-tools==0.8.0 in layout requirements
-- **PR #438**: feat(sim): collect batch Monte Carlo reports into the untrimmed-Vref record
-- **Issue #437** (closed): monte-carlo-untrimmed: implement --backend batch record collection (blocks #435)
-- **PR #439**: feat(signoff): cite minted klt sim envelopes for T1 item 5
-- **Issue #434** (closed): T1 item 5 (Full corner verification): cite klt sim envelopes for every DR-005 ratified row
-
-### 2026-10-23
-
-- **PR #431**: feat(layout): publish routed-flow outputs to the artifact store
-- **Issue #426** (closed): Adopt the artifact store for new layout/bandgap-core report runs
-- **PR #429**: refactor(layout): drop unused mos_pad and fmt_findings helpers
-- **Issue #428** (closed): Remove unused mos_pad() and fmt_findings() from layout/bin
-- **PR #427**: feat(sim): store new corner evidence in the artifact store, commit manifests only
-- **Issue #424** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-22
-
-- **PR #422**: feat: compute n-well ties in ERC supply spec on klt 0.7.0, item 11 met
-- **Issue #389** (closed): T1 item 11: declare both nwell tie classes with the new well-side box selectors (klayout-tools#2552) and re-mint ERC
-- **PR #419**: signoff: cite a klt 0.7.0 LVS report for T1 item 4 and pin item 11's LVS half
-- **Issue #388** (closed): T1 item 4: mint a hash-pinned LVS report now that klayout-tools#2374 is fixed, with a determinism re-measure
-- **PR #417**: fix(signoff): regenerate stale attestation artifacts after PDK re-pin
-- **Issue #416** (closed): CI red on main at 87e95da: attest_inventories tests and signoff freshness (T1 item 11 citation drift)
-- **PR #390**: feat(signoff): attest T1 items 1, 2, 9, 10 on klt 0.7.0
-- **Issue #387** (closed): T1 items 1, 2, 9, 10: move the grader to klt 0.7.0 and cite artifact-anchored inventory envelopes
-
-### 2026-10-21
-
-- **PR #413**: Bump Repo Skills 0.24.3 -> 0.24.7
-- **PR #412**: refactor(sim): share psrr-injector batch helpers in sim_common
-- **Issue #410** (closed): Dedup batch-backend helpers between the two psrr-injector sim scripts
-- **PR #409**: feat(sim): add --backend batch and --dry-run to psrr-injector-attribution
-- **PR #408**: feat(sim): build klt Monte Carlo batch requests for monte-carlo-untrimmed
-- **PR #407**: refactor(sim): reuse batch_sim.sha256_file in run_trim_lsb_chained
-- **PR #406**: feat(sim): build klt Monte Carlo batch requests for error-amp-offset-mc
-- **PR #405**: feat(sim): dry-run batch requests for meas post-layout benches, refuse real runs until the runner supports analysis_steps
-- **PR #399**: feat(sim): batch backend for the translatable post-layout runners
-- **PR #392**: chore(layout): prune 8 redundant trivial-cell report runs, fix README current-record pointer
-- **Issue #404** (closed): Dedup sha256_file(): run_trim_lsb_chained.py reimplements batch_sim's canonical helper
-- **Issue #398** (closed): Batch backend for the remaining post-layout and MC/offset/attribution runners
-- **Issue #396** (closed): Add --backend batch to post-layout, MC and attribution runners (prereq of #370)
-- **Issue #381** (closed): Prune 12 unreferenced trivial-cell report runs; fix stale README pointer
-
-### 2026-10-20
-
-- **PR #403**: chore: remove stale tracked manifest.json.tmp and gitignore it
-- **PR #402**: ci: pin signoff job Python to 3.11
-- **PR #397**: feat(sim): batch backend for psrr-dc and quiescent-current; hold meas benches on runner klt
-- **Issue #401** (closed): CI: signoff job red on main — klayout sdist build on unpinned python 3.x
-- **Issue #400** (closed): Remove stale tracked .loom/manifest.json.tmp (interrupted-install leftover)
-- **PR #373**: build(sim): re-pin PDK to open_pdks f6eeac7 via ciel with SOURCES revision check
-- **Issue #369** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-
-### 2026-10-17
-
-- **PR #385**: refactor(layout): move shared constants to layout_common to break bus_routing import cycle
-- **Issue #384** (closed): Break gen_bandgap_routed <-> bus_routing import cycle: drop sys.modules alias and deferred imports
-- **PR #380**: refactor(sim): share corner_id/matrix/band-min loader/run_all across psrr-injector scripts
-- **Issue #379** (closed): Dedup corner_id/matrix/band-min loader/run_all between the two psrr-injector sim scripts
 

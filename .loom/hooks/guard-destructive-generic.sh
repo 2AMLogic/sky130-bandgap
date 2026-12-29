@@ -2264,7 +2264,9 @@ function has_live_subst(str,    i, c, bs, n, C) {
 # and k+1. Callers that ignore it are unaffected; parse_force_ops() reads it.
 # In multiline mode, qsplit_redir[k] marks a split inside an unquoted
 # descriptor duplication or clobber redirection. The write scan uses it to
-# carry its directory state across the operand without changing segmentation.
+# carry its directory state across the operand without changing segmentation,
+# and pcm_text() reads it the same way (#17916): the cut is no operator, so it
+# is neither a backgrounded list nor a pipeline element.
 # With write_scope, escaped separators stay in their word. qsplit_escape
 # records their positions in the output for conservative write-verb matching.
 #
@@ -7447,15 +7449,26 @@ function mask_comment(s,   out, n, i, c, nx, prev, mode, SQ, DQ,
 #   - only a segment whose command word is `git` is considered.
 #   - `git -C <path> ...` sets <cpath>; other pre-subcommand global options are
 #     skipped (`-c <k=v>` consumes its argument).
-#   - push: emitted only when a --force/-f/--force-with-lease flag is present.
+#   - push: emitted only for a FORCED push or refspec (#17809). Four things
+#     force a push: a --force/-f/--force-with-lease flag (with or without
+#     `=`), a combined short-option cluster carrying `f` (-uf, -fu), a refspec
+#     that starts with `+` after quote removal ("+main", '+main', \+main) and
+#     `--mirror`. A `+` forces exactly its own refspec, so without a force
+#     flag only the `+` refspecs are emitted and every other refspec of the
+#     same push is left alone. `--mirror` is a forced push of every ref and
+#     emits ONE line with <target> = "@MIRROR@".
 #     ONE line is emitted per positional refspec (pos[2], pos[3], …) after the
 #     remote — a multi-refspec push like `git push --force origin a b` emits a
 #     line for `a` AND `b`, so a protected branch in any refspec position (not
 #     just the first) reaches the caller's per-line check (#3674 follow-up).
-#     <target> is the destination branch parsed from each refspec —
+#     <target> is the destination branch parsed from each refspec, shell
+#     quotes removed and a leading `refs/heads/` dropped so `refs/heads/<x>` is
+#     judged as `<x>`:
 #       * `<src>:<dst>` form => <dst>
 #       * a bare ref        => the ref with a leading `+` stripped
 #       * `HEAD`, or no ref => the literal "@HEAD@" (resolve checked-out branch)
+#     A delete refspec (`git push origin :main`) is not a force op and emits
+#     nothing unless a force flag is also present.
 #   - reset --hard: always emitted with <target> = "@HEAD@", PLUS a third
 #     SEP-joined field carrying the reset command's own positional TARGET
 #     literal verbatim (e.g. "origin/main", "HEAD~1"; defaults to the literal
@@ -7927,6 +7940,26 @@ parse_force_ops() {
         if (l == 0) l = match_assignword(seg)
         return l
     }
+    # #17809: a combined short-option cluster (-uf, -fu) carries each of its
+    # letters as an option. `git push` has one short option that takes a
+    # value, -o, and it consumes the rest of the cluster, so -of and -ouf
+    # carry no -f: `c` counts only before the first `o`.
+    function short_cluster_has(t, c,   body, pc, po) {
+        if (t !~ /^-[A-Za-z0-9][A-Za-z0-9]*$/) return 0
+        body = substr(t, 2)
+        pc = index(body, c)
+        po = index(body, "o")
+        return pc > 0 && (po == 0 || pc < po)
+    }
+    # #17809: the shell-unquoted text of a refspec token, with one leading
+    # backslash-escape removed. "" when a quote is left unterminated
+    # (strip_cd_quoting() then returns the raw token): nothing is guessed.
+    function refspec_text(t,   u) {
+        u = strip_cd_quoting(t)
+        if (index(u, sprintf("%c", 34)) > 0 || index(u, sprintf("%c", 39)) > 0) return ""
+        sub(/^\\/, "", u)
+        return u
+    }
     BEGIN { SEP = sprintf("%c", 31); curcwd = startcwd; cd_proven = 0; pending_cdpwd_name = ""; UNK = unknown_cwd() }
                                        # SEP is non-whitespace so bash read
                                        # does not trim an empty cpath.
@@ -8163,6 +8196,7 @@ parse_force_ops() {
             if (headcpath == "") headcpath = curcwd
             if (subcmd == "push") {
                 force = 0
+                mirror = 0
                 np = 0
                 # pos is a file-global awk array; clear it per segment
                 # (portable — split with an empty string empties the array) so
@@ -8172,11 +8206,23 @@ parse_force_ops() {
                 for (j = k+1; j <= m; j++) {
                     t = toks[j]
                     if (t == "--force" || t == "-f" || t == "--force-with-lease" || t ~ /^--force-with-lease=/) { force = 1; continue }
+                    # --mirror pushes every ref under refs/ with no fast-forward
+                    # check and prunes the rest: a force op over all of them.
+                    if (t == "--mirror") { mirror = 1; continue }
+                    # -uf / -fu: a short-option cluster carrying f is -f (#17809).
+                    if (short_cluster_has(t, "f")) { force = 1; continue }
                     if (t ~ /^-/) continue
                     np++
                     pos[np] = t
                 }
-                if (!force) continue
+                if (mirror) { print headcpath SEP "@MIRROR@"; continue }
+                # Without a force flag a '+' refspec is forced by itself, and
+                # only that refspec is (#17809).
+                plusany = 0
+                for (p = 2; p <= np; p++) {
+                    if (substr(refspec_text(pos[p]), 1, 1) == "+") plusany = 1
+                }
+                if (!force && !plusany) continue
                 # pos[1] is the remote; pos[2..np] are refspecs. Emit ONE line per
                 # positional refspec so a protected branch in ANY refspec position
                 # (not just the first) reaches the per-line check in the caller. A
@@ -8185,10 +8231,13 @@ parse_force_ops() {
                     print headcpath SEP "@HEAD@"
                 } else {
                     for (p = 2; p <= np; p++) {
-                        rs = pos[p]
+                        rs = refspec_text(pos[p])
+                        plus = substr(rs, 1, 1) == "+"
+                        if (!force && !plus) continue
                         sub(/^\+/, "", rs)
                         ci = index(rs, ":")
                         if (ci > 0) rs = substr(rs, ci + 1)
+                        sub(/^refs\/heads\//, "", rs)
                         if (rs != "HEAD" && rs != "") {
                             print cpath SEP rs
                         } else {
@@ -8414,6 +8463,16 @@ primary_checkout_document_only() {
 # following physical lines: the open frame keeps the context of its body
 # until the line that carries its closing delimiter, and the rest of that
 # line is read in the enclosing context.
+#
+# DESCRIPTOR DUPLICATION (#17916). qsplit cuts `2>&1`, `<&0`, `>&-`, `>&word`
+# and the clobber `>|word` at the `&` / `|` inside the redirect. Read as an
+# operator, that cut gave both wrong verdicts: from the primary cwd, `cd
+# <worktree> && true 2>&1 && git commit` was denied (the cut is not a `&`,
+# so the commit runs in the worktree), and from a worktree cwd, `cd <primary>
+# && true 2>&1 && git commit` was allowed. A cut qsplit_redir marks is no
+# operator: the halves are one simple command, in the cwd of that command.
+# A real `&` -- one that does not sit right behind an unquoted, unescaped `<`
+# or `>` -- still backgrounds the list.
 #
 # HEREDOC BODIES. The hook reads a command line by line, so it must know where
 # a heredoc body starts and ends -- otherwise `x=$(git commit -m z)` written
@@ -9071,10 +9130,21 @@ resolve_primary_mutations() {
         t = s
         for (k = 1; k <= ne; k++)
             if (B[k, "k"] == "b") t = pcm_blank(t, B[k, "p"], B[k, "e"] - 1)
-        n = split(qsplit(t), segs, "\n")
+        # Multiline mode, for qsplit_redir: only there does qsplit mark the
+        # cut inside a redirect, and skip an escaped \< / \> as the one word
+        # character it is (so the & behind it stays an operator). A line has
+        # no newline, so the line-joining side of that mode never fires.
+        n = split(qsplit(t, 0, 1), segs, "\n")
         # qsplit_op is global and a nested scan below calls qsplit again.
         nops = qsplit_nops
-        for (i = 1; i <= nops; i++) ops[i] = qsplit_op[i]
+        for (i = 1; i <= nops; i++) {
+            ops[i] = qsplit_op[i]
+            # A cut inside a redirect is no operator (#17916). qsplit splits
+            # `2>&1`, `<&0`, `>&-` and `>|f` at their `&` / `|`, and a real
+            # `&` there reads as a backgrounded list, which hands the cwd of
+            # the list back. The halves are one simple command: same cwd.
+            if (qsplit_redir[i]) ops[i] = "r"
+        }
         # Start offset of every segment in s (qsplit keeps every other byte).
         off = 1
         for (i = 1; i <= n; i++) {
@@ -10869,6 +10939,32 @@ ALWAYS_BLOCK_PATTERNS=(
     'git push -f origin master'
     'git push --force-with-lease origin main'
     'git push --force-with-lease origin master'
+    # …and the same push written as a '+' refspec (#17809). Git forces a push
+    # whenever the refspec starts with '+', for that refspec only, with no
+    # flag: `git push origin +main` IS `git push --force origin main`, so it
+    # takes the same hard deny in every forceScope mode, in any refspec
+    # position. A regex rather than a literal because the refspec may be
+    # quoted or backslash-escaped ("+main", '+main', \+main) and need not be
+    # the first refspec. Only whole argument tokens may sit between `push` and
+    # it — plain or fully quoted, never a separator, an expansion or a partly
+    # quoted word — so a `+main` in a later command of a chain or inside a
+    # quoted argument is not read as a refspec (those still ask through the
+    # force-op block). The trailing class is anything that cannot continue a
+    # ref name: `+main:x` pushes to x, `+mainline` is another branch.
+    # Over-match, fail closed: an `-o` option VALUE spelled `+main` matches.
+    'git([[:space:]]+-C[[:space:]]+[^[:space:];&|]+)*[[:space:]]+push([[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:];&|"`'"'"'()\\]+))*[[:space:]]+["'"'"'\\]*\+(main|master)([^A-Za-z0-9_./:~^@-]|$)'
+    # …and the six literals above with another option in the way, or with the
+    # force flag spelled inside a short-option cluster (#17809): `-uf` and
+    # `-fu` are `-f`, so `git push -uf origin main` is `git push -f origin
+    # main` and denies like it instead of falling through to an ask. Options
+    # only between `push` and the remote (`-o <value>` breaks the match and
+    # stays an ask); the refspec is the bare `main`/`master`, so
+    # `--force origin refs/heads/main`, `HEAD:main` and a protected branch in
+    # a LATER refspec keep their ask. As for the literals, a `git -C <path>`
+    # before `push` is not matched: that push keeps the force-op block's ask.
+    # A cluster counts only when `f` precedes `o`, because `-o` takes the
+    # rest of the cluster as its value (`-of`).
+    'git[[:space:]]+push([[:space:]]+-[^[:space:];&|]+)*[[:space:]]+(-[a-np-z0-9]*f[a-z0-9]*|--force|--force-with-lease(=[^[:space:];&|]*)?)([[:space:]]+-[^[:space:];&|]+)*[[:space:]]+[^[:space:];&|"`'"'"'()\\]+[[:space:]]+(main|master)([^A-Za-z0-9_./:~^@-]|$)'
 
     # Filesystem destruction — anchored to a *real* root/home target so that a
     # scoped path like `rm -rf /tmp/x` no longer trips the catastrophic rule,
@@ -13634,8 +13730,9 @@ rm_scope_literal_same_command_resolve() {
 # =============================================================================
 # extract_write_targets() — Bash-tool write-idiom target extraction (#4178).
 #
-# Emits one "<cwd>\t<target>" line (TAB-separated, US separator 0x1f — mirrors
-# parse_force_ops' SEP convention) per recognized write idiom found in $1:
+# Emits one line per reachable cwd of a write target, with fields separated
+# by US (0x1f). The first field is 0 for a new target or 1 for an alternative
+# cwd of the same target, followed by the cwd and raw target. Recognizes:
 #   - `>` / `>>` redirection, bare or fd-prefixed (`2>file`), attached
 #     (`>file`) or spaced (`> file`). A dup-to-fd form (`>&1`, `2>&1`) is
 #     recognized and EXCLUDED — it never writes a file.
@@ -13967,10 +14064,48 @@ function write_list_scope(depth, arm,   scope, entry, clause) {
     }
     return scope
 }
-function restore_write_state(entry) {
+# Track a cwd as a list of path IDs, so joins can keep several literal
+# paths without reserving a delimiter in filenames. UNK absorbs any join.
+function write_cwd(path) {
+    if (!(path in write_path_id)) {
+        write_path_id[path] = ++write_path_count
+        write_path[write_path_count] = path
+    }
+    return write_path_id[path]
+}
+function join_write_cwds(left, right,   ids, seen, count, k, joined, size) {
+    if (left == right) return left
+    if (left == "" || right == "" || left == UNK || right == UNK) return UNK
+    count = split(left " " right, ids, " ")
+    for (k = 1; k <= count; k++) {
+        if (ids[k] in seen) continue
+        # A chain of relative pushes can otherwise grow exponentially.
+        if (++size > 8) return UNK
+        seen[ids[k]] = 1
+        joined = joined (joined == "" ? "" : " ") ids[k]
+    }
+    return joined
+}
+function append_write_cwd(cwds, suffix,   ids, count, k, joined) {
+    if (cwds == UNK) return UNK
+    count = split(cwds, ids, " ")
+    for (k = 1; k <= count; k++)
+        joined = joined (k == 1 ? "" : " ") write_cwd(write_path[ids[k]] "/" suffix)
+    return joined
+}
+function save_write_directory(entry) {
+    entry_cwd[entry] = curcwd
+    entry_top[entry] = pd_top
+    entry_poisoned[entry] = pd_poisoned
+    return entry
+}
+function restore_write_directory(entry) {
     curcwd = entry_cwd[entry]
     pd_top = entry_top[entry]
     pd_poisoned = entry_poisoned[entry]
+}
+function restore_write_state(entry) {
+    restore_write_directory(entry)
     cwd_change = entry_cwd_change[entry]
     stack_change = entry_stack_change[entry]
     restore_write_options(entry)
@@ -13988,8 +14123,8 @@ function restore_write_options(entry) {
     write_posix = entry_posix[entry]
     write_allexport = entry_allexport[entry]
 }
-function merge_write_directory(entry) {
-    if (curcwd != entry_cwd[entry]) curcwd = UNK
+function merge_write_directory(entry, keep_cwds) {
+    if (curcwd != entry_cwd[entry]) curcwd = keep_cwds ? join_write_cwds(curcwd, entry_cwd[entry]) : UNK
     if (pd_top != entry_top[entry] || pd_poisoned != entry_poisoned[entry]) pd_poisoned = 1
 }
 # Preserve the state on which the child and parent paths agree.
@@ -14147,6 +14282,7 @@ function join_control_stack(depth,   entry) {
 # simple command so all command readers skip exactly the same shell syntax.
 function track_write_control(text,   word, size) {
     size = length(text)
+    stack_negated = 0
     sub(/^[ \t]+/, "", text)
     while (1) {
         if (!match(text, /^(time([ \t]+-p)?|!|if|while|until|for|select|then|elif|else|do|fi|done)([ \t()<>]|$)/))
@@ -14165,7 +14301,7 @@ function track_write_control(text,   word, size) {
             control_entry[control_depth] = i
             control_cwd_diff[control_depth] = control_stack_diff[control_depth] = 0
         } else if (control_depth && (word == "else" || word == "elif")) join_control_stack(control_depth)
-        if (word == "!") write_negated = 1
+        if (word == "!") { write_negated = 1; stack_negated = !stack_negated }
         else if (word !~ /^time/) {
             control_condition[control_depth] = word ~ /^(if|while|until|elif)$/ ? word : ""
             if (control_depth) control_start[control_depth] = i
@@ -14204,7 +14340,7 @@ function write_rejoin_redirects(text, first,   k) {
 # A redirect and its operand can appear between any two words, even without spaces.
 # The target scan still handles those redirects in the original segment.
 function write_option_words(text, words,   chars, size, pos, start, end, count, op, redirect, operand, c, may_have_array, array_at) {
-    write_options_redirected = 0
+    write_options_redirected = write_bad_stack_redirect = 0
     write_has_array = write_array_may_rebind = 0
     write_hd_count = write_hd_stdin = write_hd_strip = 0
     write_hd_word = ""
@@ -14243,6 +14379,8 @@ function write_option_words(text, words,   chars, size, pos, start, end, count, 
         if (!op) words[++count] = operand
         else {
             redirect = substr(text, pos, op)
+            if (operand ~ /^#/ || (redirect ~ /[<>]&$/ && !stack_dup_ok(redirect, operand)))
+                write_bad_stack_redirect = 1
             if (redirect ~ /^(0+[<>]|<)/) write_hd_stdin = 0
             if (redirect ~ /<<-?$/ && redirect !~ /<<</) {
                 write_hd_count++
@@ -14277,7 +14415,7 @@ function read_write_set_options(words, count, first,   k, word, enable, option) 
 function record_write_command(word, text,   verb, changed, value, scope, conditional, words, count, arg, binding, k, known, moves, posix, allexport, limit) {
     if (text == "") {
         verb = cmdword_static(word)
-        if (verb !~ /^(pushd|popd|shopt|set|unset|readonly|declare|typeset|eval|source|\.|builtin|command)$/ &&
+        if (verb !~ /^(pushd|popd|exit|shopt|set|unset|readonly|declare|typeset|eval|source|\.|builtin|command)$/ &&
             word !~ /[<>]/ && !write_function_binding(verb)) return ""
         text = substr(wseg, write_command_offset)
     }
@@ -14323,14 +14461,32 @@ function record_write_command(word, text,   verb, changed, value, scope, conditi
         }
         return ""
     }
-    if (words[1] == "pushd" || words[1] == "popd") {
+    if (verb == "exit" && !binding_uncertain && !write_options_redirected && !write_command_prefixed && !glued &&
+        stripped + write_command_offset == simple_start &&
+        (arg > count || (arg == count && cmdword_static(words[arg]) ~ /^[+-]?[0-9]+$/))) {
+        exit_end = k
+        exit_scope = write_list_scope(sw_depth, write_case_list[i])
+    }
+    if (verb == "pushd" || verb == "popd") {
+        stack_end = k
+        stack_scope = write_list_scope(sw_depth, write_case_list[i])
+        stack_entry = glued ? glued : i
+        stack_inverted = stack_negated
         if ((control_condition[control_depth] && !stack_condition_succeeds(k)) || write_case_body[i] > segment_start + stripped + 1) {
             conditional_stack_end = k
             conditional_stack_entry = glued ? glued : i
         }
-        pd_arg = count >= 2 ? words[2] : ""
-        if (words[1] == "popd") pd_form = popd_form(unmask_ws(substr(text, length(words[1]) + 1)))
-        return words[1]
+        if (verb == "popd") pd_form = popd_form(words, arg, count)
+        else pd_form = pushd_form(words, arg, count)
+        if (write_bad_stack_redirect && pd_form != "unchanged") pd_form = "other"
+        stack_late_failure = pd_form != "unchanged" && pd_form != "nocd" &&
+            (binding_uncertain || write_scope_opaque(cur_chain) ||
+             scoped_attribute(write_var_key("PWD"), cur_chain, scoped_readonly, 1) ||
+             scoped_attribute(write_var_key("OLDPWD"), cur_chain, scoped_readonly, 1) ||
+             scoped_attribute(write_var_key("PWD"), cur_chain, scoped_transform, 1) ||
+             scoped_attribute(write_var_key("OLDPWD"), cur_chain, scoped_transform, 1))
+        stack_failure_changes_top = pd_form == "swap" || pd_form == "other"
+        return verb
     }
     if (verb == "eval" || verb == "source" || verb == ".") {
         record_function_binding("opaque")
@@ -14404,10 +14560,66 @@ function write_group_closers(s,   count, words, k, word, balance, before) {
         if (sw_pending > before) redir_after[count - k] = entry_cwd[group_start[sw_depth - sw_pending + 1]]
     }
 }
+# A short-circuited operand carries the status of the preceding pipeline.
+# Keep its directory until a change of operator or the end of this list.
+# An empty snapshot denotes a path that exited before the next command.
+function join_stack_paths(left, right) {
+    if (!left || left == right) return right
+    if (!right) return left
+    restore_write_directory(left)
+    merge_write_directory(right, 1)
+    return save_write_directory("join" ++stack_joins)
+}
+function stack_list_boundary(k, scope, op, prev,   logical, direct, active, exits, after, success, failure, failed, run) {
+    if (op == "|") return
+    logical = op == "||" || op == "&&"
+    direct = k == stack_end && stack_scope == scope && prev != "|"
+    exits = exit_end == k && exit_scope == scope && prev != "|"
+    if (exits && group_kind[sw_depth] == "{" && prev != "||" && prev != "&&" && !_asg_async(k))
+        brace_exited[scope] = 1
+    active = stack_branch[scope] || (op == "||" && stack_change != entry_stack_change[list_start[scope]]) ||
+        (direct && (op == "||" || (op == "&&" && stack_inverted)))
+    if (op != "&" && (logical || active)) {
+        after = save_write_directory("after" k)
+        success = failure = after
+        if (direct) {
+            failed = stack_entry
+            # Bash can change cwd before updating PWD and OLDPWD. If the
+            # update can fail, retain the moved cwd as well as the entry cwd.
+            if (stack_late_failure) {
+                restore_write_directory(stack_entry)
+                curcwd = join_write_cwds(entry_cwd[after], curcwd)
+                if (stack_failure_changes_top) pd_poisoned = 1
+                failed = save_write_directory("failed" k)
+            }
+            if (stack_inverted) success = failed
+            else failure = failed
+        }
+        if (stack_terminated[scope] || exits) success = failure = ""
+        if (stack_skip_op[scope] == "||") success = join_stack_paths(success, stack_skipped[scope])
+        if (stack_skip_op[scope] == "&&") failure = join_stack_paths(failure, stack_skipped[scope])
+
+        if (logical) {
+            stack_skipped[scope] = op == "||" ? success : failure
+            stack_skip_op[scope] = op
+            stack_branch[scope] = active
+            run = op == "||" ? failure : success
+            stack_terminated[scope] = !run
+        } else run = join_stack_paths(success, failure)
+        if (active && run) restore_write_directory(run)
+        else restore_write_directory(after)
+    }
+    if (!logical) {
+        delete stack_skipped[scope]
+        delete stack_skip_op[scope]
+        delete stack_branch[scope]
+        delete stack_terminated[scope]
+    }
+}
 # Finish the previous segment here so early continues in the write scan
 # cannot skip a boundary. Close groups before consuming the separator that
 # follows them in the enclosing list.
-function write_boundary(k,   op, scope, prev, entry, options_at_entry, fn, definition) {
+function write_boundary(k,   op, scope, prev, entry, options_at_entry, fn, definition, exits) {
     if (k == conditional_stack_end) merge_write_directory(conditional_stack_entry)
     while (sw_pending > 0) {
         entry = group_start[sw_depth]
@@ -14420,12 +14632,20 @@ function write_boundary(k,   op, scope, prev, entry, options_at_entry, fn, defin
             function_moves_directory[definition] = !function_subshell[definition] &&
                 (cwd_change != entry_cwd_change[entry] || curcwd != entry_cwd[entry])
         }
-        join_write_options(write_list_scope(sw_depth, 0))
+        scope = write_list_scope(sw_depth, 0)
+        join_write_options(scope)
+        # An unconditional exit in an unredirected brace group reaches the
+        # caller. A subshell or a function definition has its own lifetime.
+        exits = brace_exited[scope] && fn == "" && segs[k] ~ /^[ \t]*}[ \t]*$/
         if (group_kind[sw_depth] == "(" || fn != "") restore_write_state(entry)
         if (fn != "" && (!write_function_binding(fn) || !binding_locked))
             record_function_binding("define", fn, definition)
         sw_depth--
         sw_pending--
+        if (exits) {
+            exit_end = k
+            exit_scope = write_list_scope(sw_depth, write_case_list[k])
+        }
     }
     # A split inside a quoted word, substitution or expression exposes text
     # for scanning without ending the enclosing command or list.
@@ -14466,13 +14686,13 @@ function write_boundary(k,   op, scope, prev, entry, options_at_entry, fn, defin
         if (op != "|" && options_at_entry < 0) merge_write_state(entry)
         else restore_write_state(entry)
     }
+    if (scan_stack_lists) stack_list_boundary(k, scope, op, prev)
     command_start[scope] = k + 1
     if (op ~ /^(;|&|\n)$/) list_start[scope] = k + 1
     previous_op[scope] = op
 }
-# emit_redirs(cwd) -- print one write target per REAL output redirection of
-# the segment tokenised in the globals toks[] / mtoks[] / m, resolved against
-# `cwd`. Shared by the ordinary scan and by the cd/pushd arm: bash opens a
+# emit_redirs(cwd) -- print the write targets of REAL output redirections
+# from toks[] / mtoks[] / m in each reachable cwd. Bash opens a
 # command own redirections in the directory it STARTS in, so `cd d > f` writes
 # `f` in the incoming cwd, before the cd takes effect (repo#600 review).
 #
@@ -14512,6 +14732,16 @@ function rw_target(j, rw,   op) {
     sub(/^[0-9]*<>/, "", op)
     return op
 }
+# extra=1 marks a record that does not count toward the consumer target limit.
+function emit_write_target(cwds, raw, extra,   ids, count, k, target) {
+    target = resolve_var_q(raw)
+    if (cwds == UNK || cwds == "") {
+        print extra + 0 SEP cwds SEP target
+        return
+    }
+    count = split(cwds, ids, " ")
+    for (k = 1; k <= count; k++) print (extra || k > 1) SEP write_path[ids[k]] SEP target
+}
 # The operator prefix (#16826) is an optional fd number OR the `&` of the
 # combined stdout+stderr redirect (`&>`, `&>>`) -- never both: bash has no fd
 # form of `&>`. #16203 stopped qsplit() from reading that `&` as the
@@ -14534,14 +14764,14 @@ function emit_redirs(cwd,   j, k, mt, op, closed, rw) {
         rw = rw_redir(mt)
         if (rw) {
             op = rw_target(j, rw)
-            if (op != "") print cwd SEP resolve_var_q(op)
+            if (op != "") emit_write_target(cwd, op)
             continue
         }
         if (mt ~ /^([0-9]*|&)>>?$/) {
             # Bare operator token. Dup-to-fd (`> &1`) is recognized by
             # the NEXT token starting with `&` and excluded.
             if (j + 1 <= m && toks[j+1] != "" && mtoks[j+1] !~ /^&/) {
-                print cwd SEP resolve_var_q(toks[j+1])
+                emit_write_target(cwd, toks[j+1])
             }
             continue
         }
@@ -14554,7 +14784,7 @@ function emit_redirs(cwd,   j, k, mt, op, closed, rw) {
                 op = toks[k]
                 closed = (op ~ /\)$/)
                 sub(/\)+$/, "", op)
-                if (op != "" && op !~ /^-/) print cwd SEP resolve_var_q(op)
+                if (op != "" && op !~ /^-/) emit_write_target(cwd, op)
                 if (closed) break
             }
             continue
@@ -14564,7 +14794,7 @@ function emit_redirs(cwd,   j, k, mt, op, closed, rw) {
             # process substitution, not an attached target (#13814).
             op = toks[j]
             sub(/^([0-9]*|&)>>?/, "", op)
-            if (op != "") print cwd SEP resolve_var_q(op)
+            if (op != "") emit_write_target(cwd, op)
         }
     }
 }
@@ -15020,6 +15250,10 @@ function defer_declaration_assignments(words, first, count, last,   verb, arg, f
                 # The expanded operand may itself be NAME=value.
                 deferred_word[++deferred_count] = key "=" AMBIG
             }
+        }
+        if (dynamic_operand && ro) {
+            pending_ro[write_var_key("PWD")] = 1
+            pending_ro[write_var_key("OLDPWD")] = 1
         }
         for (name in assigned) {
             key = write_var_key(name)
@@ -15540,7 +15774,7 @@ function emit_write_verb(verb, first_operand,   j, nf, nfargs, has_i, bare_i_pen
                 if (toks[j] == "<<" || toks[j] == "<<-" || toks[j] == "<<<") j++
                 continue
             }
-            print curcwd SEP resolve_var_q(toks[j])
+            emit_write_target(curcwd, toks[j])
         }
     } else if (verb == "sed") {
         has_i = 0
@@ -15634,14 +15868,23 @@ function emit_write_verb(verb, first_operand,   j, nf, nfargs, has_i, bare_i_pen
         # suffix token (sed_skip == 2 -> 1) is left to skip.
         if (have_script) sed_skip = (sed_skip == 2) ? 1 : 0
         if (has_i && nf > sed_skip) {
-            for (j = sed_skip + 1; j <= nf; j++) print curcwd SEP resolve_var_q(nfargs[j])
+            for (j = sed_skip + 1; j <= nf; j++) emit_write_target(curcwd, nfargs[j])
         }
     } else if (verb == "cp" || verb == "mv") {
         nf = 0
         delete nfargs
+        delete nfsuffix
+        suffix_at = 0
+        opts_done = 0
         for (j = first_operand; j <= m; j++) {
             if (j in stdin_redir) continue
             if (j in numfd_redir) continue
+            # Note the word `-S` / `--suffix` takes, so the mv source loop
+            # below does not judge a backup suffix as a file (#17058).
+            if (!opts_done && j != suffix_at) {
+                if (toks[j] == "--") opts_done = 1
+                else if (toks[j] ~ /^(--suffix|-[^St-]*S)$/) suffix_at = j + 1
+            }
             if (toks[j] ~ /^-/) continue
             if (toks[j] == "") continue
             # OUTPUT-REDIRECT EXCLUSION (#16830) -- an OUTPUT redirection
@@ -15710,8 +15953,17 @@ function emit_write_verb(verb, first_operand,   j, nf, nfargs, has_i, bare_i_pen
             }
             nf++
             nfargs[nf] = toks[j]
+            nfsuffix[nf] = (j == suffix_at)
         }
-        if (nf >= 2) print curcwd SEP resolve_var_q(nfargs[nf])
+        if (nf >= 2) emit_write_target(curcwd, nfargs[nf])
+        # `mv` also REMOVES every source, so each is a write target too
+        # (#17058); a `cp` source is only read. Sources are marked extra so
+        # they never push another target past the limit.
+        if (verb == "mv") {
+            for (j = 1; j < nf; j++) {
+                if (!nfsuffix[j]) emit_write_target(curcwd, nfargs[j], 1)
+            }
+        }
     } else if (verb == "mkdir") {
         # `mkdir` (with or without `-p`, and other common flags such
         # as `-m`) is a write idiom -- it creates a directory -- but
@@ -15757,7 +16009,7 @@ function emit_write_verb(verb, first_operand,   j, nf, nfargs, has_i, bare_i_pen
                 }
                 continue
             }
-            print curcwd SEP resolve_var_q(toks[j])
+            emit_write_target(curcwd, toks[j])
         }
     } else return 0
     return 1
@@ -15792,44 +16044,89 @@ function emit_escaped_write_verb(   base, cut, j, pos, last, chars, prefix_space
 # Bash accepts an fd number, a close (-), or a move (fd followed by an
 # unquoted -). Only stdout also accepts a filename with >&. A leading
 # unquoted - is a close token, so any suffix is not part of a filename.
-function popd_dup_ok(op, raw,   value) {
+function stack_dup_ok(op, raw,   value) {
     if (raw ~ /^-/) return raw == "-"
     value = cmdword_static(raw)
     if (CMDW_UNKNOWN || value == "") return 0
     if (raw ~ /-$/) return value ~ /^[0-9]+-$/
     return value ~ /^([0-9]+|-)$/ || op ~ /^(0*1)?>&$/
 }
-# Classify popd after consuming its shell redirections (#16955). Read one
-# operator and operand at a time, so an adjacent redirect starts a new token
-# and a redirect target named -n is never a builtin option. Counts and
-# unrecognized words leave the stack and cwd unknown. Filesystem and fd
-# availability at execution time are outside this syntax check (#16979).
-function popd_form(rest,   op, raw, value, nocd, endopts) {
-    while (1) {
-        sub(/^[ \t]+/, "", rest)
-        if (rest == "") return nocd ? "nocd" : "cd"
-        op = ""
-        if (match(rest, /^([0-9]*(<<<|<<-|<<|<>|>>|>\||[<>]&|[<>])|&>>?)/)) {
-            op = substr(rest, 1, RLENGTH)
-            rest = substr(rest, RLENGTH + 1)
-            sub(/^[ \t]+/, "", rest)
-        }
-        # One shell word made up of literal, escaped, or quoted pieces.
-        # Preserve quoting for cmdword_static; a metacharacter outside a
-        # word either starts the next redirect or leaves the form unknown.
-        if (rest ~ /^#/ || !match(rest, /^([^[:space:]\\\047"\140<>()&;|]|\\.|"([^"\\]|\\.)*"|\047[^\047]*\047)+/)) return "other"
-        raw = substr(rest, 1, RLENGTH)
-        rest = substr(rest, RLENGTH + 1)
-        if (op != "") {
-            if (op ~ /[<>]&$/ && !popd_dup_ok(op, raw)) return "other"
-        } else {
-            value = cmdword_static(raw)
-            if (CMDW_UNKNOWN) return "other"
-            if (value == "--") endopts = 1
-            else if (value == "-n") { if (!endopts) nocd = 1 }
-            else return "other"
-        }
+# Redirections have already consumed their own operands in write_option_words.
+# Classify only the arguments Bash passes to the resolved builtin.
+function popd_form(words, arg, count,   value, nocd, endopts) {
+    for (; arg <= count; arg++) {
+        value = cmdword_static(words[arg])
+        if (CMDW_UNKNOWN) return "other"
+        if (value == "--") endopts = 1
+        else if (value == "-n") { if (!endopts) nocd = 1 }
+        else return "other"
     }
+    return nocd ? "nocd" : "cd"
+}
+# Resolve a single scalar reference only when it contributes one field.
+# The remaining word must still pass the static reader after substitution.
+function pushd_scalar(word,   ref, prefix, suffix, value, field, bare, ifs, k) {
+    if (!match(word, /\$(\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/)) return ""
+    prefix = substr(word, 1, RSTART - 1)
+    ref = substr(word, RSTART, RLENGTH)
+    suffix = substr(word, RSTART + RLENGTH)
+    if (substr(prefix, length(prefix), 1) == "\\") return ""
+    cmdword_static(prefix)
+    bare = !CMDW_UNKNOWN
+    if (!bare) {
+        cmdword_static(prefix DQ)
+        if (CMDW_UNKNOWN) return ""
+    }
+    value = resolve_var(ref)
+    # A nested interpreter may receive a different environment.
+    if (value == ref && !_ov_depth && ref ~ /^\$HOME$|^\$\{HOME\}$/ && home ~ /^\// &&
+        !write_scope_opaque(cur_chain) && !scoped_binding_key(write_var_key("HOME"), cur_chain, 0))
+        value = home
+    if (value == ref || value ~ /[$\140\\\047"[:cntrl:]]/) return ""
+    if (bare) {
+        if (value ~ /[][[:space:]*?]/ || scoped_attribute(write_var_key("IFS"), cur_chain, scoped_transform, 1)) return ""
+        ifs = write_value(write_var_key("IFS"), cur_chain, " \t\n")
+        if (ifs == AMBIG) return ""
+        for (k = 1; k <= length(ifs); k++)
+            if (index(value, substr(ifs, k, 1))) return ""
+    }
+    pd_arg = prefix value suffix
+    field = cmdword_static(pd_arg)
+    if (CMDW_UNKNOWN) return ""
+    if (word ~ /^~/) pd_arg = expand_cd_arg(pd_arg, home)
+    return field
+}
+# Record a directory only for a single proven pathname. A stack operation
+# may change the saved entries even when it leaves the cwd alone.
+function pushd_form(words, arg, count,   word, value, endopts, j) {
+    if (arg <= count && cmdword_static(words[arg]) == "--") { endopts = 1; arg++ }
+    if (arg > count) {
+        # A swap exchanges the cwd and the saved top. Both must be proven.
+        if (!pd_poisoned && pd_top && curcwd != UNK && entry_cwd[pd_top] != UNK) return "swap"
+        return "other"
+    }
+    word = words[arg]
+    value = cmdword_static(word)
+    pd_arg = expand_cd_arg(word, home)
+    if (CMDW_UNKNOWN) {
+        if (arg != count || (value = pushd_scalar(word)) == "") return "other"
+    }
+    if (word ~ /^(#|[<>]\()/) return "other"
+    if (!endopts && value == "-n") return arg == count ? "unchanged" : "nocd"
+    if (!endopts && value ~ /^[-+]/)
+        return arg == count && value ~ /^\+0+$/ ? "unchanged" : "other"
+    if (arg < count) {
+        # A literal or a double-quoted scalar supplies a field even when
+        # empty. A bare expansion or "$@" may supply no extra fields.
+        for (j = arg + 1; j <= count && words[j] !~ /^#/; j++) {
+            cmdword_static(words[j])
+            if (!CMDW_UNKNOWN || words[j] ~ /^"\$([A-Za-z_][A-Za-z0-9_]*|[0-9]|\{([A-Za-z_][A-Za-z0-9_]*|[0-9]+)\})"$/)
+                return "unchanged"
+        }
+        return "other"
+    }
+    if (value == "" || value == "-") return "other"
+    return "cd"
 }
 # sw_is_intro(w) -- a word after which bash expects a command, so that a `(`
 # directly after it opens a subshell (#17077). `{` and `!` count only as whole
@@ -15956,7 +16253,7 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
 }
     BEGIN {
         SEP = sprintf("%c", 31)
-        curcwd = startcwd
+        curcwd = startcwd == "" ? "" : write_cwd(startcwd)
         cur_chain = ","                             # #16923 top-level scope
         split("BASH_ENV BASHOPTS SHELLOPTS POSIXLY_CORRECT", startup_names, " ")
         for (k in startup_names) {
@@ -16083,6 +16380,7 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
         ng = split(gbuf, gsegs, "\n")
         # Index compound commands before their closing operators are needed.
         _asg_prepass()
+        scan_stack_lists = index(buf, "||") || (index(buf, "!") && index(buf, "&&"))
         _ov_depth = _pv_start = 0
         escape_cursor = 1
         segment_end = 0
@@ -16121,11 +16419,9 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
             # Reset the command-word carry before any segment can continue.
             glue_cmd = cmd_seen; cmd_seen = 0
 
-            if (!redir_entry[i - 1]) write_negated = 0
+            if (!redir_entry[i - 1]) write_negated = stack_negated = 0
             simple_start = 1
-            entry_cwd[i] = curcwd
-            entry_top[i] = pd_top
-            entry_poisoned[i] = pd_poisoned
+            save_write_directory(i)
             entry_cwd_change[i] = cwd_change
             entry_stack_change[i] = stack_change
             save_write_options(i)
@@ -16319,7 +16615,20 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
                 stack_builtin = record_write_command(command_word, declaration)
             # Record possible mutations even if a pop sees an empty stack
             # at definition time. The caller supplies the stack at runtime.
-            if (stack_builtin != "") stack_change = i
+            if (stack_builtin != "" && pd_form != "unchanged") stack_change = i
+            if (stack_builtin == "pushd" && pd_form == "swap") {
+                emit_redirs(redirect_cwd)
+                pd_prev[i] = pd_prev[pd_top]
+                curcwd = entry_cwd[pd_top]
+                pd_top = i
+                continue
+            }
+            if (stack_builtin == "pushd" && pd_form != "cd") {
+                emit_redirs(redirect_cwd)
+                if (pd_form != "unchanged") pd_poisoned = 1
+                if (pd_form == "other") { cwd_change = i; pend_unknown = 1 }
+                continue
+            }
             # `popd` undoes the most recent `pushd` of THIS command (#12082) --
             # only the BARE builtin does. The words after it decide whether
             # bash changes directory at all (popd_form(), #16955): this arm
@@ -16357,12 +16666,12 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
             # replaces the old literal `toks[1] == "cd"` test. A statically
             # provable spelling of cd (c\d, "c"d, c<APOS><APOS>d) is tracked
             # exactly like the literal word, reading its argument from the
-            # token after it (cdtok, computed above). pushd keeps its own
-            # literal-word arm, read at cwi like popd (#16942). An unprovable
+            # token after it (cdtok, computed above). A directory push uses the
+            # operand classified by pushd_form (#16962). An unprovable
             # command word sets pend_unknown, which turns curcwd into the
             # UNKNOWN sentinel for LATER segments (this segment own
             # redirections open in the old cwd).
-            if (cdk == "cd" || (stack_builtin == "pushd" && pd_arg != "" && pd_arg !~ /^-/)) {
+            if (cdk == "cd" || stack_builtin == "pushd") {
                 cwd_change = i
                 emit_redirs(redirect_cwd)   # this command redirections open in the incoming cwd (repo#600 review)
                 if (stack_builtin == "pushd") {
@@ -16398,12 +16707,11 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
                     # cdresolved comes back byte-identical to cdunq, so this
                     # falls through to EXACTLY the pre-#7294 code path --
                     # same fail-closed behavior, unchanged.
-                    cdunq = strip_cd_quoting(cdtok)
-                    cdresolved = resolve_var(cdunq)
-                    if (cdresolved != cdunq) {
-                        cdarg = cdresolved   # #7294: proven $VAR resolution
-                    } else {
-                        cdarg = expand_cd_arg(cdtok, home)   # #5315
+                    if (stack_builtin == "pushd") cdarg = pd_arg
+                    else {
+                        cdunq = strip_cd_quoting(cdtok)
+                        cdresolved = resolve_var(cdunq)
+                        cdarg = cdresolved != cdunq ? cdresolved : expand_cd_arg(cdtok, home)
                     }
                     # Quote-aware absolute/relative CLASSIFICATION only
                     # (#4933, widened to a PARTIALLY quoted argument by
@@ -16478,9 +16786,9 @@ function sw_mid_open(s,   n, C, i, c, nc, q, word, wq, lastc, expect, prev, skip
                     if (cdclass ~ /^\// || \
                         cdclass ~ /^\$\{[A-Za-z_][A-Za-z0-9_]*\}(\/.*)?$/ || \
                         cdclass ~ /^\$[A-Za-z_][A-Za-z0-9_]*(\/.*)?$/) {
-                        curcwd = cdarg
+                        curcwd = write_cwd(cdarg)
                     } else if (curcwd != "" && curcwd != UNK) {
-                        curcwd = curcwd "/" cdarg
+                        curcwd = append_write_cwd(curcwd, cdarg)
                     }
                 }
                 continue
@@ -17754,10 +18062,14 @@ if worktree_isolation_guard_enabled && \
         return 1
     }
 
-    # Split from `| head -20` (#16331), same reason as RM_TARGETS above.
     WRITE_TARGETS=$(extract_write_targets "$COMMAND_ASK_SCAN" "$CWD") || _mask_failed extract_write_targets "$?" WRITE_TARGETS
-    WRITE_TARGETS=$(printf '%s\n' "$WRITE_TARGETS" | head -20)
-    while IFS=$'\037' read -r _wcwd _wtarget; do
+    _write_target_count=0
+    while IFS=$'\037' read -r _write_alt _wcwd _wtarget; do
+        # Count each target once, even if several reachable directories emit it.
+        if [[ "$_write_alt" == 0 ]]; then
+            ((_write_target_count += 1))
+            [[ "$_write_target_count" -le 20 ]] || break
+        fi
         [[ -z "$_wtarget" ]] && continue
 
         # mask_heredoc_bodies_selective() (repo#331 mechanism) stands in for
@@ -18211,8 +18523,31 @@ fi
 # already fired for those forms and are NOT reachable here in ANY mode — this
 # block only ever downgrades to ask/allow, never weakens a hard deny.
 #
+# A push is forced without a flag too (#17809): a refspec that starts with `+`
+# (for that refspec only), a short-option cluster carrying `f` (-uf, -fu), and
+# `--mirror` (every ref at once). The pre-check below lets all three through to
+# parse_force_ops(), which decides each exactly as `git push --force <remote>
+# <same refspec>`: `+feature` asks in "all" and passes in "protected", `+HEAD`
+# and `+HEAD:main` resolve like their flagged forms. One `+` form is a hard
+# deny instead of an ask — a refspec that names main/master itself
+# (`git push origin +main`, in any refspec position) — and that is an
+# ALWAYS_BLOCK pattern above, so it denies in every mode including "off".
+# `--mirror` never resolves to a single own branch, so "protected" always asks;
+# git takes no refspecs with it, so parse_force_ops() reads none.
+#
+# Stated decisions that stay unchanged (#17809): a delete refspec
+# (`git push origin :main`, `-d`, `--delete`) removes a ref without a
+# non-fast-forward update — it is not a force op and no mode gates it — and
+# `--mirror` in "off" mode stays allowed, because "off" keeps only the
+# main/master hard denies.
+#
 # A cheap pre-check keeps the config read + segment parser off the hot path for
-# the ~99% of commands with no force flag at all.
+# commands with no forced form at all. It also admits the three
+# flag-less forced forms (#17809): `--mirror`, a short-option cluster carrying
+# `f`, and a `+` refspec — a `+` after whitespace or an opening quote, on the
+# same line as and after a `push` word. Any first character may follow the `+`
+# (ref names can start with a digit or `_`): parse_force_ops() alone decides
+# what is a refspec, so the pre-check must not be narrower than it is.
 #
 # SCANS COMMAND_ASK_SCAN, NOT COMMAND_NO_COMMENT (#5216). parse_force_ops() is
 # another per-physical-line segment parser, so a heredoc BODY line that BEGINS
@@ -18223,7 +18558,7 @@ fi
 # op — bare, chained after `&&`, or inside `bash -c '…'` — is untouched.
 # =============================================================================
 if [[ "$COMMAND_ASK_SCAN" == *git* ]] && \
-   echo "$COMMAND_ASK_SCAN" | grep -qE '(--force|--force-with-lease|(^|[[:space:]])-f([[:space:]]|$)|--hard)'; then
+   echo "$COMMAND_ASK_SCAN" | grep -qE '(--force|--force-with-lease|--hard|--mirror|(^|[[:space:]])-[A-Za-z0-9]*f[A-Za-z0-9]*([[:space:]]|$)|push[^;&|]*[[:space:]"'"'"'\\]\+[^[:space:];&|])'; then
     _FORCE_MODE=$(force_scope_mode)
     if [[ "$_FORCE_MODE" != "off" ]]; then
         _FORCE_OPS=$(parse_force_ops "$COMMAND_ASK_SCAN" "$CWD") || _mask_failed parse_force_ops "$?" _FORCE_OPS
@@ -18246,6 +18581,13 @@ if [[ "$COMMAND_ASK_SCAN" == *git* ]] && \
                 # never silently allow.
                 if [[ "$_fcwd" == "$_LOOM_UNKNOWN_CWD" ]]; then
                     ask "Command requires confirmation: $COMMAND (force operation after a command word that may change the working directory in a way this guard cannot resolve statically — e.g. a quoted/escaped/expanded spelling of cd — so the branch it acts on is unknown)" "force-op:unknown-cwd"  # scan-reads: COMMAND_ASK_SCAN
+                fi
+                # --mirror (#17809) force-updates and prunes every remote ref at
+                # once, protected branches included, so it is never an own-branch
+                # operation: "protected" asks on the spot rather than resolving a
+                # branch identity for it.
+                if [[ "$_ftarget" == "@MIRROR@" ]]; then
+                    ask "Command requires confirmation: $COMMAND (git push --mirror force-updates and deletes every ref on the remote, protected branches included)" "force-op:protected"  # scan-reads: COMMAND_ASK_SCAN
                 fi
                 # Shell-accurate quote removal for cwd RESOLUTION (#5372,
                 # mirrors write-confinement's _wcwdclassify split at

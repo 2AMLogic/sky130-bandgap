@@ -1,26 +1,23 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T14:08:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T18:33:53Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#925**: docs(sim): record the smoke run's original fleet launch job IDs *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
-- **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(held)*
+_None._
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control *(held)*
-- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches *(held)*
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
 
 ## Ready
@@ -39,37 +36,30 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437)
-- **#942**: Use the experiment manifest for post-layout testbench selection
-- **#944**: Read Monte Carlo corner evidence once for DR-005 qualification
+- **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#948**: fix: narrow the startup sense transistor for cold acquisition *(held)*
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#925**: docs(sim): record the smoke run's original fleet launch job IDs — closes #444 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#370**: Re-qualify reference records under open_pdks f6eeac7 (follow-up to #369) *(curated)* *(held)*
-- **#435**: T1 item 6 (Monte Carlo): mint a sufficiently sized untrimmed-Vref klt yield campaign with a declared negative control *(curated)* *(held)*
-- **#444**: monte-carlo-untrimmed: real-fleet smoke run of --backend batch (AC4 of #437) *(curated)*
-- **#613**: T1 item 7 and item 5 row 1b: re-extract with graph-derived net resistance once klt writes it, then re-run pex-native and the post-layout benches *(curated)* *(held)*
-- **#615**: T1 item 5 rows 3a/3b: schematic-level study of which temperature-coefficient correction fits the remaining area (the roadmap's "question first") *(curated)* *(held)*
-- **#621**: Re-extract and rerun the seven post-layout benches on the verified thick-oxide GDS *(curated)* *(held)*
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance *(curated)*
+- **#956**: Remediate the DR-005 row 1c untrimmed 3σ accuracy failure *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#938**: Require the resolved PDK revision for post-layout snapshot lookup *(hermit)* *(held)*
+- **#987**: Remove the stale generated-reference preflight from native PEX *(hermit)* *(held)*
 
 ## Epics
 
@@ -79,15 +69,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
-| Very important | 2 |
-| Important | 3 |
+| Operator merge-risk holds | 0 |
+| Very important | 0 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 7 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 2 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

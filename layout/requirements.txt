@@ -1,6 +1,6 @@
 # Pinned klayout-tools (`klt`) install for layout/'s DRC/LVS flow (issue #14).
 #
-# Pinned to the released PyPI build `klayout-tools==0.10.0` (issue #613), for
+# Pinned to the released PyPI build `klayout-tools==0.10.1` (issue #613), for
 # the same reproducibility discipline sim/pdk.json applies to the PDK version:
 # a re-run months from now installs the identical `klt` build instead of
 # whatever has drifted since. A PyPI release pin is preferred over a
@@ -22,4 +22,4 @@
 # accounting verdict at that pin is DRC 0, mismatch_count=1
 # ({"device.unmatched": 1}, MMCC only), devices.matched=15. Committed
 # reports under layout/*/reports/ still cite that build and are append-only.
-klayout-tools==0.10.0
+klayout-tools==0.10.1

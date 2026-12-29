@@ -1,0 +1,15 @@
+* mixed-r1 branch probe: ss, outer 125 C, 2.97 V, one operating point at the
+* sweep's last temperature. Replaces the bench's `dc temp -40 125 11` with
+* `op` at the deck's own 125 C.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice ss
+.include netlist.cir
+.temp 125
+.control
+save all
+setplot new
+op
+print v(vref)
+print i(v1)
+quit
+.endc
+.end

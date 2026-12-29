@@ -93,13 +93,9 @@ _R_RE = re.compile(
 # The native PEX hook counts generic X cards with this matcher. Its
 # attribution probes use the captured instance suffix, terminals and value.
 #
-# Matched ADDITIVELY, as a second pattern rather than a rewrite of `_R_RE`:
-# `sim/startup-time-post-layout/` still reads its committed klt 0.5.0
-# snapshot (it resolves its own local snapshot at step 1, before the
-# sibling glob; issue #560 moved the other five and disclosed it there), so
-# the old shape has to keep translating byte-identically. A 0.5.0 snapshot
-# contains no `X$` cards at all and a 0.8.0 snapshot no `R$` cards, so the
-# two patterns are mutually exclusive by construction.
+# The dialect tests read the unbound klt 0.5.0 and 0.8.0 snapshots directly
+# and require identical device resistor cards after translation. The `R$`
+# and `X$` prefixes keep the two patterns mutually exclusive.
 # Device-instance numbers are unique across classes, so renaming `X$98` to
 # `R$98` cannot collide with the `X$`-prefixed MOS/PNP cards this function
 # emits. The dropped bulk terminal and the discarded L/W are the same
@@ -347,6 +343,50 @@ def translate_extracted_netlist(text: str) -> tuple[str, dict[str, int]]:
 
 
 # --------------------------------------------------------------------------
+# Raw-card census of an extracted netlist (issue #613): the per-class device
+# count and parasitic card totals a `klt pex --extract-only` report does not
+# carry, read from klt's own per-card `* device instance` annotation
+# --------------------------------------------------------------------------
+
+# `* device instance $1 r0 *1 181.085,65.12 nfet` precedes every drawn device
+# card and names its class; the parasitic cards the same writer emits end at
+# the placeholder coordinate instead (`* device instance cc_VA_VB r0 *1 0,0`).
+_DEVICE_INSTANCE_RE = re.compile(
+    r"^\* device instance \S+ \S+ \S+ \S+\s+(?P<device_class>[A-Za-z_][\w.]*)\s*$"
+)
+_PARASITIC_CARD_RE = re.compile(r"^[RC]\S+")
+
+
+def spice_device_class_census(netlist_text: str) -> dict[str, int]:
+    """Per-class count of the drawn device cards in a klt-written SPICE
+    netlist, keyed by the class `klt extract`'s own `device_counts` uses
+    (nfet/pfet/pnp/res_high_po on this cell).
+
+    Read from the writer's `* device instance ... <class>` annotations, not
+    from the cards, so it stays independent of
+    `translate_extracted_netlist`'s card recognition -- the coverage guard
+    in `build_extracted_body` compares the two.
+    """
+    counts: dict[str, int] = {}
+    for line in netlist_text.splitlines():
+        m = _DEVICE_INSTANCE_RE.match(line.strip())
+        if m:
+            key = m.group("device_class")
+            counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def spice_parasitic_card_census(netlist_text: str) -> dict[str, int]:
+    """Count the `R` and `C` cards of a klt-written SPICE netlist (the
+    `r_count` / `c_count` `klt extract --parasitics` reports in its JSON)."""
+    counts = {"r_count": 0, "c_count": 0}
+    for line in join_continuations(netlist_text):
+        if _PARASITIC_CARD_RE.match(line.strip()):
+            counts["r_count" if line.lstrip()[0] == "R" else "c_count"] += 1
+    return counts
+
+
+# --------------------------------------------------------------------------
 # MOS flavour gate (issue #621): the PDK-bound extraction itself must bind
 # the thick-oxide wrappers, BEFORE any local translation runs
 # --------------------------------------------------------------------------
@@ -456,9 +496,8 @@ def parse_subckt_ports(text: str, name: str) -> tuple[str, ...]:
 
 def build_core_wrapper(
     core_subckt: str = "bandgap_core_routed",
-    core_port_order: tuple[str, ...] = (
-        "D1", "D2", "GDRV", "PN", "TAIL", "VA", "VB", "VBQ", "VDD", "VOUT", "VSS",
-    ),
+    *,
+    core_port_order: tuple[str, ...],
     exposed: tuple[str, ...] = ("VOUT", "GDRV", "VDD", "VSS"),
 ) -> str:
     """`.subckt bandgap_core VOUT GDRV VDD VSS ... .ends` wrapping the
@@ -468,26 +507,32 @@ def build_core_wrapper(
     `sim/*/testbench/*.sch` that instantiates it) exposes exactly 4 pins:
     VOUT, GDRV, VDD, VSS (see `design/bandgap_core.sym`'s own header
     comment: "Pin order below is the order xschem emits into @pinlist").
-    The routed layout promotes 11 top-level pins -- the same 4 plus 7
-    amp-internal nodes (D1, D2, PN, TAIL, VA, VB, VBQ) the layout labels
-    for LVS visibility (INTERNAL_NODE_LABEL_NOTE,
-    `layout/bandgap-core/reports/LATEST/record.md`) but that
-    `design/error_amp.sch` never exposes past `design/bandgap_core.sch`'s
-    own boundary either. This wrapper maps the 4 real external pins through
-    and gives the other 7 fresh, wrapper-local internal net names -- SPICE
+    The routed layout promotes those 4 plus internal nodes it labels for
+    LVS visibility (INTERNAL_NODE_LABEL_NOTE,
+    `layout/bandgap-core/reports/LATEST/record.md`) that the schematic
+    never exposes past `design/bandgap_core.sch`'s own boundary -- 7 of
+    them (D1, D2, PN, TAIL, VA, VB, VBQ) in the first routed generation,
+    and more since (NE/NG with the startup injector, FH/FL with the DR-022
+    level flag). This wrapper maps the 4 real external pins through and
+    gives every other port a fresh, wrapper-local internal net name -- SPICE
     subckt scoping makes them genuinely internal to this one instance, byte
     for byte the same electrical topology `design/bandgap_core.sch` already
     keeps internal to its own `XAMP` call.
 
-    `core_port_order` defaults to the usual 11-pin set but callers should
-    pass the header actually parsed from this run's own extraction
-    (`parse_subckt_ports`) rather than rely on the default -- see that
-    function's docstring for why the promoted pin set is not always the
-    same 11 (e.g. a wider `ROUTE_WIDTH_UM` layout promoting `vsubs` as a
-    12th port). This function itself is agnostic to the exact count/order:
-    it maps every port not in `exposed` to a fresh wrapper-local internal
-    name and calls `XCORE` positionally against however many (and whichever)
-    ports `core_port_order` actually lists, duplicates included.
+    `core_port_order` is REQUIRED and keyword-only: the tuple
+    `parse_subckt_ports` read from THIS run's own extracted `.SUBCKT`
+    header, declaration order and repeated names included. It has no
+    default on purpose. The former 11-pin fallback let a caller bind 11
+    positional nodes to a header with another port count or order (DR-008
+    records the failed run that caused,
+    `spec/decision-records/DR-008-psrr-post-layout-margin-proposal.md`),
+    and it described a layout generation the promoted pins have since
+    left. A caller that omits it fails at the call with `TypeError` instead
+    of writing an `XCORE` call ngspice cannot resolve. This function itself
+    is agnostic to the exact count/order: it maps every port not in
+    `exposed` to `<port>_INT` and calls `XCORE` positionally against
+    however many (and whichever) ports `core_port_order` lists, duplicates
+    included.
     """
     unexposed = [p for p in core_port_order if p not in exposed]
     port_map = {p: p for p in exposed}

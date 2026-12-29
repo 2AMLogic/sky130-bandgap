@@ -1,0 +1,2 @@
+ vdd             v(vref)         v1#branch       v(xbg.va)       v(xbg.vb)       v(xbg.vbq)      e.xbg.er1_hd#branch e.xbg.er2a_hd#branch e.xbg.er2b_hd#branch
+ 2.97000000e+00  1.20239026e+00 -3.24930779e-05  5.74364234e-01  5.74533376e-01  4.95233510e-01 -5.57894835e-06 -5.58045130e-06 -5.57894835e-06 

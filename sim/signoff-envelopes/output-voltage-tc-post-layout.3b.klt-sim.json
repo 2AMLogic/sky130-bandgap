@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "fail",
-  "netlist": "sim/output-voltage-tc-post-layout/netlist-snapshots/20261124-181216-d436ab4c.spice",
+  "netlist": "sim/output-voltage-tc-post-layout/netlist-snapshots/20261227-191637-333be490.spice",
   "corner_count": 15,
   "passed": 0,
   "failed": 15,
@@ -24,8 +24,8 @@
     ],
     "recorded_from": [
       {
-        "file": "sim/output-voltage-tc-post-layout/records/20261124-181216-d436ab4c.json",
-        "sha256": "c6828fa067110bfc5b7f0675300c1157f48db189c6b4b767197b3b9db867cd5e"
+        "file": "sim/output-voltage-tc-post-layout/records/20261227-191637-333be490.json",
+        "sha256": "2dd5994771701da0d0378c2a4e82b9ce3778799ece7482aaf594024661d53d56"
       }
     ],
     "excluded_measurements": {
@@ -34,10 +34,10 @@
   },
   "provenance": {
     "input": {
-      "content_hash": "sha256:fdd93cbbd11b7a1181a6fd6e42a3cd9ea0bbf39ddceade424dff6b909382e78d",
+      "content_hash": "sha256:7f1efffeabbbdb70af141249ef30cc25fb1f4b8474083077b6dca4d4a65f446e",
       "role": "netlist"
     },
-    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/output-voltage-tc-post-layout/netlist-snapshots/20261124-181216-d436ab4c.spice)"
+    "note": "no klt_version: no klt invocation produced this envelope (see mint); the input pin is the sha256 of the netlist snapshot the record simulated (sim/output-voltage-tc-post-layout/netlist-snapshots/20261227-191637-333be490.spice)"
   },
   "measurements": [
     {
@@ -48,9 +48,9 @@
         "max": 50.0
       },
       "worst_case": {
-        "corner_id": "ss_27c_2.97v",
-        "value": 796.9112,
-        "margin": -746.9112,
+        "corner_id": "fs_27c_3.30v",
+        "value": 125.3569,
+        "margin": -75.3569,
         "reason": "above max 50"
       },
       "status": "fail"
@@ -69,9 +69,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 790.7916,
+          "value": 119.1541,
           "status": "fail",
-          "margin": -740.7916,
+          "margin": -69.1541,
           "reason": "above max 50"
         }
       ]
@@ -88,9 +88,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 789.2975,
+          "value": 119.1054,
           "status": "fail",
-          "margin": -739.2975,
+          "margin": -69.1054,
           "reason": "above max 50"
         }
       ]
@@ -107,9 +107,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 752.0623,
+          "value": 118.9764,
           "status": "fail",
-          "margin": -702.0623,
+          "margin": -68.9764,
           "reason": "above max 50"
         }
       ]
@@ -126,9 +126,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 796.9112,
+          "value": 120.5299,
           "status": "fail",
-          "margin": -746.9112,
+          "margin": -70.5299,
           "reason": "above max 50"
         }
       ]
@@ -145,9 +145,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 796.6487,
+          "value": 120.5173,
           "status": "fail",
-          "margin": -746.6487,
+          "margin": -70.5173,
           "reason": "above max 50"
         }
       ]
@@ -164,9 +164,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 787.0569,
+          "value": 120.4112,
           "status": "fail",
-          "margin": -737.0569,
+          "margin": -70.4112,
           "reason": "above max 50"
         }
       ]
@@ -183,9 +183,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 784.9572,
+          "value": 117.4001,
           "status": "fail",
-          "margin": -734.9572,
+          "margin": -67.4001,
           "reason": "above max 50"
         }
       ]
@@ -202,9 +202,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 763.9163,
+          "value": 117.1935,
           "status": "fail",
-          "margin": -713.9163,
+          "margin": -67.1935,
           "reason": "above max 50"
         }
       ]
@@ -221,9 +221,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 650.6695,
+          "value": 116.898,
           "status": "fail",
-          "margin": -600.6695,
+          "margin": -66.898,
           "reason": "above max 50"
         }
       ]
@@ -240,9 +240,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 781.7205,
+          "value": 106.3777,
           "status": "fail",
-          "margin": -731.7205,
+          "margin": -56.377700000000004,
           "reason": "above max 50"
         }
       ]
@@ -259,9 +259,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 790.3746,
+          "value": 105.9003,
           "status": "fail",
-          "margin": -740.3746,
+          "margin": -55.9003,
           "reason": "above max 50"
         }
       ]
@@ -278,9 +278,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 788.0483,
+          "value": 105.3333,
           "status": "fail",
-          "margin": -738.0483,
+          "margin": -55.333299999999994,
           "reason": "above max 50"
         }
       ]
@@ -297,9 +297,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 796.6175,
+          "value": 125.327,
           "status": "fail",
-          "margin": -746.6175,
+          "margin": -75.327,
           "reason": "above max 50"
         }
       ]
@@ -316,9 +316,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 789.2847,
+          "value": 125.3569,
           "status": "fail",
-          "margin": -739.2847,
+          "margin": -75.3569,
           "reason": "above max 50"
         }
       ]
@@ -335,9 +335,9 @@
         {
           "name": "tc_ppm",
           "unit": "ppm/degC",
-          "value": 767.2671,
+          "value": 125.2999,
           "status": "fail",
-          "margin": -717.2671,
+          "margin": -75.2999,
           "reason": "above max 50"
         }
       ]

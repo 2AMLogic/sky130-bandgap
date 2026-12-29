@@ -1,0 +1,559 @@
+{
+  "analysis": {
+    "baseline": {
+      "matches_qualification": true,
+      "reported_excess_sum_mv": 26.21731734638977,
+      "temperatures": [
+        {
+          "converged_n": 9710,
+          "harness_sanity": "PASS",
+          "in_window_n": 7864,
+          "lower_3sigma_v": 1.1984882199419824,
+          "margin_lower_mv": 22.488219941982468,
+          "margin_upper_mv": -14.44797964607103,
+          "mean_v": 1.2184680997940267,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 13000,
+          "sample_max_v": 1.241119,
+          "sample_min_v": 1.187975,
+          "sigma_v": 0.006659959950681398,
+          "spec": "FAIL",
+          "temperature_c": -40.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.238447979646071,
+          "yield_ci95": [
+            0.8019380113681667,
+            0.8176490950120621
+          ],
+          "yield_empirical": 0.8098867147270855
+        },
+        {
+          "converged_n": 5000,
+          "harness_sanity": "PASS",
+          "in_window_n": 4860,
+          "lower_3sigma_v": 1.1891170537423101,
+          "margin_lower_mv": 13.117053742310203,
+          "margin_upper_mv": -7.78178025768983,
+          "mean_v": 1.210449417,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 5000,
+          "sample_max_v": 1.234777,
+          "sample_min_v": 1.183017,
+          "sigma_v": 0.007110787752563243,
+          "spec": "FAIL",
+          "temperature_c": 27.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.2317817802576898,
+          "yield_ci95": [
+            0.9670426175896565,
+            0.9763954463062516
+          ],
+          "yield_empirical": 0.972
+        },
+        {
+          "converged_n": 5000,
+          "harness_sanity": "PASS",
+          "in_window_n": 4596,
+          "lower_3sigma_v": 1.1642306622996812,
+          "margin_lower_mv": -11.769337700318738,
+          "margin_upper_mv": 15.404052299681004,
+          "mean_v": 1.186413305,
+          "n_sufficient": true,
+          "reason": "mean +/- 3 sigma extends outside the window",
+          "requested_n": 5000,
+          "sample_max_v": 1.213928,
+          "sample_min_v": 1.160255,
+          "sigma_v": 0.007394214233439615,
+          "spec": "FAIL",
+          "temperature_c": 125.0,
+          "three_sigma_inside_window": false,
+          "upper_3sigma_v": 1.208595947700319,
+          "yield_ci95": [
+            0.9112988048561768,
+            0.9266075577151194
+          ],
+          "yield_empirical": 0.9192
+        }
+      ],
+      "verdicts": {
+        "evidence_existence": "PRESENT",
+        "harness_sanity": "PASS",
+        "spec": "FAIL"
+      }
+    },
+    "censoring": {
+      "campaign_deck_nodeset": {
+        "gdrv_v": 2.2,
+        "vref_v": 1.2
+      },
+      "per_temperature": [
+        {
+          "censored_fraction": 0.2530769230769231,
+          "censored_n": 3290,
+          "converged_n": 9710,
+          "requested_n": 13000,
+          "shape": {
+            "excess_kurtosis": 0.8196325860436473,
+            "mean_v": 1.2184680997940267,
+            "n": 9710,
+            "n_above_2p5sd": 47,
+            "n_below_2p5sd": 204,
+            "normal_expect_beyond_2p5sd": 120.59170062657302,
+            "sigma_iqr_v": 0.006100630096367624,
+            "sigma_mad_v": 0.006103122899999951,
+            "sigma_trimmed_1pct_v": 0.00612222387542926,
+            "sigma_trimmed_2pct_v": 0.005740841030042255,
+            "sigma_v": 0.006659959950681398,
+            "skew": -0.3730532692374135
+          },
+          "temperature_c": -40.0,
+          "upper_margin_iqr_mv": -12.769990083129512,
+          "upper_margin_trimmed_2pct_mv": -11.690622884153568
+        },
+        {
+          "censored_fraction": 0.0,
+          "censored_n": 0,
+          "converged_n": 5000,
+          "requested_n": 5000,
+          "shape": {
+            "excess_kurtosis": -0.02398398198538043,
+            "mean_v": 1.210449417,
+            "n": 5000,
+            "n_above_2p5sd": 28,
+            "n_below_2p5sd": 31,
+            "normal_expect_beyond_2p5sd": 62.09665325776159,
+            "sigma_iqr_v": 0.007274833209785157,
+            "sigma_mad_v": 0.007283272499999979,
+            "sigma_trimmed_1pct_v": 0.0066544344622342785,
+            "sigma_trimmed_2pct_v": 0.0063465411867742,
+            "sigma_v": 0.007110787752563243,
+            "skew": -0.016540957555097928
+          },
+          "temperature_c": 27.0,
+          "upper_margin_iqr_mv": -8.273916629355504,
+          "upper_margin_trimmed_2pct_mv": -5.489040560322511
+        },
+        {
+          "censored_fraction": 0.0,
+          "censored_n": 0,
+          "converged_n": 5000,
+          "requested_n": 5000,
+          "shape": {
+            "excess_kurtosis": -0.06728927230024384,
+            "mean_v": 1.186413305,
+            "n": 5000,
+            "n_above_2p5sd": 26,
+            "n_below_2p5sd": 29,
+            "normal_expect_beyond_2p5sd": 62.09665325776159,
+            "sigma_iqr_v": 0.007477020014825878,
+            "sigma_mad_v": 0.007484164800000077,
+            "sigma_trimmed_1pct_v": 0.006925965802727919,
+            "sigma_trimmed_2pct_v": 0.0066120349340232235,
+            "sigma_v": 0.007394214233439615,
+            "skew": -0.0004951674160901127
+          },
+          "temperature_c": 125.0,
+          "upper_margin_iqr_mv": 15.15563495552219,
+          "upper_margin_trimmed_2pct_mv": 17.750590197930237
+        }
+      ],
+      "sibling_cold": {
+        "excluded": 0,
+        "margin_upper_mv": -13.902119684995329,
+        "mean_v": 1.2171515266666668,
+        "n": 300,
+        "sigma_v": 0.006916864339442862,
+        "upper_3sigma_v": 1.2379021196849953
+      },
+      "sibling_deck_nodeset": {
+        "gdrv_v": 2.0,
+        "vref_v": 1.2
+      }
+    },
+    "contributors": [
+      {
+        "centred_margin_mv": 3.2494069816714344,
+        "closure_ratio": 1.028051031973597,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.2171515266666668,
+        "measured_sigma_mv": 6.916864339442862,
+        "n": 300,
+        "rss_mv": 6.728133258291895,
+        "sigma_vout_v": 0.006916864339442862,
+        "temperature_c": -40.0,
+        "terms_mv": {
+          "amp": 6.482787210237661,
+          "ctat": 0.12839933935856165,
+          "ptat": 1.0201565082047623,
+          "resistor": 1.4778502754109657
+        },
+        "three_sigma_v": 20.750593018328587,
+        "variance_share": {
+          "amp": 0.9283983589918098,
+          "ctat": 0.0003641970379115774,
+          "ptat": 0.022990289494075104,
+          "resistor": 0.04824715447620339
+        }
+      },
+      {
+        "centred_margin_mv": 3.304926971929042,
+        "closure_ratio": 1.049149139691043,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.21082968,
+        "measured_sigma_mv": 6.89835767602366,
+        "n": 300,
+        "rss_mv": 6.575192615661022,
+        "sigma_vout_v": 0.00689835767602366,
+        "temperature_c": 27.0,
+        "terms_mv": {
+          "amp": 6.178049934981588,
+          "ctat": 0.1584416240522965,
+          "ptat": 1.241250466756617,
+          "resistor": 1.8705749021253835
+        },
+        "three_sigma_v": 20.69507302807098,
+        "variance_share": {
+          "amp": 0.8828478608534367,
+          "ctat": 0.0005806596009296465,
+          "ptat": 0.035637061803573594,
+          "resistor": 0.08093441774206027
+        }
+      },
+      {
+        "centred_margin_mv": 2.3866446660835905,
+        "closure_ratio": 1.0772270953949787,
+        "excluded": 0,
+        "fits_centred": true,
+        "half_window_mv": 24.00000000000002,
+        "mean_vout_v": 1.1868451833333333,
+        "measured_sigma_mv": 7.204451777972143,
+        "n": 300,
+        "rss_mv": 6.687960049250841,
+        "sigma_vout_v": 0.007204451777972143,
+        "temperature_c": 125.0,
+        "terms_mv": {
+          "amp": 5.982492208052742,
+          "ctat": 0.2214678493971773,
+          "ptat": 1.7415501632171693,
+          "resistor": 2.420031326583435
+        },
+        "three_sigma_v": 21.61335533391643,
+        "variance_share": {
+          "amp": 0.8001601948089461,
+          "ctat": 0.0010965641324438013,
+          "ptat": 0.06780857788846963,
+          "resistor": 0.13093466317014044
+        }
+      }
+    ],
+    "counterfactuals": {
+      "centred_fits": true,
+      "centred_spread_margin_mv": [
+        4.020120147955826,
+        2.6676367423102896,
+        1.8173572996811735
+      ],
+      "zero_spread_fits": true,
+      "zero_spread_margin_mv": [
+        5.5319002059732725,
+        13.550583000000005,
+        10.41330500000015
+      ]
+    },
+    "demand": {
+      "demand_mv": 74.21731734638965,
+      "excess_mv": 26.217317346389606,
+      "excursion_share": 0.43190451959371373,
+      "extremes_are_mean_min_max": true,
+      "mean_span_mv": 32.05479479402662,
+      "spread_pair_mv": 42.162522552363036,
+      "spread_share": 0.5680954804062863,
+      "t_high_c": -40.0,
+      "t_low_c": 125.0,
+      "three_sigma_high_mv": 19.979879852044196,
+      "three_sigma_low_mv": 22.182642700318848,
+      "window_width_mv": 48.00000000000004
+    },
+    "frontier": [
+      {
+        "area_factor": 6.991863602941986,
+        "box_tc_ppm": 160.49533410627546,
+        "curve": "campaign means",
+        "excess_at_current_spread_mv": 26.21731734638977,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "means_v": {
+          "-40.0": 1.2184680997940267,
+          "27.0": 1.210449417,
+          "125.0": 1.186413305
+        },
+        "recentre_interval_v": null,
+        "recentre_v": -0.0020241772046198925,
+        "sigma_scale_max": 0.37818432676011277,
+        "span_mv": 32.05479479402662
+      },
+      {
+        "area_factor": 5.834631961430181,
+        "box_tc_ppm": 152.9517,
+        "curve": "stock, deterministic (row 1a)",
+        "excess_at_current_spread_mv": 24.70752255236297,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "means_v": {
+          "-40.0": 1.216902,
+          "27.0": 1.210323,
+          "125.0": 1.186357
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.0011735355179309792,
+        "sigma_scale_max": 0.41399325617489674,
+        "span_mv": 30.544999999999824
+      },
+      {
+        "area_factor": 3.189319209356992,
+        "box_tc_ppm": 122.1365,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 33,
+          "on_branch_points": 11,
+          "tc_clear_n": 0,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "hot-pnp",
+        "excess_at_current_spread_mv": 18.553522552362978,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "means_v": {
+          "-40.0": 1.216902,
+          "27.0": 1.210324,
+          "125.0": 1.192511
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.004089778976959613,
+        "sigma_scale_max": 0.5599522649689568,
+        "span_mv": 24.390999999999828
+      },
+      {
+        "area_factor": 1.8254819709929677,
+        "box_tc_ppm": 83.7441,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 45,
+          "on_branch_points": 15,
+          "tc_clear_n": 0,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "unit-pair",
+        "excess_at_current_spread_mv": 11.308005958008627,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "means_v": {
+          "-40.0": 1.212835,
+          "27.0": 1.211883,
+          "125.0": 1.19609
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.0036718390065582085,
+        "sigma_scale_max": 0.7401354840920767,
+        "span_mv": 15.792999999999946
+      },
+      {
+        "area_factor": 1.0464064705574723,
+        "box_tc_ppm": 33.96852,
+        "coverage": {
+          "n_corners": 45,
+          "n_points": 15,
+          "on_branch_n": 33,
+          "on_branch_points": 11,
+          "tc_clear_n": 33,
+          "tc_limit_ppm": 50.0
+        },
+        "curve": "mixed-r1",
+        "excess_at_current_spread_mv": 0.9455225523631317,
+        "feasible": true,
+        "fits_at_current_spread": false,
+        "means_v": {
+          "-40.0": 1.212172,
+          "27.0": 1.210212,
+          "125.0": 1.205389
+        },
+        "on_branch": true,
+        "recentre_interval_v": null,
+        "recentre_v": -0.007703817785308376,
+        "sigma_scale_max": 0.9775743362796061,
+        "span_mv": 6.7829999999999835
+      }
+    ],
+    "identification": {
+      "amp_share_of_spread_variance": [
+        0.8001601948089461,
+        0.9283983589918098
+      ],
+      "amplifier_offset_area_um2": 7680.0,
+      "area_factor_at_campaign_span": 5.834631961430181,
+      "best_curve_area_factor": 1.0464064705574723,
+      "best_curve_recentre_mv": -7.703817785308376,
+      "best_curve_sigma_scale_max": 0.9775743362796061,
+      "best_curve_spread_cut": 0.022425663720393896,
+      "best_measured_curve": "mixed-r1",
+      "box_tc_max_at_campaign_spread_ppm": 29.230751789233157,
+      "excursion_fits_with_zero_spread": true,
+      "primary_target": "mean excursion",
+      "qualified": false,
+      "requirement_mv": 48.00000000000004,
+      "row_1c_verdict": "FAIL",
+      "sigma_scale_at_campaign_span": 0.41399325617489674,
+      "span_max_at_campaign_spread_mv": 5.837477447637006,
+      "spread_fits_a_centred_window": true,
+      "spread_pair_max_at_campaign_span_mv": 15.945205205973423
+    },
+    "mean_vs_temperature": [
+      {
+        "campaign_mean_v": 1.2184680997940267,
+        "campaign_n": 9710,
+        "campaign_shift": {
+          "delta_mv": 1.5660997940267762,
+          "nominal_v": 1.216902,
+          "se_mv": 0.06758681836689646,
+          "significant": true,
+          "z": 23.171675067247143
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.2171515266666668,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.24952666666688827,
+          "nominal_v": 1.216902,
+          "se_mv": 0.39934534883254585,
+          "significant": false,
+          "z": 0.6248392961038848
+        },
+        "sibling_sigma_v": 0.006916864339442862,
+        "temperature_c": -40.0
+      },
+      {
+        "campaign_mean_v": 1.210449417,
+        "campaign_n": 5000,
+        "campaign_shift": {
+          "delta_mv": 0.12641699999993428,
+          "nominal_v": 1.210323,
+          "se_mv": 0.10056172478831438,
+          "significant": false,
+          "z": 1.2571085098833186
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.21082968,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.5066799999999816,
+          "nominal_v": 1.210323,
+          "se_mv": 0.3982768661218581,
+          "significant": false,
+          "z": 1.2721803426186349
+        },
+        "sibling_sigma_v": 0.00689835767602366,
+        "temperature_c": 27.0
+      },
+      {
+        "campaign_mean_v": 1.186413305,
+        "campaign_n": 5000,
+        "campaign_shift": {
+          "delta_mv": 0.05630499999997873,
+          "nominal_v": 1.186357,
+          "se_mv": 0.10456998052022483,
+          "significant": false,
+          "z": 0.5384432484338927
+        },
+        "sibling_excluded": 0,
+        "sibling_mean_v": 1.1868451833333333,
+        "sibling_n": 300,
+        "sibling_shift": {
+          "delta_mv": 0.4881833333332253,
+          "nominal_v": 1.186357,
+          "se_mv": 0.41594921733758944,
+          "significant": false,
+          "z": 1.1736609013426986
+        },
+        "sibling_sigma_v": 0.007204451777972143,
+        "temperature_c": 125.0
+      }
+    ]
+  },
+  "author": "loom-builder (issue #956)",
+  "conventions": [
+    "Baseline is `qualify_dr005.py`'s convention, reused through its own `qualify()`: mean and sample standard deviation (n-1) of the converged draws, 3-sigma bounds mean +/- 3 sigma, inclusive limits, N >= 300 converged. The baseline rows equal the committed qualification's rows.",
+    "Window demand: the mean's cold-to-hot span plus 3 sigma at the two binding temperatures, against the window width. A nominal shift moves one binding excess into the other, so their sum is invariant and equals the demand excess when the mean's extremes are the binding temperatures.",
+    "A Monte Carlo mean is called shifted from the deterministic nominal at |z| >= 3, z = shift / (sigma / sqrt(n)).",
+    "Robust sigmas are IQR / 1.349 and 1.4826 x MAD; a trimmed sigma drops that fraction of draws from each end. They are reported beside the sample sigma and never replace it: the verdict keeps the sample convention.",
+    "The frontier scales every temperature's sigma by one factor and shifts every mean by one offset -- a nominal re-centring (a design change), not a per-part trim. It assumes a mean correction leaves the spread unchanged and pairs a sweep's maximum with the -40 C sigma, its minimum with the 125 C sigma. Area factors follow sigma ~ 1/sqrt(area).",
+    "tt_mm is LOCAL MISMATCH at the nominal process point. Joint process x mismatch coverage is unavailable in the committed evidence, so every margin here is before the process axis.",
+    "This record identifies a correction; it does not qualify one. The corrected design needs its own authorized qualification campaign and a new qualification record superseding the one diagnosed."
+  ],
+  "determination": "DR-005 row 1c on campaign `20261219-163028-d45bfd82`: **FAIL**, unchanged by this diagnosis. The failure is joint. The mean's cold-to-hot excursion (32.1 mV at tt, 153 ppm/degC -- the TC floor DR-009 discloses) and the 3-sigma spread at the two binding temperatures (42.2 mV) each fit the 48 mV window alone: the spread around a centred mean with +4.0, +2.7, +1.8 mV to spare at -40/27/125 C, the excursion with zero spread with +5.5, +13.6, +10.4 mV. Together they demand 74.2 mV, 26.2 mV over -- exactly the qualification's own 14.4 mV cold-upper plus 11.8 mV hot-lower excess. The excursion is the term the offset budget does not carry: `design/error-amp-offset-budget.md` section 10 grades the spread against an allocation built around a centred mean and finds it met; the campaign's own spread fits that centred window (margins above), and the excursion consumes that margin in full. The spread (80-93 % amplifier offset) is what leaves nothing to absorb it. Primary correction target: the mean excursion. At the campaign's span the spread would have to fall to x0.414 (about x5.8 area), which no sizing-level change reaches, whereas the measured mean curves reach most of the way (frontier above). The campaign's cold set is censored (25.3% of draws, campaign deck nodeset gdrv = 2.2 V); with the IQR or the 2 %-trimmed sigma in place of the sample sigma the cold upper bound stays 12.8 / 11.7 mV outside, and the uncensored sibling deck's cold statistics leave it 13.9 mV outside, so the verdict does not rest on the censoring. No conformance is claimed: the correction is identified, not qualified. DR-005 is not relaxed by this record.",
+  "git_sha": "673d0429",
+  "kind": "derived-diagnosis",
+  "record_id": "20261219-163028-d45bfd82-dr005-diagnosis",
+  "source": {
+    "amplifier_netlist": {
+      "path": "design/netlist/error_amp.spice",
+      "sha256": "518961d21f661229a39b622d0654a18ec77aac42ff34e734b005f3bf05b595fa"
+    },
+    "budget_record": {
+      "path": "sim/error-amp-offset-mc/records/20261113-140022-64c42cad.json",
+      "sha256": "b871802232c8777281c1e68c04f2938618300fedc2c376b8c3aba08c39f5c19e"
+    },
+    "campaign_record": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82.json",
+      "sha256": "9539fdf0740abe44edf8c61bde7de1b7dc121870756bd83161f1d4c340054be1"
+    },
+    "corner_record": {
+      "path": "sim/output-voltage-tc/records/20261112-072452-f9871d93.json",
+      "sha256": "438001c57c384aa64fbf3109a63e6d06d44df5e8ada5ba119f9c6a9705d4282a"
+    },
+    "klt_yield_input": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-klt-yield-input.json",
+      "sha256": "e7cfcec46d8eee0b9d4d7ab8d3d3c46c16a33eeeb7af47659dfd9df1c1c4f443"
+    },
+    "nodeset_testbenches": {
+      "campaign_deck": {
+        "path": "sim/output-voltage-tc/testbench/tb_vref_tc.sch",
+        "sha256": "fc68a898a329c654bb2ed60ac72d5d8fa167cfe5f76b21775e2f922191c8f1b0"
+      },
+      "sibling_deck": {
+        "path": "sim/error-amp-offset-mc/testbench/tb_amp_offset_mc.sch",
+        "sha256": "9cdb6026f68a77b2d0f4ef84a0b89fa511b3b1500f5774c4ebbf337baba34b78"
+      }
+    },
+    "qualification_record": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json",
+      "sha256": "39029ef8843f4f59c986d9c7f5ad5eb181be8503f5a8057ed816bb498924e5a4"
+    },
+    "tc_candidate_records": [
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-hot-pnp-output-voltage-tc.json",
+        "sha256": "7ee5868b80c0c2bcf9bb7bd0d04cc6bc318d5a2b440b95161c08b1385f20fa27"
+      },
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-unit-pair-output-voltage-tc.json",
+        "sha256": "289f052b2f0e6407904b0e711c98d4bc9b28a1f5c33ef80728587962ed0e89c5"
+      },
+      {
+        "path": "sim/tc-curvature-candidates/records/20261219-223436-efe6d058-mixed-r1-output-voltage-tc.json",
+        "sha256": "7e4d3cc1ac7f9cd4ad9f506141d7425619f0fec0787bffd0e61b716af9b8e792"
+      }
+    ]
+  },
+  "supersedes": null,
+  "timestamp": "2026-12-20T00:51:08Z"
+}

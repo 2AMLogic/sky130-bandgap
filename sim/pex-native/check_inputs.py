@@ -16,22 +16,44 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pexlib
+import post_layout_common
 from post_layout_spice import PostLayoutError, check_parasitics_mos_flavour
 
 
 def check_leg_networks(report):
-    """Gate the fleet run on the resistance model actually written to SPICE."""
-    graph = report["extraction"].get("resistance_graph", {})
-    networks = {
-        entry["net"]: entry.get("network", {}) for entry in graph.get("nets", [])
-    }
-    failures = []
-    for pin in pexlib.RESISTOR_LEG_PINS:
-        network = networks.get(pin) or {}
-        if network.get("written") not in ("reduced", "scalar"):
-            failures.append(
-                f"{pin}: {network.get('fallback_reason') or 'no graph network reported'}"
+    """Gate the fleet run on the resistance model actually written to SPICE.
+
+    Which nets must take a graph-derived network, and which dispositions
+    count, is `post_layout_common.leg_networks_fallbacks()` -- the rule the
+    post-layout snapshot qualification applies to the same report (issue
+    #613), so the two paths cannot drift. This wrapper adds what the native
+    CLI refuses on its own: a malformed `nets[]` entry, refused with a
+    diagnostic rather than a traceback (issue #995).
+    """
+    extraction = report["extraction"]
+    graph = extraction.get("resistance_graph", {})
+    nets = graph.get("nets", [])
+    checked_nets = []
+    for entry in nets:
+        if not isinstance(entry, dict) or not isinstance(entry.get("net"), str):
+            raise pexlib.PexNativeError(f"invalid resistance_graph.nets entry: {entry!r}")
+        network = entry.get("network") or {}
+        if not isinstance(network, dict):
+            raise pexlib.PexNativeError(
+                f"{entry['net']}: invalid resistance_graph network: {entry['network']!r}"
             )
+        # The shared helper counts written modes using dictionary keys. An
+        # array or object is an unreported disposition for qualification,
+        # but its net and fallback reason must still reach the shared rule.
+        if isinstance(network.get("written"), (list, dict)):
+            entry = dict(entry, network=dict(network, written=None))
+        checked_nets.append(entry)
+    if checked_nets != nets:
+        # Keep the caller's extraction report intact.
+        graph = dict(graph, nets=checked_nets)
+        extraction = dict(extraction, resistance_graph=graph)
+        report = dict(report, extraction=extraction)
+    failures = post_layout_common.leg_networks_fallbacks(report)
     if failures:
         raise pexlib.PexNativeError(
             "resistor-leg nets lack graph-derived resistance: " + ", ".join(failures)

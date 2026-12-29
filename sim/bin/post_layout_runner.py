@@ -45,6 +45,8 @@ from pathlib import Path
 import batch_sim  # noqa: E402
 import sim_common  # noqa: E402
 from post_layout_common import (  # noqa: E402  (importers put sim/bin on sys.path first)
+    EXTRACTION_MODE_GRAPH,
+    EXTRACTION_MODE_STAR,
     PostLayoutError,
     REPO_ROOT,
     SIM_DIR,
@@ -110,6 +112,18 @@ def parse_post_layout_args(argv: list[str], doc: str = "") -> argparse.Namespace
     sim_common.add_jobs_arg(p)
     p.add_argument("--allow-pdk-mismatch", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument(
+        "--resistance-network",
+        action="store_true",
+        help=(
+            "resolve the parasitics snapshot under the graph-derived extraction identity "
+            "(issue #613): `klt pex --extract-only --resistance-graph --resistance-network` "
+            "on the pinned klt release writes each multi-terminal net's reduced terminal "
+            "network in place of the star. Every bench given this flag resolves the same "
+            "snapshot (`<layout-record-id>-pdk-klt<version>-graph`); without it the "
+            "historical `klt extract --parasitics` star snapshot is resolved, unchanged"
+        ),
+    )
     p.add_argument(
         "--process",
         type=sim_common.csv_list,
@@ -260,7 +274,6 @@ def run_post_layout_experiment(
     process_override: list[str] | None = None,
     subset_reason: str = "",
     claim_split: str | None = None,
-    legacy_layout_record_id: str | None = None,
     requires_drawn_injector: bool = False,
 ) -> int:
     """Run one bench's whole post-layout re-verification and write its record.
@@ -314,10 +327,6 @@ def run_post_layout_experiment(
     whose claim does not contain the marker would otherwise silently keep its
     "... design/bandgap_core.sch ..." sentence in an `extracted`-provenance
     record, which is exactly the mislabeling issue #16 is guarding against.
-
-    `legacy_layout_record_id` allows the startup-time bench to reuse its
-    committed klt-0.5.0 snapshot for that layout. Other layouts use the
-    PDK-bound snapshot key `<layout-record-id>-pdk`.
 
     `requires_drawn_injector` declares that this bench's DUT is the COMPOSED
     cell -- core plus the drawn startup injector -- so the layout record
@@ -440,6 +449,14 @@ def run_post_layout_experiment(
         claim_split=claim_split,
         error=cr.HarnessError,
     )
+    if args.resistance_network:
+        # Every manifest's claim names the star extraction it was written
+        # for; a graph-mode record measured the graph-derived netlist, so the
+        # claim says what it measured (issue #613).
+        claim_text = claim_text.replace(
+            "klt extract --parasitics",
+            "klt pex --extract-only --resistance-graph --resistance-network",
+        )
 
     class _Args:
         quick = False
@@ -468,8 +485,10 @@ def run_post_layout_experiment(
 
     body, layout_provenance = build_extracted_body(
         cr, pdk, run_dir, here / "parasitics-snapshot", wrapped_schematic,
-        legacy_layout_record_id=legacy_layout_record_id,
         layout_selection=layout_selection,
+        extraction_mode=(
+            EXTRACTION_MODE_GRAPH if args.resistance_network else EXTRACTION_MODE_STAR
+        ),
     )
 
     # Claim-vs-verdict guard (issue #621): see
@@ -519,13 +538,22 @@ def run_post_layout_experiment(
         )
     else:
         gds_citation = layout_provenance["layout_gds"]
+    # The extraction the record measured, as the snapshot resolver reports it
+    # (issue #613): the star model or the pinned wheel's graph-derived network.
+    if layout_provenance["parasitics_snapshot"].get("extraction_mode") == EXTRACTION_MODE_GRAPH:
+        extraction_citation = (
+            "via `klt pex --extract-only --resistance-graph --resistance-network` "
+            f"(klt {layout_provenance['parasitics_snapshot'].get('klt_version')})"
+        )
+    else:
+        extraction_citation = "via `klt extract --parasitics`"
     experiment_fields = {
         "slug": slug,
         "title": title,
         "claim": claim_text,
         "provenance": "extracted",
         "provenance_source": (
-            f"{gds_citation} via `klt extract --parasitics` "
+            f"{gds_citation} {extraction_citation} "
             f"(layout record {layout_provenance['layout_record_id']}), translated by "
             "sim/bin/post_layout_common.py, "
             + ("over this bench's own " if owns_its_manifest else "wrapped over the unmodified ")

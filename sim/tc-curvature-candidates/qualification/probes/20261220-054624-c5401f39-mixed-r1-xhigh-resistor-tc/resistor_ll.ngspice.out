@@ -1,0 +1,16 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: *lib /home/loom/.ciel/sky130A/libs.tech/combined/sky130.lib.spice ll
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -4.00000e+01
+No. of Data Rows : 16
+ngspice-47 done

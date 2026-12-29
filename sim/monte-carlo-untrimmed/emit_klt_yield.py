@@ -22,6 +22,28 @@ Only *converged* samples are included -- the same `mc_solve_yield` exclusion
 `run_mc_untrimmed.py` applies (issue #10's startup artifact is not a
 mismatch datum) -- so the sample count and yield figure this emits are
 directly comparable to the record's own table, not a re-definition of it.
+The excluded draws are counted, not silently dropped: each measurement
+declares their number as ``censored`` (issue #435). `klt yield` keeps them
+out of the yield's numerator and denominator alike -- the same convention --
+and warns that the empirical yield is conditional on the draws that reached
+the operating solution, so an envelope carries both counts the record's
+table does: draws reaching the operating solution, and draws landing in the
+window.
+
+Negative control (issue #435)
+-----------------------------
+`klt yield` grades a campaign's own self-report, and one that declares no
+negative control is flagged ``not_declared``: a yield statistic that has
+never been shown to detect a bad design is not evidence (klayout-tools
+`docs/cli/yield.md#negative-control`). A `--yield-campaign` record carries,
+per temperature, a negative-control point -- the same deck at the same seed
+with every device family's mismatch scaled up (`.param mismatch_factor=3`)
+-- and declares it in ``experiment.yield_campaign.negative_control``. This
+script reads that declaration and those points' own draws back
+(``klt_yield_common.negative_control_points()``) and emits each as its
+measurement's ``negative_control`` block: samples and censored count from
+the record's corner files, description from the record, none of it composed
+here. A record that declares no campaign declares no control, as before.
 
 Usage
 -----
@@ -95,8 +117,10 @@ import klt_yield_common  # noqa: E402
 from klt_yield_common import (  # noqa: E402
     TEMPS_C,
     corner_id_for,
-    load_vout_samples,
+    load_vout_samples,  # noqa: F401  -- re-exported; the bench tests read it off this module
     measurement_name,
+    negative_control_corner_id_for,
+    read_draws,
 )
 # Re-exported: the public surface this module has always had for the bench's
 # `all`-config contract, read off `emit_klt_yield` by its tests and by
@@ -114,21 +138,41 @@ from sim_common import RATIFIED_VREF_WINDOW_V  # noqa: E402
 RECORD_ID_RE = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]+")
 
 
-def build_sample_set(record_id: str) -> dict:
+def build_sample_set(record_id: str, record: dict) -> dict:
+    """The `klt yield` sample-set document for ``record_id``'s `all` points.
+
+    One measurement per temperature: its converged draws, its count of draws
+    that did not reach the operating solution (``censored``), the ratified
+    window as its limits and -- when the record is a yield campaign -- its
+    negative control, read back from the record's own declaration and control
+    points. Raises ``ValueError`` (via ``negative_control_points()``) for a
+    record that declares a campaign but does not carry the control it
+    declares; nothing is written in that case."""
     corners_dir = HERE / "corners" / record_id
+    declaration, control_points = klt_yield_common.negative_control_points(record)
     measurements = []
     for t in TEMPS_C:
         corner_id = corner_id_for(t)
-        samples = load_vout_samples(corners_dir / f"{corner_id}.log")
-        measurements.append(
-            {
-                "name": measurement_name(t),
-                "unit": "V",
-                "samples": samples,
-                "limits": {"min": RATIFIED_VREF_WINDOW_V[0], "max": RATIFIED_VREF_WINDOW_V[1]},
-                "source_corners": [corner_id],
+        _source, _data, samples, censored = read_draws(corners_dir / f"{corner_id}.log")
+        measurement = {
+            "name": measurement_name(t),
+            "unit": "V",
+            "samples": samples,
+            "censored": censored,
+            "limits": {"min": RATIFIED_VREF_WINDOW_V[0], "max": RATIFIED_VREF_WINDOW_V[1]},
+            "source_corners": [corner_id],
+        }
+        control = control_points.get(negative_control_corner_id_for(t))
+        if control is not None:
+            _source, _data, control_samples, control_censored = read_draws(
+                corners_dir / f"{control['corner_id']}.log"
+            )
+            measurement["negative_control"] = {
+                "samples": control_samples,
+                "censored": control_censored,
+                "description": declaration["description"],
             }
-        )
+        measurements.append(measurement)
     return {"measurements": measurements}
 
 
@@ -277,6 +321,7 @@ def main(argv: list[str]) -> int:
     if not record_json.is_file():
         print(f"error: no such record: {record_json}", file=sys.stderr)
         return 1
+    record = json.loads(record_json.read_text())
 
     sample_set_path, out_path, note_path = klt_yield_common.klt_yield_paths(records_dir, envelope_id)
     # Append-only: a re-mint adds a record, it never overwrites one -- and a
@@ -315,7 +360,13 @@ def main(argv: list[str]) -> int:
         )
         return 1
 
-    sample_set = build_sample_set(record_id)
+    try:
+        sample_set = build_sample_set(record_id, record)
+    except ValueError as exc:
+        # A campaign record must carry the control it declares; minting an
+        # envelope without it would grade a control nobody drew.
+        print(f"error: {rel_to_repo(record_json)}: {exc}", file=sys.stderr)
+        return 1
     sample_set_path.write_text(json.dumps(sample_set, indent=2) + "\n")
 
     proc = run_klt_yield(sample_set_path)
@@ -360,7 +411,6 @@ def main(argv: list[str]) -> int:
         # (issue #811).
         import run_mc_untrimmed  # noqa: E402  (HERE is on sys.path)
 
-        record = json.loads(record_json.read_text())
         for key, value in run_mc_untrimmed.klt_yield_links(record_id):
             record["links"][key] = value
         record_json.write_text(json.dumps(record, indent=2) + "\n")
@@ -375,12 +425,20 @@ def main(argv: list[str]) -> int:
         print(f"re-mint note written:       {rel_to_repo(note_path)}")
     for m in payload.get("measurements", []):
         emp = m.get("yield", {}).get("empirical", {})
+        control = m.get("negative_control") or {}
+        verdict = ""
+        if control:
+            ctl = (control.get("yield") or {}).get("empirical", {}).get("estimate")
+            verdict = (
+                f" negative_control={control.get('verdict')}"
+                + (f" (control yield={ctl:.4f})" if ctl is not None else "")
+            )
         print(
-            f"  {m['name']:<16} n={m.get('n')} "
+            f"  {m['name']:<16} n={m.get('n')} censored={m.get('censored', 0)} "
             f"empirical yield={emp.get('estimate'):.4f} "
             f"CI=[{emp.get('confidence_interval', {}).get('low'):.4f}, "
             f"{emp.get('confidence_interval', {}).get('high'):.4f}] "
-            f"(confidence={emp.get('confidence')})"
+            f"(confidence={emp.get('confidence')}){verdict}"
         )
     return 0
 

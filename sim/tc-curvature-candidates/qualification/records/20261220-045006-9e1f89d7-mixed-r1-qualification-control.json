@@ -1,0 +1,63 @@
+{
+  "deck": "stock_tt_3.30v.cir",
+  "git": {
+    "branch": "feature/issue-958",
+    "dirty": true,
+    "sha": "9e1f89d7"
+  },
+  "off_branch_samples_c": [],
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "matches_pin": true,
+    "open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "variant": "sky130A"
+  },
+  "record_id": "20261220-045006-9e1f89d7-mixed-r1-qualification-control",
+  "rows_returned": 16,
+  "timestamp": "2026-12-20T04:50:06+00:00",
+  "tools": {
+    "klt": "klt 0.10.8.dev231+g8dc62a87db67",
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  },
+  "verdict": {
+    "grade": "measured_fail",
+    "limits": {
+      "iq_peak_ua": true,
+      "tc_ppm": false,
+      "vref_27": true,
+      "vref_max": true,
+      "vref_min": true
+    },
+    "original_pass": null,
+    "quantities": {
+      "iq_peak_ua": 32.671349199999995,
+      "tc_ppm": 152.95164899153943,
+      "vref_27": 1.2103230681818182,
+      "vref_max": 1.21690189,
+      "vref_min": 1.18635694
+    },
+    "statuses": [
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid",
+      "valid"
+    ],
+    "tc_claim": true,
+    "unresolved_samples": []
+  }
+}

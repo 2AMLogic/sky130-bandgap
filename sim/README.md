@@ -304,7 +304,7 @@ experiments ship a bespoke run script next to their testbench instead of an
 |---|---|---|
 | `sim/pnp-mismatch/` | `run_pnp_mismatch.py` | N = 300 Monte Carlo samples per point; the PDK's `MC_MM_SWITCH` mismatch terms are re-drawn on each ngspice `reset` |
 | `sim/error-amp-offset-mc/` | `run_amp_offset_mc.py` | N = 300 Monte Carlo samples per point of the error amplifier's input-referred offset; same `MC_MM_SWITCH` resampling-per-`reset` need as `sim/pnp-mismatch/` |
-| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two |
+| `sim/monte-carlo-untrimmed/` | `run_mc_untrimmed.py` | N = 300 Monte Carlo samples per point, wrapping `sim/output-voltage-tc`'s own bench unmodified to report the untrimmed ±2 % claim's σ/yield with a PNP/resistor/amp-mirror contributor breakdown (issue #12); isolates each family by zeroing the PDK's own `sw_mm_*` coefficients for the other two. `--yield-campaign` instead runs the `all` points only, sized per temperature and each beside a seeded negative control, for T1 item 6's `klt yield` envelope (issue #435) |
 | `sim/trim-range-monotonicity/` | `run_trim_sweep.py` | Sweeps `design/bandgap_core.sch`'s own `n_r2_trim` trim-code parameter (issue #13); wraps `sim/output-voltage-tc`'s bench unmodified but needs a different value of a `.subckt`-internal `L=` parameter per run, which the corner runner's manifest-level `deck.params` cannot override (they land before the netlisted body; SPICE resolves that expression at `.subckt` definition time) — this script edits the netlisted body's own default line in place instead |
 | `sim/res-array-resize/` | `run_res_array_resize.py` | Re-derives and PVT-verifies `n_r1`/`n_r2` against the routed layout's real *chained*-array R1/R2A/R2B topology (issue #99, DR-003 follow-up); a *body-substitution* claim, not a `deck.params` override — it replaces each single `res_high_po` device line with a chain of separately-instantiated unit devices at the layout's own decomposition, parameterized on arbitrary `n_r1`/`n_r2`/trim code, extending `sim/res-array-head-resistance`'s Phase B pattern |
 | `sim/trim-lsb-chained/` | `run_trim_lsb_chained.py` | Re-derives DR-002's monotonic/span/LSB trim criteria against the chained fine-trim topology at the adopted `n_r1=7`/`n_r2=50` sizing, and verifies a fine-unit-length (`r_lseg_trim`) fix (issue #106, DR-002 revision); extends `sim/res-array-resize`'s body-substitution pattern with one more axis (candidate fine-trim unit length) it did not sweep |
@@ -533,7 +533,7 @@ to override on either backend.
 | `line-regulation-post-layout` | yes (issue #510) | translated; in-deck `dc v1` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `output-voltage-tc-post-layout` | yes (issue #510) | translated; in-deck `dc temp` sweep plus a `meas dc FIND ... AT` card, sent as one `analysis_steps[]` step |
 | `error-amp-offset-mc` | yes (issue #514) | one `klt sim` `monte_carlo` request per point (`{n, seed, vary: mismatch}`, `.op`, section as the process); see below |
-| `monte-carlo-untrimmed` | `--dry-run` only (record collection) | one `klt sim` `monte_carlo` request per point (14: 3 temperatures x 4 `config`s, the MC-off control, the second-seed point); the `config` axis rides in the netlist as `.param <coeff>=0` |
+| `monte-carlo-untrimmed` | yes (`--dry-run` previews the requests) | One `klt sim` `monte_carlo` request per point. The default run has 14 points (3 temperatures × 4 configs, the MC-off control, and the second-seed point). `--yield-campaign` has 6 (one `all` point and one negative control per temperature). The netlist uses `.param <coeff>=0` overrides for contributor isolation. |
 | `psrr-injector-attribution` | yes (`--dry-run` prints the requests) | variant set, not Monte Carlo: per variant x supply, one `ac` and one `op` request over the 5 x 3 process x temperature cross product, each variant's netlist from `variant_body()` (30 requests for the full run); same shape as `psrr-injector-candidates` |
 
 The four `meas` benches (issue #398) are **translated, and enabled since
@@ -690,17 +690,179 @@ all 14 points. The 05:30 UTC `--batch-resume` saved the draws as
 [Attended launch report on #444](https://github.com/2AMLogic/sky130-bandgap/issues/444#issuecomment-7688479512)
 
 The saved record has empty job-ID fields at all 14 points and an empty
-`execution.worker_environments` table. The original launch job IDs could not be
-recovered from the available evidence, so the job-ID requirement in #444 AC1
-remains open.
+`execution.worker_environments` table, and stays that way: the 05:30
+`--batch-resume` restored every unit from klt's checkpoint, so its reports
+carry a `run` block and no `fleet[]` entries, and the record is append-only.
+The original launch job IDs were recovered on 2026-12-15 from the fleet's own
+launch ledger, read-only. Every launch writes
+`_records/<job-id>/start-<stamp>.json` beside the job's `jobs/<job-id>/` prefix
+(`BATCH_RECORDS_PREFIX` and `BATCH_JOBS_PREFIX` in 2am's
+`infra/aws/batch-fleet.env`), and those objects expire 30 days after the run.
+The ledger holds exactly 28 `klt-sim-*` launches that day before the record's
+own timestamp, 05:14:33 to 05:16:58 UTC: two 10-sample shard jobs per point, as
+the requests' `remote.hosts: 2` asks, staged by the client from 05:14:22 UTC.
+
+| point | shard, samples 0-9 | shard, samples 10-19 |
+|---|---|---|
+| `tt_mm_all_-40c_3.30v` | `klt-sim-411be6033816` | `klt-sim-f4782bba06fe` |
+| `tt_mm_pnp_-40c_3.30v` | `klt-sim-269e133daae4` | `klt-sim-68a33d318cba` |
+| `tt_mm_resistor_-40c_3.30v` | `klt-sim-cbc98f09577e` | `klt-sim-1072fb468c95` |
+| `tt_mm_mos_-40c_3.30v` | `klt-sim-51819f170f7a` | `klt-sim-1649fcbbb8ce` |
+| `tt_mm_all_27c_3.30v` | `klt-sim-74c696e82e6c` | `klt-sim-4f027b8c2d39` |
+| `tt_mm_pnp_27c_3.30v` | `klt-sim-462c0e4ffc7e` | `klt-sim-cf3ed03c0fd4` |
+| `tt_mm_resistor_27c_3.30v` | `klt-sim-4fbff1a2aed0` | `klt-sim-c542f2183092` |
+| `tt_mm_mos_27c_3.30v` | `klt-sim-6f7060609ee2` | `klt-sim-1bf4a18d4796` |
+| `tt_mm_all_125c_3.30v` | `klt-sim-2196f5b124b0` | `klt-sim-6cdaec70e6ff` |
+| `tt_mm_pnp_125c_3.30v` | `klt-sim-c4e74ccd54ff` | `klt-sim-641ef25f8e7d` |
+| `tt_mm_resistor_125c_3.30v` | `klt-sim-93a995723f25` | `klt-sim-93e6edc043f4` |
+| `tt_mm_mos_125c_3.30v` | `klt-sim-8a450fc0293d` | `klt-sim-7a7d519ea23b` |
+| `tt_27c_3.30v_mm-off` | `klt-sim-c07d9b1d40ec` | `klt-sim-3cde945cff37` |
+| `tt_mm_all_27c_3.30v_seed-b` | `klt-sim-c81b8ee50f26` | `klt-sim-3ca8b5f5e389` |
+
+All 28 ended `done` with exit 0 after one launch each, each on its own Spot
+`c7i.4xlarge` (05:14:52 to 05:17:37 UTC), and every job's `runner_identity.json`
+reads klt 0.10.0 for runner and client alike: the version match the attended
+report described. Each job is tied to its point by what the fleet kept. Its
+staged `netlist.cir` hashes to the record's `netlist_sha256` for that point.
+The `vout` and `vgdrv` of its 10 draws, read from its `report.json` by
+`sample_index`, equal the record's stored samples draw for draw (280 of 280).
+Its draws' runtimes sum to the record's `corner_runtime_*`. The fleet's copies
+expire, so the launch ledger records, status, runner identity, worker
+environment, report, request and netlist of all 28 jobs are stored verbatim in
+the artifact store under
+`manifests/artifacts/monte-carlo-untrimmed-20261214-053054-83424b7a-launch-ledger.manifest.json`.
+The launch reports and shard maps on the attended checkout were not readable
+from a fleet worker; the ledger made them unnecessary.
 
 At `tt_mm` / all / 27C / 3.30 V, the mean is 1.212271 V and sigma is 8.2768 mV.
 The local N = 300 record `20260817-121131-d7d85b6` gives 1.211172 V and
 7.1449 mV, a 1.099 mV mean difference and a sigma ratio of 1.158 within the
 ±16 % standard-error band. The N = 20 figures match the local 2026-10-21 check
-above. The record is graded FAIL because at -40C only 11 of 20 `mos` draws
-reach the operating solution. Of those 11 draws, 5 land in the window (45.5 %),
-below the 50 % sanity floor. This record is smoke-test evidence only.
+above.
+
+The record is graded FAIL and stays FAIL: at -40C only 11 of 20 `mos` draws
+reach the operating solution, and 5 of those 11 land in the window (45.5 %),
+below the 50 % sanity floor. The `all` point at -40C reaches the operating
+solution in 12 of 20 draws, 7 of them in the window. The
+[local convergence check](https://github.com/2AMLogic/sky130-bandgap/issues/444#issuecomment-7689453027)
+supplies the context: run locally at N = 300, the same -40C `tt_mm` / all
+point reaches the operating solution in 226 to 238 draws in three local runs, a
+rate at which 12 or fewer of 20 happens about 7 % of the time, and `mos` shares
+the seed and most of its failing draws, so the two points are one observation.
+That check did not reproduce the fleet's draws (15 of its first 20 converged),
+and the platform and ngspice differences (ngspice-46 on a Mac against the
+fleet's ngspice-47) are not separated. The count is therefore neither evidence
+of a fleet fault nor a cold-start yield figure; it is an open question that only
+a larger fleet run answers. This record is smoke-test evidence for the batch
+route, never a yield-campaign input, and it changes no ratified limit. The
+N >= 300 campaign (#435) should report -40C as two counts, draws reaching the
+operating solution and draws landing in the window, and judge its result from
+its own record.
+
+`run_mc_untrimmed.py --yield-campaign` (issue #435) runs what a `klt yield`
+envelope needs and nothing else: the `all` point at each temperature -- none of
+the `pnp` / `resistor` / `mos` isolation points, the MC-off control or the
+second-seed point, which would otherwise be drawn at the campaign's full N for a
+breakdown the records above already report -- with `--samples-at TEMP=N` sizing
+each temperature separately (`--samples` is the default for the rest), and a
+**negative control** beside each `all` point (`--negative-control-samples`,
+default 300). The control is the same deck, section, supply and seed with one
+trailing `.param mismatch_factor=3`: in the pinned PDK every local-mismatch term
+of the three families this circuit uses -- PNP, `res_high_po` and its contact
+head, the `g5v0d10v5` FETs -- reads
+`<sw_mm_*> * mismatch_factor * MC_MM_SWITCH * AGAUSS(...)`, so that one line is
+a known-bad variant whose every-device spread is 3x the PDK's (the spread of
+devices at 1/9 their area), and no PDK coefficient is copied into this repo.
+The control points are ordinary points of the record (`role: negative-control`,
+each carrying its `mismatch_factor`), held to the `sample_count`,
+`mc_solve_yield` and `sigma_nonzero` checks but not to the 50 % yield floor --
+a low yield is what they are for -- and compared with their nominal point by
+one `negative_control_degraded[vout,T]` cross-point check each. The record
+declares the campaign in `experiment.yield_campaign`; `emit_klt_yield.py`
+reads that block back (`klt_yield_common.negative_control_points()`) and emits
+each control as its measurement's `negative_control`, refusing a record that
+declares a campaign without the control points to match. Whether the drop is
+statistically real is `klt yield`'s verdict (`detected` needs the control's
+yield lower with an exact confidence interval clear of the nominal's), not the
+record's check. The same emission declares each measurement's non-converged
+draws as `censored`. Of the `n + censored` draws represented in a measurement,
+`n` reached the operating solution. Empirical yield is the fraction of those
+`n` draws that landed in the voltage window.
+
+The T1 item 6 campaign is record `20261219-163028-d45bfd82` (2026-12-19, 16:30-17:25 UTC; `--samples 5000
+--samples-at=-40=13000 --negative-control-samples 300 --batch-max-concurrent-jobs 3
+--batch-capacity-wait-s 1800`, at runner commit `d45bfd82` with a clean tree). Its sizing follows
+the superseded envelope's own `required_n` -- 6 281 / 1 593 / 2 391 converged draws at -40 / 27 /
+125 C at the pass rates it observed -- with margin for the cold corner's solve rate (about 77 % in
+the local records) and for `required_n` growing if the pass rate came out lower. 80 shard jobs
+(43 / 17 / 17 for the `all` points at -40 / 27 / 125 C, one per control), every one `done` with
+`runner_compatibility: match` (runner klt 0.10.0, client 0.10.7), each on its own `m6i.4xlarge`,
+ngspice-47; 0 draws dropped; 23 900 draws totalling 21.1 CPU-hours, the slowest sample
+5.5 s. Job ids are in the record's `execution.jobs[].job_ids`; the raw outputs are in the
+artifact store under
+`manifests/artifacts/monte-carlo-untrimmed-20261219-163028-d45bfd82.manifest.json`.
+
+| T | drawn | reached the operating solution | in the window | yield of those (95 % CI) | 1 σ | `required_n` | `sample_size` |
+|---|---|---|---|---|---|---|---|
+| -40 | 13 000 | 9 710 (74.7%) | 7 864 | 80.99% [80.19%, 81.76%] | 6.660 mV | 5 915 | sufficient |
+| 27 | 5 000 | 5 000 (100.0%) | 4 860 | 97.20% [96.70%, 97.64%] | 7.111 mV | 1 046 | sufficient |
+| 125 | 5 000 | 5 000 (100.0%) | 4 596 | 91.92% [91.13%, 92.66%] | 7.394 mV | 2 854 | sufficient |
+
+The negative control landed at 49.00% of 251 at -40 C; 63.67% of 300 at 27 C; 65.67% of 300 at 125 C converged draws (σ 3.33 / 2.94 / 2.93 times the nominal σ at
+-40 / 27 / 125 C), `detected` at every temperature: each control's interval ([42.66%, 55.37%]; [57.94%, 69.12%]; [59.99%, 71.03%]) is clear of
+its nominal's. The control was not adjusted after seeing a result; this is the first and only
+scale it was run at. Read -40 C as two counts, as #444's handoff asked: 9 710 of
+13 000 draws reached the operating solution and 7 864 landed in the window. The
+other 3 290 are declared `censored` in the envelope and are a startup observation (issue #10:
+the core has no startup circuit and the testbench `.nodeset` is a solver hint), not a mismatch one;
+at 27 C and 125 C every draw reached the operating solution. The cold control reached the
+operating solution in 251 of 300 draws, a higher rate than the nominal point's 74.7% although the
+two decks differ only in mismatch scale. That is reported, not interpreted: which branch the
+solver settles on is evidently not independent of the device draws, and neither rate is a
+startup-yield prediction for silicon. `klt yield` also reports the -40 C set as not consistent
+with a normal distribution
+(Anderson-Darling), so its parametric yield and Cpk there are indicative only and the empirical
+estimate is the figure to read; the envelope carries that warning verbatim. With this envelope T1
+item 6 re-grades `met` (`signoff/README.md`), which says the Monte Carlo evidence is sufficiently
+sized and detects a degraded design. It is not an accuracy-conformance verdict: the DR-005
+qualification is a separate record
+(`records/20261219-163028-d45bfd82-dr005-qualification.json`, mean ± 3σ against the
+window, minted from this campaign's converged draws by #370 / DR-021 slice H; it
+supersedes `records/20260817-121131-d7d85b6-dr005-qualification.json` and reads FAIL
+at all three temperatures, with at least 300 converged draws at each), and no ratified
+limit moved. The derived diagnosis in
+`records/20261219-163028-d45bfd82-dr005-diagnosis-r5.md` (issue #956) finds that the mean's
+temperature excursion and the mismatch spread jointly exceed the window.
+It records the allowed mean difference for each temperature pair and checks
+the installed PDK of every comparison record. The diagnosis reads both
+solver nodesets and the campaign amplifier geometry from the saved netlist
+snapshots linked by the measured records. Their SHA-256 digests pin those
+decks, and the JSON preserves the text of DR-026.
+
+Revision r5 supersedes r4 and records the saved-deck generator commit in
+`git_sha` and the input commit in `source_revision`. To replay r5, run this
+from the repository root. The detached worktree gives the generator a clean
+checkout at the recorded commit and a free output ID.
+
+```sh
+replay_dir=$(mktemp -d)
+git worktree add --detach "$replay_dir/checkout" b793071912b5e07b785b90cb2726a1f6eda9b0ad
+(
+  cd "$replay_dir/checkout" &&
+  python3 sim/monte-carlo-untrimmed/diagnose_dr005.py 20261219-163028-d45bfd82 \
+    --source-revision e3965eac1a1c1da0c0e937f8764351b9f8c464ba \
+    --diagnosis-id 20261219-163028-d45bfd82-dr005-diagnosis-r5 \
+    --supersedes 20261219-163028-d45bfd82-dr005-diagnosis-r4 \
+    --author 'loom-doctor (PR #961)'
+)
+```
+
+Compare the new JSON's `source`, `analysis`, `determination`, and
+`conventions` with the committed r5 record. The replay records a fresh
+timestamp.
+
+Use a distinct `--diagnosis-id` and the prior record ID in `--supersedes` for each revision.
+The qualification and its FAIL verdict remain in force.
 
 `psrr-injector-attribution --backend batch` (issue #398) is a variant set, not a
 Monte Carlo point, so it takes the `psrr-injector-candidates` route

@@ -7,17 +7,40 @@ DRC-clean `layout/bandgap-core/` GDS, via
 Records here are append-only and are **new** evidence — they neither
 overwrite nor retire `sim/output-voltage-tc/`'s schematic-level records.
 
-## Standing result on the VDD-complete layout record (issue #669)
+## Standing result on the current layout, graph-based extraction (issue #613)
+
+Record [`records/20261227-191637-333be490`](records/20261227-191637-333be490.md)
+(supersedes `20261124-181216-d436ab4c`) measures layout record
+`20261215-112700-c25182b6`, extracted with `klt pex --resistance-graph
+--resistance-network` at `klayout-tools==0.10.1`. **Overall: FAIL 15/15.**
+Across the 15 process and supply points:
+
+| quantity | value |
+|---|---|
+| `vref_27` | 1.2268–1.2291 V (above the 1.224 V ceiling at every corner) |
+| `vref_min` | 1.2069–1.2113 V |
+| `vref_max` | 1.2311–1.2327 V (above the ceiling at every corner) |
+| box TC | 105–125 ppm/°C (limit 50) |
+
+These are extracted-netlist readings, not silicon. The +17 mV residual against
+the schematic is attributed to resistor-chain interconnect; a head/contact term
+counted twice is only the leading hypothesis for part of it
+([`../pex-native/README.md`](../pex-native/README.md), "Same-temperature
+attribution" and "Disposition"; #990 / PR #993). The extractor's terminal
+convention ([klayout-tools#11573](https://github.com/2AMLogic/klayout-tools/issues/11573)) has not been
+re-measured here; [#1003](https://github.com/2AMLogic/sky130-bandgap/issues/1003) tracks it.
+
+## Superseded: the VDD-complete layout record (issue #669)
 
 Record [`records/20261124-181216-d436ab4c`](records/20261124-181216-d436ab4c.md)
-(supersedes `20261124-152508-39a20d81`) — measured on layout record
-`20261124-181030-d436ab4c`, whose `bus-summary.json` reports every declared net in
-exactly one component (`VDD` included, 15/15 met1 nets routed) and whose PDK-bound
-extraction puts all 32 `amp_cc`/`amp_pmirr` PFET cards on the named nets the
-schematic states (`amp-terminal-census.json`). **Overall: FAIL 15/15.**
-Repairing the VDD split restored regulation. Across the 15 process and supply
-points, `vref_27` is 1.002–1.007 V against the 1.176–1.224 V window, and box
-TC is 651–797 ppm/°C. The cause of the remaining ~170 mV shortfall is open.
+(supersedes `20261124-152508-39a20d81`) measured layout record
+`20261124-181030-d436ab4c` and read `vref_27` 1.002–1.007 V with box TC
+651–797 ppm/°C. **These figures are superseded.** The ~170 mV shortfall was an
+extraction artifact, from how `klt`'s scalar per-net resistance was spread over
+terminals: single-corner probes in the closing comment on
+[#974](https://github.com/2AMLogic/sky130-bandgap/issues/974) recover 1.2107 V from the same netlist
+with the parasitic star resistors merged into their nets. #613 / PR #991 then
+re-extracted with the graph-derived network (on the newer layout record).
 
 ## Previous standing result: the thick-oxide layout record (issue #621, superseded)
 
@@ -48,7 +71,8 @@ carries the current verdict.
 
 | Record | Layout record measured | Status |
 |---|---|---|
-| `20261120-230509-7d59542` | `20260923-070209-dbd57a9` (PDK-bound snapshot `…-pdk`) | **Standing post-layout result (#614).** The 145 `res_high_po` devices use PDK resistor models. Both `vref_min` and box TC **fail at all 15 corners**. Supersedes `20261114-184650-4a9f2c97`. |
+| `20261227-191637-333be490` | `20261215-112700-c25182b6` | **Standing post-layout result (#613).** See the section above. Supersedes `20261124-181216-d436ab4c`. |
+| `20261120-230509-7d59542` | `20260923-070209-dbd57a9` (PDK-bound snapshot `…-pdk`) | **Superseded.** Result of #614. The 145 `res_high_po` devices use PDK resistor models. Both `vref_min` and box TC **fail at all 15 corners**. Supersedes `20261114-184650-4a9f2c97`. |
 | `20261114-184650-4a9f2c97` | `20260923-070209-dbd57a9` (same routed GDS as the record it supersedes — `layout/bandgap-core/reports/LATEST`) | **Superseded 2026-11-20 (issue #614, PDK-bound re-run above).** First record measured on a `klt extract --parasitics` snapshot produced by the **pinned `klayout-tools==0.8.0`**, which carries klayout-tools#2359's fix. `vref_min` 1.153502–1.168538 V — **FAIL 15/15**, i.e. *worse* than the 14/15 it superseded, and the one corner that used to clear the 1.176 V floor (`ff_27c_3.63v`) no longer does. Box TC 136.5–212.0 ppm/degC, **FAIL 15/15**. `Overall: FAIL`. **This refuted this bench's own standing attribution of row 1b to klayout-tools#2359** — see "The #2359 attribution is refuted" below. Supersedes `20261113-111050-7efdcf3b`. |
 | `20260817-020357-13476b7` | `20260817-020222-13476b7` (`n_r2=51`, 49 coarse + 20 fine units/leg; DRC 0, LVS `match`, `mismatch_count=0`) | Earlier standing result, with a stated tool caveat (**the caveat is now refuted — see below**). 15/15 corners. `vref_27` 1.19291–1.19477 V (inside DR-005's 1.176–1.224 V window), but `vref_min` 1.16658–1.16970 V — 8.5…9.4 mV **below** the 1.176 V floor at every corner. Box TC 167.9–186.9 ppm/degC, binding corner `fs`. `Overall: FAIL`. The miss is **not** a sizing error: it is the `klt extract --parasitics` poly double-count of klayout-tools#800 (fixed upstream 2026-08-12, absent from the build that produced this snapshot) — see below. |
 | `20260816-100445-6ea30d8` | `20260815-034022-001d1b7` | **Do not cite for the resistor legs.** Reused `sim/psrr-dc-post-layout/parasitics-snapshot/20260815-034022-001d1b7`, whose `res_high_po` cards carry **1599 Ω / 5 µm** and **159.9 Ω / 0.5 µm** — i.e. a pure `L/W · sheet_rho` value with **no** per-instance head/end term, unlike the same layout record's own `klt extract` output (2003.841367 / 542.118769 Ω) and unlike a fresh `klt extract --parasitics` at the pinned `klt`. That snapshot's `K = R2/R1` is exactly the drawn length ratio 7.1429 instead of the chained 7.6301, which is why this record reads `vref_27` ≈ 1.1797 V. The snapshot is left in place (append-only) but is a stale-tooling artifact, not a measurement of the drawn part. |
@@ -69,9 +93,9 @@ from −0.153 to +0.155 mV, averaging +0.0011 mV. The mean extracted-to-schemati
 difference at 27 °C is still about −27.7 mV (#573, klayout-tools#5894).
 
 The routed layout lacks the `hvi` marker (#619), so this record uses the
-local MOS translation to `g5v0d10v5` (klayout-tools#6965/#6966). The
-startup-time bench pins its own klt-0.5.0 snapshot for this layout record.
-Other layout IDs use the PDK-bound resolver.
+local MOS translation to `g5v0d10v5` (klayout-tools#6965/#6966). All seven
+post-layout benches now resolve this layout to the [PDK-bound snapshot](parasitics-snapshot/20260923-070209-dbd57a9-pdk/)
+when the PDK variant and open_pdks revision match (#976).
 
 ## The divergence: schematic vs extracted, at the same sizing
 
@@ -359,34 +383,16 @@ asked for, which is what makes this cross-version comparison auditable at all.
   so **nothing forces the next extraction to use the pin**. No override was
   added to the shared harness (out of scope for issue #540).
 
-### This snapshot now wins sibling resolution for every other post-layout bench
+### Historical use of the unbound klt 0.8.0 snapshot
 
-`resolve_parasitics_snapshot` step 2 globs
-`sim/*/parasitics-snapshot/<layout_record_id>` and takes `sorted()[0]`.
-With this bench's `20260923-070209-dbd57a9/` committed,
-`output-voltage-tc-post-layout` sorts **ahead of**
-`startup-time-post-layout`, so **every other post-layout bench that has no
-local snapshot for this layout record will now resolve this klt-0.8.0
-snapshot** instead of the klt-0.5.0 one it used before.
-
-The consequence is disclosed, not hidden — no resolver change was made
-(explicitly out of scope for issue #540), and the directory name is forced:
-resolution keys on the layout record id, so a fresh-timestamp name would
-never be read by anything.
-
-**Update (2026-11-15, issue #560): the follow-up has landed.** The five benches with no
-local snapshot for this layout record — `quiescent-current`, `psrr-dc`, `startup-ramp`,
-`line-regulation`, `startup-stability` (all `-post-layout`) — have been re-run and now
-measure **this klt-0.8.0 extraction** (their newest records cite
-`total_resistance_ohm` 179 145.6648 from this snapshot via `resolve_parasitics_snapshot`
-step 2). The one bench this did not reach is `sim/startup-time-post-layout/`, which
-resolves its **own** local klt-0.5.0 snapshot at step 1 before the sibling glob ever runs;
-it is disclosed in its own README and deliberately left there (append-only forbids
-re-extracting over its committed snapshot, and it is bound to no ratified spec row).
-
-The superseded records below remain valid as append-only evidence of what was measured
-then; the module's cross-bench invariant now holds for every post-layout bench except
-`startup-time-post-layout`, whose residual 0.5.0 divergence is disclosed, not hidden.
+Before PDK binding (#614), benches without a local snapshot for
+`20260923-070209-dbd57a9` selected this bench's unbound klt 0.8.0 extraction
+because its directory sorted ahead of `startup-time-post-layout`. On
+2026-11-15, issue #560 re-ran `quiescent-current`, `psrr-dc`, `startup-ramp`,
+`line-regulation` and `startup-stability` on that extraction
+(`total_resistance_ohm` 179 145.6648). The [startup-time records](../startup-time-post-layout/README.md)
+for that layout used their local klt 0.5.0 snapshot. Both unbound snapshots
+remain available for the records that cite them.
 
 ### A third `klt` resistor card dialect, and a new tool-gap filing
 

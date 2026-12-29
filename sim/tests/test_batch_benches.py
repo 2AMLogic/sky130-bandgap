@@ -43,6 +43,7 @@ BENCHES = {
     "quiescent-current": ("op", False),
     "psrr-dc": ("ac", False),
     "line-regulation": ("dc", True),
+    "load-regulation": ("op", False),
     "output-voltage-tc": ("dc", True),
     "startup-ramp": ("tran", True),
     "startup-time": ("tran", True),
