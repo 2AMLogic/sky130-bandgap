@@ -355,7 +355,7 @@ QQ2 VSS VSS VBQ pnp AE=92.48P  PE=108.8U NE=8
 *   MNF : D=NG   G=FH   S=VSS  B=VSS  (level-flag clamp on NG)
 MMPC1 NC1  NC1  GDRV VDD pfet L=20U  W=1U  m=1
 MMPC2 NG   VOUT NC1  VDD pfet L=20U  W=1U  m=1
-MMNS  NG   VOUT NE   VSS nfet L=0.5U W=48U m=1
+MMNS  NG   VOUT NE   VSS nfet L=0.5U W=12U m=1
 MMNI  GDRV NG   VSS  VSS nfet L=0.5U W=10U m=1
 MMNC  VDD  VOUT GDRV VSS nfet L=1U   W=4U  m=1
 MMFL  FL   VSS  VDD  VDD pfet L=20U  W=1U  m=1

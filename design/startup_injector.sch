@@ -79,11 +79,9 @@ v {xschem version=3.4.7 file_version=1.2
 *   tt/27/3.30 V      VOUT >~ 0.55 V       ~0.7 V    1.199 V
 *   ff/125/3.63 V     VOUT >~ 0.30 V       ~0.6 V    1.174 V
 *
-* MNS is deliberately large (W=48 L=0.5) and QS is 8 unit PNPs: both push the
-* threshold *down* within that window, trading disengage quality against
-* traverse margin. That trade is the cell's one real design knob and the
-* numbers on both sides of it are recorded per corner in
-* sim/startup-stability/, not asserted here.
+* MNS is W=12 L=0.5. Its smaller channel loads VOUT and NG less during
+* startup. QS retains eight unit PNPs to set the VBE-dependent threshold.
+* The disengagement and traverse margins are measured in sim/startup-stability/.
 *
 * MNC -- the railed-branch clamp (issue #52)
 * ------------------------------------------
@@ -152,8 +150,8 @@ v {xschem version=3.4.7 file_version=1.2
 * and i_standing limits to 10 uA for this circuit on the operator's ruling).
 * Latching MFL's gate to FH instead removes that current but loses
 * window-edge eviction by two orders of magnitude at tt/27 degC/2.97 V
-* (DR-022 `mpc2_vs_flaglatch`), so the always-on load stays. Per-corner
-* evidence: sim/startup-stability/records/20261213-023115-8591e5b1.md
+* (DR-022 `mpc2_vs_flaglatch`), so the always-on load stays. For the
+* original W=48 um MNS, the per-corner evidence is sim/startup-stability/records/20261213-023115-8591e5b1.md
 * (45/45 PASS under the DR-024 limits) and the sim/psrr-dc-with-injector
 * records that follow it.
 *
@@ -231,7 +229,7 @@ C {devices/code_shown.sym} 100 -1080 0 0 {name=SU_PARAMS only_toplevel=false val
 * m_ref  : units of the (W=1 L=20) diode-connected reference PMOS. Raising it
 *          raises BOTH the release threshold and the residual current the cell
 *          draws from GDRV once disengaged -- the two are the same current.
-* m_sense: units of the (W=48 L=0.5) sense NMOS. Raising it lowers the release
+* m_sense: units of the (W=12 L=0.5) sense NMOS. Raising it lowers the release
 *          threshold (better disengage, less traverse margin).
 * m_pnp  : unit PNPs in the threshold reference. Raising it lowers VBE at the
 *          sense current, i.e. lowers the release threshold.
@@ -275,7 +273,7 @@ C {devices/lab_pin.sym} 420 -590 0 0 {name=mpc2s lab=NC1}
 C {devices/lab_pin.sym} 420 -560 0 0 {name=mpc2b lab=VDD}
 C {sky130_fd_pr/nfet_g5v0d10v5.sym} 400 -400 0 0 {name=MNS
 L=0.5
-W=48
+W=12
 nf=1
 mult='m_sense'
 model=nfet_g5v0d10v5

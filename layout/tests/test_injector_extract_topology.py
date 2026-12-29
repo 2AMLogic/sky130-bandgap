@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
 """Offline unit coverage for the composed cell's startup injector (issue #315).
 
-`layout/tests/fixtures/20261215-044523-41d3ac6d.topology.spice` preserves the
-pins and device connectivity from the eleven-device routed record's
-curated-deck extraction. These tests read it against
-`layout/bandgap-core/reference.spice` and check the one thing
-that record's own `klt lvs` rows cannot establish at the pinned build
-(the comparer stops at "circuit could not be matched to a counterpart" on
-the committed six-device record too): that every one of DR-022's eleven
-injector devices is drawn, once, with the connectivity the schematic
-certifies -- MPC2's gate on VOUT, the MFL/MFI ratioed inverter, the
-MFP/MFN restoring inverter, and the MNF clamp on NG.
+The fixture is the curated-deck extraction of the routed DR-025 layout.
+Compare the ten drawn injector MOS devices with the live LVS reference,
+including their sizes, the MPC2 gate on VOUT and the NG clamp driven by FH.
 The QS check also compares each drawn emitter area against the reference.
 
 Card order is D G S B for every M card and C B E for every Q card, on both
@@ -40,7 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = REPO_ROOT / "layout" / "bandgap-core" / "reference.spice"
 TOPOLOGY = (
     REPO_ROOT / "layout" / "tests" / "fixtures"
-    / "20261215-044523-41d3ac6d.topology.spice"
+    / "dr025-injector.topology.spice"
 )
 
 #: The schematic names of design/startup_injector.sch's ten MOS devices and
@@ -203,7 +196,7 @@ class TestInjectorExtractTopology(unittest.TestCase):
         self.assertEqual(total_area, Decimal("3.6992"))
         unit_area = total_area / emitter_count
 
-        mns = [c for c in self.extract if _key(c) == ("nfet", 0.5, 48.0)]
+        mns = [c for c in self.extract if _key(c) == _key(self.by_name["MMNS"])]
         self.assertEqual(len(mns), 1)
         ne = mns[0]["nets"][2]
         self.assertEqual(ne, emitter)
