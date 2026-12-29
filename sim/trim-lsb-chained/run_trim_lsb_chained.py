@@ -474,7 +474,7 @@ def fold_results(outcomes, by_dir) -> tuple[dict, dict, list[dict]]:
 # --------------------------------------------------------------------------
 def evaluate(results: dict, missing: dict | None = None, *, lumped_crosscheck: bool = True) -> list[dict]:
     """DR-002 checks. `lumped_crosscheck=False` is for a bench with no `lumped`
-    config (`sim/trim-lsb-chained-post-layout/`); the thresholds are unchanged."""
+    config (`sim/trim-lsb-extracted/`); the thresholds are unchanged."""
     missing = missing or {}
     checks: list[dict] = []
 

@@ -23,7 +23,7 @@ is submitted (`check_tap_map()`).
 Grading and the fleet plumbing are `sim/trim-lsb-chained/`'s own, imported, so
 no threshold is restated here. Re-run after a layout or extractor change with:
 
-    sim/trim-lsb-chained-post-layout/run_trim_lsb_post_layout.py [--dry-run]
+    sim/trim-lsb-extracted/run_trim_lsb_post_layout.py [--dry-run]
 
 Exit status: 0 all checks passed, 2 record written with a failing check,
 1 harness/batch error (no record; nothing is run locally).
@@ -42,7 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SIM_DIR = HERE.parent
 REPO_ROOT = SIM_DIR.parent
-SLUG = "trim-lsb-chained-post-layout"
+SLUG = "trim-lsb-extracted"
 BUILD_DIR = SIM_DIR / "build" / SLUG
 
 sys.path.insert(0, str(SIM_DIR / "bin"))
