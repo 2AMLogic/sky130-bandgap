@@ -574,7 +574,7 @@
         {
           "path": "sim/trim-lsb-extracted/run_trim_lsb_post_layout.py",
           "role": "runner",
-          "content_hash": "sha256:f656177612c7cc20c81cca818d8f00d09a3c0c20110ba1b8e22765b0ff316457"
+          "content_hash": "sha256:a9deb54dea66666e5149ae38bc29ee902b4f8b44576d9a1b79e3c6257589dc39"
         }
       ]
     },

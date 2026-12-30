@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +34,8 @@ SNAPSHOT = (
     / "20261215-112700-c25182b6-pdk-klt0.10.1-graph" / "bandgap_core_routed.pex.spice"
 )
 RECORDS = SIM_DIR / "trim-lsb-extracted" / "records"
+# the complete, monotonic measurement the negative control is built on; later records may be neither
+CONTROL_RECORD = RECORDS / "20261229-225455-c140771d.json"
 SIZING = rt.read_design_sizing()
 
 
@@ -81,6 +86,16 @@ class TapMapTest(unittest.TestCase):
         with self.assertRaisesRegex(pl.TapMapError, "fine units, expected 1"):
             self.check(swapped(self.tap_map, -7, -8))
 
+    def test_opposite_terminal_of_the_tap_unit_fails(self):
+        bad = copy.deepcopy(self.tap_map)
+        tap = bad["taps"][-16]["A"]
+        unit = self.tap_map["chains"]["A"][tap["position"]]
+        self.assertEqual(tap["unit"], unit["unit"])
+        tap["node"] = unit["vout_node"]
+        tap["net"] = pl.net_of(unit["vout_node"])
+        with self.assertRaisesRegex(pl.TapMapError, "codes -16 -> -15 leg A: differ by 2 fine units"):
+            self.check(bad)
+
     def test_shorted_unit_fails(self):
         unit = self.tap_map["chains"]["A"][7]
         body = [
@@ -101,7 +116,64 @@ class TapMapTest(unittest.TestCase):
             self.assertEqual(sum(f"trimend_{leg}" in l.split() for l in moved), 1)
 
 
-@unittest.skipUnless(any(RECORDS.glob("*.json")), "no post-layout trim record yet (issue #1010)")
+class CollectionTest(unittest.TestCase):
+    """What the runner accepts from a fleet job, on synthetic reports."""
+
+    UID = pl.unit_id(3.30, 0, "tt")
+
+    def outdir(self, stdout: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
+        (out / self.UID).mkdir()
+        (out / self.UID / "stdout.bin").write_text(stdout)
+        return out
+
+    def test_job_from_other_inputs_is_refused(self):
+        mine = pl.inputs_digest("netlist", "deck", [])
+        other = pl.inputs_digest("netlist, other supply source", "deck", [])
+        self.assertIn(f"echo {pl.INPUTS_TAG} {mine}", pl.deck_text("tt", "lib", mine))
+        report = {"units": [{"id": self.UID, "status": "pass"}]}
+        pl.check_job_inputs(report, self.outdir(f"{pl.INPUTS_TAG} {mine}\n"), {self.UID: mine}, attached=True)
+        for stdout, status in ((f"{pl.INPUTS_TAG} {other}\n", "pass"), (f"{pl.INPUTS_TAG} {other}\n", "timeout"),
+                               ("", "pass"), ("", "timeout")):
+            report["units"][0]["status"] = status
+            with self.assertRaises(pl.batch_sim.BatchError):
+                pl.check_job_inputs(report, self.outdir(stdout), {self.UID: mine}, attached=True)
+        # a fresh submission's timed-out unit may have lost its buffered output; its inputs are known
+        pl.check_job_inputs(report, self.outdir(""), {self.UID: mine}, attached=False)
+
+    def run_batch(self, status: str, code: str) -> dict:
+        report = {"units": [{"id": self.UID, "status": status, "diagnostics": [{"code": code}]}]}
+        done = subprocess.CompletedProcess([], 1, stdout=json.dumps(report), stderr="")
+        with mock.patch.object(pl.subprocess, "run", return_value=done):
+            return pl.run_batch(self.outdir("") / "request.json", None)
+
+    def test_all_timed_out_is_graded_ungraded(self):
+        report = self.run_batch("timeout", "timeout")
+        _results, missing, _shas = pl.fold_results(report, self.outdir(""))
+        self.assertEqual(len(missing), 255)
+        checks = rt.evaluate({}, missing, lumped_crosscheck=False)
+        self.assertEqual(len(checks), 75)
+        self.assertTrue(all(c["detail"].startswith("UNGRADED") for c in checks))
+
+    def test_job_level_failure_is_an_error(self):
+        for code in ("batch_job_failed", "batch_job_timeout", "batch_poll_timeout"):
+            with self.assertRaises(pl.batch_sim.BatchError):
+                self.run_batch("error", code)
+
+    def test_zero_volt_collapse_is_graded(self):
+        stdout = "".join(f"{name} = 0.0\n" for name, _ in rt.MEASUREMENTS)
+        report = {"units": [{"id": self.UID, "status": "pass"}]}
+        results, _missing, _shas = pl.fold_results(report, self.outdir(stdout))
+        (value,) = results.values()
+        self.assertIsNone(value["tc_ppm"])
+        grid = {(pl.CONFIG, p, v, c): value for p in rt.PROCESSES for v in rt.SUPPLIES for c in rt.CHAINED_CODES}
+        failed = [c["name"] for c in rt.evaluate(grid, lumped_crosscheck=False) if not c["pass"]]
+        self.assertEqual(sum(n.startswith("collapse_free[") for n in failed), 15)
+
+
+@unittest.skipUnless(CONTROL_RECORD.is_file(), "no post-layout trim record yet (issue #1010)")
 class MonotonicGraderNegativeControlTest(unittest.TestCase):
     """Swap codes -7 and -8 and drive the DR-002 grader itself to FAIL.
 
@@ -114,7 +186,7 @@ class MonotonicGraderNegativeControlTest(unittest.TestCase):
         return [c for c in checks if c["name"].startswith("monotonic[")]
 
     def test_swapped_taps_fail_monotonicity(self):
-        record = json.loads(sorted(p for p in RECORDS.glob("*.json"))[-1].read_text())
+        record = json.loads(CONTROL_RECORD.read_text())
         measured = rt.parse_results_json(record["results"])
         body = extracted_body()
         tap_map = pl.build_tap_map(body, SIZING)

@@ -49,6 +49,7 @@ sys.path.insert(0, str(SIM_DIR / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 import batch_sim  # noqa: E402
 import post_layout_common as plc  # noqa: E402
+from content_hash import sha256_text  # noqa: E402
 from script_module import load_script_module  # noqa: E402
 from sim_common import (  # noqa: E402
     add_common_args,
@@ -209,10 +210,15 @@ def check_tap_map(body: list[str], tap_map: dict, sizing: dict) -> None:
     for name, u in units.items():
         if net_of(u["nodes"][0]) == net_of(u["nodes"][1]):
             problems.append(f"{name} is shorted on net {net_of(u['nodes'][0])}")
+    if problems:
+        raise TapMapError("tap map check failed: " + "; ".join(problems))
     taps = tap_map["taps"]
     for leg, _head, leg_no in LEGS:
         positions: dict[int, int] = {}
         nets: dict[str, int] = {}
+        # from the netlist, not from `tap_map`: position p is the junction towards `VA`/`VB` of the p-th unit
+        chain = fine_chain(units, _head, sizing["r_lseg_trim"])
+        junctions = [net_of(u["end_node"]) for u in chain]
         for code in CODES:
             tap = (taps.get(code) or {}).get(leg)
             if tap is None:
@@ -222,11 +228,25 @@ def check_tap_map(body: list[str], tap_map: dict, sizing: dict) -> None:
             if unit is None or tap["node"] not in unit["nodes"]:
                 problems.append(f"code {code} leg {leg}: tap {tap['unit']}/{tap['node']} is absent from the netlist")
                 continue
-            if tap["net"] in nets:
-                problems.append(f"codes {nets[tap['net']]} and {code} leg {leg} resolve to the same node {tap['net']}")
-            nets[tap["net"]] = code
-            order = [u["unit"] for u in tap_map["chains"][leg]]
-            positions[code] = order.index(tap["unit"])
+            net = net_of(tap["node"])
+            if tap["net"] != net:
+                problems.append(f"code {code} leg {leg}: tap names net {tap['net']}, its node is on {net}")
+            if net in nets:
+                problems.append(f"codes {nets[net]} and {code} leg {leg} resolve to the same node {net}")
+            nets[net] = code
+            if net not in junctions:
+                problems.append(f"code {code} leg {leg}: net {net} is not a junction of the fine chain")
+                continue
+            pos = positions[code] = junctions.index(net)
+            if (tap["unit"], tap["node"]) != (chain[pos]["unit"], chain[pos]["end_node"]):
+                problems.append(
+                    f"code {code} leg {leg}: tap {tap['unit']}/{tap['node']} is not the chain's terminal at position "
+                    f"{pos} ({chain[pos]['unit']}/{chain[pos]['end_node']})"
+                )
+            if pos != FINE_PER_LEG - 1 + code:
+                problems.append(
+                    f"code {code} leg {leg}: tap is at position {pos}, expected {FINE_PER_LEG - 1 + code}"
+                )
             want = f"res_trim.R{2 * (FINE_PER_LEG - 1 + code) + leg_no}_B"
             if tap["layout_port"] != want:
                 problems.append(f"code {code} leg {leg}: tap is {tap['layout_port']}, layout ladder says {want}")
@@ -296,7 +316,16 @@ def build_body(args, pdk, run_dir: Path) -> tuple[list[str], dict]:
     )
 
 
-def deck_text(process: str, lib: str) -> str:
+INPUTS_TAG = "trim_inputs_sha256"
+
+
+def inputs_digest(netlist: str, deck: str, init_lines: list[str]) -> str:
+    """Identity of what one point simulates. It is echoed by the deck, so a
+    job's logs say which inputs it was submitted with."""
+    return sha256_text(json.dumps([netlist, deck, init_lines]))
+
+
+def deck_text(process: str, lib: str, digest: str | None = None) -> str:
     """One point's deck: the lines `klt sim` composes for a corner of
     `sim/trim-lsb-chained/`'s request, plus a `sha256sum` of the worker's model
     library so the record can check which models actually ran."""
@@ -307,6 +336,7 @@ def deck_text(process: str, lib: str) -> str:
          f".temp {rt.TEMP_C}",
          *(spice for _name, spice in rt.MEASUREMENTS),
          ".control",
+         *([f"echo {INPUTS_TAG} {digest}"] if digest else []),
          "save all",
          f"dc {rt.TEMP_SWEEP_ARGS}",
          f"shell sha256sum {lib}",
@@ -322,9 +352,11 @@ def unit_id(supply: float, code: int, process: str) -> str:
 
 def write_request(body, tap_map, pdk, out_dir: Path, timeout_s: int) -> tuple[Path, dict[str, str]]:
     """One deck-list request holding all 255 points, so the grid is one fleet
-    job (one instance launch). Returns (request_path, {netlist name: sha256})."""
+    job (one instance launch). Returns (request_path, {netlist name: sha256},
+    {unit id: inputs digest})."""
     saved = rt.with_vref_saved(body)
-    decks, hashes = [], {}
+    init_lines = batch_sim.spiceinit_lines((SIM_DIR / "spiceinit").read_text())
+    decks, hashes, digests = [], {}, {}
     for supply in rt.SUPPLIES:
         for code in CODES:
             name = rt.Job(CONFIG, supply, code).name
@@ -337,7 +369,9 @@ def write_request(body, tap_map, pdk, out_dir: Path, timeout_s: int) -> tuple[Pa
             ))
             hashes[name] = batch_sim.sha256_file(netlist)
             for process in rt.PROCESSES:
-                (out_dir / name / f"{process}.cir").write_text(deck_text(process, WORKER_LIB))
+                uid = unit_id(supply, code, process)
+                digests[uid] = inputs_digest(netlist.read_text(), deck_text(process, WORKER_LIB), init_lines)
+                (out_dir / name / f"{process}.cir").write_text(deck_text(process, WORKER_LIB, digests[uid]))
                 decks.append({"id": unit_id(supply, code, process), "deck": f"{name}/{process}.cir",
                               "timeout_s": timeout_s})
     request = {
@@ -345,7 +379,7 @@ def write_request(body, tap_map, pdk, out_dir: Path, timeout_s: int) -> tuple[Pa
         "engine": "ngspice",
         "models": {"pdk": pdk.variant},
         "decks": decks,
-        "options": {"ngspice_init": batch_sim.spiceinit_lines((SIM_DIR / "spiceinit").read_text()),
+        "options": {"ngspice_init": init_lines,
                     "max_workers": 16},  # the fleet instances have 16 vCPU
         "batch": {
             "capacity_wait_s": rt.BATCH_CAPACITY_WAIT_S,
@@ -357,7 +391,29 @@ def write_request(body, tap_map, pdk, out_dir: Path, timeout_s: int) -> tuple[Pa
     }
     path = out_dir / "request.json"
     path.write_text(json.dumps(request, indent=2, sort_keys=True) + "\n")
-    return path, hashes
+    return path, hashes, digests
+
+
+def check_job_inputs(report: dict, outdir: Path, digests: dict[str, str], *, attached: bool) -> None:
+    """Refuse a job that was not submitted from the inputs about to be
+    recorded (`--attach` to an older job: klt compares deck ids only). Every
+    digest a log carries must match and every passing unit must carry one. An
+    attached job that reports none at all cannot be identified."""
+    problems, verified = [], 0
+    for unit in report["units"]:
+        uid = unit.get("id")
+        log = outdir / str(uid) / "stdout.bin"
+        text = log.read_text(errors="replace") if log.is_file() else ""
+        seen = set(re.findall(rf"^{INPUTS_TAG} ([0-9a-f]{{64}})\s*$", text, re.M))
+        if seen and seen == {digests.get(uid)}:
+            verified += 1
+        elif seen or unit.get("status") == "pass":
+            problems.append(f"{uid}: {'different inputs' if seen else 'no inputs digest'}")
+    if problems or (attached and not verified):
+        raise batch_sim.BatchError(
+            f"the job's inputs are not the ones being recorded ({len(problems)} unit(s) refused, {verified} "
+            f"verified): {problems[:5]}"
+        )
 
 
 def run_batch(request_path: Path, attach: str | None) -> dict:
@@ -374,8 +430,11 @@ def run_batch(request_path: Path, attach: str | None) -> dict:
         raise batch_sim.BatchError(
             f"klt sim exited {proc.returncode} with no deck report: {(proc.stderr + proc.stdout)[-3000:]}"
         ) from exc
-    if not any(u.get("status") == "pass" for u in units):
-        raise batch_sim.BatchError(f"no unit ran: {units[0].get('diagnostics') if units else report}")
+    # A deck that failed or timed out on its own is a result (graded UNGRADED). A job-level
+    # diagnostic (`batch_job_failed`, `batch_poll_timeout`, ...) with nothing passing is not.
+    job_level = [d for u in units for d in u.get("diagnostics") or [] if str(d.get("code", "")).startswith("batch_")]
+    if not units or (job_level and not any(u.get("status") == "pass" for u in units)):
+        raise batch_sim.BatchError(f"the fleet job did not run: {job_level[:1] or report}")
     (request_path.parent / "klt-report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return report
 
@@ -408,7 +467,8 @@ def fold_results(report: dict, outdir: Path) -> tuple[dict, dict, set[str]]:
                 lib_shas.add(sha.group(1) if sha else "unreported")
                 v27, vmin, vmax = vals["vref_27"], vals["vref_min"], vals["vref_max"]
                 results[key] = {"vref_27": v27, "vref_min": vmin, "vref_max": vmax,
-                                "tc_ppm": (vmax - vmin) / (v27 * rt.VSPAN_C) * 1e6}
+                                # undefined for a fully collapsed output; no check here uses it
+                                "tc_ppm": (vmax - vmin) / (v27 * rt.VSPAN_C) * 1e6 if v27 else None}
     return results, missing, lib_shas
 
 
@@ -557,7 +617,7 @@ def verify(args) -> int:
     tap_map = build_tap_map(body, sizing)
     check_tap_map(body, tap_map, sizing)
     requests_dir = run_dir / "request"
-    request_path, netlist_hashes = write_request(body, tap_map, pdk, requests_dir, args.timeout)
+    request_path, netlist_hashes, input_digests = write_request(body, tap_map, pdk, requests_dir, args.timeout)
     print(f"record id  : {record_id}")
     print(f"layout     : {layout_provenance['layout_record_id']}")
     print(f"request    : {request_path.relative_to(REPO_ROOT)}")
@@ -569,6 +629,7 @@ def verify(args) -> int:
     _, snapshots_dir, corners_dir, record_md, record_json, snapshot = record_paths
     try:
         report = run_batch(request_path, args.attach)
+        check_job_inputs(report, requests_dir / "klt-out", input_digests, attached=bool(args.attach))
     except batch_sim.BatchError as err:
         print(f"{SLUG}: batch error: {err}", file=sys.stderr)
         return 1
@@ -646,7 +707,8 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_common_args(p, timeout_default=DECK_TIMEOUT_S)
     p.add_argument("--attach", metavar="JOB_ID", default=None,
-                   help="collect an already-submitted fleet job (same inputs) instead of launching one")
+                   help="collect an already-submitted fleet job instead of launching one; refused unless its "
+                        "logs carry these inputs' digests")
     return verify(p.parse_args(argv))
 
 
