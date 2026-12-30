@@ -448,6 +448,8 @@ class PexNative(unittest.TestCase):
         legacy_net=None,
         extra_graph_entries=(),
         six_device=False,
+        stale_generated=False,
+        corrupt_snapshot=False,
     ):
         """Run run.sh from `tmp_path/outside` against a stand-in checkout at
         `tmp_path/repo` holding only what the script reads up to `uvx`: sim/bin,
@@ -455,7 +457,10 @@ class PexNative(unittest.TestCase):
         sim/pdk.json and a placeholder layout. `requirements` is the fixture's
         layout/requirements.txt text, or None to leave the file absent. `uvx` is
         a stub that records each argv (NUL-separated, one file per call) under
-        `tmp_path/uvx-log` and writes the `-o` netlist. Returns the completed
+        `tmp_path/uvx-log` and writes the `-o` netlist. `stale_generated`
+        makes the fixture's composed reference differ from its design netlists,
+        leaving the digest-addressed snapshots alone; `corrupt_snapshot` alters
+        the snapshot the GDS is bound to. Returns the completed
         process, the recorded argvs and the record directory run.sh would create."""
         repo = pexlib.REPO_ROOT
         fixture = tmp_path / "repo"
@@ -487,6 +492,12 @@ class PexNative(unittest.TestCase):
                     else pexlib.HERE / "reference" / "bandgap_core_composed.spice"
                 )
                 bindings.write_text(json.dumps({pexlib.sha256_file(gds): pexlib.sha256_file(reference)}))
+                if corrupt_snapshot:
+                    with (bindings.parent / f"{pexlib.sha256_file(reference)}.spice").open("a") as handle:
+                        handle.write("* corrupted\n")
+        if stale_generated:
+            with (fixture / "sim/pex-native/reference/bandgap_core_composed.spice").open("a") as handle:
+                handle.write("* stale\n")
 
         pin = json.loads((fixture / "sim" / "pdk.json").read_text())
         pdk_root = tmp_path / "pdk-root"
@@ -663,6 +674,42 @@ class PexNative(unittest.TestCase):
             self.assertIn("no schematic reference bound to GDS", rc.stderr)
             self.assertFalse(record.exists())
             self.assertEqual(calls, [])
+
+    def test_run_sh_measures_pinned_snapshot_when_generated_reference_is_stale(self):
+        """Issue #987: the run measures the digest-addressed snapshot bound to
+        the GDS, so a generated reference that lags the design netlists does not
+        stop it. The authoring check still reports that copy as stale."""
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls, record = self._run_sh_in_fixture(
+                Path(tmp), "klayout-tools==0.10.0", stale_generated=True
+            )
+            self.assertEqual(rc.returncode, 0, rc.stderr)
+            self.assertEqual(len(calls), 2)
+            ref = Path(calls[1][calls[1].index("--reference-netlist") + 1])
+            digest = pexlib.sha256_file(ref)
+            self.assertEqual(ref.name, f"{digest}.spice")
+            self.assertEqual(digest, json.loads((record / "inputs.json").read_text())["reference_sha256"])
+            check = subprocess.run(
+                [sys.executable, "-I", str(Path(tmp) / "repo/sim/pex-native/compose_reference.py"), "--check"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(check.returncode, 1, check.stderr)
+
+    def test_invalid_reference_binding_stops_before_extraction_when_generated_is_stale(self):
+        cases = (
+            ({"bind_gds": False}, "no schematic reference bound to GDS"),
+            ({"corrupt_snapshot": True}, "missing or corrupt reference snapshot"),
+        )
+        for options, diagnostic in cases:
+            with self.subTest(**options), tempfile.TemporaryDirectory() as tmp:
+                rc, calls, record = self._run_sh_in_fixture(
+                    Path(tmp), "klayout-tools==0.10.0", stale_generated=True, **options
+                )
+                self.assertNotEqual(rc.returncode, 0)
+                self.assertIn(diagnostic, rc.stderr)
+                self.assertFalse(record.exists())
+                self.assertEqual(calls, [])
 
     def test_run_sh_without_graph_does_not_need_flavour(self):
         with tempfile.TemporaryDirectory() as tmp:
