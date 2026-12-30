@@ -486,16 +486,8 @@ def build_deck(exp: Experiment, pdk: Pdk, corner: Corner, body: list[str]) -> st
     return "\n".join(head + body + control)
 
 
-MEAS_RE = re.compile(r"^meas_([A-Za-z0-9_]+)\s*=\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)")
-
-
-def parse_measurements(log: str) -> dict[str, float]:
-    values: dict[str, float] = {}
-    for line in log.splitlines():
-        m = MEAS_RE.match(line.strip())
-        if m:
-            values[m.group(1)] = float(m.group(2))
-    return values
+MEAS_RE = sim_common.MEAS_RE
+parse_measurements = sim_common.parse_measurements
 
 
 def signal_name(signum: int) -> str:

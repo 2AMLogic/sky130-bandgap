@@ -45,7 +45,7 @@
     {
       "path": "sim/bin/corner-run.py",
       "role": "harness",
-      "content_hash": "sha256:233ed56efe6f0d5b7e96e6fc1593cabdc055d3f5c6dc537ffc572449279365b0"
+      "content_hash": "sha256:1588800c5041c083c805b958c4fc73ca080e5bf25b961da7554b52f3143ad075"
     },
     {
       "path": "sim/bin/injector_common.py",
@@ -85,7 +85,7 @@
     {
       "path": "sim/bin/sim_common.py",
       "role": "harness",
-      "content_hash": "sha256:9ef28bbc6f3c75b57c4d339d4a79d2c4f347b10f7a1776bdac6a793741026cc7"
+      "content_hash": "sha256:2c80a0de843ade0ecae5903ccd946522c667b2704c9209ec2436355b139f62b2"
     }
   ],
   "testbenches": [
