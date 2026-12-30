@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -752,11 +753,10 @@ _cr_module: ModuleType | None = None
 
 
 def _cr() -> ModuleType:
-    """Lazily load+cache corner-run.py, for `parse_measurements()`'s `MEAS_RE`.
+    """Lazily load+cache corner-run.py, for its harness helpers.
 
-    Cached at module scope so repeated `parse_measurements()` calls (e.g. once
-    per PVT corner in a sweep) don't re-exec corner-run.py's module body each
-    time.
+    Cached at module scope so repeated calls (e.g. `corner_id()` once per PVT
+    corner in a sweep) don't re-exec corner-run.py's module body each time.
     """
     global _cr_module
     if _cr_module is None:
@@ -863,9 +863,17 @@ def run_ngspice(
     return stdout + stderr, rc, timed_out
 
 
+MEAS_RE = re.compile(r"^meas_([A-Za-z0-9_]+)\s*=\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)")
+
+
 def parse_measurements(log: str) -> dict[str, float]:
     """Extract `meas_<name> = <value>` results from an ngspice log."""
-    return _cr().parse_measurements(log)
+    values: dict[str, float] = {}
+    for line in log.splitlines():
+        m = MEAS_RE.match(line.strip())
+        if m:
+            values[m.group(1)] = float(m.group(2))
+    return values
 
 
 def render_record_id_experiment(record_id: str, slug: str, title: str) -> list[str]:
