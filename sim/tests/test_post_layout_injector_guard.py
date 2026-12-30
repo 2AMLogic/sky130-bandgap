@@ -160,11 +160,8 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(injector_inventory(("fh", "fl", "VDD")), ELEVEN)
 
 
-class TestReferenceStatesInjector(unittest.TestCase):
-    """The card predicate read straight off a reference netlist. A record
-    without a resolvable reference is `resolve_record_reference()`'s error,
-    covered in `test_post_layout_input_resolution.py`; here the reference is
-    always in hand and the question is only what it states."""
+class TestMissingInjectorCards(unittest.TestCase):
+    """Identify missing cards in a resolved reference netlist."""
 
     def _reference(self, text: str) -> Path:
         reference = Path(tempfile.mkdtemp()) / "reference.spice"
@@ -172,12 +169,15 @@ class TestReferenceStatesInjector(unittest.TestCase):
         return reference
 
     def test_a_core_only_reference_does_not_state_the_injector(self) -> None:
-        self.assertFalse(plc.reference_states_injector(self._reference(CORE_ONLY), SIX))
-        self.assertFalse(plc.reference_states_injector(self._reference(CORE_ONLY), ELEVEN))
+        reference = self._reference(CORE_ONLY)
+        self.assertEqual(plc.missing_injector_cards(reference, SIX), list(injector_cards(SIX)))
+        self.assertEqual(
+            plc.missing_injector_cards(reference, ELEVEN), list(injector_cards(ELEVEN))
+        )
 
     def test_an_injector_inclusive_reference_states_it(self) -> None:
-        self.assertTrue(plc.reference_states_injector(self._reference(INJECTOR_INCLUSIVE), SIX))
-        self.assertTrue(plc.reference_states_injector(self._reference(DR022_INCLUSIVE), ELEVEN))
+        self.assertEqual(plc.missing_injector_cards(self._reference(INJECTOR_INCLUSIVE), SIX), [])
+        self.assertEqual(plc.missing_injector_cards(self._reference(DR022_INCLUSIVE), ELEVEN), [])
 
     def test_each_inventory_holds_its_reference_to_its_own_count(self) -> None:
         """The six-device reference is not a complete eleven-device one, and
@@ -205,14 +205,15 @@ class TestReferenceStatesInjector(unittest.TestCase):
                 self.assertEqual(plc.missing_injector_cards(self._reference(partial), ELEVEN), [card])
 
     def test_a_partial_transcription_is_not_treated_as_drawn(self) -> None:
-        """All the cards or none: a reference carrying only some of them is a
-        transcription in progress, and answering "yes, drawn" on it would let
-        the guard fire on a cell whose injector is not actually complete."""
+        """A reference carrying only MMPC1 still lacks the other five devices."""
         partial = CORE_ONLY.replace(
             ".ends bandgap_core",
             "MMPC1 NC1  NC1  GDRV VDD pfet L=20U  W=1U  m=1\n.ends bandgap_core",
         )
-        self.assertFalse(plc.reference_states_injector(self._reference(partial), SIX))
+        self.assertEqual(
+            plc.missing_injector_cards(self._reference(partial), SIX),
+            ["MMPC2", "MMNS", "QQS", "MMNI", "MMNC"],
+        )
 
     def test_a_card_name_appearing_only_as_a_substring_does_not_count(self) -> None:
         """`MMNC` must not be matched inside `MMNCX`, and a mention inside a
@@ -224,7 +225,9 @@ class TestReferenceStatesInjector(unittest.TestCase):
             "MMNCX VDD VOUT GDRV VSS nfet L=1U W=4U m=1\n"
             ".ends bandgap_core",
         )
-        self.assertFalse(plc.reference_states_injector(self._reference(commented), SIX))
+        self.assertEqual(
+            plc.missing_injector_cards(self._reference(commented), SIX), list(injector_cards(SIX))
+        )
 
 
 class TestRecordInjectorInventory(unittest.TestCase):

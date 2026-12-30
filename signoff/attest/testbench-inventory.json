@@ -65,7 +65,7 @@
     {
       "path": "sim/bin/post_layout_common.py",
       "role": "harness",
-      "content_hash": "sha256:3a855c77bcf53ea5cbbbfe0831b977b8564c3ab0f5a0ccc26fca7bc258c71d32"
+      "content_hash": "sha256:2638442b2fd05f33cfe44410c0cd4d46d85a0792e2da9155d98a838ef429c28e"
     },
     {
       "path": "sim/bin/post_layout_runner.py",

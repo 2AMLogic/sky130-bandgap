@@ -412,7 +412,7 @@ def resolve_record_reference(
     already tracked), so the companion summary's "Not stored" row names the
     tracked path and the sha256 it must hash to -- verified BEFORE the
     injector check reads the file, so a drifted `layout/bandgap-core/
-    reference.spice` cannot silently change what `reference_states_injector`
+    reference.spice` cannot silently change what `missing_injector_cards`
     reports about a record.
     """
     in_tree = record_dir / "reference.spice"
@@ -562,7 +562,8 @@ def missing_injector_cards(reference: Path, devices) -> list[str]:
     """The cards of `devices` (an `injector_inventory` tuple) that the
     resolved reference netlist `reference` does not state, in inventory order.
 
-    Each card must start its own line and be followed by whitespace, so
+    Only an empty list means the full injector is drawn. Each card must
+    start its own line and be followed by whitespace, so
     `MMNC` does not match inside `MMNCX` and a mention inside a comment does
     not count.
     """
@@ -572,21 +573,6 @@ def missing_injector_cards(reference: Path, devices) -> list[str]:
         for card in injector_cards(devices)
         if not re.search(rf"^{card}\s", text, re.M)
     ]
-
-
-def reference_states_injector(reference: Path, devices) -> bool:
-    """True if a resolved reference netlist states every card the given
-    injector device inventory draws (issue #285; DR-022's five additions
-    since issue #315).
-
-    `devices` is an `injector_inventory` tuple the caller has already chosen
-    from the layout side -- `record_injector_inventory` for a record -- and
-    is required, so no caller can fall back to a default list. All the cards
-    or none: a reference carrying only some of them is a transcription in
-    progress, and answering "yes, drawn" on it would let the guard pass a
-    cell whose injector is not actually complete.
-    """
-    return not missing_injector_cards(reference, devices)
 
 
 def require_layout_draws_injector(slug: str) -> LayoutSelection:

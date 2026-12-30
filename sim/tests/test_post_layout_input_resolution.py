@@ -343,30 +343,25 @@ class TestResolveRecordReference(_SyntheticRepo):
         self.assertIn(RECORD_ID, str(caught.exception))
 
     def test_the_resolved_reference_carries_the_injector_verdict(self) -> None:
-        """A store-backed record's reference is the digest-verified tracked
-        copy: an injector-inclusive one states the injector, a core-only one
-        (pinned by its own summary) does not, and a drifted one never gets
-        this far (refused by the digest check, above). The guard reading it
-        is driven through the entry points in
-        `test_post_layout_guarded_selection.py`."""
+        """The card check sees the contents of the digest-verified tracked copy."""
         self.write_companion_summary()
         self.write_tracked_reference()
         reference, _source = plc.resolve_record_reference(
             self.layout_dir, RECORD_ID, self.record_dir
         )
-        self.assertTrue(
-            plc.reference_states_injector(reference, pls.INJECTOR_DEVICES_ORIGINAL)
+        self.assertEqual(
+            plc.missing_injector_cards(reference, pls.INJECTOR_DEVICES_ORIGINAL), []
         )
-        core_only = REFERENCE_TEXT.replace("MMPC1", "XMPC1")
-        self.write_tracked_reference(text=core_only)
+        partial = REFERENCE_TEXT.replace("MMPC1", "XMPC1")
+        self.write_tracked_reference(text=partial)
         self.write_companion_summary(
-            tracked_sha=hashlib.sha256(core_only.encode()).hexdigest()
+            tracked_sha=hashlib.sha256(partial.encode()).hexdigest()
         )
         reference, _source = plc.resolve_record_reference(
             self.layout_dir, RECORD_ID, self.record_dir
         )
-        self.assertFalse(
-            plc.reference_states_injector(reference, pls.INJECTOR_DEVICES_ORIGINAL)
+        self.assertEqual(
+            plc.missing_injector_cards(reference, pls.INJECTOR_DEVICES_ORIGINAL), ["MMPC1"]
         )
 
 
