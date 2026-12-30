@@ -67,6 +67,8 @@ Three more ratified rows fail outside the report's `failed_rows`:
   (17 codes, 4.09 bits, against 32 codes). Resolution passes, at 0.2025 %
   against 0.25 %
   ([`20261112-224417-24a14a1`](../sim/trim-lsb-chained/records/20261112-224417-24a14a1.md)).
+  On the extracted layout, DR-002's LSB check also fails: span 55.44–56.25 mV, monotonic 15/15, mean step (span/16) 3.465–3.516 mV against ≤ 3.000 mV (FAIL 15/15)
+  ([`20261229-225455-c140771d`](../sim/trim-lsb-extracted/records/20261229-225455-c140771d.md)).
   Item 5 declares this row a gap.
 - **8e**, post-layout startup time: `sf, −40 °C, 2.97 V` starts in 1.4075 ms
   against `< 1 ms`, the one miss in 45 corners
@@ -132,8 +134,6 @@ separately and are not tracked here.
 
 ## Later
 
-- **Post-layout trim check.** A `trim-lsb-chained` run on the extracted chain.
-  Nothing blocks it and no issue is filed; the README lists it as not done.
 - **Monte Carlo breakdown under the current PDK pin.** The PNP, resistor and
   MOS contributor breakdown, the MC-off control and the second-seed check
   still rest on the 2026-08-17 record

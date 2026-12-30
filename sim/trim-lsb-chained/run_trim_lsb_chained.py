@@ -472,7 +472,9 @@ def fold_results(outcomes, by_dir) -> tuple[dict, dict, list[dict]]:
 # --------------------------------------------------------------------------
 # checks
 # --------------------------------------------------------------------------
-def evaluate(results: dict, missing: dict | None = None) -> list[dict]:
+def evaluate(results: dict, missing: dict | None = None, *, lumped_crosscheck: bool = True) -> list[dict]:
+    """DR-002 checks. `lumped_crosscheck=False` is for a bench with no `lumped`
+    config (`sim/trim-lsb-extracted/`); the thresholds are unchanged."""
     missing = missing or {}
     checks: list[dict] = []
 
@@ -523,6 +525,8 @@ def evaluate(results: dict, missing: dict | None = None) -> list[dict]:
             add(f"lsb_comfortable[{cid}]", lsb <= bound,
                 f"LSB={lsb * 1000:.4f} mV/code, required <= {LSB_COMFORTABLE_FRACTION:.0%} of window "
                 f"half-width ({bound * 1000:.3f} mV)")
+    if not lumped_crosscheck:
+        return checks
     lump_gaps = [k for k in (("lumped", p, v, c) for v in SUPPLIES for p in PROCESSES for c in LUMPED_CODES)
                  if k not in results]
     add("lumped_crosscheck_complete", not lump_gaps,
