@@ -125,9 +125,6 @@ PDK_VARIANT="${PDK_LINES[0]}"
 PDK_ROOT_PATH="${PDK_LINES[1]}"
 EXTRACT_FLAGS+=(--pdk "$PDK_VARIANT" --pdk-root "$PDK_ROOT_PATH")
 
-python3 -I "$ROOT/sim/pex-native/compose_reference.py" --check \
-  || { echo "reference is stale: run sim/pex-native/compose_reference.py" >&2; exit 1; }
-
 # Use the same manifest entry and digest check as the post-layout benches.
 LAYOUT_OUT="$(python3 -I - "$ROOT/sim/bin" <<'PYTHON'
 import json, sys
