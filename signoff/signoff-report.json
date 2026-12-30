@@ -1036,7 +1036,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:26f48014c3d28024029385e6ffab778234ceebdc7d1f769461a59030c2d531ac",
+        "content_hash": "sha256:9c78bd4cff91ecbaca05bd295026643f8f5b35921525e5d0df05deccdf236ada",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1060,7 +1060,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:4a1bb7c9e305c3591b78e954508ee49a18771916e96494185cc21fc6dd820a67",
+        "content_hash": "sha256:1db3e6d20f8ff39e3fd06582cade73b7bafedcca08e0ffbdd8e9b618360dd2a2",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1069,7 +1069,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:4a1bb7c9e305c3591b78e954508ee49a18771916e96494185cc21fc6dd820a67",
+          "content_hash": "sha256:1db3e6d20f8ff39e3fd06582cade73b7bafedcca08e0ffbdd8e9b618360dd2a2",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"
@@ -1091,7 +1091,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a6626a304a09d0ed06a39b8dae5ea156778e1d1d5eec54deaaddf7c8d50802dd",
+        "content_hash": "sha256:0a969fabc0d6a19de391217a7419a61809e4ae5c38f83124e6c02ddb80e25f48",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1100,7 +1100,7 @@
             "path": "signoff/attest/repo-hygiene.inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:a6626a304a09d0ed06a39b8dae5ea156778e1d1d5eec54deaaddf7c8d50802dd",
+          "content_hash": "sha256:0a969fabc0d6a19de391217a7419a61809e4ae5c38f83124e6c02ddb80e25f48",
           "input_verified": true,
           "summary": "Repo hygiene: README, LICENSE, both CI workflows and the commands ci.yml runs.",
           "source": "signoff/attest/repo-hygiene.inventory.json"

@@ -563,7 +563,18 @@
         {
           "path": "sim/trim-lsb-chained/run_trim_lsb_chained.py",
           "role": "runner",
-          "content_hash": "sha256:916cccadc6fa5f003ac2ae1f2ef68150ab86845d6cc739e6bdb59beea819236e"
+          "content_hash": "sha256:705dda21ed419701d68ef7f32c9520095040b411c28b6df0424a772091665dc5"
+        }
+      ]
+    },
+    {
+      "directory": "sim/trim-lsb-extracted",
+      "cold_start": "python3 sim/trim-lsb-extracted/run_trim_lsb_post_layout.py",
+      "files": [
+        {
+          "path": "sim/trim-lsb-extracted/run_trim_lsb_post_layout.py",
+          "role": "runner",
+          "content_hash": "sha256:f656177612c7cc20c81cca818d8f00d09a3c0c20110ba1b8e22765b0ff316457"
         }
       ]
     },
