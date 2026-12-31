@@ -1,7 +1,7 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T21:43:13Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T00:15:48Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -19,13 +19,13 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
-- **#1003**: Re-measure post-layout vref once a klayout-tools release with the resistor terminal-convention fix (#11573) can be pinned
+- **#1003**: Re-measure post-layout vref once a klayout-tools release with the resistor terminal-convention fix (#11573) can be pinned *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1010**: Measure the fine-trim steps on the extracted layout
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -57,15 +57,15 @@ Issues carrying `loom:curated`.
 
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance *(curated)*
 - **#956**: Remediate the DR-005 row 1c untrimmed 3σ accuracy failure *(curated)* *(held)*
-- **#1003**: Re-measure post-layout vref once a klayout-tools release with the resistor terminal-convention fix (#11573) can be pinned *(curated)*
-- **#1010**: Measure the fine-trim steps on the extracted layout *(curated)*
+- **#1003**: Re-measure post-layout vref once a klayout-tools release with the resistor terminal-convention fix (#11573) can be pinned *(curated)* *(held)*
 - **#1011**: Re-run the Monte Carlo contributor breakdown on the current PDK pin *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#987**: Remove the stale generated-reference preflight from native PEX *(hermit)* *(held)*
-- **#1009**: Use one Monte Carlo draw reader for yield and DR-005 qualification *(hermit)*
-- **#1012**: Remove the test-only reference_states_injector wrapper *(hermit)*
+- **#1009**: Use one Monte Carlo draw reader for yield and DR-005 qualification *(hermit)* *(held)*
+- **#1017**: Drop the unused sizing-constant re-exports from gen_bandgap_routed *(hermit)* *(held)*
+- **#1019**: Remove redundant netlist reads from extracted trim request generation *(hermit)*
+- **#1022**: Compute the native PEX injector net group with one sort *(hermit)*
 
 ## Epics
 
@@ -78,12 +78,12 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 5 |
-| Architect / Hermit proposals | 3 |
+| Curated | 4 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

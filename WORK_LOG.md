@@ -10,6 +10,17 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1021**: sim/pex-native: remove the stale generated-reference preflight
+- **PR #1020**: Remove the test-only reference_states_injector wrapper
+- **PR #1018**: sim: move ngspice measurement parsing into sim_common (#1016)
+- **PR #1015**: sim: post-layout fine-trim steps on the extracted chain (DR-002 LSB fails)
+- **Issue #987** (closed): Remove the stale generated-reference preflight from native PEX
+- **Issue #1012** (closed): Remove the test-only reference_states_injector wrapper
+- **Issue #1016** (closed): Move ngspice measurement parsing into sim_common and remove the lazy runner call
+- **Issue #1010** (closed): Measure the fine-trim steps on the extracted layout
+
 ### 2026-12-29
 
 - **PR #1013**: chore(loom): resync installed Loom to v0.20.203
@@ -584,8 +595,4 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 - **PR #463**: fix(sim): netlist testbenches via klt netlist instead of raw xschem
 - **Issue #442** (closed): Replace raw-xschem netlist_with_xschem in corner-run.py with klt netlist
 - **PR #465**: sim: record failed N=20 batch smoke run (fleet capacity losses)
-
-### 2026-10-31
-
-- **PR #461**: Bump Repo Skills 0.24.7 -> 0.25.1
 
