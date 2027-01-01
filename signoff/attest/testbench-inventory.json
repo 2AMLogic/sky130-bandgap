@@ -106,6 +106,17 @@
       ]
     },
     {
+      "directory": "sim/divider-tap-trim",
+      "cold_start": "python3 sim/divider-tap-trim/run_divider_tap_trim.py",
+      "files": [
+        {
+          "path": "sim/divider-tap-trim/run_divider_tap_trim.py",
+          "role": "runner",
+          "content_hash": "sha256:8a9f5ec7c28129571303bb999cceb88c088f9e672c703cb47ee39bc4e5e589ce"
+        }
+      ]
+    },
+    {
       "directory": "sim/error-amp-loop",
       "cold_start": "python3 sim/bin/corner-run.py sim/error-amp-loop",
       "files": [

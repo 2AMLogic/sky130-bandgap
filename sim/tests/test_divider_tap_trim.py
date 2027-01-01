@@ -3,6 +3,7 @@ incomplete evidence (issue #1031)."""
 
 import copy
 import json
+import re
 import sys
 import unittest
 from fractions import Fraction
@@ -94,6 +95,18 @@ class LadderTests(unittest.TestCase):
                 self.assertEqual(record(suffix)["ladder"]["pin_code"], pin_code)
 
 
+class UnitProbeTests(unittest.TestCase):
+    def test_the_pair_tracks_a_unit_and_a_short_unit_does_not(self):
+        out = (BENCH / "probes" / "units.ngspice.out").read_text()
+        read = lambda label: float(re.search(rf"^{re.escape(label)} = (\S+)$", out, re.M).group(1))
+        self.assertEqual(read("minimum(pair_ratio)"), 0.5)
+        self.assertEqual(read("maximum(pair_ratio)"), 0.5)
+        low, high = read("minimum(half_ratio)"), read("maximum(half_ratio)")
+        self.assertGreater((high - low) / 0.5, 0.01)
+        text = " ".join((BENCH / "README.md").read_text().split())
+        self.assertIn(f"from {high:.4f} at −40 °C to {low:.4f} at 125 °C, a {(high - low) / 0.5 * 100:.1f} % drift", text)
+
+
 class StockComparisonTests(unittest.TestCase):
     def test_every_downward_code_raises_the_stock_box_tc(self):
         processes = stock.comparison()["processes"]
@@ -155,6 +168,50 @@ class StudyTests(unittest.TestCase):
                 self.assertAlmostEqual(delta["dv27_mv"], ideal, delta=0.002)
                 self.assertLess(abs(delta["dtc_ppm"]), self.study["dtc"]["resolution_ppm"])
                 self.assertLess(abs(delta["dvcore27_uv"]), 2)
+
+    def test_the_pin_interpolation_is_the_manifest_s_own_27_c_reading(self):
+        for rec in self.full + self.pins:
+            tag = tap.code_tag(rec["ladder"]["pin_code"])
+            for corner in rec["corners"]:
+                v = study.values(corner)
+                self.assertEqual(v[f"tap27_{tag}"], v["vref_27"])
+                self.assertEqual((v[f"tapmin_{tag}"], v[f"tapmax_{tag}"]), (v["vref_min"], v["vref_max"]))
+
+    def test_readme_quotes_the_committed_study(self):
+        s, text = record("study"), (BENCH / "README.md").read_text()
+        q, k = s["dr005"]["requirements"], s["metal_stage_k"]
+        near = k["renulled_core_tt_3v3"]
+        deltas = s["reference_delta"].values()
+        lo, hi = (lambda key, fmt: format(min(d[key] for d in deltas), fmt),
+                  lambda key, fmt: format(max(d[key] for d in deltas), fmt))
+        quoted = [
+            f"is {s['dtc']['worst_abs_ppm']['value']:.4f} ppm/°C",
+            f"resolution of {s['dtc']['resolution_ppm']:.3f} ppm/°C",
+            f"{s['tc_ppm_range'][0]:.2f} to {s['tc_ppm_range'][1]:.2f} ppm/°C at every code",
+            f"{q['range_up']['worst_mv']:.2f} mV up, {q['range_down']['worst_mv']:.2f} mV down",
+            f"{q['resolution']['worst_mv']:.3f} mV largest step",
+            f"{q['code_coverage']['worst_codes']} levels ({q['code_coverage']['worst_bits']:.2f} bits)",
+            f"{sum(c['pass'] for c in s['dr002']['checks'])} of {len(s['dr002']['checks'])} pass",
+            f"{lo('dv27_mv', '+.3f')} to {hi('dv27_mv', '+.3f')} mV",
+            f"{lo('diq27_na', '.1f')} to {hi('diq27_na', '.1f')} nA".replace("-", "−"),
+            f"{s['ladder']['area_um2']['ladder']:,.1f} |",
+            f"{k['fine_ohm']:.2f} Ω",
+            f"{k['stock']['dtc_per_unit_ppm'][0]:.2f} to {k['stock']['dtc_per_unit_ppm'][1]:.2f} ppm/°C per increment",
+            f"{near['dtc_per_unit_ppm']['up_1']:.1f} ppm/°C up and {near['dtc_per_unit_ppm']['down_1']:.1f} ppm/°C down",
+            f"read {near['tc_at_plus_7_ppm']:.1f} ppm/°C",
+            f"recover {near['tc_correction_ppm']:.1f} ppm/°C",
+            f"leave {near['residual_over_correction_ppm'][0]:.1f} to {near['residual_over_correction_ppm'][1]:.1f} ppm/°C",
+            f"{s['fleet_use']['total']['jobs']} Spot jobs, {s['fleet_use']['total']['corner_runs']} corner runs, "
+            f"{s['fleet_use']['total']['engine_s']:.1f} s",
+            f"records/{s['record_id']}.md",
+        ]
+        flat = " ".join(text.split())
+        for phrase in quoted:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, flat)
+        tt = s["corners"]["tt_3.30v"]["codes"]
+        for code in (26, 25, 2, 1, 0, -1, -2, -25, -26):
+            self.assertIn(f"{tt[str(code)]['tap_27']:.6f} V", text)
 
     def mutated(self, edit):
         full = copy.deepcopy(self.full)

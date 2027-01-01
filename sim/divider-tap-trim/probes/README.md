@@ -1,12 +1,13 @@
 # divider-tap-trim probes, 2027-01-01
 
-Five single-corner ngspice runs on the dispatch host for issue #1031, run one
+Six single-corner ngspice runs on the dispatch host for issue #1031, run one
 at a time. They are builder probes, not graded records: each deck is one
-corner run by hand, which the shared-host rule allows. They feed one
+corner run by hand, which the shared-host rule allows. Five feed one
 calculation, the metal-stage K sizing in the study record under
-[`../records/`](../records/).
+[`../records/`](../records/). The sixth backs one design choice in
+[`../README.md`](../README.md).
 
-## What they measure
+## `k_*.cir`: one fine R2 unit and box TC
 
 How far one fine R2 unit moves the box TC of the #1029 core. Each deck is the
 committed renull-divider netlist at `tt`, 3.30 V on the bench's own
@@ -39,6 +40,28 @@ certified trim direction (DR-002 records hot-corner collapses at `ff` and `fs`
 / 2.97 V for the stock core); these probes read `tt` only and say nothing
 about those corners.
 
+## `units.cir`: does a half-value unit track a whole one?
+
+Resistors alone at `tt`, W = 1 µm, 1 µA through each, swept from −40 to
+125 °C. It compares the two ways to build the ladder's half step against one
+5 µm unit.
+
+| Element | At −40 °C (Ω) | At 26 °C (Ω) | At 125 °C (Ω) | Ratio to one 5 µm unit, −40 to 125 °C |
+|---|---:|---:|---:|---|
+| One 5 µm unit | 1,955.24 | 2,002.98 | 2,108.60 | 1 |
+| Two 5 µm units in parallel | 977.62 | 1,001.49 | 1,054.30 | 0.5000 throughout |
+| One 1.9155 µm unit | 981.88 | 1,001.56 | 1,045.09 | 0.5022 falling to 0.4956 |
+| One 0.5 µm unit (the core's fine unit) | 535.20 | 542.00 | 557.03 | 0.2737 falling to 0.2642 |
+
+- **The parallel pair tracks exactly.** Its ratio to one unit is 0.5 at all 16
+  temperatures.
+- **A short unit does not.** A 1.9155 µm unit equals half a 5 µm unit at 27 °C
+  (1,001.92 Ω against 2,003.86 Ω), but the ratio moves by 1.3 % over the
+  sweep. The model's head and end resistance has a different temperature
+  coefficient from its body, and a short unit is mostly head and end.
+- **Units interpolated at 27 °C:** 2,003.86 Ω for 5 µm and 542.12 Ω for 0.5 µm,
+  the values the study's sizing uses.
+
 ## Reproduce
 
 `netlist_k*.cir` are not committed. `build_netlists.sh` rebuilds them from the
@@ -58,7 +81,10 @@ ngspice -b k_m1.cir
 ngspice -b k_p0.cir
 ngspice -b k_p1.cir
 ngspice -b k_p7.cir
+ngspice -b units.cir
 ```
+
+`units.cir` needs no netlist rebuild.
 
 Host: ngspice-47 on Linux. `sha256sum` of the rebuilt netlists:
 

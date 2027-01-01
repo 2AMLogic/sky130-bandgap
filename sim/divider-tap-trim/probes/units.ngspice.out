@@ -1,0 +1,71 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * divider-tap-trim probe: res_high_po units over temperature, tt, w = 1 um.
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -4.00000e+01
+No. of Data Rows : 16
+  * divider-tap-trim probe: res_high_po units over temperature, tt, w = 1 um.
+  DC transfer characteristic  Fri Jan  1 17:32:45  2027
+--------------------------------------------------------------------------------
+Index   temp-sweep      r5              rpair           rhalf           
+--------------------------------------------------------------------------------
+0	-4.00000e+01	1.955242e+03	9.776210e+02	9.818819e+02	
+1	-2.90000e+01	1.961938e+03	9.809691e+02	9.846417e+02	
+2	-1.80000e+01	1.969138e+03	9.845691e+02	9.876092e+02	
+3	-7.00000e+00	1.976842e+03	9.884212e+02	9.907844e+02	
+4	4.000000e+00	1.985050e+03	9.925252e+02	9.941672e+02	
+5	1.500000e+01	1.993763e+03	9.968813e+02	9.977578e+02	
+6	2.600000e+01	2.002979e+03	1.001489e+03	1.001556e+03	
+7	3.700000e+01	2.012699e+03	1.006349e+03	1.005562e+03	
+8	4.800000e+01	2.022923e+03	1.011461e+03	1.009776e+03	
+9	5.900000e+01	2.033650e+03	1.016825e+03	1.014197e+03	
+10	7.000000e+01	2.044882e+03	1.022441e+03	1.018826e+03	
+11	8.100000e+01	2.056618e+03	1.028309e+03	1.023663e+03	
+12	9.200000e+01	2.068858e+03	1.034429e+03	1.028708e+03	
+13	1.030000e+02	2.081602e+03	1.040801e+03	1.033960e+03	
+14	1.140000e+02	2.094850e+03	1.047425e+03	1.039420e+03	
+15	1.250000e+02	2.108601e+03	1.054301e+03	1.045088e+03	
+
+  * divider-tap-trim probe: res_high_po units over temperature, tt, w = 1 um.
+  DC transfer characteristic  Fri Jan  1 17:32:45  2027
+--------------------------------------------------------------------------------
+Index   temp-sweep      rfine           
+--------------------------------------------------------------------------------
+0	-4.00000e+01	5.351998e+02	
+1	-2.90000e+01	5.361531e+02	
+2	-1.80000e+01	5.371782e+02	
+3	-7.00000e+00	5.382750e+02	
+4	4.000000e+00	5.394436e+02	
+5	1.500000e+01	5.406839e+02	
+6	2.600000e+01	5.419959e+02	
+7	3.700000e+01	5.433797e+02	
+8	4.800000e+01	5.448353e+02	
+9	5.900000e+01	5.463626e+02	
+10	7.000000e+01	5.479616e+02	
+11	8.100000e+01	5.496325e+02	
+12	9.200000e+01	5.513750e+02	
+13	1.030000e+02	5.531893e+02	
+14	1.140000e+02	5.550753e+02	
+15	1.250000e+02	5.570331e+02	
+r5_27               =  2.00386e+03
+rfine_27            =  5.42122e+02
+rhalf_27            =  1.00192e+03
+minimum(pair_ratio) = 5.000000e-01
+maximum(pair_ratio) = 5.000000e-01
+minimum(half_ratio) = 4.956307e-01
+maximum(half_ratio) = 5.021793e-01
+(maximum(half_ratio)-minimum(half_ratio))/0.5*1e6 = 1.309715e+04
+minimum(fine_ratio) = 2.641719e-01
+maximum(fine_ratio) = 2.737256e-01
+(r5[15]-r5[0])/r5_27/165*1e6 = 4.638302e+02
+(rfine[15]-rfine[0])/rfine_27/165*1e6 = 2.440841e+02
+ngspice-47 done
