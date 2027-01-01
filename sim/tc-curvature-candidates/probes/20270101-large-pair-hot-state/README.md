@@ -76,16 +76,16 @@ sweep of the candidate.
 
 `run_large_pair.py` grades every sweep sample with seven checks. Four are
 DR-026's qualification checks; three separate the regulated branch from this
-high-current state. Regulated ranges are the 239 samples of the three
-key-corner fleet records of 2027-01-01 (`large-pair-bare`, `stock-k`,
-`stock-k-injector`) that pass the checks. High-current values are the 56
+high-current state. Regulated ranges are the 1039 samples that pass the checks
+in this study's 5 fleet check files of 2027-01-01 (`records/20270101-*-check.json`).
+High-current values are the 56
 operating points these probes returned on that state.
 
 | Check | Threshold | Regulated | High-current state |
 |---|---|---|---|
-| `loop_balanced`: abs(VA − VB) | ≤ 5 mV | 0.093–0.253 mV | 144.9–149.0 mV |
-| `mirror_drive`: VDD − GDRV | ≤ 1.8 V | 1.049–1.438 V | 2.089–2.238 V |
-| `output_headroom`: VDD − core output | ≥ 0.5 V | 1.735–2.114 V | 0.106–0.150 V |
+| `loop_balanced`: abs(VA − VB) | ≤ 5 mV | 0.093–0.267 mV | 144.9–149.0 mV |
+| `mirror_drive`: VDD − GDRV | ≤ 1.8 V | 1.049–1.440 V | 2.089–2.238 V |
+| `output_headroom`: VDD − core output | ≥ 0.5 V | 1.735–2.403 V | 0.106–0.150 V |
 | `legs_equal`: the three leg currents | within 2 % | within 0.03 % (probes) | 6.5 % apart |
 
 `rails`, `supply_delivers` and `pnp_forward` are unchanged from
