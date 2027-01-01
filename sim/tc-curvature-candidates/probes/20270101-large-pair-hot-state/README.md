@@ -1,7 +1,8 @@
 # Large-pair hot-state probes, 2027-01-01
 
 Issue #1030. Replayable decks for the second DC state of the large-unit 1:8
-PNP pair at `fs` / 2.97 V above about 118 °C. The diagnosis they support is
+PNP pair at `fs` / 2.97 V above about 118 °C, and three decks that check the
+choice of `n_r2`. The diagnosis they support is
 [records/20270101-large-pair-hot-state-diagnosis.md](../../records/20270101-large-pair-hot-state-diagnosis.md).
 They are a builder diagnosis on one corner, not a graded record. The graded
 circuit is measured on the batch fleet by `../../run_large_pair.py`.
@@ -32,7 +33,8 @@ sources, the kick source and the probes exist only in these decks.
 
 ## Decks
 
-Every deck is `fs` at 2.97 V and one ngspice process.
+Every deck is one ngspice process at `fs` / 2.97 V, except the three
+re-null decks at `tt` / 3.30 V.
 
 | Decks | Analysis |
 |---|---|
@@ -41,6 +43,7 @@ Every deck is `fs` at 2.97 V and one ngspice process.
 | `scaled_gdrv`, `unscaled_gdrv` | `dc valpha 0 1 0.004` at 110, 115, 118, 120, 122 and 125 °C: GDRV forced from 0 to VDD; each zero of the forcing current is a DC solution of the closed loop |
 | `scaled_ramp` | the pinned startup-ramp bench at 125 °C: 1 ms ramp, 1 µs ramp and a 1 ns step from GDRV = VDD |
 | `scaled_kick`, `scaled_injector_kick` | supply on and regulated, then 500 µA pulled out of GDRV from 101 to 300 µs and released; 3 ms |
+| `renull_n62`, `_n63`, `_n64` | the candidate as graded with `n_r2` 62, 63 and 64 at `tt` / 3.30 V: the bench's own `dc temp -40 125 11` |
 
 The regulated and high seeds are the 115 °C and 125 °C rows of the bare
 circuits' own `_sweep_up` traces (`SEEDS` in `probe.py`).
