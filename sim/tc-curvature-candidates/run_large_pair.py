@@ -201,6 +201,8 @@ def grade_corner(corner, mult):
         reasons.append("VREF window")
     if not out["iq_peak_ua"] < LIMITS["iq_peak_ua_lt"]:
         reasons.append("peak Iq")
+    if not reasons and not out["batch_pass"]:
+        reasons.append("the batch record fails this sweep")  # e.g. its sample-count guard
     return out | {"grade": "fail" if reasons else "pass", "reasons": reasons}
 
 

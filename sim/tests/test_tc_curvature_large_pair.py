@@ -153,6 +153,10 @@ class GradeTests(unittest.TestCase):
         low[3] = low[3] | {"vref": 1.1759}
         self.assertIn("VREF window", screen.grade_corner(corner(low), MULT)["reasons"])
 
+    def test_a_sweep_the_batch_record_failed_cannot_pass_here(self):
+        graded = screen.grade_corner(corner(self.sweep(), passed=False), MULT)
+        self.assertEqual((graded["grade"], graded["reasons"]), ("fail", ["the batch record fails this sweep"]))
+
     def test_missing_samples_make_no_claim(self):
         samples = self.sweep()
         samples[4] = samples[4] | {"vref": None}
