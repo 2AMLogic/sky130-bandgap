@@ -312,6 +312,9 @@ class CandidateTests(unittest.TestCase):
 RECORDS = SIM / "tc-curvature-candidates" / "records"
 KEY_FORWARD = "20270101-150248-38428088-renull-divider-output-voltage-tc-key-corners"
 KEY_REVERSE = "20270101-150254-38428088-renull-divider-output-voltage-tc-key-corners-reverse"
+FULL = "20270101-151754-bd32e103-renull-divider-output-voltage-tc"
+PSRR = "20270101-153246-020035a2-renull-divider-psrr-dc"
+STARTUP = "20270101-153250-020035a2-renull-divider-startup-stability"
 
 
 def committed(record_id):
@@ -363,6 +366,49 @@ class RenullDividerEvidenceTests(unittest.TestCase):
                 if up["supply_v"] == 2.97 and temperature_c >= 114:
                     compared.append((up["process"], temperature_c))
         self.assertEqual(compared, [("ff", 114), ("ff", 125), ("fs", 114), ("fs", 125)])
+
+    def test_full_matrix_record_passes_every_ratified_row_at_all_45_corners(self):
+        record = committed(FULL)
+        self.assertFalse(record["matrix"]["is_subset"])
+        self.assertEqual(len({c["corner_id"] for c in record["corners"]}), 45)
+        self.assertTrue(record["overall_pass"])
+        self.assertEqual(record["overall_blockers"], [])
+        rows = [values(c) for c in record["corners"]]
+        for corner, v in zip(record["corners"], rows):
+            with self.subTest(corner=corner["corner_id"]):
+                self.assertTrue(corner["pass"])
+                self.assertLess(v["tc_ppm"], 50)
+                self.assertLess(v["iq_peak_ua"], 50)
+                self.assertTrue(1.176 <= v["vref_min"] <= v["vref_27"] <= v["vref_max"] <= 1.224)
+                self.assertEqual(v["samples_on_branch"], 16)
+        span = lambda name: (min(v[name] for v in rows), max(v[name] for v in rows))
+        self.assertEqual([round(x, 2) for x in span("tc_ppm")], [31.23, 37.94])
+        self.assertEqual([round(x, 2) for x in span("iq_peak_ua")], [38.92, 39.71])
+        self.assertEqual([round(x, 2) for x in span("iq_delta_ua")], [6.81, 7.32])
+        self.assertEqual(
+            (round(span("vref_min")[0], 4), round(span("vref_max")[1], 4)), (1.1939, 1.2024)
+        )
+        # one sweep per process and supply: the outer temperature does not enter it
+        sweeps = {}
+        for corner, v in zip(record["corners"], rows):
+            trace = tuple(v[f"vref_s{i}"] for i in range(16))
+            sweeps.setdefault((corner["process"], corner["supply_v"]), set()).add(trace)
+        self.assertEqual((len(sweeps), {len(t) for t in sweeps.values()}), (15, {1}))
+
+    def test_survivor_regressions_pass_at_the_binding_corners(self):
+        psrr, startup = committed(PSRR), committed(STARTUP)
+        for record in (psrr, startup):
+            self.assertTrue(record["matrix"]["is_subset"])
+            self.assertTrue(record["overall_pass"])
+            self.assertEqual(record["overall_blockers"], [])
+        self.assertEqual(psrr["matrix"]["point_ids"], ["sf_-40c_2.97v"])
+        self.assertEqual(round(values(psrr["corners"][0])["psrr_band_min"], 2), 66.50)
+        self.assertEqual(startup["matrix"]["point_ids"], ["ss_125c_2.97v", "ff_125c_3.63v"])
+        slow, fast = (values(c) for c in startup["corners"])
+        self.assertEqual((slow["ncross_su"], fast["ncross_su"]), (1.0, 1.0))
+        self.assertEqual(round(slow["itrav_min"] * 1e9, 2), 4.67)
+        self.assertEqual(round(fast["dvref"] * 1e3, 2), 11.15)
+        self.assertNotIn("i_ref_clamp", slow)
 
 
 if __name__ == "__main__":

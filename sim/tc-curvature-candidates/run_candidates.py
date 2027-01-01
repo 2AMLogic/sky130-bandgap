@@ -115,8 +115,10 @@ def variant_body(base, variant):
         # The subcircuit's VOUT pin becomes the divider tap, so every bench
         # grades (and the startup injector senses) the scaled output. The
         # regulated node moves to the internal net VCORE. Its .nodeset is a
-        # DC-solver seed like the testbench's own seed on the tap: without it
-        # ngspice needs gmin stepping at every temperature point.
+        # DC-solver seed like the testbench's own seed on the tap. Without it
+        # the tt / 3.30 V sweep falls back to gmin stepping 9 times instead of
+        # once and lands within 1 uV of the same 16 points
+        # (probes/20270101-renull-divider).
         to_core = lambda card: card.replace(" VOUT ", " VCORE ")
         top, bottom = ([DIVIDER_UNIT_UM] * n for n in DIVIDER_UNITS)
         edits = {

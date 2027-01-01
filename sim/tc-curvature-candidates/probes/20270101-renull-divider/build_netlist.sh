@@ -11,3 +11,6 @@ cd "$(dirname "$0")"
   sed '$d' ../../netlist-snapshots/20270101-150248-38428088-renull-divider-output-voltage-tc-key-corners.spice
 } > netlist.cir
 sha256sum netlist.cir
+# the same netlist without the variant's solver seed, for tt_330_no_seed.cir
+grep -v '^\.nodeset v(VCORE)' netlist.cir > netlist_no_seed.cir
+sha256sum netlist_no_seed.cir

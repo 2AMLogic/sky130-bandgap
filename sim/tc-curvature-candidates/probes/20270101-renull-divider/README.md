@@ -1,16 +1,18 @@
 # renull-divider probes, 2027-01-01
 
-Two single-corner ngspice runs on the dispatch host for issue #1029. They are
-builder probes, not graded records: each deck is one corner run by hand, which
-the shared-host rule allows. The graded results are the batch records under
-[`../../records/`](../../records/).
+Four single-corner ngspice runs on the dispatch host for issue #1029, run one
+at a time. They are builder probes, not graded records: each deck is one
+corner run by hand, which the shared-host rule allows. The graded results are
+the batch records under [`../../records/`](../../records/).
 
 `netlist.cir` is not committed. `build_netlist.sh` rebuilds it from the
 committed netlist snapshot of the key-corner record
 `20270101-150248-38428088-renull-divider-output-voltage-tc-key-corners`, with
 the request header `sim/bin/batch_sim.py` writes for 3.30 V. Its sha256 is
 `4a1f71d512d24fbab426104c0a3ceb2509116ec14bc3902dceb885971515719d`.
-`.spiceinit` is a copy of `sim/spiceinit`.
+The script also writes `netlist_no_seed.cir`, the same netlist without the
+variant's `.nodeset v(VCORE)=1.268` line. `.spiceinit` is a copy of
+`sim/spiceinit`.
 
 ## Reproduce
 
@@ -23,6 +25,8 @@ directory:
 ./build_netlist.sh
 ngspice -b ll_330_iq.cir
 ngspice -b tt_330_tap_load.cir
+ngspice -b tt_330_seed.cir
+ngspice -b tt_330_no_seed.cir
 ```
 
 Host: ngspice-47 on Linux.
@@ -70,3 +74,22 @@ With the load attached the whole sweep is below the 1.176 V floor of the
 ratified accuracy window. The largest error-amp input gap under load is
 0.203 mV, so the loop stays in regulation: the shift is the divider's own
 output resistance, not a loss of the operating point.
+
+## `tt_330_seed.cir` and `tt_330_no_seed.cir`: the solver seed
+
+The variant adds `.nodeset v(VCORE)=1.268` on the regulated node, beside the
+testbench's own seed on VREF. The two decks run the bench's temperature sweep
+at `tt`, 3.30 V with and without that line.
+
+| Quantity | with the seed | without it |
+|---|---:|---:|
+| gmin-stepping fallbacks in the 16-point sweep | 1 | 9 |
+| `vref_27` | 1.200308 V | 1.200308 V |
+| VREF minimum to maximum | 1.194288 to 1.200557 V | 1.194288 to 1.200557 V |
+| box TC | 31.65280 ppm/°C | 31.65284 ppm/°C |
+| peak supply current | 39.549 µA | 39.549 µA |
+
+The 16 printed VREF, regulated-node and supply-current values agree within
+1 µV: one VREF value (103 °C) and one regulated-node value (59 °C) differ in
+the last printed digit. The seed changes how the solver reaches the operating
+point, not which point it reaches.
