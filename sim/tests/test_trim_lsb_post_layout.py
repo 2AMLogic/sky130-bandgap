@@ -115,6 +115,30 @@ class TapMapTest(unittest.TestCase):
             self.assertFalse([l for l in moved if not l.startswith("*") and drawn in l.split()])
             self.assertEqual(sum(f"trimend_{leg}" in l.split() for l in moved), 1)
 
+    def test_request_digests_match_emitted_inputs(self):
+        body = ["* VREF in µV", ".save i(v1)", *self.body]
+        pdk = mock.Mock(variant="sky130A")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(rt, "SUPPLIES", (3.30,)),
+            mock.patch.object(pl, "CODES", (-1,)),
+        ):
+            path, hashes, digests = pl.write_request(body, self.tap_map, pdk, Path(tmp), pl.DECK_TIMEOUT_S)
+            request = json.loads(path.read_text())
+            name = rt.Job(pl.CONFIG, 3.30, -1).name
+            netlist = Path(tmp) / name / "netlist.cir"
+            self.assertEqual(hashes, {name: pl.batch_sim.sha256_file(netlist)})
+            text = netlist.read_bytes().decode("utf-8")
+            self.assertIn("* VREF in µV\n", text)
+            self.assertNotIn("\r", text)
+            for process, entry in zip(rt.PROCESSES, request["decks"], strict=True):
+                self.assertEqual(entry["id"], pl.unit_id(3.30, -1, process))
+                untagged = pl.deck_text(process, pl.WORKER_LIB)
+                expected = pl.inputs_digest(text, untagged, request["options"]["ngspice_init"])
+                self.assertEqual(digests[entry["id"]], expected)
+                deck = (Path(tmp) / entry["deck"]).read_text()
+                self.assertEqual(deck, pl.deck_text(process, pl.WORKER_LIB, expected))
+
 
 class CollectionTest(unittest.TestCase):
     """What the runner accepts from a fleet job, on synthetic reports."""
