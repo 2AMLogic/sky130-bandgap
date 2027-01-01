@@ -212,7 +212,11 @@ class RequestTests(unittest.TestCase):
         self.assertEqual([c.id for c in psrr], ["sf_-40c_2.97v"])
         exp, startup, _ = screen.experiment("startup-stability", "large-pair")
         self.assertEqual([c.id for c in startup], ["ss_125c_2.97v", "ff_125c_3.63v"])
-        self.assertIn("i_ref_clamp", {m.name for m in exp.measurements})
+        # The December snapshot has the VPREF probe, so the manifest's whole
+        # list is graded, in its order, whatever run_candidates pins.
+        manifest = [m.name for m in screen.cr.load_experiment(exp.dir).measurements]
+        self.assertEqual([m.name for m in exp.measurements], manifest)
+        self.assertIn("i_ref_clamp", manifest)
 
 
 if __name__ == "__main__":

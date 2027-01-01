@@ -1,0 +1,61 @@
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * renull-divider probe: tt, 3.30 v, the bench's own temperature sweep without the
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -4.00000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value : -2.90000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value : -1.80000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value : -7.00000e+00Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value :  4.00000e+00Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value :  1.50000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value :  3.70000e+01Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+ Reference value :  9.20000e+01
+No. of Data Rows : 16
+vref27              =  1.20031e+00
+* renull-divider probe: tt, 3.30 v, the bench's own temperature sweep without the
+DC transfer characteristic  Fri Jan  1 15:47:10  2027
+--------------------------------------------------------------------------------
+Index   temp-sweep      v(vref)         v(xbg.vcore)    i(v1)           
+--------------------------------------------------------------------------------
+0	-4.00000e+01	1.194288e+00	1.262255e+00	-2.79437e-05	
+1	-2.90000e+01	1.196722e+00	1.264828e+00	-2.88920e-05	
+2	-1.80000e+01	1.198509e+00	1.266717e+00	-2.98020e-05	
+3	-7.00000e+00	1.199702e+00	1.267978e+00	-3.06762e-05	
+4	4.000000e+00	1.200363e+00	1.268676e+00	-3.15169e-05	
+5	1.500000e+01	1.200557e+00	1.268881e+00	-3.23271e-05	
+6	2.600000e+01	1.200355e+00	1.268668e+00	-3.31099e-05	
+7	3.700000e+01	1.199833e+00	1.268117e+00	-3.38688e-05	
+8	4.800000e+01	1.199071e+00	1.267311e+00	-3.46073e-05	
+9	5.900000e+01	1.198154e+00	1.266342e+00	-3.53294e-05	
+10	7.000000e+01	1.197168e+00	1.265300e+00	-3.60388e-05	
+11	8.100000e+01	1.196208e+00	1.264285e+00	-3.67399e-05	
+12	9.200000e+01	1.195369e+00	1.263398e+00	-3.74369e-05	
+13	1.030000e+02	1.194754e+00	1.262748e+00	-3.81344e-05	
+14	1.140000e+02	1.194468e+00	1.262446e+00	-3.88368e-05	
+15	1.250000e+02	1.194626e+00	1.262613e+00	-3.95493e-05	
+vref27 = 1.200308e+00
+minimum(v(vref)) = 1.194288e+00
+maximum(v(vref)) = 1.200557e+00
+(maximum(v(vref))-minimum(v(vref)))/(vref27*165)*1e6 = 3.165284e+01
+-minimum(i(v1))*1e6 = 3.954932e+01
+ngspice-47 done

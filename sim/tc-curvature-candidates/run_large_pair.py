@@ -136,6 +136,14 @@ def experiment(bench, variant):
             )
         return exp, matrix, ""
     exp, matrix = rc.experiment(bench)
+    if bench == "startup-stability":
+        # run_candidates drops the manifest's XREF-clamp self-check when its own
+        # pinned startup snapshot has no VPREF probe. This runner pins the
+        # December snapshot, which has the probe, so the check stays graded.
+        if "VPREF " not in SNAPSHOTS[bench].read_text():
+            raise cr.HarnessError(f"{SNAPSHOTS[bench].name} has no VPREF probe for i_ref_clamp")
+        kept = {m.name: m for m in exp.measurements}
+        exp.measurements = [kept.get(m.name, m) for m in cr.load_experiment(exp.dir).measurements]
     return exp, matrix, "Binding baseline corners for the survivor regression."
 
 
