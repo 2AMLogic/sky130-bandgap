@@ -609,10 +609,10 @@ def render(study):
         f"{near['core_step_mv']:.3f} mV at the regulated node |",
         f"| #1029 core, mean of increments 2 to 7 | {per['up_1_to_7']:+.2f} ppm/°C up, "
         f"{per['down_1_to_7']:+.2f} ppm/°C down |",
-        f"| Stock layout against stock schematic, VREF at 27 °C | +{span(pl['shift_mv'], '.2f')} mV, "
-        f"worth {span(pl['units_from_vref'], '.2f')} increments |",
-        f"| Stock layout against stock schematic, box TC | −{span(pl['tc_drop_ppm'], '.2f')} ppm/°C, "
-        f"worth {span(pl['units_from_tc'], '.2f')} increments |",
+        f"| Stock layout against stock schematic, VREF at 27 °C | {span(pl['shift_mv'], '.2f')} mV "
+        f"higher, worth {span(pl['units_from_vref'], '.2f')} increments |",
+        f"| Stock layout against stock schematic, box TC | {span(pl['tc_drop_ppm'], '.2f')} ppm/°C "
+        f"lower, worth {span(pl['units_from_tc'], '.2f')} increments |",
         "",
         f"- **Resolution against the 2 ppm/°C goal.** One increment is about 2 ppm/°C only beside "
         f"the null of the #1029 core ({per['up_1']:.1f} up, {per['down_1']:.1f} down). It is "
@@ -627,9 +627,9 @@ def render(study):
         f"{near['tc_at_plus_7_ppm']:.1f} ppm/°C at +7. Removing seven fine units per leg recovers "
         f"{near['tc_correction_ppm']:.1f} ppm/°C.",
         f"- **Residual.** Half an increment leaves up to {near['residual_half_unit_ppm']:.1f} ppm/°C. "
-        f"The larger term is the K share: the stock layout's TC moved by only "
+        f"The larger term is the K share: the stock layout's box TC moved by only "
         f"{span(pl['units_from_tc'], '.1f')} increments' worth, {span(pl['units_gap'], '.1f')} fewer "
-        f"than its VREF. A correction sized from VREF alone would overshoot by that much and leave "
+        f"than its VREF did. A correction sized from VREF alone would overshoot by that much and leave "
         f"{span(near['residual_over_correction_ppm'], '.1f')} ppm/°C.",
         "- **Assumptions.** The post-layout shift acts as a K change and carries over to the "
         "#1029 core unit for unit; the `tt` / 3.30 V probe slopes hold at other corners; units are "
