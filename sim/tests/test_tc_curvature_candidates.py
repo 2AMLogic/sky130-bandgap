@@ -1,5 +1,6 @@
 """The TC screen must measure a real circuit edit on each requested bench."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -288,6 +289,80 @@ class CandidateTests(unittest.TestCase):
         _, startup = screen.experiment("startup-stability")
         self.assertEqual([c.id for c in psrr], ["sf_-40c_2.97v"])
         self.assertEqual({c.id for c in startup}, {"ss_125c_2.97v", "ff_125c_3.63v"})
+
+    def test_startup_regression_grades_only_probes_its_pinned_snapshot_has(self):
+        """The pinned startup snapshot predates issue #908's XREF clamp, so the
+        manifest's `i(vpref)` self-check has no probe there. Every other
+        manifest measurement is kept, limits included."""
+        exp, _ = screen.experiment("startup-stability")
+        manifest = screen.cr.load_experiment(SIM / "startup-stability").measurements
+        self.assertNotIn("VPREF ", screen.snapshot("startup-stability").read_text())
+        self.assertEqual(
+            [m.name for m in manifest if m not in exp.measurements], ["i_ref_clamp"]
+        )
+        self.assertEqual(exp.measurements, [m for m in manifest if m.name != "i_ref_clamp"])
+        with tempfile.TemporaryDirectory() as tmp:
+            clamped = Path(tmp) / "clamped.spice"
+            clamped.write_text("VPREF GR GRCL 0\n")
+            with patch.object(screen, "snapshot", lambda bench: clamped):
+                kept, _ = screen.experiment("startup-stability")
+        self.assertEqual(kept.measurements, manifest)
+
+
+RECORDS = SIM / "tc-curvature-candidates" / "records"
+KEY_FORWARD = "20270101-150248-38428088-renull-divider-output-voltage-tc-key-corners"
+KEY_REVERSE = "20270101-150254-38428088-renull-divider-output-voltage-tc-key-corners-reverse"
+
+
+def committed(record_id):
+    return json.loads((RECORDS / f"{record_id}.json").read_text())
+
+
+def values(corner):
+    return {m["name"]: m["value"] for m in corner["measurements"]}
+
+
+class RenullDividerEvidenceTests(unittest.TestCase):
+    """The committed records say what the screen summary quotes from them."""
+
+    def test_key_corner_record_is_a_passing_subset_and_the_stop_rule_did_not_fire(self):
+        record = committed(KEY_FORWARD)
+        self.assertTrue(record["matrix"]["is_subset"])
+        self.assertIn("Stop rule", record["matrix"]["subset_reason"])
+        self.assertEqual(
+            record["matrix"]["point_ids"],
+            ["tt_27c_3.30v", "sf_27c_3.30v", "fs_27c_3.30v", "ff_27c_2.97v", "fs_27c_2.97v"],
+        )
+        self.assertTrue(record["overall_pass"])
+        self.assertEqual(record["overall_blockers"], [])
+        for corner in record["corners"]:
+            with self.subTest(corner=corner["corner_id"]):
+                v = values(corner)
+                self.assertLess(v["tc_stop_ppm"], screen.STOP_TC_PPM)
+                self.assertEqual(v["tc_stop_ppm"], v["tc_ppm"])
+                self.assertEqual(v["samples_on_branch"], 16)
+                self.assertEqual(corner["operating_point"]["off_branch"], [])
+                self.assertLess(v["iq_peak_ua"], 50)
+                self.assertTrue(1.176 <= v["vref_min"] <= v["vref_27"] <= v["vref_max"] <= 1.224)
+        tc = [values(c)["tc_ppm"] for c in record["corners"]]
+        self.assertEqual((round(min(tc), 2), round(max(tc), 2)), (31.65, 37.89))
+
+    def test_reverse_sweep_lands_on_the_forward_sweep_at_every_sample(self):
+        forward, reverse = committed(KEY_FORWARD), committed(KEY_REVERSE)
+        self.assertEqual((forward["direction"], reverse["direction"]), ("forward", "reverse"))
+        self.assertTrue(reverse["overall_pass"])
+        nodes = screen.OPERATING_POINT["renull-divider"]["nodes"]
+        compared = []
+        for up, down in zip(forward["corners"], reverse["corners"], strict=True):
+            self.assertEqual(up["corner_id"], down["corner_id"])
+            rising = screen.qualify.record_samples(up, "forward", nodes)
+            falling = screen.qualify.record_samples(down, "reverse", nodes)
+            for temperature_c, a, b in zip(screen.TEMP_GRID, rising, falling, strict=True):
+                for name in ("vref", "vcore", "iq_ua", "va", "vb", "vbq"):
+                    self.assertAlmostEqual(a[name], b[name], delta=1e-6 * abs(a[name]))
+                if up["supply_v"] == 2.97 and temperature_c >= 114:
+                    compared.append((up["process"], temperature_c))
+        self.assertEqual(compared, [("ff", 114), ("ff", 125), ("fs", 114), ("fs", 125)])
 
 
 if __name__ == "__main__":

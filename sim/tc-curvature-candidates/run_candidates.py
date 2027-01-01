@@ -262,6 +262,11 @@ def experiment(bench, direction="forward", key_corners=False):
         else:
             # Smallest traversal current and largest injector standing current.
             matrix = [cr.Corner("ss", 125, 2.97), cr.Corner("ff", 125, 3.63)]
+            # The manifest self-checks the XREF clamp of issue #908 through its
+            # VPREF probe. A pinned snapshot without that clamp has nothing to
+            # read, and the check would fail every corner as "not found".
+            if "VPREF " not in snapshot(bench).read_text():
+                exp.measurements = [m for m in exp.measurements if "i(vpref)" not in m.expr]
     return exp, matrix
 
 
