@@ -1,0 +1,20 @@
+* divider-tap-trim probe: tt, 3.30 V, the #1029 core with n_r2_trim=0
+* (fine R2 units added to each leg; 0 is the reference). The bench's own sweep.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include netlist_k0.cir
+.temp 27
+.control
+save all
+dc temp -40 125 11
+meas dc vref27 FIND v(vref) AT=27
+meas dc vcore27 FIND v(xbg.vcore) AT=27
+print v(vref) v(xbg.vcore)
+print vref27
+print vcore27
+print minimum(v(vref))
+print maximum(v(vref))
+print (maximum(v(vref))-minimum(v(vref)))/(vref27*165)*1e6
+print maximum(abs(v(xbg.va)-v(xbg.vb)))
+quit
+.endc
+.end

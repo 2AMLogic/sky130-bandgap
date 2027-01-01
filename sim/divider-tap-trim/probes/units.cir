@@ -1,0 +1,39 @@
+* divider-tap-trim probe: res_high_po units over temperature, tt, W = 1 um.
+* 1 uA through each, so v(node)*1e6 is the resistance in ohm.
+*   r5    one 5 um unit (the ladder's unit)
+*   rpair two 5 um units in parallel (the ladder's half-value element)
+*   rhalf one 1.9155 um unit (half of r5 at 27 C, the alternative not chosen)
+*   rfine one 0.5 um unit (the core's fine R2 unit)
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+I5 0 n5 1u
+X5 n5 0 0 sky130_fd_pr__res_high_po W=1.0 L=5 mult=1 m=1
+IP 0 np 1u
+XP0 np 0 0 sky130_fd_pr__res_high_po W=1.0 L=5 mult=1 m=1
+XP1 np 0 0 sky130_fd_pr__res_high_po W=1.0 L=5 mult=1 m=1
+IH 0 nh 1u
+XH nh 0 0 sky130_fd_pr__res_high_po W=1.0 L=1.9155 mult=1 m=1
+IF 0 nf 1u
+XF nf 0 0 sky130_fd_pr__res_high_po W=1.0 L=0.5 mult=1 m=1
+.temp 27
+.control
+dc temp -40 125 11
+let r5 = v(n5)*1e6
+let rpair = v(np)*1e6
+let rhalf = v(nh)*1e6
+let rfine = v(nf)*1e6
+print r5 rpair rhalf rfine
+meas dc r5_27 FIND r5 AT=27
+meas dc rfine_27 FIND rfine AT=27
+meas dc rhalf_27 FIND rhalf AT=27
+let pair_ratio = rpair/r5
+let half_ratio = rhalf/r5
+let fine_ratio = rfine/r5
+print minimum(pair_ratio) maximum(pair_ratio)
+print minimum(half_ratio) maximum(half_ratio)
+print (maximum(half_ratio)-minimum(half_ratio))/0.5*1e6
+print minimum(fine_ratio) maximum(fine_ratio)
+print (r5[15]-r5[0])/r5_27/165*1e6
+print (rfine[15]-rfine[0])/rfine_27/165*1e6
+quit
+.endc
+.end
