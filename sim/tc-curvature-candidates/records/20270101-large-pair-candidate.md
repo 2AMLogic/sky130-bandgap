@@ -291,8 +291,9 @@ The bench's three outer temperatures run the same in-deck sweep, so the 45 corne
   `klt-sim-af3372125af4453cb47a3134d725`, `klt-sim-47fa0fbf3dbe25532174f4fc8b40` and
   `klt-sim-9a5fe6cc7bbd4047d079b2cd2619` (45-corner). The last three each kept a 32 vCPU launch
   reservation in `klt sim --list-jobs` for some minutes after the cancel; all three were gone by 16:53Z.
-- Fleet use behind the 7 committed fleet records: 14 jobs, 287 s of job time on m6i.4xlarge Spot,
-  247 s of ngspice time. The fleet reports no dollar figure; the issue budgeted 5 USD.
+- Fleet use behind the 7 committed fleet records: 14 jobs, 287 s of job time on Spot (13 jobs on
+  m6i.4xlarge; the 3.30 V job of `20270101-154806` on c7i.4xlarge), 247 s of ngspice time. The fleet
+  reports no dollar figure; the issue budgeted 5 USD.
 - 3 of this study's fleet records report a dirty tree (`20270101-152550-90daa9e1-stock-k-injector-key-corners`, `20270101-152550-90daa9e1-stock-k-key-corners`, `20270101-154806-90daa9e1-large-pair-key-corners`):
   untracked evidence files of this study were present when they ran. No tracked file differed
   from the named commit.

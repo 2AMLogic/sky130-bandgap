@@ -86,7 +86,7 @@ operating points these probes returned on that state.
 | `loop_balanced`: abs(VA − VB) | ≤ 5 mV | 0.093–0.267 mV | 144.9–149.0 mV |
 | `mirror_drive`: VDD − GDRV | ≤ 1.8 V | 1.049–1.440 V | 2.089–2.238 V |
 | `output_headroom`: VDD − core output | ≥ 0.5 V | 1.735–2.403 V | 0.106–0.150 V |
-| `legs_equal`: the three leg currents | within 2 % | within 0.03 % (probes) | 6.5 % apart |
+| `legs_equal`: the three leg currents, signed | all into the PNPs, within 2 % | within 0.03 % (probes) | 6.5 % apart |
 
 `rails`, `supply_delivers` and `pnp_forward` are unchanged from
 [`qualification/README.md`](../../qualification/README.md). The high-current
