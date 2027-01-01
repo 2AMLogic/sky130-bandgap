@@ -1,7 +1,7 @@
 # Work Plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2027-01-01T07:08:27Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T16:23:57Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -39,6 +39,8 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#940**: Post-layout startup time exceeds 1 ms at sf, -40 C, 2.97 V: the GDRV net's parasitic capacitance
+- **#1030**: TC screen: 1:8 large-unit PNP pair (W3p40L3p40) with re-null and output scaling, and the fs/2.97 V hot-corner state it exposes
+- **#1031**: Measure how R2 trim changes box TC and size a magnitude-only trim at an output-divider tap
 
 ## PRs Awaiting Review
 
@@ -60,13 +62,14 @@ Issues carrying `loom:curated`.
 - **#956**: Remediate the DR-005 row 1c untrimmed 3σ accuracy failure *(curated)* *(held)*
 - **#1003**: Re-measure post-layout vref once a klayout-tools release with the resistor terminal-convention fix (#11573) can be pinned *(curated)* *(held)*
 - **#1011**: Re-run the Monte Carlo contributor breakdown on the current PDK pin *(curated)* *(held)*
+- **#1030**: TC screen: 1:8 large-unit PNP pair (W3p40L3p40) with re-null and output scaling, and the fs/2.97 V hot-corner state it exposes *(curated)*
+- **#1031**: Measure how R2 trim changes box TC and size a magnitude-only trim at an output-divider tap *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#1009**: Use one Monte Carlo draw reader for yield and DR-005 qualification *(hermit)* *(held)*
 - **#1017**: Drop the unused sizing-constant re-exports from gen_bandgap_routed *(hermit)* *(held)*
-- **#1019**: Remove redundant netlist reads from extracted trim request generation *(hermit)*
-- **#1022**: Compute the native PEX injector net group with one sort *(hermit)*
+- **#1033**: Share the per-supply corner grid check between batch request builders *(hermit)*
 
 ## Epics
 
@@ -80,11 +83,11 @@ _None._
 | Very important | 0 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 4 |
-| Architect / Hermit proposals | 4 |
+| Curated | 6 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

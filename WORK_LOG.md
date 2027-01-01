@@ -10,6 +10,15 @@ Merged PRs and closed issues recorded by Guide. Initial history covers the
 
 ## Entries
 
+### 2027-01-01
+
+- **PR #1032**: TC screen: renull-divider passes the pinned 45-corner bench at schematic level
+- **PR #1028**: Sort the native PEX injector net group once
+- **PR #1027**: refactor(sim): reuse rendered netlists for extracted trim digests
+- **Issue #1029** (closed): TC screen: re-null K = R2/R1 at the core's zero-slope point and scale the output to 1.20 V with a same-flavor divider
+- **Issue #1022** (closed): Compute the native PEX injector net group with one sort
+- **Issue #1019** (closed): Remove redundant netlist reads from extracted trim request generation
+
 ### 2026-12-30
 
 - **PR #1021**: sim/pex-native: remove the stale generated-reference preflight
