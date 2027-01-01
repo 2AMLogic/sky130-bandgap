@@ -1,0 +1,19 @@
+* renull-divider probe: ll (low sheet resistance), 3.30 V, the bench's own
+* temperature sweep. Reads the supply current where the resistors are
+* smallest; ll is not a corner of the pinned output-voltage-tc matrix.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice ll
+.include netlist.cir
+.temp 27
+.control
+save all
+dc temp -40 125 11
+meas dc vref27 FIND v(vref) AT=27
+print v(vref) v(xbg.vcore) i(v1)
+print vref27
+print minimum(v(vref)) maximum(v(vref))
+print (maximum(v(vref))-minimum(v(vref)))/(vref27*165)*1e6
+print -minimum(i(v1))*1e6
+print maximum(abs(v(xbg.va)-v(xbg.vb)))
+quit
+.endc
+.end

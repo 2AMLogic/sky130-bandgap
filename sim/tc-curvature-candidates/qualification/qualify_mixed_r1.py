@@ -76,14 +76,16 @@ def close(a, b, tol=1e-6):
 # --------------------------------------------------------------------------
 
 
-def unit_drops(sample):
+def unit_drops(sample, head_mult=HEAD_MULT):
     """One number per leg that is proportional to its current, in the
     evidence's own unit (uA for the probes' leg currents, volts for the
-    batch replays' head-chain drops divided by `HEAD_MULT[leg]`). Only the
+    batch replays' head-chain drops divided by `head_mult[leg]`). Only the
     three values' ratios are compared, so the unit does not matter.
+    `head_mult` is the netlist's n_*_ov replica count per leg; the default is
+    mixed-r1's.
     """
     out = {}
-    for leg, mult in HEAD_MULT.items():
+    for leg, mult in head_mult.items():
         current = sample.get(f"leg_{leg}")
         if current is not None:
             out[leg] = current
@@ -92,10 +94,11 @@ def unit_drops(sample):
     return out
 
 
-def branch_checks(sample, supply_v):
-    """Circuit checks for one sample; `sample` maps plain names to V or uA."""
-    nodes = [sample.get(k) for k in ("vref", "va", "vb", "vbq")]
-    drops = unit_drops(sample)
+def branch_checks(sample, supply_v, head_mult=HEAD_MULT, extra_nodes=()):
+    """Circuit checks for one sample; `sample` maps plain names to V or uA.
+    `extra_nodes` are further sample keys held to the `rails` check."""
+    nodes = [sample.get(k) for k in ("vref", "va", "vb", "vbq", *extra_nodes)]
+    drops = unit_drops(sample, head_mult)
     iq, gap = sample.get("iq_ua"), sample.get("loop_gap")
     vbe_gap = sample.get("vbe_gap")
     spread = (max(drops.values()) - min(drops.values())) if len(drops) == 3 else None
@@ -121,17 +124,18 @@ def on_branch(sample, supply_v):
 # --------------------------------------------------------------------------
 
 
-def record_samples(corner, direction="forward"):
+def record_samples(corner, direction="forward", extra_nodes=()):
     """The 16 samples of one qualified-replay corner, in temperature-grid order.
 
     The replay's sample index is the sweep position, so a reverse record is
     re-indexed onto the grid before it is compared with a forward one.
+    `extra_nodes` are further per-sample node names the record carries.
     """
     values = {m["name"]: m["value"] for m in corner.get("measurements", [])}
     rows = []
     for index in range(SAMPLES):
         row = {name: values.get(f"{name}_s{index}") for name in
-               ("vref", "iq", "loop_gap", "vbe_gap", "va", "vb", "vbq", "head_r1", "head_r2a", "head_r2b")}
+               ("vref", "iq", "loop_gap", "vbe_gap", "va", "vb", "vbq", "head_r1", "head_r2a", "head_r2b", *extra_nodes)}
         row["iq_ua"] = row.pop("iq")
         rows.append(row)
     return rows[::-1] if direction == "reverse" else rows
