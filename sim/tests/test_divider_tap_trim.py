@@ -4,10 +4,15 @@ incomplete evidence (issue #1031)."""
 import copy
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from fractions import Fraction
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 SIM = Path(__file__).resolve().parents[1]
 BENCH = SIM / "divider-tap-trim"
@@ -17,11 +22,17 @@ import stock_r2_trim_tc as stock
 import study
 
 RECORDS = BENCH / "records"
+STUDY = RECORDS / "20270101-171408-d7254c07-study.json"
+PIN_IDS = {
+    0: "20270101-170234-66a3d7cb-pin-c0",
+    -1: "20270101-170236-66a3d7cb-pin-cn1",
+    26: "20270101-170239-66a3d7cb-pin-cp26",
+    -26: "20270101-170242-66a3d7cb-pin-cn26",
+}
 
 
-def record(suffix):
-    (path,) = RECORDS.glob(f"*-{suffix}.json")
-    return json.loads(path.read_text())
+def pin_record(code):
+    return json.loads((RECORDS / f"{PIN_IDS[code]}.json").read_text())
 
 
 class LadderTests(unittest.TestCase):
@@ -87,12 +98,22 @@ class LadderTests(unittest.TestCase):
 
     def test_committed_snapshots_are_what_the_runner_builds(self):
         base = tap.reference_body()
-        for suffix, pin_code in (("pin-c0", 0), ("pin-cn1", -1), ("pin-cp26", 26), ("pin-cn26", -26)):
+        for pin_code, record_id in PIN_IDS.items():
             with self.subTest(pin_code=pin_code):
-                (snapshot,) = (BENCH / "netlist-snapshots").glob(f"*-{suffix}.spice")
+                snapshot = BENCH / "netlist-snapshots" / f"{record_id}.spice"
                 self.assertEqual(snapshot.read_text(),
                                  "\n".join(tap.ladder_body(base, pin_code)) + "\n.end\n")
-                self.assertEqual(record(suffix)["ladder"]["pin_code"], pin_code)
+                self.assertEqual(pin_record(pin_code)["ladder"]["pin_code"], pin_code)
+
+    def test_cold_start_defaults_to_the_code_zero_matrix(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(tap.cr, "BUILD_DIR", Path(tmp)):
+            with redirect_stdout(StringIO()):
+                self.assertEqual(tap.main(["--dry-run"]), 0)
+            requests = list(Path(tmp).rglob("request.json"))
+            self.assertEqual(len(requests), len(tap.SUPPLIES))
+            for request in requests:
+                self.assertIn("-pin-c0/", request.as_posix())
+                self.assertEqual(json.loads(request.read_text())["corners"]["process"], list(tap.PROCESSES))
 
 
 class UnitProbeTests(unittest.TestCase):
@@ -120,17 +141,17 @@ class StockComparisonTests(unittest.TestCase):
 class StudyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.full = [record("pin-c0"), record("pin-cn1")]
-        cls.pins = [record("pin-cp26"), record("pin-cn26")]
+        cls.full = [pin_record(0), pin_record(-1)]
+        cls.pins = [pin_record(26), pin_record(-26)]
+        cls.committed = json.loads(STUDY.read_text())
         cls.study = study.grade(cls.full, cls.pins)
 
     def test_committed_study_is_what_the_records_grade_to(self):
-        committed = record("study")
         fresh = json.loads(json.dumps(self.study))
         for name in ("corners", "dr005", "dr002", "dtc", "pin_checks", "reference_delta",
                      "metal_stage_k", "ladder", "overall_pass", "evidence_complete"):
             with self.subTest(name=name):
-                self.assertEqual(fresh[name], committed[name])
+                self.assertEqual(fresh[name], self.committed[name])
 
     def test_every_code_is_graded_and_the_trim_row_passes(self):
         s = self.study
@@ -178,7 +199,7 @@ class StudyTests(unittest.TestCase):
                 self.assertEqual((v[f"tapmin_{tag}"], v[f"tapmax_{tag}"]), (v["vref_min"], v["vref_max"]))
 
     def test_readme_quotes_the_committed_study(self):
-        s, text = record("study"), (BENCH / "README.md").read_text()
+        s, text = self.committed, (BENCH / "README.md").read_text()
         q, k = s["dr005"]["requirements"], s["metal_stage_k"]
         near = k["renulled_core_tt_3v3"]
         deltas = s["reference_delta"].values()
@@ -218,18 +239,144 @@ class StudyTests(unittest.TestCase):
         edit(full)
         return study.grade(full, self.pins)
 
+    def assert_ungraded(self, result, affected):
+        self.assertFalse(result["overall_pass"])
+        self.assertFalse(result["evidence_complete"])
+        self.assertEqual(result["incomplete_corners"], sorted(affected))
+        self.assertEqual(result["dr005"]["overall"], "INSUFFICIENT_EVIDENCE")
+        self.assertFalse(result["dr002"]["overall_pass"])
+        for cid, row in result["dr005"]["corners"].items():
+            self.assertEqual(row["complete"], cid not in affected)
+            for check in result["dr002"]["checks"]:
+                if check["name"].endswith(f"[{cid}]"):
+                    self.assertEqual(check["pass"], cid not in affected)
+
+    def test_batch_blockers_apply_to_the_corners_of_each_record(self):
+        for code in (0, 26):
+            with self.subTest(pin_code=code):
+                bad = pin_record(code)
+                bad.update(overall_pass=False, overall_blockers=["remote model library sha256 mismatch"])
+                full = [bad, self.full[1]] if code == 0 else self.full
+                pins = [bad] if code == 26 else self.pins
+                s = study.grade(full, pins)
+                self.assert_ungraded(s, [f"{c['process']}_{c['supply_v']:.2f}v" for c in bad["corners"]])
+                self.assertIn("remote model library sha256 mismatch", study.render(self.committed | s))
+
+    def test_flat_corner_matrices_cannot_pass_even_if_every_code_is_present(self):
+        full, pins = copy.deepcopy((self.full, self.pins))
+        exp = tap.cr.load_experiment(SIM / tap.BENCH)
+        for rec in full + pins:
+            for corner in rec["corners"]:
+                corner["measurements"] = rec["corners"][0]["measurements"]
+            rec["spread_checks"] = tap.cr.spread_checks(exp, rec["corners"])
+            self.assertFalse(rec["spread_checks"][0]["pass"])
+            rec["overall_pass"] = False
+        s = study.grade(full, pins)
+        self.assertEqual(s["n_readings"], 795)
+        self.assert_ungraded(s, self.study["corners"])
+        self.assertIsNone(s["dtc"]["worst_abs_ppm"])
+        self.assertTrue(all(p["problems"] for p in s["pin_checks"]))
+        self.assertIn("spread below min_spread", study.render(self.committed | s))
+
+    def test_recorded_spread_failure_survives_a_passing_recheck(self):
+        pin = pin_record(26)
+        pin["spread_checks"][0].update({"pass": False, "reason": "failed at collection"})
+        pin["overall_pass"] = False
+        s = study.grade(self.full, [pin])
+        self.assert_ungraded(s, [f"{p}_2.97v" for p in tap.PROCESSES])
+        self.assertIn("failed at collection", study.render(self.committed | s))
+
+    def test_a_measured_current_limit_failure_does_not_erase_trim_evidence(self):
+        def over_limit(full):
+            corner = full[0]["corners"][0]
+            peak = next(m for m in corner["measurements"] if m["name"] == "iq_peak_ua")
+            peak.update({"value": 51.0, "reason": "above max 50", "pass": False})
+            corner["pass"] = full[0]["overall_pass"] = False
+        s = self.mutated(over_limit)
+        self.assertTrue(s["evidence_complete"])
+        self.assertEqual(s["dr005"]["overall"], "PASS")
+        self.assertTrue(s["dr002"]["overall_pass"])
+
+    def test_the_two_matrix_pins_are_required_in_either_order(self):
+        with self.assertRaisesRegex(ValueError, "pin 0"):
+            study.grade([self.pins[0], self.full[1]], [])
+        odd = pin_record(-1)
+        odd["ladder"]["pin_code"] = 25
+        with self.assertRaisesRegex(ValueError, "pin -1"):
+            study.grade([self.full[0], odd], [])
+        self.assertEqual(study.grade(self.full[::-1], [])["reference_delta"], self.study["reference_delta"])
+
+    def test_a_contradictory_pin_check_disqualifies_only_that_corner(self):
+        pin = pin_record(26)
+        for m in pin["corners"][0]["measurements"]:
+            if m["name"] in ("tap27_cp26", "tapmin_cp26", "tapmax_cp26", "vref_27", "vref_min", "vref_max"):
+                m["value"] -= 0.010
+        s = study.grade(self.full, [pin])
+        self.assert_ungraded(s, ["tt_2.97v"])
+        check = s["pin_checks"][0]
+        self.assertAlmostEqual(check["worst_dv_uv"], 10000)
+        self.assertIn("tt_2.97v", " ".join(check["problems"]))
+        self.assertIn("+26", " ".join(s["corners"]["tt_2.97v"]["problems"]))
+
+    def test_a_pin_check_cannot_silently_skip_requested_corners(self):
+        pin = pin_record(26)
+        pin["corners"].pop(0)
+        self.assert_ungraded(study.grade(self.full, [pin]), ["tt_2.97v"])
+        pin["corners"].clear()
+        s = study.grade(self.full, [pin])
+        self.assert_ungraded(s, [f"{p}_2.97v" for p in tap.PROCESSES])
+        self.assertIsNone(s["pin_checks"][0]["worst_dv_uv"])
+        self.assertIn("| +26 | 5 | 0 | n/a | n/a |", study.render(self.committed | s))
+
+    def test_pin_check_includes_the_actual_pin_and_other_taps_at_bench_resolution(self):
+        for name, delta, valid in (("vref_27", 1e-6, True), ("vref_27", 10e-6, False),
+                                   ("tc_ppm", 0.1, False), ("tapmin_cp2", 10e-6, False)):
+            with self.subTest(name=name, delta=delta):
+                pin = pin_record(26)
+                next(m for m in pin["corners"][0]["measurements"] if m["name"] == name)["value"] += delta
+                s = study.grade(self.full, [pin])
+                if valid:
+                    self.assertTrue(s["overall_pass"])
+                else:
+                    self.assert_ungraded(s, ["tt_2.97v"])
+
+    def test_cli_reports_incomplete_evidence_when_code_zero_is_unavailable(self):
+        exp, matrix = tap.experiment(0)
+        home = next(c for c in matrix if (c.process, c.supply_v) == ("tt", 3.3))
+        for failure in ("tapmax_c0", "tap27_c0", "missing corner"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                rec = pin_record(0)
+                index = next(i for i, c in enumerate(rec["corners"]) if c["corner_id"] == home.id)
+                if failure == "missing corner":
+                    rec["corners"][index] = tap.batch_sim.synthetic_failure(
+                        exp, home, tap.screen.TIMEOUT_S, "no result returned", tap.cr.evaluate_measurements, None)
+                    rec["overall_blockers"] = [f"{home.id}: no result returned"]
+                else:
+                    measurements = rec["corners"][index]["measurements"]
+                    next(m for m in measurements if m["name"] == failure)["value"] = (
+                        0.0 if failure == "tap27_c0" else None)
+                rec["overall_pass"] = False
+                path = Path(tmp) / "missing.json"
+                path.write_text(json.dumps(rec))
+                run = subprocess.run(
+                    [sys.executable, "-B", BENCH / "study.py", path, RECORDS / f"{PIN_IDS[-1]}.json", "--print"],
+                    capture_output=True, text=True)
+                self.assertEqual(run.returncode, 2, run.stderr)
+                self.assertIn("Evidence is INCOMPLETE", run.stdout)
+                self.assertIn("INSUFFICIENT_EVIDENCE", run.stdout)
+                self.assertIn("tt_3.30v` | not graded", run.stdout)
+                self.assertRegex(run.stdout, r"\| \+1 \| b \| .* \| n/a \|")
+                if failure == "missing corner":
+                    self.assertIn("no result returned", run.stdout)
+
     def test_a_missing_reading_withholds_the_pass(self):
         def drop(full):
             corner = next(c for c in full[1]["corners"] if study.key(c) == ("ff", 2.97))
             next(m for m in corner["measurements"] if m["name"] == "tapmax_cp7")["value"] = None
         s = self.mutated(drop)
-        self.assertFalse(s["overall_pass"])
-        self.assertEqual(s["incomplete_corners"], ["ff_2.97v"])
+        self.assert_ungraded(s, ["ff_2.97v"])
         self.assertIn("code +7 has no reading", s["corners"]["ff_2.97v"]["problems"])
-        self.assertEqual(s["dr005"]["overall"], "INSUFFICIENT_EVIDENCE")
-        self.assertFalse(any(c["pass"] for c in s["dr002"]["checks"] if c["name"].endswith("[ff_2.97v]")))
-        self.assertIn("ff_2.97v", study.render(s | {"record_id": "x", "sources": record("study")["sources"],
-                                                    "fleet_use": record("study")["fleet_use"]}))
+        self.assertIn("ff_2.97v", study.render(self.committed | s))
 
     def test_an_off_branch_sample_withholds_the_pass(self):
         def collapse(full):

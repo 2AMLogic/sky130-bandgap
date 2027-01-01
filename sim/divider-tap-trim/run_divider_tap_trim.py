@@ -23,7 +23,7 @@ code 0 is the reference tap (j = 14) in state a. Codes run -26..+26.
 One deck reads every code of its state. Nothing is attached to the tap in
 this bench except the solver seed on the pin, so the chain's whole-unit nodes
 are the unloaded taps. `--pin-code` says which code the graded VREF pin is
-wired to; its parity picks the state. Pin 0 and pin -1 together cover all 53
+wired to (default 0). Its parity picks the state. Pin 0 and pin -1 cover all 53
 codes. A deck with the pin moved to an end code is the check that a chain
 node reads what the pin would.
 
@@ -176,8 +176,8 @@ def subset_reason(pin_code, supplies):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--pin-code", type=int, required=True, choices=CODES, metavar="CODE",
-                        help="the code the VREF pin is wired to; its parity picks the state")
+    parser.add_argument("--pin-code", type=int, default=0, choices=CODES, metavar="CODE",
+                        help="the code the VREF pin is wired to (default 0, state a)")
     parser.add_argument("--supply", type=float, action="append", choices=SUPPLIES,
                         help="run this supply only (repeatable); default all three")
     parser.add_argument("--backend", choices=["batch"], default="batch")

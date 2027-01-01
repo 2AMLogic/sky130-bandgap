@@ -184,6 +184,12 @@ tolerance (1.2 µV at 1.2 V) plus half of the seventh digit klt reports
 (0.5 µV). The changes the study finds, up to 0.0077 ppm/°C, are that seventh
 digit: one microvolt on one extreme is 0.005 ppm/°C.
 
+For a pin check, the study compares the VREF pin and each tap with the
+corresponding full-matrix tap. The allowed differences are 3.4 µV at 27 °C
+and at each sweep extreme (two readings at 1.7 µV each) and 0.034 ppm/°C
+for box TC (four extremes). A discrepancy above either bound leaves that
+corner ungraded for both DR-005 and DR-002.
+
 The result is expected. Every unit is the same cell, so each tap is a fixed
 fraction of the regulated node at every temperature, and the box TC is a
 ratio of voltages on one node.
@@ -250,6 +256,16 @@ not per die.
 | `records/*-stock-r2-trim-tc.*` | The stock comparison |
 | `netlist-snapshots/` | The netlist each batch record ran |
 | `probes/` | Single-corner local probes: five for the K sizing, one for the unit's temperature tracking |
+
+The runner defaults to pin 0. Use `--dry-run` to build requests without
+submitting them. The study requires full matrices with the pin at 0 and −1
+in either order. Supply additional decks through `--pin-check`.
+
+Batch blockers and failed spread checks invalidate the corners covered by
+that record. The study grades measured trim limits separately. Missing or
+zero 27 °C tap voltages leave box TC undefined. Without a code-zero box TC,
+the other codes retain their readings and ΔTC is unavailable. The study
+exits 2 for incomplete evidence or a failed trim grade.
 
 ```sh
 # fleet runs (each mints a new record)

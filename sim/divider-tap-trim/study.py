@@ -16,6 +16,7 @@ one fails or evidence is incomplete.
 import argparse
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -42,6 +43,7 @@ SPAN_C = 165.0
 # 1.2 V) and half a digit of the seven klt reports. A box TC has two extremes;
 # a difference of two box TCs has four.
 READING_V = 1.2e-6 + 0.5e-6
+VOLTAGE_DIFF_V = 2 * READING_V
 RESOLUTION_PPM = 4 * READING_V / (1.2 * SPAN_C) * 1e6
 # DR-026's footprint of one 5 um unit and its remaining layout headroom (um2).
 UNIT_UM2 = 75.58 * 13.60 / 98
@@ -58,7 +60,7 @@ def unit_ohm(length_um):
 
 
 def box_tc(v_max, v_min, v_27):
-    if None in (v_max, v_min, v_27):
+    if None in (v_max, v_min, v_27) or v_27 == 0:
         return None
     return (v_max - v_min) / (v_27 * SPAN_C) * 1e6
 
@@ -71,8 +73,34 @@ def key(corner):
     return corner["process"], round(corner["supply_v"], 2)
 
 
-def corner_problems(corner):
-    """Why a corner's readings cannot be graded; empty when they can."""
+def record_problems(record):
+    """Evidence failures shared by the record's corners. A measured limit
+    failure also clears overall_pass, but leaves the trim data usable."""
+    execution = record["execution"]
+    problems = list(record.get("overall_blockers") or [])
+    problems.extend(execution.get("blockers") or [])
+    if execution.get("remote_pdk_matches_pin") is False:
+        problems.append("remote PDK differs from the pinned library")
+
+    # Preserve the batch verdict and also catch a stale pass on a flat matrix.
+    checks = record.get("spread_checks") or []
+    if not checks:
+        problems.append("missing corner spread checks")
+    exp = tap.cr.load_experiment(SIM / tap.BENCH)
+    for check in checks + tap.cr.spread_checks(exp, record["corners"]):
+        if not check.get("pass"):
+            reason = check.get("reason") or "corner coverage unverified"
+            problems.append(f"{check['measurement']} spread check failed ({reason})")
+    return list(dict.fromkeys(problems))
+
+
+def read_corner(record, process, supply):
+    """Return a single corner's measurements and any evidence failures."""
+    found = [c for c in record["corners"] if key(c) == (process, round(supply, 2))]
+    if len(found) != 1:
+        return {}, [f"expected one corner in the record, found {len(found)}"]
+    corner = found[0]
+    v = values(corner)
     out = []
     if corner.get("timed_out"):
         out.append("timed out")
@@ -83,14 +111,13 @@ def corner_problems(corner):
         out.append(f"off the operating point at {sample['temperature_c']} C ({', '.join(sample['failed'])})")
     if point.get("on_branch") != SAMPLES and not point.get("off_branch"):
         out.append("operating point not recorded for all 16 samples")
-    if values(corner).get("n_temp_points") != SAMPLES:
+    if v.get("n_temp_points") != SAMPLES:
         out.append("the sweep did not return 16 points")
-    return out
+    return v, out
 
 
-def taps(corner, state):
+def tap_readings(v, state):
     """{code: tap_27 / tap_min / tap_max / tc_ppm} for the codes one deck carries."""
-    v = values(corner)
     out = {}
     for code in tap.state_codes(state):
         tag = tap.code_tag(code)
@@ -100,6 +127,25 @@ def taps(corner, state):
     return out
 
 
+def compare_reading(label, row, node, problems):
+    """Compare one sweep to its full-matrix node within the bench resolution."""
+    voltages = ("tap_27", "tap_min", "tap_max")
+    if node["tc_ppm"] is None or None in row.values():
+        problems.append(f"{label} has no reading")
+        return None
+    dv = max(abs(row[k] - node[k]) for k in voltages)
+    dtc = abs(row["tc_ppm"] - node["tc_ppm"])
+    if dv > VOLTAGE_DIFF_V or dtc > RESOLUTION_PPM:
+        problems.append(f"{label} disagrees with the full-matrix tap by "
+                        f"{dv * 1e6:.2f} µV and {dtc:.4f} ppm/°C")
+    return dv * 1e6, dtc
+
+
+def pin_reading(v):
+    return {"tap_27": v.get("vref_27"), "tap_min": v.get("vref_min"),
+            "tap_max": v.get("vref_max"), "tc_ppm": v.get("tc_ppm")}
+
+
 def vcore_27(v):
     return v["vcore_s6"] + (v["vcore_s7"] - v["vcore_s6"]) / 11
 
@@ -107,32 +153,36 @@ def vcore_27(v):
 def merge(records):
     """One entry per (process, supply): every code, and what is wrong with it."""
     by_state = {r["ladder"]["state"]: r for r in records}
-    if sorted(by_state) != ["a", "b"] or len(records) != 2:
+    pins = {s: r["ladder"].get("pin_code") for s, r in by_state.items()}
+    if pins != {"a": 0, "b": -1} or len(records) != 2:
         raise ValueError("need one state-a record (pin 0) and one state-b record (pin -1)")
+    blockers = [f"state {state}: {p}" for state, rec in by_state.items() for p in record_problems(rec)]
     corners = {}
     for supply in tap.SUPPLIES:
         for process in tap.PROCESSES:
-            entry = {"process": process, "supply_v": supply, "codes": {}, "problems": [],
+            entry = {"process": process, "supply_v": supply, "codes": {}, "problems": blockers.copy(),
                      "vcore_max": None}
             for state, record in by_state.items():
-                found = [c for c in record["corners"] if key(c) == (process, round(supply, 2))]
-                if len(found) != 1:
-                    entry["problems"].append(f"state {state}: corner not in the record")
-                    found = [{"measurements": []}]
+                v, issues = read_corner(record, process, supply)
+                entry["codes"].update(tap_readings(v, state))
+                pin_code = pins[state]
+                node = entry["codes"][pin_code]
+                if node["tc_ppm"] is not None:
+                    compare_reading(f"pin {pin_code:+d}", pin_reading(v), node, issues)
+                core = [v.get(f"vcore_s{i}") for i in range(SAMPLES)]
+                if None in core:
+                    issues.append("incomplete regulated-node sweep")
                 else:
-                    entry["problems"] += [f"state {state}: {p}" for p in corner_problems(found[0])]
-                    v = values(found[0])
-                    core = [v.get(f"vcore_s{i}") for i in range(SAMPLES)]
-                    if None not in core:
-                        entry["vcore_max"] = max(core + [entry["vcore_max"] or 0])
-                    if state == "a" and None not in core:
+                    entry["vcore_max"] = max(core + [entry["vcore_max"] or 0])
+                    if pin_code == 0:
                         entry["code0_pin"] = {k: v.get(k) for k in ("vref_27", "tc_ppm", "iq_27_ua", "iq_peak_ua")}
                         entry["code0_pin"]["vcore_27"] = vcore_27(v)
-                entry["codes"].update(taps(found[0], state))
-            unread = sorted(c for c, row in entry["codes"].items() if row["tc_ppm"] is None)
-            entry["problems"] += [f"code {c:+d} has no reading" for c in unread]
+                entry["problems"].extend(f"state {state}: {p}" for p in issues)
             base = entry["codes"][0]["tc_ppm"]
-            for row in entry["codes"].values():
+            for c, row in entry["codes"].items():
+                if row["tc_ppm"] is None:
+                    reason = "has zero tap voltage at 27 C" if row["tap_27"] == 0 else "has no reading"
+                    entry["problems"].append(f"code {c:+d} {reason}")
                 row["dtc_ppm"] = None if None in (row["tc_ppm"], base) else row["tc_ppm"] - base
             corners[f"{process}_{supply:.2f}v"] = entry
     return corners
@@ -175,32 +225,36 @@ def dr002_checks(corners):
 
 def pin_checks(corners, pin_records):
     """A deck with the pin on another code against the chain node that carries
-    that code in the full-matrix deck: every code of the state, every corner."""
+    that code in the full-matrix deck. Flag affected corners before grading."""
     out = []
     for record in pin_records:
         state, pin_code = record["ladder"]["state"], record["ladder"]["pin_code"]
-        worst = {"dv_uv": 0.0, "dtc_ppm": 0.0}
-        compared, problems, pin_rows = 0, [], []
-        for corner in record["corners"]:
-            cid = f"{corner['process']}_{corner['supply_v']:.2f}v"
-            problems += [f"{cid}: {p}" for p in corner_problems(corner)]
-            pin_v = values(corner)
-            for code, row in taps(corner, state).items():
-                full = corners[cid]["codes"][code]
-                if None in (row["tc_ppm"], full["tc_ppm"]):
-                    problems.append(f"{cid}: code {code:+d} has no reading")
-                    continue
-                compared += 1
-                dv = max(abs(row[k] - full[k]) for k in ("tap_27", "tap_min", "tap_max")) * 1e6
-                worst["dv_uv"] = max(worst["dv_uv"], dv)
-                worst["dtc_ppm"] = max(worst["dtc_ppm"], abs(row["tc_ppm"] - full["tc_ppm"]))
-            node = corners[cid]["codes"][pin_code]
-            pin_rows.append({"corner_id": cid, "pin_27": pin_v.get("vref_27"),
-                             "pin_tc_ppm": pin_v.get("tc_ppm"), "node_27": node["tap_27"],
+        if pin_code not in tap.state_codes(state):
+            raise ValueError(f"pin code {pin_code} is inconsistent with state {state}")
+        blockers = record_problems(record)
+        diffs, problems, pin_rows = [], blockers.copy(), []
+        # Visit the requested points even if a result never arrived.
+        for process, _, supply in record["matrix"]["points"]:
+            cid = f"{process}_{supply:.2f}v"
+            v, issues = read_corner(record, process, supply)
+            codes = corners[cid]["codes"]
+            for code, row in tap_readings(v, state).items():
+                diff = compare_reading(f"code {code:+d}", row, codes[code], issues)
+                if diff is not None:
+                    diffs.append(diff)
+            # The pin's own measurements are independent of the per-code
+            # fields. Keep the table's maxima like-for-like (tap vs tap).
+            pin, node = pin_reading(v), codes[pin_code]
+            compare_reading(f"pin {pin_code:+d}", pin, node, issues)
+            problems.extend(f"{cid}: {p}" for p in issues)
+            corners[cid]["problems"].extend(f"pin check {record['record_id']}: {p}" for p in blockers + issues)
+            pin_rows.append({"corner_id": cid, "pin_27": pin["tap_27"],
+                             "pin_tc_ppm": pin["tc_ppm"], "node_27": node["tap_27"],
                              "node_tc_ppm": node["tc_ppm"]})
         out.append({"record_id": record["record_id"], "state": state, "pin_code": pin_code,
-                    "corners": len(record["corners"]), "readings_compared": compared,
-                    "worst_dv_uv": worst["dv_uv"], "worst_dtc_ppm": worst["dtc_ppm"],
+                    "corners": len(pin_rows), "readings_compared": len(diffs),
+                    "worst_dv_uv": max((dv for dv, _ in diffs), default=None),
+                    "worst_dtc_ppm": max((dtc for _, dtc in diffs), default=None),
                     "pin": pin_rows, "problems": problems})
     return out
 
@@ -213,7 +267,7 @@ def reference_delta(corners, reference=REFERENCE):
     for cid, entry in corners.items():
         pin = entry.get("code0_pin")
         r = ref[(entry["process"], round(entry["supply_v"], 2))]
-        if not pin or None in pin.values():
+        if entry["problems"] or not pin or None in pin.values():
             rows[cid] = None
             continue
         rows[cid] = {
@@ -321,12 +375,12 @@ def metal_stage_k():
 
 def grade(records, pin_records):
     corners = merge(records)
+    pins = pin_checks(corners, pin_records)
     results = {("divider-tap", e["process"], e["supply_v"], code):
                {"vref_27": None if e["problems"] else row["tap_27"]}
                for e in corners.values() for code, row in e["codes"].items()}
     dr005 = chained.qualify_dr005(results, config="divider-tap", codes=tap.CODES)
     checks = dr002_checks(corners)
-    pins = pin_checks(corners, pin_records)
     graded = [(abs(row["dtc_ppm"]), cid, code) for cid, e in corners.items() if not e["problems"]
               for code, row in e["codes"].items()]
     worst = max(graded, default=None)
@@ -345,7 +399,7 @@ def grade(records, pin_records):
             "resolution_basis": "four extremes of two box TCs, each reading good to the solver's reltol "
                                 "(1e-6 of 1.2 V = 1.2 uV) plus half of klt's seventh digit (0.5 uV): "
                                 "4 x 1.7 uV / (1.2 V x 165 degC)",
-            "resolved": bool(worst) and worst[0] > RESOLUTION_PPM,
+            "resolved": worst[0] > RESOLUTION_PPM if worst else None,
         },
         "dr005": dr005,
         "dr002": {"checks": checks, "overall_pass": all(c["pass"] for c in checks),
@@ -401,11 +455,11 @@ def render(study):
     if worst:
         verb = "above" if dtc["resolved"] else "below"
         out += [
-            f"**Moving the tap leaves box TC where code 0 has it: the largest change over "
-            f"{study['n_codes']} codes and {len(done)} corners is {worst['value']:.4f} ppm/°C "
+            f"**The largest change in box TC from code 0 over "
+            f"{study['n_codes']} codes and {len(done)} graded corners is {worst['value']:.4f} ppm/°C "
             f"(code {worst['code']:+d}, `{worst['corner_id']}`), {verb} the "
             f"{dtc['resolution_ppm']:.3f} ppm/°C this bench resolves.** Box TC is "
-            f"{span(study['tc_ppm_range'], '.2f')} ppm/°C over every code and corner. The DR-002 "
+            f"{span(study['tc_ppm_range'], '.2f')} ppm/°C over those readings. The DR-002 "
             f"trim on R2 moves the stock core's box TC by {span(stock_steps.values(), '+.2f')} "
             "ppm/°C per code.",
             "",
@@ -415,8 +469,9 @@ def render(study):
         f"**The ladder {verdict[q['overall']]} the range, step and coverage limits of the DR-005 "
         f"trim row at schematic level, and "
         f"{'passes' if study['dr002']['overall_pass'] else 'does not pass'} the DR-002 engineering "
-        f"checks.** Evidence is {'complete' if study['evidence_complete'] else 'INCOMPLETE'}: "
-        f"{study['n_readings']} of {study['n_corners'] * study['n_codes']} code readings.",
+        f"checks.** Evidence is {'complete' if study['evidence_complete'] else 'INCOMPLETE'} "
+        f"with {study['n_readings']} of {study['n_corners'] * study['n_codes']} code readings "
+        f"and {len(done)} of {study['n_corners']} corners graded.",
         "",
         "| DR-005 requirement at 27 °C | Limit | Worst corner | Verdict |",
         "|---|---|---:|---|",
@@ -560,10 +615,14 @@ def render(study):
             "|---|---:|---:|---:|---:|---:|",
         ]
         for p in study["pin_checks"]:
+            dv = "n/a" if p["worst_dv_uv"] is None else f"{p['worst_dv_uv']:.2f}"
+            dt = "n/a" if p["worst_dtc_ppm"] is None else f"{p['worst_dtc_ppm']:.4f}"
             out.append(f"| `{p['record_id']}` | {p['pin_code']:+d} | {p['corners']} | {p['readings_compared']} "
-                       f"| {p['worst_dv_uv']:.2f} | {p['worst_dtc_ppm']:.4f} |")
-        out += ["", "Differences are against the full-matrix record at the same corner and code, "
-                    "over the 27 °C, minimum and maximum readings.", ""]
+                       f"| {dv} | {dt} |")
+        out += ["", "The table compares each tap with its full-matrix reading at 27 °C and at "
+                    "both sweep extremes. Each tap and the VREF pin must agree with the corresponding "
+                    f"full-matrix tap within {VOLTAGE_DIFF_V * 1e6:.1f} µV (two readings) and "
+                    f"{RESOLUTION_PPM:.3f} ppm/°C (four extremes) for the corner to be graded.", ""]
     else:
         out += ["No pin-check record was given.", ""]
     home = "tt_3.30v"
@@ -583,8 +642,9 @@ def render(study):
         if row["tc_ppm"] is None:
             out.append(f"| {code:+d} | {state} | {j} | no reading | | | | |")
         else:
+            delta = "n/a" if row["dtc_ppm"] is None else f"{row['dtc_ppm']:+.4f}"
             out.append(f"| {code:+d} | {state} | {j} | {row['tap_min']:.6f} | {row['tap_27']:.6f} "
-                       f"| {row['tap_max']:.6f} | {row['tc_ppm']:.4f} | {row['dtc_ppm']:+.4f} |")
+                       f"| {row['tap_max']:.6f} | {row['tc_ppm']:.4f} | {delta} |")
     near, pl = k["renulled_core_tt_3v3"], k["post_layout"]
     per = near["dtc_per_unit_ppm"]
     out += [
@@ -679,12 +739,13 @@ def render(study):
              + [("#1029 reference", src["reference"]), ("Stock trim", src["stock_trim"]),
                 ("Post-layout TC", src["post_layout"])])
     out += [f"| {label} | `{s['json']}` | `{s['sha256'][:16]}…` |" for label, s in named]
+    pin_args = ["--pin-check", *(s["json"] for s in src["pin_checks"])] if src["pin_checks"] else []
     out += [
         "",
         "```sh",
         "python3 sim/divider-tap-trim/study.py \\",
-        *(f"  {s['json']} \\" for s in src["full_matrix"]),
-        "  --pin-check " + " ".join(s["json"] for s in src["pin_checks"]) + " --print",
+        *(f"  {shlex.quote(s['json'])} \\" for s in src["full_matrix"]),
+        "  " + shlex.join([*pin_args, "--print"]),
         "```",
         "",
     ]
@@ -710,7 +771,9 @@ def fleet_use(records):
 
 
 def source(path):
-    return {"json": str(path.resolve().relative_to(REPO)), "sha256": sha256_file(path)}
+    path = path.resolve()
+    name = path.relative_to(REPO) if path.is_relative_to(REPO) else path
+    return {"json": str(name), "sha256": sha256_file(path)}
 
 
 def main(argv):
@@ -721,7 +784,10 @@ def main(argv):
     args = parser.parse_args(argv)
     load = lambda p: json.loads(p.read_text())
     records, pins = [load(p) for p in args.records], [load(p) for p in args.pin_check]
-    study = grade(records, pins)
+    try:
+        study = grade(records, pins)
+    except ValueError as err:
+        parser.error(str(err))
     study["fleet_use"] = fleet_use(records + pins)
     stamp, git, now = new_record_id()
     study |= {
