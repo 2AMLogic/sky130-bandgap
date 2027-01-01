@@ -1,0 +1,45 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * divider-tap-trim probe: tt, 3.30 v, the #1029 core with n_r2_trim=1
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value : -4.00000e+01 Reference value : -1.80000e+01 Reference value :  4.80000e+01
+No. of Data Rows : 16
+vref27              =  1.20258e+00
+vcore27             =  1.27102e+00
+     * divider-tap-trim probe: tt, 3.30 v, the #1029 core with n_r2_trim=1
+     DC transfer characteristic  Fri Jan  1 17:06:46  2027
+--------------------------------------------------------------------------------
+Index   temp-sweep      v(vref)         v(xbg.vcore)    
+--------------------------------------------------------------------------------
+0	-4.00000e+01	1.196095e+00	1.264165e+00	
+1	-2.90000e+01	1.198611e+00	1.266825e+00	
+2	-1.80000e+01	1.200478e+00	1.268797e+00	
+3	-7.00000e+00	1.201749e+00	1.270141e+00	
+4	4.000000e+00	1.202486e+00	1.270920e+00	
+5	1.500000e+01	1.202754e+00	1.271204e+00	
+6	2.600000e+01	1.202625e+00	1.271068e+00	
+7	3.700000e+01	1.202176e+00	1.270592e+00	
+8	4.800000e+01	1.201485e+00	1.269862e+00	
+9	5.900000e+01	1.200638e+00	1.268967e+00	
+10	7.000000e+01	1.199723e+00	1.268000e+00	
+11	8.100000e+01	1.198833e+00	1.267059e+00	
+12	9.200000e+01	1.198065e+00	1.266248e+00	
+13	1.030000e+02	1.197521e+00	1.265672e+00	
+14	1.140000e+02	1.197309e+00	1.265448e+00	
+15	1.250000e+02	1.197541e+00	1.265694e+00	
+vref27 = 1.202585e+00
+vcore27 = 1.271024e+00
+minimum(v(vref)) = 1.196095e+00
+maximum(v(vref)) = 1.202754e+00
+(maximum(v(vref))-minimum(v(vref)))/(vref27*165)*1e6 = 3.356249e+01
+maximum(abs(v(xbg.va)-v(xbg.vb))) = 1.903649e-04
+ngspice-47 done
