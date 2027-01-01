@@ -167,6 +167,14 @@ def build():
             f"candidate with n_r2={n_r2}, the pinned `dc temp -40 125 11`", f"renull_n{n_r2}.net.cir",
             ["dc temp -40 125 11", f"wrdata renull_n{n_r2}.txt v(vref) v1#branch v(xbg.va) v(xbg.vb)"],
             temp=27, corner=RENULL_CORNER)
+    # The scaled output is an unbuffered tap: one operating point with the
+    # 500 kohm load of sim/load-regulation on it, then with the load removed.
+    decks["load_500k"] = deck(
+        "candidate as graded, 27 C, 500 kohm from the scaled output to ground, then open",
+        "renull_n63.net.cir",
+        ["op", "wrdata load_500k_loaded.txt v(vref) v(xbg.vcore) v1#branch", "alter rload = 1e15", "op",
+         "wrdata load_500k_open.txt v(vref) v(xbg.vcore) v1#branch"],
+        temp=27, cards=["RLOAD VREF 0 500k"], corner=RENULL_CORNER)
     for name, text in decks.items():
         (HERE / f"{name}.cir").write_text(text)
     print(f"{len(decks)} decks in {HERE.relative_to(cr.REPO_ROOT)}")
@@ -225,7 +233,7 @@ def log_notes(name):
 
 
 def summarize():
-    out = {"process": PROCESS, "supply_v": SUPPLY_V, "tc_bench": {}, "gdrv_sweep": {}, "ramp": {}, "kick": {}, "renull": {},
+    out = {"process": PROCESS, "supply_v": SUPPLY_V, "tc_bench": {}, "gdrv_sweep": {}, "ramp": {}, "kick": {}, "renull": {}, "load_500k": {},
            "renull_corner": {"process": RENULL_CORNER[0], "supply_v": RENULL_CORNER[1]}}
     names = list(TC_VECTORS)
     for circuit in CIRCUITS:
@@ -278,6 +286,9 @@ def summarize():
             "iq_peak_ua": max(abs(r["i_supply"]) for r in rows) * 1e6,
             "loop_gap_max_mv": max(abs(r["va"] - r["vb"]) for r in rows) * 1e3,
         }
+    reads = {k: table(HERE / f"load_500k_{k}.txt", ["vref", "core", "i_supply"])[0] for k in ("loaded", "open")}
+    out["load_500k"] = {k: {"vref": r["vref"], "core": r["core"], "iq_ua": abs(r["i_supply"]) * 1e6} for k, r in reads.items()}
+    out["load_500k"]["shift_mv"] = (reads["loaded"]["vref"] - reads["open"]["vref"]) * 1e3
     (HERE / "summary.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print("summary.json written")
 
