@@ -106,14 +106,24 @@ def read_corner(record, process, supply):
         out.append("timed out")
     if (corner.get("batch") or {}).get("failure"):
         out.append(f"batch failure: {corner['batch']['failure']}")
+    # Keep reported failures even if a replay of the raw vectors now passes.
     point = corner.get("operating_point") or {}
-    for sample in point.get("off_branch") or []:
+    off = list(point.get("off_branch") or [])
+    if not off:
+        summary = next((m for m in corner["measurements"] if m["name"] == "samples_on_branch"), {})
+        if point.get("on_branch") != SAMPLES or summary.get("value") != SAMPLES or not summary.get("pass"):
+            out.append(summary.get("reason") or f"operating point not recorded for all {SAMPLES} samples")
+    check = tap.CHECK
+    samples = tap.screen.qualify.record_samples(corner, record.get("direction", "forward"), check["nodes"])
+    for temp, sample in zip(tap.screen.TEMP_GRID, samples, strict=True):
+        failed = tap.screen.qualify.branch_checks(sample, supply, check["head"], check["nodes"])["failed"]
+        if failed:
+            off.append({"temperature_c": temp, "failed": failed})
+    for sample in off:
         out.append(f"off the operating point at {sample['temperature_c']} C ({', '.join(sample['failed'])})")
-    if point.get("on_branch") != SAMPLES and not point.get("off_branch"):
-        out.append("operating point not recorded for all 16 samples")
     if v.get("n_temp_points") != SAMPLES:
-        out.append("the sweep did not return 16 points")
-    return v, out
+        out.append(f"the sweep did not return {SAMPLES} points")
+    return v, list(dict.fromkeys(out))
 
 
 def tap_readings(v, state):
@@ -157,11 +167,12 @@ def merge(records):
     if pins != {"a": 0, "b": -1} or len(records) != 2:
         raise ValueError("need one state-a record (pin 0) and one state-b record (pin -1)")
     blockers = [f"state {state}: {p}" for state, rec in by_state.items() for p in record_problems(rec)]
+    lo, hi = chained.VREF_SANITY_V
     corners = {}
     for supply in tap.SUPPLIES:
         for process in tap.PROCESSES:
-            entry = {"process": process, "supply_v": supply, "codes": {}, "problems": blockers.copy(),
-                     "vcore_max": None}
+            entry = {"process": process, "supply_v": supply, "codes": {}, "problems": blockers.copy()}
+            peaks = {}
             for state, record in by_state.items():
                 v, issues = read_corner(record, process, supply)
                 entry["codes"].update(tap_readings(v, state))
@@ -173,11 +184,17 @@ def merge(records):
                 if None in core:
                     issues.append("incomplete regulated-node sweep")
                 else:
-                    entry["vcore_max"] = max(core + [entry["vcore_max"] or 0])
+                    peaks[state] = max(core)
                     if pin_code == 0:
                         entry["code0_pin"] = {k: v.get(k) for k in ("vref_27", "tc_ppm", "iq_27_ua", "iq_peak_ua")}
                         entry["code0_pin"]["vcore_27"] = vcore_27(v)
                 entry["problems"].extend(f"state {state}: {p}" for p in issues)
+            # Keep the archived peak summary, but test each deck before a
+            # healthy peak can hide a low one. This is a measured DR-002 failure.
+            entry["vcore_max"] = max(peaks.values(), default=None)
+            failed = {state: peak for state, peak in peaks.items() if not lo <= peak <= hi}
+            if failed:
+                entry["regulation_failures"] = failed
             base = entry["codes"][0]["tc_ppm"]
             for c, row in entry["codes"].items():
                 if row["tc_ppm"] is None:
@@ -205,10 +222,15 @@ def dr002_checks(corners):
         steps = [v[c + 1] - v[c] for c in tap.CODES[:-1]]
         span = v[0] - v[-tap.MAX_CODE]
         mean = span / tap.MAX_CODE
+        failed = entry.get("regulation_failures", {})
+        if failed:
+            detail = ", ".join(f"state {state} peaks at {peak:.6f} V" for state, peak in failed.items())
+            detail += f", outside {lo:.2f}-{hi:.2f} V"
+        else:
+            detail = (f"all {SAMPLES} samples of both decks at the operating point; regulated node "
+                      f"peaks at {entry['vcore_max']:.6f} V, inside {lo:.2f}-{hi:.2f} V")
         checks += [
-            {"name": f"regulation[{cid}]", "pass": lo <= entry["vcore_max"] <= hi,
-             "detail": f"all 16 samples of both decks at the operating point; regulated node "
-                       f"peaks at {entry['vcore_max']:.6f} V, inside {lo:.2f}-{hi:.2f} V"},
+            {"name": f"regulation[{cid}]", "pass": not failed, "detail": detail},
             {"name": f"monotonic[{cid}]", "pass": min(steps) > 0,
              "detail": f"tap at 27 C over {len(v)} codes: smallest step {min(steps) * 1e3:.4f} mV, "
                        f"largest {max(steps) * 1e3:.4f} mV"},
@@ -261,21 +283,24 @@ def pin_checks(corners, pin_records):
 
 def reference_delta(corners, reference=REFERENCE):
     """Code 0 of the proposal against the #1029 reference at the same corner."""
+    def delta(a, b, scale=1):
+        return None if a is None or b is None else (a - b) * scale
+
     ref = {key(c): values(c) for c in json.loads(reference.read_text())["corners"]
            if c["temperature_c"] == tap.OUTER_TEMP_C}
     rows = {}
     for cid, entry in corners.items():
         pin = entry.get("code0_pin")
         r = ref[(entry["process"], round(entry["supply_v"], 2))]
-        if entry["problems"] or not pin or None in pin.values():
+        if entry["problems"] or not pin:
             rows[cid] = None
             continue
         rows[cid] = {
-            "dv27_mv": (pin["vref_27"] - r["vref_27"]) * 1e3,
-            "dtc_ppm": pin["tc_ppm"] - r["tc_ppm"],
-            "dvcore27_uv": (pin["vcore_27"] - vcore_27(r)) * 1e6,
-            "diq27_na": (pin["iq_27_ua"] - r["iq_27_ua"]) * 1e3,
-            "diq_peak_na": (pin["iq_peak_ua"] - r["iq_peak_ua"]) * 1e3,
+            "dv27_mv": delta(pin["vref_27"], r.get("vref_27"), 1e3),
+            "dtc_ppm": delta(pin["tc_ppm"], r.get("tc_ppm")),
+            "dvcore27_uv": delta(pin["vcore_27"], vcore_27(r), 1e6),
+            "diq27_na": delta(pin["iq_27_ua"], r.get("iq_27_ua"), 1e3),
+            "diq_peak_na": delta(pin["iq_peak_ua"], r.get("iq_peak_ua"), 1e3),
         }
     return rows
 
@@ -436,6 +461,10 @@ def span(values, fmt=".2f", scale=1.0):
     return f"{lo:{fmt}}" if f"{lo:{fmt}}" == f"{hi:{fmt}}" else f"{lo:{fmt}} to {hi:{fmt}}"
 
 
+def number(value, fmt):
+    return "n/a" if value is None else format(value, fmt)
+
+
 def render(study):
     corners, lad, dtc = study["corners"], study["ladder"], study["dtc"]
     q, k = study["dr005"], study["metal_stage_k"]
@@ -516,10 +545,11 @@ def render(study):
         "| Supply current at 27 °C (nA) | Peak supply current (nA) |",
         "|---|---:|---:|---:|---:|---:|",
     ]
+    columns = (("dv27_mv", "+.3f"), ("dtc_ppm", "+.4f"), ("dvcore27_uv", "+.1f"),
+               ("diq27_na", "+.1f"), ("diq_peak_na", "+.1f"))
     for cid, d in study["reference_delta"].items():
-        out.append(f"| `{cid}` | n/a | n/a | n/a | n/a | n/a |" if d is None else
-                   f"| `{cid}` | {d['dv27_mv']:+.3f} | {d['dtc_ppm']:+.4f} | {d['dvcore27_uv']:+.1f} "
-                   f"| {d['diq27_na']:+.1f} | {d['diq_peak_na']:+.1f} |")
+        cells = [number((d or {}).get(field), fmt) for field, fmt in columns]
+        out.append(f"| `{cid}` | " + " | ".join(cells) + " |")
     out += [
         "",
         "Every column is proposal minus reference. The chain draws "
@@ -584,7 +614,7 @@ def render(study):
         "|---|---|---:|---|",
     ]
     checks = study["dr002"]["checks"]
-    labels = (("regulation", "regulated node inside 1.10–1.30 V, all samples at the operating point"),
+    labels = (("regulation", "each deck's peak inside 1.10–1.30 V, all samples at the operating point"),
               ("monotonic", "tap strictly increasing with code"),
               ("span_covers_3sigma_dr002", f"downward span ≥ {SPAN_NEED_V['dr002'] * 1e3:.2f} mV"),
               ("span_covers_3sigma_current", f"downward span ≥ {SPAN_NEED_V['current'] * 1e3:.4f} mV"),
@@ -594,7 +624,7 @@ def render(study):
     smallest = [min(e["codes"][c + 1]["tap_27"] - e["codes"][c]["tap_27"] for c in tap.CODES[:-1])
                 for e in done.values()]
     measured = {
-        "regulation": f"regulated node peaks at {span(cores, '.4f')} V" if cores else "n/a",
+        "regulation": f"highest peak per corner {span(cores, '.4f')} V" if cores else "n/a",
         "monotonic": f"smallest step {span(smallest, '.4f', 1e3)} mV" if smallest else "n/a",
         "span_covers_3sigma_dr002": f"{span(downs, '.3f')} mV" if downs else "n/a",
         "span_covers_3sigma_current": f"{span(downs, '.3f')} mV" if downs else "n/a",
@@ -603,6 +633,10 @@ def render(study):
     for name, text in labels:
         mine = [c for c in checks if c["name"].startswith(name + "[")]
         out.append(f"| `{name}` | {text} | {sum(c['pass'] for c in mine)} of {len(mine)} | {measured[name]} |")
+    regulation = {f"regulation[{cid}]" for cid in done}
+    for check in checks:
+        if check["name"] in regulation and not check["pass"]:
+            out += ["", f"- `{check['name']}` {check['detail']}"]
     out += ["", "## Pin checks", ""]
     if study["pin_checks"]:
         out += [
@@ -709,24 +743,28 @@ def render(study):
         out += [f"- pin check `{p['record_id']}`: {'; '.join(p['problems'])}"
                 for p in study["pin_checks"] if p["problems"]]
     use = study["fleet_use"]
+    total = use["total"]
     out += [
         "",
         "## Fleet use",
         "",
         "| Record | Jobs | Corner runs | Engine time (s) | Job time (s) | Submit to collect (s) |",
         "|---|---:|---:|---:|---:|---:|",
-        *(f"| `{r['record_id']}` | {r['jobs']} | {r['corner_runs']} | {r['engine_s']:.1f} "
-          f"| {r['job_s']:.0f} | {r['submit_to_collect_s']:.0f} |" for r in use["records"]),
-        f"| **Total** | {use['total']['jobs']} | {use['total']['corner_runs']} "
-        f"| {use['total']['engine_s']:.1f} | {use['total']['job_s']:.0f} | |",
+        *(f"| `{r['record_id']}` | {r['jobs']} | {r['corner_runs']} | {number(r['engine_s'], '.1f')} "
+          f"| {number(r['job_s'], '.0f')} | {number(r['submit_to_collect_s'], '.0f')} |" for r in use["records"]),
+        f"| **Total** | {total['jobs']} | {total['corner_runs']} "
+        f"| {number(total['engine_s'], '.1f')} | {number(total['job_s'], '.0f')} | |",
         "",
-        f"All through `klt sim --backend batch` with `--wait-for-capacity 600`. The records "
-        f"report no billed cost. Charging every job for its record's whole submit-to-collect "
-        f"time gives {use['total']['job_wall_bound_s']:,.0f} instance-seconds "
-        f"({use['total']['job_wall_bound_s'] / 3600:.2f} h), which stays under the issue's $2 "
-        f"estimate at any price below ${2 / (use['total']['job_wall_bound_s'] / 3600):.2f} per "
-        "instance-hour.",
+        "The batch records report no billed cost.",
     ]
+    bound = total["job_wall_bound_s"]
+    if bound is None:
+        out.append("The available timing does not establish a cost bound for all jobs.")
+    else:
+        hours = bound / 3600
+        out.append(f"Charging every job for its record's whole submit-to-collect time gives "
+                   f"{bound:,.0f} instance-seconds ({hours:.2f} h), which stays under the issue's $2 "
+                   f"estimate at any price below ${2 / hours:.2f} per instance-hour.")
     src = study["sources"]
     out += [
         "",
@@ -752,21 +790,36 @@ def render(study):
     return "\n".join(out)
 
 
+def sum_times(durations):
+    """A partial sum is not a total runtime."""
+    times = list(durations)
+    return sum(times) if times and None not in times else None
+
+
 def fleet_use(records):
     """What the batch records say they cost: jobs, corner runs, engine and job time."""
-    rows = []
+    rows, bounds = [], []
     for record in records:
         ex = record["execution"]
+        jobs, corners = ex["jobs"], record["corners"]
+        job_s = sum_times(j.get("job_elapsed_s") for j in jobs)
+        wall_s = ex.get("submit_to_collect_wall_s")
+        # Batch sums only reported runtimes, so a missing sweep can look like zero seconds.
+        engine_s = ex.get("corner_runtime_sum_s") if all(c.get("elapsed_s") is not None for c in corners) else None
+        # A job still in flight at collection can outlast the record's wall time.
+        unobserved = any(d.get("code") in tap.batch_sim.INCOMPLETE_CODES for c in corners
+                         for d in (c.get("batch") or {}).get("diagnostics") or [])
+        bounded = not unobserved and job_s is not None and wall_s is not None and wall_s > 0
+        bounds.append(len(jobs) * wall_s if bounded else None)
         rows.append({
-            "record_id": record["record_id"], "jobs": len(ex["jobs"]),
-            "corner_runs": len(record["corners"]), "engine_s": ex["corner_runtime_sum_s"],
-            "job_s": sum(j["job_elapsed_s"] for j in ex["jobs"]),
-            "submit_to_collect_s": ex["submit_to_collect_wall_s"],
+            "record_id": record["record_id"], "jobs": len(jobs),
+            "corner_runs": len(corners), "engine_s": engine_s,
+            "job_s": job_s, "submit_to_collect_s": wall_s,
             "instance_types": ex["remote_instance_types"],
         })
-    total = {k: sum(r[k] for r in rows) for k in ("jobs", "corner_runs", "engine_s", "job_s")}
-    # Every job of a record is in flight for at most that record's wall time.
-    total["job_wall_bound_s"] = sum(r["jobs"] * r["submit_to_collect_s"] for r in rows)
+    total = {k: sum(r[k] for r in rows) for k in ("jobs", "corner_runs")}
+    total.update({k: sum_times(r[k] for r in rows) for k in ("engine_s", "job_s")})
+    total["job_wall_bound_s"] = sum_times(bounds)
     return {"records": rows, "total": total}
 
 

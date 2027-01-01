@@ -262,10 +262,20 @@ submitting them. The study requires full matrices with the pin at 0 and −1
 in either order. Supply additional decks through `--pin-check`.
 
 Batch blockers and failed spread checks invalidate the corners covered by
-that record. The study grades measured trim limits separately. Missing or
-zero 27 °C tap voltages leave box TC undefined. Without a code-zero box TC,
-the other codes retain their readings and ΔTC is unavailable. The study
-exits 2 for incomplete evidence or a failed trim grade.
+that record. For each matrix and pin check, the study repeats the five
+`renull-divider` operating-point checks on all 16 samples. A failure in
+the record or on replay leaves that corner ungraded for both trim grades.
+DR-002 also requires the regulated node's peak in **each** ladder state to
+fall within 1.10–1.30 V. An out-of-range peak fails the regulation check
+even if the other state passes.
+
+Missing or zero 27 °C tap voltages leave box TC undefined. Without a
+code-zero box TC, the other codes retain their readings and ΔTC is
+unavailable. A missing current summary (`iq_27_ua` or `iq_peak_ua`) affects
+only its own reference difference. Unknown durations appear as `n/a` in the fleet
+table and its totals. If collection ends while a job is still running,
+the study omits the cost bound. It exits 2 for incomplete evidence or a
+failed trim grade.
 
 ```sh
 # fleet runs (each mints a new record)

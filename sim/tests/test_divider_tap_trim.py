@@ -152,6 +152,7 @@ class StudyTests(unittest.TestCase):
                      "metal_stage_k", "ladder", "overall_pass", "evidence_complete"):
             with self.subTest(name=name):
                 self.assertEqual(fresh[name], self.committed[name])
+        self.assertEqual(study.fleet_use(self.full + self.pins), self.committed["fleet_use"])
 
     def test_every_code_is_graded_and_the_trim_row_passes(self):
         s = self.study
@@ -297,6 +298,22 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(s["dr005"]["overall"], "PASS")
         self.assertTrue(s["dr002"]["overall_pass"])
 
+    def test_missing_current_only_removes_its_own_reference_delta(self):
+        cid = "tt_2.97v"
+        for name, field in (("iq_peak_ua", "diq_peak_na"), ("iq_27_ua", "diq27_na")):
+            with self.subTest(name=name):
+                rec = pin_record(0)
+                next(m for m in rec["corners"][0]["measurements"] if m["name"] == name)["value"] = None
+                s = study.grade([rec, self.full[1]], self.pins)
+                self.assertTrue(s["overall_pass"])
+                expected = self.study["reference_delta"][cid] | {field: None}
+                self.assertEqual(s["reference_delta"][cid], expected)
+                text = study.render(self.committed | s)
+                row = next(line for line in text.splitlines() if line.startswith(f"| `{cid}` |"))
+                self.assertIn(f"| {expected['dv27_mv']:+.3f} | {expected['dtc_ppm']:+.4f} |", row)
+                self.assertEqual(row.count("n/a"), 1)
+                self.assertEqual(row.split("|")[-2 if field == "diq_peak_na" else -3].strip(), "n/a")
+
     def test_the_two_matrix_pins_are_required_in_either_order(self):
         with self.assertRaisesRegex(ValueError, "pin 0"):
             study.grade([self.pins[0], self.full[1]], [])
@@ -369,6 +386,59 @@ class StudyTests(unittest.TestCase):
                 if failure == "missing corner":
                     self.assertIn("no result returned", run.stdout)
 
+    def test_missing_job_time_does_not_hide_known_engine_time(self):
+        rec = pin_record(0)
+        rec["execution"]["jobs"][1]["job_elapsed_s"] = None
+        use = study.fleet_use([rec, self.full[1]])
+        self.assertIsNone(use["records"][0]["job_s"])
+        self.assertIsNone(use["total"]["job_s"])
+        self.assertAlmostEqual(use["total"]["engine_s"], 57.2 + 54.1)
+        self.assertIsNone(use["total"]["job_wall_bound_s"])
+
+    def test_cli_reports_poll_timeout_without_job_timing_in_both_modes(self):
+        pin = pin_record(26)
+        exp, matrix = tap.experiment(26, (2.97,))
+        job, = pin["execution"]["jobs"]
+        job["job_elapsed_s"] = None
+        job["remote"] = {"state": "running"}
+        # Batch sums only the engine times it has seen, even if none arrived.
+        pin["execution"]["corner_runtime_sum_s"] = 0
+        timeout = {"status": "error", "diagnostics": [
+            {"severity": "error", "code": "batch_poll_timeout", "message": "job still running"}]}
+        pin["corners"] = [tap.batch_sim.corner_result(
+            exp, c, timeout, tap.screen.TIMEOUT_S, tap.cr.evaluate_measurements, job, "") for c in matrix]
+        tap.screen.add_operating_point(pin["corners"], tap.CHECK, "forward")
+        pin["spread_checks"] = tap.cr.spread_checks(exp, pin["corners"])
+        pin["overall_pass"] = False
+
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(study, "HERE", Path(tmp)), patch.object(study, "REPO", Path(tmp))):
+            records = Path(tmp) / "records"
+            records.mkdir()
+            path = Path(tmp) / "timeout.json"
+            path.write_text(json.dumps(pin))
+            args = [str(RECORDS / f"{PIN_IDS[i]}.json") for i in (0, -1)] + ["--pin-check", str(path)]
+            with redirect_stdout(StringIO()) as printed:
+                self.assertEqual(study.main([*args, "--print"]), 2)
+            self.assertEqual(list(records.iterdir()), [])
+            with redirect_stdout(StringIO()) as written:
+                self.assertEqual(study.main(args), 2)
+            base = Path(tmp) / written.getvalue().strip()
+            s = json.loads(base.with_suffix(".json").read_text())
+            self.assert_ungraded(s, [f"{p}_2.97v" for p in tap.PROCESSES])
+            self.assertEqual(len(Path(f"{base}-codes.csv").read_text().splitlines()), 796)
+            fleet = s["fleet_use"]
+            for row in (fleet["records"][-1], fleet["total"]):
+                self.assertIsNone(row["job_s"])
+                self.assertIsNone(row["engine_s"])
+            self.assertIsNone(fleet["total"]["job_wall_bound_s"])
+            for text in (printed.getvalue(), base.with_suffix(".md").read_text()):
+                self.assertIn("Evidence is INCOMPLETE", text)
+                self.assertIn("batch_poll_timeout", text)
+                self.assertIn(f"| `{PIN_IDS[26]}` | 1 | 5 | n/a | n/a |", text)
+                self.assertIn("| **Total** | 7 | 35 | n/a | n/a |", text)
+                self.assertNotIn("instance-hour", text)
+
     def test_a_missing_reading_withholds_the_pass(self):
         def drop(full):
             corner = next(c for c in full[1]["corners"] if study.key(c) == ("ff", 2.97))
@@ -387,6 +457,53 @@ class StudyTests(unittest.TestCase):
         self.assertFalse(s["overall_pass"])
         self.assertEqual(s["corners"]["fs_2.97v"]["problems"],
                          ["state a: off the operating point at 125 C (loop_balanced)"])
+
+    def test_reported_sample_failure_survives_a_passing_recheck(self):
+        rec = pin_record(-1)
+        summary = next(m for m in rec["corners"][0]["measurements"] if m["name"] == "samples_on_branch")
+        summary.update({"pass": False, "value": 15, "reason": "non-physical sample at 26 C (legs_equal)"})
+        s = study.grade([self.full[0], rec], self.pins)
+        self.assert_ungraded(s, ["tt_2.97v"])
+        self.assertIn(summary["reason"], study.render(self.committed | s))
+
+    def test_recheck_operating_point_despite_passing_summary(self):
+        for code, name, value, failed in ((-1, "iq_s15", None, "supply_delivers"),
+                                           (-1, "loop_gap_s15", 0.008, "loop_balanced"),
+                                           (26, "vcore_s15", 3.3, "rails")):
+            with self.subTest(code=code, name=name):
+                rec = pin_record(code)
+                corner = next(c for c in rec["corners"] if study.key(c) == ("fs", 2.97))
+                measurements = corner["measurements"]
+                m = next(m for m in measurements if m["name"] == name)
+                if value is None:
+                    measurements.remove(m)
+                else:
+                    m["value"] = value
+                full = [self.full[0], rec] if code == -1 else self.full
+                s = study.grade(full, [rec] if code == 26 else self.pins)
+                self.assert_ungraded(s, ["fs_2.97v"])
+                self.assertIn(f"125 C ({failed})", " ".join(s["corners"]["fs_2.97v"]["problems"]))
+                text = study.render(self.committed | s)
+                self.assertIn(f"125 C ({failed})", text)
+                self.assertNotIn("480 full-matrix samples passes", text)
+
+    def test_regulation_checks_each_deck_peak_independently(self):
+        for code, state, factor in ((-1, "b", 0.85), (0, "a", 0.85), (0, "a", 1.05)):
+            with self.subTest(state=state, factor=factor):
+                rec = pin_record(code)
+                corner = next(c for c in rec["corners"] if study.key(c) == ("fs", 2.97))
+                for m in corner["measurements"]:
+                    if m["name"].startswith(("vcore_s", "vref_", "tap27_", "tapmin_", "tapmax_")):
+                        m["value"] *= factor
+                other = self.full[0 if code == -1 else 1]
+                s = study.grade([rec, other], [])
+                self.assertTrue(s["evidence_complete"])
+                self.assertFalse(s["dr002"]["overall_pass"])
+                reg = next(c for c in s["dr002"]["checks"] if c["name"] == "regulation[fs_2.97v]")
+                self.assertFalse(reg["pass"])
+                self.assertIn(f"state {state}", reg["detail"])
+                self.assertIn(f"{1.269178 * factor:.6f} V", reg["detail"])
+                self.assertIn(reg["detail"], study.render(self.committed | s))
 
     def test_a_reversed_step_fails_the_trim_row(self):
         def swap(full):
