@@ -35,10 +35,150 @@ class CandidateTests(unittest.TestCase):
                         self.assertTrue(
                             any(line.startswith("XTC_R1 MIX VB VSS ") for line in lines)
                         )
-                    else:
+                    elif variant == "hot-pnp":
                         self.assertIn(
                             "XTC_Q VSS VA TC_E " + screen.SMALL + " m=1 mult=1", lines
                         )
+                    else:
+                        self.assert_renull_divider(lines)
+
+    def assert_renull_divider(self, lines):
+        """Whole R2 unit counts, one divider unit geometry, and the graded pin
+        on the tap with nothing else on it."""
+        params = {
+            name: float(value)
+            for name, value in (
+                line.split()[1].split("=") for line in lines if line.startswith(".param ")
+            )
+            if value.replace(".", "").isdigit()
+        }
+        fine = params["n_r2_fine"]
+        coarse = params["n_r2"] - params["r_lseg_trim"] * fine / params["r_lseg"]
+        self.assertAlmostEqual(coarse, screen.RENULL_R2_UNITS["coarse"], places=9)
+        self.assertEqual(fine, screen.RENULL_R2_UNITS["fine"])
+        head = screen.OPERATING_POINT["renull-divider"]["head"]
+        self.assertAlmostEqual(coarse + fine - 1, head["r2a"], places=9)
+        self.assertEqual(head, {"r1": params["n_r1"] - 1, "r2a": 76, "r2b": 76})
+
+        units = [line.split() for line in lines if line.startswith("XTC_D")]
+        self.assertEqual(len({tuple(unit[3:]) for unit in units}), 1)
+        self.assertEqual(units[0][3:6], ["VSS", "sky130_fd_pr__res_high_po", "W=1.0"])
+        top = [unit for unit in units if unit[0].startswith("XTC_DT_")]
+        bottom = [unit for unit in units if unit[0].startswith("XTC_DB_")]
+        self.assertEqual((len(top), len(bottom)), screen.DIVIDER_UNITS)
+        for chain, first, last in ((top, "VCORE", "VOUT"), (bottom, "VOUT", "VSS")):
+            self.assertEqual((chain[0][1], chain[-1][2]), (first, last))
+            for unit, following in zip(chain, chain[1:]):
+                self.assertEqual(unit[2], following[1])
+        core = lines[
+            lines.index(".subckt bandgap_core VOUT GDRV VDD VSS") + 1 : lines.index(
+                next(line for line in lines if line.startswith(".subckt error_amp "))
+            )
+        ]
+        on_pin = [line.split()[0] for line in core if " VOUT " in line]
+        self.assertEqual(on_pin, ["XTC_DT_13", "XTC_DB_0"])
+        on_core = [line.split()[0] for line in core if " VCORE " in line]
+        self.assertEqual(on_core, ["XMPOUT", "XR2A", "XR2B", "XTC_DT_0"])
+        self.assertIn(".nodeset v(VCORE)=1.268", core)
+
+    def test_earlier_variants_still_produce_their_committed_netlists(self):
+        base = screen.cr.netlist_body(screen.snapshot("output-voltage-tc"))
+        for variant in ("unit-pair", "mixed-r1", "hot-pnp"):
+            with self.subTest(variant=variant):
+                committed = (
+                    SIM
+                    / "tc-curvature-candidates/netlist-snapshots"
+                    / f"20261219-223436-efe6d058-{variant}-output-voltage-tc.spice"
+                )
+                self.assertEqual(
+                    "\n".join(screen.variant_body(base, variant)) + "\n.end\n",
+                    committed.read_text(),
+                )
+
+    def test_key_corner_screen_is_five_corners_in_two_requests_with_the_stop_rule(self):
+        exp, matrix = screen.experiment("output-voltage-tc", key_corners=True)
+        self.assertEqual(
+            [c.id for c in matrix],
+            ["tt_27c_3.30v", "sf_27c_3.30v", "fs_27c_3.30v", "ff_27c_2.97v", "fs_27c_2.97v"],
+        )
+        body = screen.variant_body(
+            screen.cr.netlist_body(screen.snapshot(exp.slug)), "renull-divider"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            groups = screen.requests(exp, matrix, body, Path(tmp))
+            self.assertEqual([(g.supply_v, len(g.corners)) for g in groups], [(3.3, 3), (2.97, 2)])
+            for group in groups:
+                self.assertEqual(group.request["batch"]["capacity_wait_s"], 600)
+        passing = {"tc_ppm": 44.9, "tc_stop_ppm": 44.9}
+        stopped = {"tc_ppm": 45.0, "tc_stop_ppm": 45.0}
+        grade = lambda values: {
+            c["name"]: c["pass"] for c in screen.cr.evaluate_measurements(exp, values)[0]
+        }
+        self.assertTrue(grade(passing)["tc_stop_ppm"])
+        self.assertEqual(
+            (grade(stopped)["tc_ppm"], grade(stopped)["tc_stop_ppm"]), (True, False)
+        )
+        self.assertIn("Stop rule", screen.KEY_REASON)
+        full, _ = screen.experiment("output-voltage-tc")
+        self.assertNotIn("tc_stop_ppm", [m.name for m in full.measurements])
+        with self.assertRaises(ValueError):
+            screen.experiment("psrr-dc", key_corners=True)
+
+    def test_reverse_sweep_walks_the_same_grid_and_keeps_the_endpoint_currents(self):
+        for direction, sweep, cold, hot in (
+            ("forward", "dc temp -40 125 11", 0, 15),
+            ("reverse", "dc temp 125 -40 -11", 15, 0),
+        ):
+            with self.subTest(direction=direction):
+                exp, _ = screen.experiment("output-voltage-tc", direction)
+                self.assertEqual(exp.raw["deck"]["analyses"][0], sweep)
+                exprs = {m.name: m.expr for m in exp.measurements}
+                self.assertEqual(exprs["iq_cold_ua"], f"-i(v1)[{cold}]*1e6")
+                self.assertEqual(exprs["iq_hot_ua"], f"-i(v1)[{hot}]*1e6")
+
+    def test_operating_point_check_names_each_non_physical_sample(self):
+        check = screen.OPERATING_POINT["renull-divider"]
+        names = {m.name for m in screen.branch_measurements(check["nodes"])}
+        self.assertTrue({"vcore_s0", "vcore_s15", "head_r2b_s15", "loop_gap_max"} <= names)
+        regulated = {
+            "vref": 1.2003, "iq": 33.2, "loop_gap": 1.9e-4, "vbe_gap": 0.062,
+            "va": 0.68, "vb": 0.68, "vbq": 0.618, "vcore": 1.2686,
+            "head_r1": -6 * 2.1e-3, "head_r2a": -76 * 2.1e-3, "head_r2b": -76 * 2.1e-3,
+        }
+
+        def row(overrides):
+            measurements = []
+            for index in range(16):
+                sample = regulated | overrides.get(index, {})
+                measurements += [
+                    {"name": f"{name}_s{index}", "value": value}
+                    for name, value in sample.items()
+                ]
+            return {"supply_v": 2.97, "pass": True, "measurements": measurements}
+
+        good = row({})
+        railed_core = row({1: {"vcore": 3.5}})
+        alternative = row({1: {"vref": 4.13, "iq": -3433.0, "loop_gap": 400.0}})
+        for direction, temperature_c in (("forward", -29), ("reverse", 114)):
+            with self.subTest(direction=direction):
+                results = [dict(r, measurements=list(r["measurements"])) for r in (good, railed_core, alternative)]
+                screen.add_operating_point(results, check, direction)
+                counts = [r["measurements"][-1] for r in results]
+                self.assertEqual([c["value"] for c in counts], [16, 15, 15])
+                self.assertEqual([r["pass"] for r in results], [True, False, False])
+                self.assertEqual(
+                    results[1]["operating_point"]["off_branch"],
+                    [{"temperature_c": temperature_c, "failed": ["rails"]}],
+                )
+                self.assertEqual(
+                    results[2]["operating_point"]["off_branch"][0]["failed"],
+                    ["rails", "supply_delivers", "loop_balanced"],
+                )
+                self.assertIn(f"non-physical sample at {temperature_c} C", counts[2]["reason"])
+        # a leg that carries a different current is caught with this variant's counts
+        uneven = row({0: {"head_r1": -6 * 2.3e-3}})
+        screen.add_operating_point([uneven], check, "forward")
+        self.assertEqual(uneven["operating_point"]["off_branch"][0]["failed"], ["legs_equal"])
 
     def test_batch_request_covers_full_grid_and_stops_at_strict_limits(self):
         exp, matrix = screen.experiment("output-voltage-tc")
@@ -92,6 +232,15 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(
             [work.name for work in seen], ["20261129-012345-abc1234-unit-pair-output-voltage-tc"]
+        )
+        seen.clear()
+        with patch.object(screen.sim_common, "new_record_id", lambda: stamp), patch.object(
+            screen, "requests", lambda exp, matrix, body, work, **kwargs: seen.append(work) or []
+        ):
+            screen.main(["renull-divider", "--key-corners", "--reverse", "--dry-run"])
+        self.assertEqual(
+            [work.name for work in seen],
+            ["20261129-012345-abc1234-renull-divider-output-voltage-tc-key-corners-reverse"],
         )
 
     def test_capacity_wait_option_reaches_the_request_and_the_cli_flag(self):

@@ -4,6 +4,8 @@
 Run each variant once. For survivors, repeat with --bench psrr-dc and
 --bench startup-stability. --dry-run prepares requests without submitting;
 --wait-for-capacity SECONDS lengthens the per-job wait on a saturated fleet.
+--key-corners runs the five-corner subset first and adds its stop rule;
+--reverse walks the same temperature grid from 125 C.
 Exit 0 means the selected bench passed, 2 a measured failure, 1 a run error.
 """
 
@@ -17,8 +19,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 sys.path.insert(0, str(SIM / "bin"))
+sys.path.insert(0, str(HERE / "qualification"))
 
 import batch_sim
+import qualify_mixed_r1 as qualify
 import res_array_common
 import sim_common
 
@@ -28,12 +32,48 @@ SNAPSHOTS = {
     "psrr-dc": "20261112-073424-f9871d93",
     "startup-stability": "20261111-234331-ebc9a64b",
 }
-VARIANTS = ("unit-pair", "mixed-r1", "hot-pnp")
+VARIANTS = ("unit-pair", "mixed-r1", "hot-pnp", "renull-divider")
 SMALL = "sky130_fd_pr__pnp_05v5_W0p68L0p68"
 Q2 = (
     "XQ2 VSS VSS VBQ sky130_fd_pr__pnp_05v5_W3p40L3p40 m='n_pnp_ptat' mult='n_pnp_ptat'"
 )
 R1 = "XR1 R1_HD2 VB VSS sky130_fd_pr__res_high_po W='r_w' L='r_lseg*n_r1-n_r1_ov*r_ov_seg' mult=1 m=1"
+MPOUT = (
+    "XMPOUT VOUT GDRV VDD VDD sky130_fd_pr__pfet_g5v0d10v5 L=2 W=8 nf=1 ad=2.32 as=2.32 "
+    "pd=16.58 ps=16.58 nrd=0.03625 nrs=0.03625 sa=0 sb=0 sd=0 mult='m_out' m='m_out'"
+)
+R2_LEGS = [
+    f"XR2{leg} R2{leg}_HD2 VOUT VSS sky130_fd_pr__res_high_po W='r_w' "
+    "L='r_lseg*n_r2+r_lseg_trim*n_r2_trim-n_r2_ov*r_ov_seg' mult=1 m=1"
+    for leg in "AB"
+]
+# renull-divider (issue #1029). Each R2 leg is 55 coarse + 22 fine units, which
+# the core's own parameters express as n_r2 = 55 + 22 * r_lseg_trim / r_lseg.
+# The output divider is DIVIDER_UNITS[0] units from the regulated node to the
+# tap and DIVIDER_UNITS[1] from the tap to ground, all of one 1 x 5 um geometry.
+RENULL_R2_UNITS = {"coarse": 55, "fine": 22}
+DIVIDER_UNITS = (14, 246)
+DIVIDER_UNIT_UM = 5
+# Variants whose TC records carry the per-sample operating-point check: the
+# head-chain replica counts (the netlist's n_*_ov) that scale each leg's drop
+# to one unit, and the nodes checked against the rails beside the tap.
+OPERATING_POINT = {
+    "renull-divider": {"head": {"r1": 6, "r2a": 76, "r2b": 76}, "nodes": ("vcore",)}
+}
+TEMP_GRID = range(-40, 125 + 1, 11)
+DIRECTIONS = {"forward": TEMP_GRID, "reverse": TEMP_GRID[::-1]}
+# Key-corner screen (issue #1029). The temperature sweep is inside the deck,
+# so one outer temperature covers each process/supply pair.
+KEY_CORNERS = (("tt", 3.3), ("sf", 3.3), ("fs", 3.3), ("ff", 2.97), ("fs", 2.97))
+KEY_TEMP_C = 27
+STOP_TC_PPM = 45.0
+KEY_REASON = (
+    "Key-corner screen before the 45-corner matrix (issue #1029): tt, sf and fs at "
+    "3.30 V, ff and fs at 2.97 V, one outer temperature each because the "
+    "temperature sweep is inside the deck. Stop rule: the screen stops if any "
+    f"corner reads tc_stop_ppm >= {STOP_TC_PPM:g} ppm/degC or has a sample off "
+    "the regulated operating point (samples_on_branch below 16)."
+)
 IQ_RECORD = SIM / "quiescent-current/records/20261112-074405-f9871d93.json"
 WAIT_S = 600
 TIMEOUT_S = 150  # baseline worst engine times: 20.7 s TC, 26.8 s startup
@@ -71,6 +111,26 @@ def variant_body(base, variant):
                 f"XTC_Q VSS VA TC_E {SMALL} m=1 mult=1",
             ]
         }
+    elif variant == "renull-divider":
+        # The subcircuit's VOUT pin becomes the divider tap, so every bench
+        # grades (and the startup injector senses) the scaled output. The
+        # regulated node moves to the internal net VCORE. Its .nodeset is a
+        # DC-solver seed like the testbench's own seed on the tap: without it
+        # ngspice needs gmin stepping at every temperature point.
+        to_core = lambda card: card.replace(" VOUT ", " VCORE ")
+        top, bottom = ([DIVIDER_UNIT_UM] * n for n in DIVIDER_UNITS)
+        edits = {
+            ".param n_r2=51": [".param n_r2=57.2"],
+            ".param n_r2_fine=20": [f".param n_r2_fine={RENULL_R2_UNITS['fine']}"],
+            MPOUT: [to_core(MPOUT)],
+            R2_LEGS[0]: [to_core(R2_LEGS[0])],
+            R2_LEGS[1]: [
+                to_core(R2_LEGS[1]),
+                *res_array_common.chain_lines("TC_DT", "VCORE", "VOUT", top, "VSS"),
+                *res_array_common.chain_lines("TC_DB", "VOUT", "VSS", bottom, "VSS"),
+                ".nodeset v(VCORE)=1.268",
+            ],
+        }
     else:
         raise ValueError(f"unknown variant {variant}")
     for card in edits:
@@ -79,8 +139,93 @@ def variant_body(base, variant):
     return [line for original in base for line in edits.get(original, [original])]
 
 
-def experiment(bench):
+def sample_vectors(index, nodes=()):
+    """Per-sample circuit quantities; index 0..15 is the sweep position.
+
+    The leg currents are evidenced by the head-chain drops of the chained
+    resistor model (`v(vbq) - v(r1_hd2)` and the two R2 equivalents): each is
+    the leg current times a known multiple of one unit replica, so equal drops
+    in proportion mean equal leg currents. The E-source branch vectors
+    themselves (`e.xbg.er1_hd#branch`) carry three-part hierarchical names that
+    `klt sim` reads as step references and refuses, so they stay local-only.
+    `nodes` names further core nodes to record, such as a variant's own
+    regulated node.
+    """
+    out = [
+        cr.Measurement(f"vref_s{index}", f"v(vref)[{index}]", "V"),
+        cr.Measurement(f"iq_s{index}", f"-i(v1)[{index}]*1e6", "uA"),
+        cr.Measurement(
+            f"loop_gap_s{index}", f"abs(v(xbg.va)[{index}]-v(xbg.vb)[{index}])", "V"
+        ),
+        cr.Measurement(
+            f"vbe_gap_s{index}", f"v(xbg.va)[{index}]-v(xbg.vbq)[{index}]", "V"
+        ),
+    ]
+    for node in ("va", "vb", "vbq", *nodes):
+        out.append(cr.Measurement(f"{node}_s{index}", f"v(xbg.{node})[{index}]", "V"))
+    for leg, node, gate in (("r1", "vbq", "r1_hd2"), ("r2a", "va", "r2a_hd2"), ("r2b", "vb", "r2b_hd2")):
+        out.append(
+            cr.Measurement(
+                f"head_{leg}_s{index}",
+                f"v(xbg.{node})[{index}]-v(xbg.{gate})[{index}]",
+                "V",
+            )
+        )
+    return out
+
+
+def branch_measurements(nodes=()):
+    """Per-sample vectors, then sweep-wide extremes that flag a corner even if
+    the per-index expressions cannot be evaluated."""
+    out = []
+    for index in range(len(TEMP_GRID)):
+        out += sample_vectors(index, nodes)
+    out += [
+        cr.Measurement("va_min", "minimum(v(xbg.va))", "V"),
+        cr.Measurement("vb_max", "maximum(v(xbg.vb))", "V"),
+        cr.Measurement("vbq_min", "minimum(v(xbg.vbq))", "V"),
+        cr.Measurement("loop_gap_max", "maximum(abs(v(xbg.va)-v(xbg.vb)))", "V"),
+    ]
+    return out
+
+
+def add_operating_point(results, check, direction):
+    """Grade each corner's 16 samples with the qualification's five circuit
+    checks. A sample off the regulated operating point is a non-physical
+    solver result, not a measurement, so it fails the corner and is named."""
+    for row in results:
+        samples = qualify.record_samples(row, direction, check["nodes"])
+        off = []
+        for temperature_c, sample in zip(TEMP_GRID, samples):
+            failed = qualify.branch_checks(
+                sample, row["supply_v"], check["head"], check["nodes"]
+            )["failed"]
+            if failed:
+                off.append({"temperature_c": temperature_c, "failed": failed})
+        row["operating_point"] = {"on_branch": len(samples) - len(off), "off_branch": off}
+        row["measurements"].append(
+            {
+                "name": "samples_on_branch",
+                "unit": "",
+                "expr": "samples passing rails, supply_delivers, loop_balanced, "
+                "legs_equal and pnp_forward",
+                "value": len(samples) - len(off),
+                "min": len(samples),
+                "max": len(samples),
+                "pass": not off,
+                "reason": "; ".join(
+                    f"non-physical sample at {s['temperature_c']} C ({', '.join(s['failed'])})"
+                    for s in off
+                ),
+            }
+        )
+        row["pass"] = row["pass"] and not off
+
+
+def experiment(bench, direction="forward", key_corners=False):
     exp = cr.load_experiment(SIM / bench)
+    if bench != "output-voltage-tc" and (direction != "forward" or key_corners):
+        raise ValueError("--key-corners and --reverse apply to output-voltage-tc only")
     if bench == "output-voltage-tc":
         # The ratified upper limits are strict. The shared grader uses <=.
         upper = math.nextafter(50.0, -math.inf)
@@ -93,7 +238,19 @@ def experiment(bench):
             cr.Measurement("iq_27_ua", "-supply27*1e6", "uA"),
             cr.Measurement("iq_hot_ua", "-i(v1)[15]*1e6", "uA"),
         ]
-        matrix, _ = cr.build_matrix(exp, cr.parse_args([str(exp.dir)]), cr.load_pin())
+        grid = DIRECTIONS[direction]
+        exp.raw["deck"]["analyses"][0] = f"dc temp {grid[0]} {grid[-1]} {grid.step}"
+        for m in exp.measurements:
+            if m.name in ("iq_cold_ua", "iq_hot_ua"):
+                edge = TEMP_GRID[0] if m.name == "iq_cold_ua" else TEMP_GRID[-1]
+                m.expr = f"-i(v1)[{grid.index(edge)}]*1e6"
+        if key_corners:
+            tc = next(m for m in exp.measurements if m.name == "tc_ppm")
+            stop = math.nextafter(STOP_TC_PPM, -math.inf)
+            exp.measurements.append(cr.Measurement("tc_stop_ppm", tc.expr, tc.unit, max=stop))
+            matrix = [cr.Corner(process, KEY_TEMP_C, supply) for process, supply in KEY_CORNERS]
+        else:
+            matrix, _ = cr.build_matrix(exp, cr.parse_args([str(exp.dir)]), cr.load_pin())
     else:
         # One/two binding points cannot grade the stock full-matrix spreads.
         exp.raw["spread_checks"] = []
@@ -158,13 +315,29 @@ def main(argv):
         help="per-job wait for fleet capacity (default: %(default)s; a saturated "
         "shared fleet refused 8 of 9 jobs after it on 2026-12-19)",
     )
+    parser.add_argument(
+        "--key-corners",
+        action="store_true",
+        help="output-voltage-tc only: the five key corners, with the stop rule",
+    )
+    parser.add_argument(
+        "--reverse",
+        action="store_true",
+        help="output-voltage-tc only: walk the temperature grid from 125 C down",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
-    exp, matrix = experiment(args.bench)
+    direction = "reverse" if args.reverse else "forward"
+    exp, matrix = experiment(args.bench, direction, args.key_corners)
+    tc_bench = args.bench == "output-voltage-tc"
+    check = OPERATING_POINT.get(args.variant) if tc_bench else None
+    if check:
+        exp.measurements += branch_measurements(check["nodes"])
     base = snapshot(args.bench)
     body = variant_body(cr.netlist_body(base), args.variant)
     stamp, git, now = sim_common.new_record_id()
     record_id = f"{stamp}-{args.variant}-{args.bench}"
+    record_id += "-key-corners" * args.key_corners + "-reverse" * args.reverse
     work = (
         cr.BUILD_DIR / HERE.name / ("preview" if args.dry_run else "runs") / record_id
     )
@@ -198,7 +371,9 @@ def main(argv):
             runner=submit_for(args.wait_for_capacity),
         )
 
-        if args.bench == "output-voltage-tc":
+        if check:
+            add_operating_point(results, check, direction)
+        if tc_bench:
             base_iq = json.loads(IQ_RECORD.read_text())
             baseline = {
                 row["corner_id"]: m["value"] * 1e6
@@ -210,14 +385,16 @@ def main(argv):
             extra["iq_baseline_record"] = str(IQ_RECORD.relative_to(cr.REPO_ROOT))
         return results, blockers, extra
 
-    subset = args.bench != "output-voltage-tc"
+    subset = not tc_bench or args.key_corners
     source = str(base.relative_to(cr.REPO_ROOT))
     _, passed = sim_common.run_matrix_and_write_record(
         cr,
         exp=exp,
         matrix=matrix,
         is_subset=subset,
-        subset_reason="Binding baseline corners for the survivor regression."
+        subset_reason=KEY_REASON
+        if args.key_corners
+        else "Binding baseline corners for the survivor regression."
         if subset
         else "",
         pdk=pdk,
@@ -245,7 +422,8 @@ def main(argv):
             "testbench": source,
             "manifest": str((exp.dir / "experiment.json").relative_to(cr.REPO_ROOT)),
         },
-        record_extra={"variant": args.variant, "bench": args.bench},
+        record_extra={"variant": args.variant, "bench": args.bench}
+        | ({"direction": direction} if tc_bench else {}),
         execute_matrix=execute,
     )
     return 0 if passed else 2

@@ -30,70 +30,16 @@ import sim_common
 
 cr = rc.cr
 SNAPSHOT = HERE / "netlist-snapshots" / "20261219-223436-efe6d058-mixed-r1-output-voltage-tc.spice"
-TEMP_GRID = range(-40, 125 + 1, 11)
-DIRECTIONS = {"forward": TEMP_GRID, "reverse": TEMP_GRID[::-1]}
+TEMP_GRID = rc.TEMP_GRID
+DIRECTIONS = rc.DIRECTIONS
 HEAD_MULT = {"r1": 2, "r2a": 68, "r2b": 68}  # the snapshot's n_*_ov replica counts
 SAMPLES = len(TEMP_GRID)
-
-
-def sample_vectors(index):
-    """Per-sample circuit quantities; index 0..15 of the sweep grid.
-
-    The leg currents are evidenced by the head-chain drops of the chained
-    resistor model (`v(vbq) - v(r1_hd2)` and the two R2 equivalents): each is
-    the leg current times a known multiple of one unit replica, so equal drops
-    in proportion mean equal leg currents. The E-source branch vectors
-    themselves (`e.xbg.er1_hd#branch`) carry three-part hierarchical names that
-    `klt sim` reads as step references and refuses, so they stay local-only.
-    """
-    out = [
-        cr.Measurement(f"vref_s{index}", f"v(vref)[{index}]", "V"),
-        cr.Measurement(f"iq_s{index}", f"-i(v1)[{index}]*1e6", "uA"),
-        cr.Measurement(
-            f"loop_gap_s{index}", f"abs(v(xbg.va)[{index}]-v(xbg.vb)[{index}])", "V"
-        ),
-        cr.Measurement(
-            f"vbe_gap_s{index}", f"v(xbg.va)[{index}]-v(xbg.vbq)[{index}]", "V"
-        ),
-        cr.Measurement(f"va_s{index}", f"v(xbg.va)[{index}]", "V"),
-        cr.Measurement(f"vb_s{index}", f"v(xbg.vb)[{index}]", "V"),
-        cr.Measurement(f"vbq_s{index}", f"v(xbg.vbq)[{index}]", "V"),
-    ]
-    for leg, node, gate in (("r1", "vbq", "r1_hd2"), ("r2a", "va", "r2a_hd2"), ("r2b", "vb", "r2b_hd2")):
-        out.append(
-            cr.Measurement(
-                f"head_{leg}_s{index}",
-                f"v(xbg.{node})[{index}]-v(xbg.{gate})[{index}]",
-                "V",
-            )
-        )
-    return out
-
-
-def branch_measurements():
-    """Per-sample vectors, then sweep-wide extremes that flag a corner even if
-    the per-index expressions cannot be evaluated."""
-    out = []
-    for index in range(SAMPLES):
-        out += sample_vectors(index)
-    out += [
-        cr.Measurement("va_min", "minimum(v(xbg.va))", "V"),
-        cr.Measurement("vb_max", "maximum(v(xbg.vb))", "V"),
-        cr.Measurement("vbq_min", "minimum(v(xbg.vbq))", "V"),
-        cr.Measurement("loop_gap_max", "maximum(abs(v(xbg.va)-v(xbg.vb)))", "V"),
-    ]
-    return out
+sample_vectors = rc.sample_vectors
+branch_measurements = rc.branch_measurements
 
 
 def experiment(direction):
-    exp, matrix = rc.experiment("output-voltage-tc")
-    grid = DIRECTIONS[direction]
-    exp.raw["deck"]["analyses"][0] = f"dc temp {grid[0]} {grid[-1]} {grid.step}"
-    endpoint_temperatures = {"iq_cold_ua": TEMP_GRID[0], "iq_hot_ua": TEMP_GRID[-1]}
-    for measurement in exp.measurements:
-        if measurement.name in endpoint_temperatures:
-            index = grid.index(endpoint_temperatures[measurement.name])
-            measurement.expr = f"-i(v1)[{index}]*1e6"
+    exp, matrix = rc.experiment("output-voltage-tc", direction)
     exp.measurements += branch_measurements()
     return exp, matrix
 
