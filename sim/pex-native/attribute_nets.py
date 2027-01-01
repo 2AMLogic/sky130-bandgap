@@ -129,20 +129,16 @@ def classify(text: str) -> dict[str, list[str]]:
     units = resistor_units(text)
     nets = {base_net(a) for _n, a, _b, _v in parasitic_cards(text)}
     groups = {f"{leg}_links": chain_nets(units, *pins) for leg, pins in LEGS.items()}
-    links = {n for v in groups.values() for n in v}
     for pin in LEG_PINS:
         groups[pin] = [pin]
     for rail in ("VDD", "VSS"):
         groups[rail] = [rail] if rail in nets else []
     groups["amp"] = [n for n in AMP_NETS if n in nets]
     groups["GDRV"] = ["GDRV"] if "GDRV" in nets else []
-    named = set(LEG_PINS) | set(AMP_NETS) | set(_INJECTOR_NETS) | {"GDRV", "VDD", "VSS"} | links
-    groups["injector"] = sorted(nets - named, key=lambda s: (len(s), s))
-    missing = set(_INJECTOR_NETS) & nets
-    groups["injector"] = sorted(set(groups["injector"]) | missing, key=lambda s: (len(s), s))
-    unknown = nets - named - set(groups["injector"])
-    if unknown:
-        raise pexlib.PexNativeError(f"nets classified nowhere: {sorted(unknown)}")
+    grouped = {net for members in groups.values() for net in members}
+    # An explicit injector net can also be a chain link.
+    injector = (nets - grouped) | nets.intersection(_INJECTOR_NETS)
+    groups["injector"] = sorted(injector, key=lambda s: (len(s), s))
     return groups
 
 
