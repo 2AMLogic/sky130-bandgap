@@ -1,0 +1,18 @@
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * large-pair hot-state probe: fs, 2.97 v, scaled_injector, regulated at t = 0 (pinned seed), pwl(0 0 100u 0 101u 500u 300u 500u 301u 0) from gdrv to ground
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value :  0.00000e+00 Reference value :  1.25439e-03
+No. of Data Rows : 3262
+ngspice-47 done
