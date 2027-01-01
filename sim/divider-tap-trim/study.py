@@ -277,6 +277,7 @@ def metal_stage_k():
             rows.append({
                 "corner_id": f"{process}_{supply:.2f}v", "step_mv": step_mv, "dtc_per_unit_ppm": dtc,
                 "shift_mv": shift_mv, "tc_schematic_ppm": r0["tc_ppm"], "tc_post_layout_ppm": pl["tc_ppm"],
+                "tc_drop_ppm": r0["tc_ppm"] - pl["tc_ppm"],
                 "units_from_vref": shift_mv / step_mv,
                 "units_from_tc": (r0["tc_ppm"] - pl["tc_ppm"]) / dtc,
             })
@@ -301,6 +302,7 @@ def metal_stage_k():
         "stock": {"step_mv": span("step_mv"), "dtc_per_unit_ppm": span("dtc_per_unit_ppm")},
         "post_layout": {"shift_mv": span("shift_mv"), "units_from_vref": span("units_from_vref"),
                         "units_from_tc": span("units_from_tc"), "units_gap": [min(gap), max(gap)],
+                        "tc_drop_ppm": span("tc_drop_ppm"),
                         "tc_ppm": span("tc_post_layout_ppm")},
         "renulled_core_tt_3v3": {
             "probes": {str(k): v for k, v in near.items()}, "dtc_per_unit_ppm": per_unit,
@@ -402,13 +404,16 @@ def render(study):
             f"**Moving the tap leaves box TC where code 0 has it: the largest change over "
             f"{study['n_codes']} codes and {len(done)} corners is {worst['value']:.4f} ppm/°C "
             f"(code {worst['code']:+d}, `{worst['corner_id']}`), {verb} the "
-            f"{dtc['resolution_ppm']:.3f} ppm/°C this bench resolves.** The DR-002 trim on R2 moves "
-            f"the stock core's box TC by {span(stock_steps.values(), '+.2f')} ppm/°C per code.",
+            f"{dtc['resolution_ppm']:.3f} ppm/°C this bench resolves.** Box TC is "
+            f"{span(study['tc_ppm_range'], '.2f')} ppm/°C over every code and corner. The DR-002 "
+            f"trim on R2 moves the stock core's box TC by {span(stock_steps.values(), '+.2f')} "
+            "ppm/°C per code.",
             "",
         ]
-    verdict = {"PASS": "passes", "FAIL": "fails", "INSUFFICIENT_EVIDENCE": "cannot be graded on"}
+    verdict = {"PASS": "meets", "FAIL": "does not meet", "INSUFFICIENT_EVIDENCE": "cannot be graded on"}
     out += [
-        f"**The ladder {verdict[q['overall']]} the DR-005 trim row at schematic level, and "
+        f"**The ladder {verdict[q['overall']]} the range, step and coverage limits of the DR-005 "
+        f"trim row at schematic level, and "
         f"{'passes' if study['dr002']['overall_pass'] else 'does not pass'} the DR-002 engineering "
         f"checks.** Evidence is {'complete' if study['evidence_complete'] else 'INCOMPLETE'}: "
         f"{study['n_readings']} of {study['n_corners'] * study['n_codes']} code readings.",
@@ -439,7 +444,7 @@ def render(study):
         f"W = {lad['unit']['w_um']:g} µm, L = {lad['unit']['l_um']:g} µm, "
         f"{lad['unit']['ohm']:,.2f} Ω each: the reference's {lad['units']['series']} in series plus "
         "one parallel pair at each end, one pair strapped out in metal.",
-        f"- **{lad['codes']['count']} codes, {lad['codes']['first']} to +{lad['codes']['last']}**, "
+        f"- **{lad['codes']['count']} codes, −{lad['codes']['last']} to +{lad['codes']['last']}**, "
         f"at (493 + code)/{lad['codes']['half_steps']} of the regulated node. Even codes are "
         "state a (bottom pair in circuit), odd codes state b (top pair in circuit).",
         f"- **Core unchanged at every code:** R1 {lad['core']['r1_ohm'] / 1e3:.2f} kΩ, "
@@ -604,12 +609,13 @@ def render(study):
         f"{near['core_step_mv']:.3f} mV at the regulated node |",
         f"| #1029 core, mean of increments 2 to 7 | {per['up_1_to_7']:+.2f} ppm/°C up, "
         f"{per['down_1_to_7']:+.2f} ppm/°C down |",
-        f"| Post-layout shift of VREF at 27 °C | {span(pl['shift_mv'], '.2f')} mV = "
-        f"{span(pl['units_from_vref'], '.2f')} increments |",
-        f"| Post-layout change of box TC | {span(pl['units_from_tc'], '.2f')} increments |",
+        f"| Stock layout against stock schematic, VREF at 27 °C | +{span(pl['shift_mv'], '.2f')} mV, "
+        f"worth {span(pl['units_from_vref'], '.2f')} increments |",
+        f"| Stock layout against stock schematic, box TC | −{span(pl['tc_drop_ppm'], '.2f')} ppm/°C, "
+        f"worth {span(pl['units_from_tc'], '.2f')} increments |",
         "",
-        f"- **Resolution against the 2 ppm/°C goal.** One increment meets it only beside the null "
-        f"of the #1029 core ({per['up_1']:.1f} and {per['down_1']:.1f} ppm/°C). It is "
+        f"- **Resolution against the 2 ppm/°C goal.** One increment is about 2 ppm/°C only beside "
+        f"the null of the #1029 core ({per['up_1']:.1f} up, {per['down_1']:.1f} down). It is "
         f"{per['down_1_to_7']:.1f} ppm/°C further down and "
         f"{span(k['stock']['dtc_per_unit_ppm'], '.1f')} ppm/°C on the stock core. A 2 ppm/°C "
         f"increment would be {k['ohm_for_goal_off_null']:.0f} Ω per leg in the first case and "
