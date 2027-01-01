@@ -9,6 +9,8 @@ stock records, and writes one derived study record.
     study.py A.json B.json --pin-check P.json [P.json ...]
     study.py A.json B.json --pin-check P.json --print    # write nothing
 
+`--pin-check` may also be repeated; every file given is used.
+
 Exit 0 when every DR-005 and DR-002 check passes on complete evidence, 2 when
 one fails or evidence is incomplete.
 """
@@ -43,6 +45,9 @@ SPAN_C = 165.0
 # Sweep-wide extremes the bench records beside the 16 samples they are taken over.
 SWEEP_WIDE = (("va_min", "va", min), ("vb_max", "vb", max), ("vbq_min", "vbq", min),
               ("loop_gap_max", "loop_gap", max))
+# The supply-current summaries, as the same 16 samples give them.
+CURRENTS = (("iq_peak_ua", max), ("iq_floor_ua", min), ("iq_cold_ua", lambda iq: iq[0]),
+            ("iq_27_ua", lambda iq: at_27(iq[6], iq[7])), ("iq_hot_ua", lambda iq: iq[-1]))
 # One reading carries the solver's relative tolerance (reltol = 1e-6 of about
 # 1.2 V) and half a digit of the seven klt reports. A box TC has two extremes;
 # a difference of two box TCs has four. Two readings of one solution differ by
@@ -51,6 +56,7 @@ HALF_DIGIT_V = 0.5e-6
 READING_V = 1.2e-6 + HALF_DIGIT_V
 VOLTAGE_DIFF_V = 2 * READING_V
 REPORTING_V = 2 * HALF_DIGIT_V + 1e-12
+REPORTING_UA = 1e-5 + 1e-11  # the same two half digits on a current of 10 to 100 uA
 RESOLUTION_PPM = 4 * READING_V / (1.2 * SPAN_C) * 1e6
 # DR-026's footprint of one 5 um unit and its remaining layout headroom (um2).
 UNIT_UM2 = 75.58 * 13.60 / 98
@@ -148,8 +154,9 @@ def sample_problems(sample, temp, supply):
 
 
 def sweep_wide_problems(v, samples):
-    """The sweep-wide extremes against the samples, and the loop-gap limit on
-    the recorded maximum itself."""
+    """The sweep-wide extremes and current summaries against the samples, and
+    the branch limits on the recorded loop-gap maximum and current minimum.
+    A missing current summary costs only its own reference difference."""
     out = []
     for name, node, pick in SWEEP_WIDE:
         got, sampled = v.get(name), [sample[node] for sample in samples]
@@ -160,6 +167,15 @@ def sweep_wide_problems(v, samples):
     gap, limit = v.get("loop_gap_max"), tap.screen.qualify.LOOP_GAP_MAX_V
     if gap is not None and gap > limit:
         out.append(f"loop_gap_max is {gap * 1e3:.4f} mV, over the {limit * 1e3:g} mV loop_balanced limit")
+    iq = [sample["iq_ua"] for sample in samples]
+    if None not in iq:  # a missing sample already fails `supply_delivers`
+        for name, pick in CURRENTS:
+            got = v.get(name)
+            if got is not None and abs(got - pick(iq)) > REPORTING_UA:
+                out.append(f"{name} is recorded as {got:.5f} µA, but the samples give {pick(iq):.5f} µA")
+    floor = v.get("iq_floor_ua")
+    if floor is not None and floor <= 0:
+        out.append(f"iq_floor_ua is {floor:.5f} µA, which fails supply_delivers")
     return out
 
 
@@ -948,7 +964,8 @@ def source(path):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("records", nargs=2, type=Path, metavar="RECORD.json")
-    parser.add_argument("--pin-check", nargs="+", type=Path, default=[], metavar="RECORD.json")
+    parser.add_argument("--pin-check", nargs="+", action="extend", type=Path, default=[], metavar="RECORD.json",
+                        help="pin-check records; a repeated flag adds to the earlier ones")
     parser.add_argument("--print", action="store_true", dest="show")
     args = parser.parse_args(argv)
     load = lambda p: json.loads(p.read_text())

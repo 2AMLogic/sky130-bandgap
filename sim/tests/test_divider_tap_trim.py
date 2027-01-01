@@ -257,9 +257,10 @@ class StudyTests(unittest.TestCase):
                 if check["name"].endswith(f"[{cid}]"):
                     self.assertEqual(check["pass"], cid not in affected)
 
-    def replay(self, full, pins):
+    def replay(self, full, pins, repeat_flag=False):
         """Both CLI modes on copies outside the repository:
-        (exit code, strict JSON, [printed, saved Markdown], CSV rows)."""
+        (exit code, strict JSON, [printed, saved Markdown], CSV rows).
+        `repeat_flag` gives each pin check a `--pin-check` of its own."""
         def no_constant(token):
             raise AssertionError(f"{token} is not strict JSON")
         with tempfile.TemporaryDirectory() as tmp:
@@ -269,7 +270,8 @@ class StudyTests(unittest.TestCase):
             paths = [outside / f"{r['record_id']}.json" for r in full + pins]
             for path, record in zip(paths, full + pins, strict=True):
                 path.write_text(json.dumps(record))
-            args = [*map(str, paths[:2]), *(["--pin-check", *map(str, paths[2:])] if pins else [])]
+            groups = [[p] for p in paths[2:]] if repeat_flag else [paths[2:]] if pins else []
+            args = [*map(str, paths[:2]), *(a for group in groups for a in ("--pin-check", *map(str, group)))]
             with patch.object(study, "HERE", repo), patch.object(study, "REPO", repo):
                 with redirect_stdout(StringIO()) as printed:
                     code = study.main([*args, "--print"])
@@ -394,10 +396,11 @@ class StudyTests(unittest.TestCase):
         rec = pin_record(pin_code)
         for name, value in edits.items():
             measurement(rec, name)["value"] = value
-        full = [self.full[0], rec] if pin_code == -1 else self.full
+        full = [rec if pin_code == c else r for c, r in zip((0, -1), self.full, strict=True)]
         code, s, texts, _ = self.replay(full, [rec] if pin_code == 26 else self.pins)
         self.assertEqual(code, 2)
         self.assert_ungraded(s, ["fs_2.97v"])
+        self.assertIsNone(s["reference_delta"]["fs_2.97v"])
         for text in (" ".join(s["corners"]["fs_2.97v"]["problems"]), *texts):
             for problem in problems:
                 self.assertIn(problem, text)
@@ -447,6 +450,43 @@ class StudyTests(unittest.TestCase):
         for pin_code, edits, problems in cases:
             with self.subTest(pin_code=pin_code, edits=edits):
                 self.assert_replay_withholds(pin_code, edits, problems)
+
+    def test_current_summaries_must_match_the_samples(self):
+        negative = "iq_floor_ua is -1.00000 µA, which fails supply_delivers"
+        cases = ((-1, {"iq_floor_ua": -1.0}, [negative, "iq_floor_ua is recorded as -1.00000 µA, but the samples give 27.97560 µA"]),
+                 (26, {"iq_floor_ua": -1.0}, [negative]),
+                 (0, {"iq_27_ua": -1.0}, ["iq_27_ua is recorded as -1.00000 µA"]),
+                 (0, {"iq_peak_ua": 51.0}, ["iq_peak_ua is recorded as 51.00000 µA"]),
+                 (-1, {"iq_cold_ua": -1.0}, ["iq_cold_ua is recorded as -1.00000 µA"]),
+                 (26, {"iq_hot_ua": -1.0}, ["iq_hot_ua is recorded as -1.00000 µA"]))
+        for pin_code, edits, problems in cases:
+            with self.subTest(pin_code=pin_code, edits=edits):
+                self.assert_replay_withholds(pin_code, edits, problems)
+
+    def test_committed_current_summaries_agree_with_the_samples(self):
+        for rec in self.full + self.pins:
+            for corner in rec["corners"]:
+                v = study.values(corner)
+                iq = [v[f"iq_s{i}"] for i in range(study.SAMPLES)]
+                self.assertEqual([v[f"iq_{k}_ua"] for k in ("peak", "floor", "cold", "hot")],
+                                 [max(iq), min(iq), iq[0], iq[-1]])
+                self.assertAlmostEqual(v["iq_27_ua"], study.at_27(iq[6], iq[7]), delta=1e-5)
+
+    def test_a_repeated_pin_check_flag_keeps_every_record(self):
+        code, s, _, _ = self.replay(self.full, self.pins, repeat_flag=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(s["pin_checks"], self.committed["pin_checks"])
+        self.assertEqual([i["json"] for i in s["sources"]["pin_checks"]], [f"{PIN_IDS[c]}.json" for c in (26, -26)])
+        bad = pin_record(26)
+        measurement(bad, "loop_gap_max")["value"] = 0.008
+        for repeat_flag in (False, True):
+            with self.subTest(repeat_flag=repeat_flag):
+                code, s, texts, _ = self.replay(self.full, [bad, self.pins[1]], repeat_flag)
+                self.assertEqual(code, 2)
+                self.assert_ungraded(s, ["fs_2.97v"])
+                self.assertEqual(sum(p["readings_compared"] for p in s["pin_checks"]), 270)
+                for text in texts:
+                    self.assertIn(f"pin check {PIN_IDS[26]}: loop_gap_max is 8.0000 mV", text)
 
     def test_a_sweep_wide_loop_violation_counts_inside_the_reporting_margin(self):
         rec = pin_record(-1)
@@ -503,8 +543,10 @@ class StudyTests(unittest.TestCase):
     def test_a_measured_current_limit_failure_does_not_erase_trim_evidence(self):
         def over_limit(full):
             corner = full[0]["corners"][0]
-            peak = next(m for m in corner["measurements"] if m["name"] == "iq_peak_ua")
-            peak.update({"value": 51.0, "reason": "above max 50", "pass": False})
+            hot = {m["name"]: m for m in corner["measurements"] if m["name"] in ("iq_s15", "iq_hot_ua", "iq_peak_ua")}
+            for m in hot.values():
+                m["value"] = 51.0
+            hot["iq_peak_ua"].update({"reason": "above max 50", "pass": False})
             corner["pass"] = full[0]["overall_pass"] = False
         s = self.mutated(over_limit)
         self.assertTrue(s["evidence_complete"])

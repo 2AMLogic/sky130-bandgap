@@ -259,7 +259,8 @@ not per die.
 
 The runner defaults to pin 0. Use `--dry-run` to build requests without
 submitting them. The study requires full matrices with the pin at 0 and −1
-in either order. Supply additional decks through `--pin-check`.
+in either order. Supply additional decks through `--pin-check`, which takes
+several files and may be repeated.
 
 Batch blockers and failed spread checks invalidate the corners covered by
 that record. For each matrix and pin check, the study repeats the five
@@ -267,9 +268,13 @@ that record. For each matrix and pin check, the study repeats the five
 loop and VBE gaps as recorded and again as VA − VB and VA − VBQ, and the
 two must agree within 1 µV. The sweep-wide extremes (`loop_gap_max`,
 `va_min`, `vb_max`, `vbq_min`) must match the samples as closely, and a
-`loop_gap_max` over 5 mV fails by itself. The VREF pin's summary must match
-its own samples. A failure in the record or on replay leaves that corner
-ungraded for both trim grades.
+`loop_gap_max` over 5 mV fails by itself. The supply-current summaries
+(`iq_peak_ua`, `iq_floor_ua`, `iq_cold_ua`, `iq_27_ua`, `iq_hot_ua`) must match
+the current samples within 0.00001 µA, and an `iq_floor_ua` that is not
+positive fails by itself. A current over its 50 µA limit that agrees with its
+samples is a measured result and does not affect the trim grades. The VREF
+pin's summary must match its own samples. A failure in the record or on
+replay leaves that corner ungraded for both trim grades.
 
 One current flows down the divider, so its nodes rise in order from VSS
 through a deck's codes to the regulated node. The study holds every tap's
