@@ -15,6 +15,7 @@ one fails or evidence is incomplete.
 
 import argparse
 import json
+import math
 import re
 import shlex
 import sys
@@ -41,9 +42,12 @@ SAMPLES = len(tap.screen.TEMP_GRID)
 SPAN_C = 165.0
 # One reading carries the solver's relative tolerance (reltol = 1e-6 of about
 # 1.2 V) and half a digit of the seven klt reports. A box TC has two extremes;
-# a difference of two box TCs has four.
-READING_V = 1.2e-6 + 0.5e-6
+# a difference of two box TCs has four. Two readings of one solution differ by
+# the reporting alone (the margin is for binary rounding).
+HALF_DIGIT_V = 0.5e-6
+READING_V = 1.2e-6 + HALF_DIGIT_V
 VOLTAGE_DIFF_V = 2 * READING_V
+REPORTING_V = 2 * HALF_DIGIT_V + 1e-12
 RESOLUTION_PPM = 4 * READING_V / (1.2 * SPAN_C) * 1e6
 # DR-026's footprint of one 5 um unit and its remaining layout headroom (um2).
 UNIT_UM2 = 75.58 * 13.60 / 98
@@ -59,10 +63,35 @@ def unit_ohm(length_um):
     return R_HEAD_END + R_PER_UM * length_um
 
 
-def box_tc(v_max, v_min, v_27):
-    if None in (v_max, v_min, v_27) or v_27 == 0:
+def finite(data):
+    """JSON data with each NaN or infinity replaced by None: not a measurement."""
+    if isinstance(data, dict):
+        return {k: finite(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [finite(v) for v in data]
+    return None if isinstance(data, float) and not math.isfinite(data) else data
+
+
+def finite_record(record):
+    return record | {"corners": [c | {"measurements": finite(c["measurements"])} for c in record["corners"]]}
+
+
+def reading_problem(row):
+    """Why a sweep's 27 C value and extremes cannot give a box TC, or None."""
+    v_27, v_min, v_max = row["tap_27"], row["tap_min"], row["tap_max"]
+    if None in (v_27, v_min, v_max):
+        return "has no reading"
+    if v_27 <= 0:
+        return "is not positive at 27 C"
+    if max(v_min - v_27, v_27 - v_max) > REPORTING_V:
+        return f"reads {v_27:.6f} V at 27 C, outside its sweep minimum {v_min:.6f} V and maximum {v_max:.6f} V"
+    return None
+
+
+def box_tc(row):
+    if reading_problem(row):
         return None
-    return (v_max - v_min) / (v_27 * SPAN_C) * 1e6
+    return (row["tap_max"] - row["tap_min"]) / (row["tap_27"] * SPAN_C) * 1e6
 
 
 def values(corner):
@@ -94,6 +123,25 @@ def record_problems(record):
     return list(dict.fromkeys(problems))
 
 
+def sample_problems(sample, temp, supply):
+    """The shared branch checks on one sample, as `(failed checks, conflicts)`.
+    They read the loop and VBE gaps from fields of their own, so run them again
+    on the gaps the node voltages give, and report any gap that differs."""
+    check = tap.CHECK
+    versions, conflicts = [sample], []
+    va, vb, vbq = (sample[k] for k in ("va", "vb", "vbq"))
+    if None not in (va, vb, vbq):  # a missing node already fails `rails`
+        derived = {"loop_gap": abs(va - vb), "vbe_gap": va - vbq}
+        versions.append(sample | derived)
+        conflicts = [f"{name} at {temp} C is recorded as {sample[name] * 1e3:.4f} mV, "
+                     f"but the node voltages give {gap * 1e3:.4f} mV"
+                     for name, gap in derived.items()
+                     if sample[name] is not None and abs(sample[name] - gap) > REPORTING_V]
+    failed = [name for version in versions for name in
+              tap.screen.qualify.branch_checks(version, supply, check["head"], check["nodes"])["failed"]]
+    return list(dict.fromkeys(failed)), conflicts
+
+
 def read_corner(record, process, supply):
     """Return a single corner's measurements and any evidence failures."""
     found = [c for c in record["corners"] if key(c) == (process, round(supply, 2))]
@@ -113,12 +161,17 @@ def read_corner(record, process, supply):
         summary = next((m for m in corner["measurements"] if m["name"] == "samples_on_branch"), {})
         if point.get("on_branch") != SAMPLES or summary.get("value") != SAMPLES or not summary.get("pass"):
             out.append(summary.get("reason") or f"operating point not recorded for all {SAMPLES} samples")
-    check = tap.CHECK
-    samples = tap.screen.qualify.record_samples(corner, record.get("direction", "forward"), check["nodes"])
+    samples = tap.screen.qualify.record_samples(corner, record.get("direction", "forward"), tap.CHECK["nodes"])
     for temp, sample in zip(tap.screen.TEMP_GRID, samples, strict=True):
-        failed = tap.screen.qualify.branch_checks(sample, supply, check["head"], check["nodes"])["failed"]
+        failed, conflicts = sample_problems(sample, temp, supply)
+        out.extend(conflicts)
         if failed:
             off.append({"temperature_c": temp, "failed": failed})
+    # The pin's summary and its samples are one vector read twice.
+    vref = [sample["vref"] for sample in samples]
+    if None not in vref:  # a missing sample already fails `rails`
+        sweep = {"tap_27": at_27(vref[6], vref[7]), "tap_min": min(vref), "tap_max": max(vref)}
+        compare_reading("the VREF pin", pin_reading(v), sweep | {"tc_ppm": box_tc(sweep)}, out, "its own samples")
     for sample in off:
         out.append(f"off the operating point at {sample['temperature_c']} C ({', '.join(sample['failed'])})")
     if v.get("n_temp_points") != SAMPLES:
@@ -131,22 +184,25 @@ def tap_readings(v, state):
     out = {}
     for code in tap.state_codes(state):
         tag = tap.code_tag(code)
-        t27, t_min, t_max = (v.get(f"{name}_{tag}") for name in ("tap27", "tapmin", "tapmax"))
-        out[code] = {"tap_27": t27, "tap_min": t_min, "tap_max": t_max,
-                     "tc_ppm": box_tc(t_max, t_min, t27)}
+        row = {"tap_27": v.get(f"tap27_{tag}"), "tap_min": v.get(f"tapmin_{tag}"),
+               "tap_max": v.get(f"tapmax_{tag}")}
+        out[code] = row | {"tc_ppm": box_tc(row)}
     return out
 
 
-def compare_reading(label, row, node, problems):
-    """Compare one sweep to its full-matrix node within the bench resolution."""
+def compare_reading(label, row, node, problems, against="the full-matrix tap"):
+    """Compare two readings of one sweep within the bench resolution."""
     voltages = ("tap_27", "tap_min", "tap_max")
-    if node["tc_ppm"] is None or None in row.values():
-        problems.append(f"{label} has no reading")
+    problem = reading_problem(row) or (row["tc_ppm"] is None and "has no reading")
+    if node["tc_ppm"] is None:
+        problem = problem or f"has no valid reading of {against} to compare"
+    if problem:
+        problems.append(f"{label} {problem}")
         return None
     dv = max(abs(row[k] - node[k]) for k in voltages)
     dtc = abs(row["tc_ppm"] - node["tc_ppm"])
     if dv > VOLTAGE_DIFF_V or dtc > RESOLUTION_PPM:
-        problems.append(f"{label} disagrees with the full-matrix tap by "
+        problems.append(f"{label} disagrees with {against} by "
                         f"{dv * 1e6:.2f} µV and {dtc:.4f} ppm/°C")
     return dv * 1e6, dtc
 
@@ -156,8 +212,12 @@ def pin_reading(v):
             "tap_max": v.get("vref_max"), "tc_ppm": v.get("tc_ppm")}
 
 
+def at_27(v_26, v_37):
+    return v_26 + (v_37 - v_26) / 11
+
+
 def vcore_27(v):
-    return v["vcore_s6"] + (v["vcore_s7"] - v["vcore_s6"]) / 11
+    return at_27(v["vcore_s6"], v["vcore_s7"])
 
 
 def merge(records):
@@ -197,9 +257,9 @@ def merge(records):
                 entry["regulation_failures"] = failed
             base = entry["codes"][0]["tc_ppm"]
             for c, row in entry["codes"].items():
-                if row["tc_ppm"] is None:
-                    reason = "has zero tap voltage at 27 C" if row["tap_27"] == 0 else "has no reading"
-                    entry["problems"].append(f"code {c:+d} {reason}")
+                problem = reading_problem(row)
+                if problem:
+                    entry["problems"].append(f"code {c:+d} {problem}")
                 row["dtc_ppm"] = None if None in (row["tc_ppm"], base) else row["tc_ppm"] - base
             corners[f"{process}_{supply:.2f}v"] = entry
     return corners
@@ -399,8 +459,8 @@ def metal_stage_k():
 
 
 def grade(records, pin_records):
-    corners = merge(records)
-    pins = pin_checks(corners, pin_records)
+    corners = merge([finite_record(r) for r in records])
+    pins = pin_checks(corners, [finite_record(r) for r in pin_records])
     results = {("divider-tap", e["process"], e["supply_v"], code):
                {"vref_27": None if e["problems"] else row["tap_27"]}
                for e in corners.values() for code, row in e["codes"].items()}
@@ -674,7 +734,7 @@ def render(study):
         row = corners[home]["codes"][code]
         state, j = tap.position(code)
         if row["tc_ppm"] is None:
-            out.append(f"| {code:+d} | {state} | {j} | no reading | | | | |")
+            out.append(f"| {code:+d} | {state} | {j} | no valid reading | | | | |")
         else:
             delta = "n/a" if row["dtc_ppm"] is None else f"{row['dtc_ppm']:+.4f}"
             out.append(f"| {code:+d} | {state} | {j} | {row['tap_min']:.6f} | {row['tap_27']:.6f} "
@@ -780,6 +840,11 @@ def render(study):
     pin_args = ["--pin-check", *(s["json"] for s in src["pin_checks"])] if src["pin_checks"] else []
     out += [
         "",
+    ]
+    if any(s.get("external") for _, s in named):
+        out += ["An input listed without a directory is not in this repository. Its sha256 identifies "
+                "it (in full in the JSON). Put a file with that digest at the repository root to replay.", ""]
+    out += [
         "```sh",
         "python3 sim/divider-tap-trim/study.py \\",
         *(f"  {shlex.quote(s['json'])} \\" for s in src["full_matrix"]),
@@ -800,8 +865,8 @@ def fleet_use(records):
     """What the batch records say they cost: jobs, corner runs, engine and job time."""
     rows, bounds = [], []
     for record in records:
-        ex = record["execution"]
-        jobs, corners = ex["jobs"], record["corners"]
+        ex, corners = finite(record["execution"]), finite(record["corners"])
+        jobs = ex["jobs"]
         job_s = sum_times(j.get("job_elapsed_s") for j in jobs)
         wall_s = ex.get("submit_to_collect_wall_s")
         # Batch sums only reported runtimes, so a missing sweep can look like zero seconds.
@@ -824,9 +889,12 @@ def fleet_use(records):
 
 
 def source(path):
+    """A repo-relative input, or an external one by name and digest: never by
+    where it sits on this machine."""
     path = path.resolve()
-    name = path.relative_to(REPO) if path.is_relative_to(REPO) else path
-    return {"json": str(name), "sha256": sha256_file(path)}
+    if path.is_relative_to(REPO):
+        return {"json": str(path.relative_to(REPO)), "sha256": sha256_file(path)}
+    return {"json": path.name, "sha256": sha256_file(path), "external": True}
 
 
 def main(argv):
@@ -855,7 +923,7 @@ def main(argv):
         print(render(study))
     else:
         out = HERE / "records" / study["record_id"]
-        for suffix, text in ((".json", json.dumps(study, indent=2, sort_keys=True) + "\n"),
+        for suffix, text in ((".json", json.dumps(study, indent=2, sort_keys=True, allow_nan=False) + "\n"),
                              (".md", render(study)), ("-codes.csv", codes_csv(study))):
             with open(f"{out}{suffix}", "x") as fh:  # append-only: never overwrite a record
                 fh.write(text)

@@ -35,6 +35,11 @@ def pin_record(code):
     return json.loads((RECORDS / f"{PIN_IDS[code]}.json").read_text())
 
 
+def measurement(record, name, process="fs", supply=2.97):
+    corner = next(c for c in record["corners"] if study.key(c) == (process, supply))
+    return next(m for m in corner["measurements"] if m["name"] == name)
+
+
 class LadderTests(unittest.TestCase):
     def test_codes_are_half_unit_steps_around_the_reference_tap(self):
         self.assertEqual(tap.position(0), ("a", tap.screen.DIVIDER_UNITS[0]))
@@ -252,6 +257,137 @@ class StudyTests(unittest.TestCase):
                 if check["name"].endswith(f"[{cid}]"):
                     self.assertEqual(check["pass"], cid not in affected)
 
+    def replay(self, full, pins):
+        """Both CLI modes on copies outside the repository:
+        (exit code, strict JSON, [printed, saved Markdown], CSV rows)."""
+        def no_constant(token):
+            raise AssertionError(f"{token} is not strict JSON")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, outside = Path(tmp) / "repo", Path(tmp) / "outside"
+            (repo / "records").mkdir(parents=True)
+            outside.mkdir()
+            paths = [outside / f"{r['record_id']}.json" for r in full + pins]
+            for path, record in zip(paths, full + pins, strict=True):
+                path.write_text(json.dumps(record))
+            args = [*map(str, paths[:2]), *(["--pin-check", *map(str, paths[2:])] if pins else [])]
+            with patch.object(study, "HERE", repo), patch.object(study, "REPO", repo):
+                with redirect_stdout(StringIO()) as printed:
+                    code = study.main([*args, "--print"])
+                self.assertEqual(list((repo / "records").iterdir()), [])
+                with redirect_stdout(StringIO()) as written:
+                    self.assertEqual(study.main(args), code)
+            base = repo / written.getvalue().strip()
+            saved, md = base.with_suffix(".json").read_text(), base.with_suffix(".md").read_text()
+            rows = Path(f"{base}-codes.csv").read_text().splitlines()
+            self.assertEqual(len(rows), 796)
+            for text in (printed.getvalue(), saved, md):
+                self.assertNotIn(tmp, text)
+                self.assertNotIn(str(SIM.parent), text)
+            return code, json.loads(saved, parse_constant=no_constant), [printed.getvalue(), md], rows[1:]
+
+    def test_external_inputs_are_named_by_identity_not_location(self):
+        code, s, texts, _ = self.replay(self.full, self.pins)
+        self.assertEqual(code, 0)
+        inputs = s["sources"]["full_matrix"] + s["sources"]["pin_checks"]
+        self.assertEqual([i["json"] for i in inputs], [f"{PIN_IDS[c]}.json" for c in (0, -1, 26, -26)])
+        for entry in inputs:
+            self.assertTrue(entry["external"])
+            self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+        for text in texts:
+            self.assertIn("is not in this repository", text)
+            self.assertIn(f"\n  {PIN_IDS[0]}.json \\\n", text)
+        inside = study.source(RECORDS / f"{PIN_IDS[0]}.json")
+        self.assertEqual(inside, self.committed["sources"]["full_matrix"][0])
+
+    def test_a_reading_must_be_positive_and_inside_its_sweep(self):
+        row = lambda v_27, v_min, v_max: {"tap_27": v_27, "tap_min": v_min, "tap_max": v_max}
+        # One step of the reported seventh digit either side is rounding.
+        for good in (row(1.2, 1.19, 1.21), row(1.200001, 1.19, 1.2), row(1.199999, 1.2, 1.21)):
+            self.assertIsNone(study.reading_problem(good))
+            self.assertIsNotNone(study.box_tc(good))
+        for bad in (row(1.200002, 1.19, 1.2), row(1.199998, 1.2, 1.21), row(1.2, 1.21, 1.19),
+                    row(0.0, 0.0, 1.2), row(-1.2, -1.21, -1.19), row(1.2, None, 1.21)):
+            self.assertIsNotNone(study.reading_problem(bad), bad)
+            self.assertIsNone(study.box_tc(bad))
+
+    def test_invalid_readings_are_withheld_and_saved_as_strict_json(self):
+        nan, inf = float("nan"), float("inf")
+        cases = ((-1, {"tapmin_cp7": "tapmax_cp7", "tapmax_cp7": "tapmin_cp7"}, "code +7 reads"),
+                 (-1, {"tapmax_cp7": nan}, "code +7 has no reading"),
+                 (-1, {"tapmin_cp7": -inf}, "code +7 has no reading"),
+                 (-1, {"tap27_cp7": -1.2}, "code +7 is not positive"),
+                 (-1, {"vcore_s3": nan}, "-7 C (rails)"),
+                 (26, {"tapmax_cp2": nan}, "code +2 has no reading"),
+                 (26, {"vref_max": nan}, "pin +26 has no reading"),
+                 (26, {"tc_ppm": nan}, "pin +26 has no reading"))
+        for pin_code, edits, problem in cases:
+            with self.subTest(pin_code=pin_code, edits=edits):
+                rec = pin_record(pin_code)
+                new = {n: measurement(rec, v)["value"] if isinstance(v, str) else v for n, v in edits.items()}
+                for name, value in new.items():
+                    measurement(rec, name)["value"] = value
+                full = [self.full[0], rec] if pin_code == -1 else self.full
+                code, s, texts, rows = self.replay(full, [rec] if pin_code == 26 else self.pins)
+                self.assertEqual(code, 2)
+                self.assert_ungraded(s, ["fs_2.97v"])
+                self.assertIn(problem, " ".join(s["corners"]["fs_2.97v"]["problems"]))
+                for text in texts:
+                    self.assertIn(problem, text)
+                    self.assertNotRegex(text, r"(?i)\b(nan|inf)\b")
+                lost = [r.split(",")[:2] for r in rows if r.split(",")[7] == ""]
+                self.assertEqual(lost, [["fs_2.97v", "7"]] if "cp7" in "".join(edits) else [])
+                self.assertEqual(s["n_readings"], 795 - len(lost))
+
+    def test_nonfinite_durations_are_unknown(self):
+        rec = pin_record(0)
+        rec["execution"]["submit_to_collect_wall_s"] = float("nan")
+        rec["execution"]["jobs"][0]["job_elapsed_s"] = float("inf")
+        rec["corners"][0]["elapsed_s"] = float("nan")
+        use = study.fleet_use([rec])
+        self.assertEqual([use["records"][0][k] for k in ("engine_s", "job_s", "submit_to_collect_s")], [None] * 3)
+        self.assertIsNone(use["total"]["job_wall_bound_s"])
+
+    def test_gaps_are_checked_against_the_node_voltages(self):
+        # (sample edits as offsets from VA or as values, failed check, conflict)
+        cases = (({"vb_s15": ("va_s15", 0.008)}, "loop_balanced", "loop_gap"),
+                 ({"vb_s15": ("va_s15", -0.008)}, "loop_balanced", "loop_gap"),
+                 ({"loop_gap_s15": 0.008}, "loop_balanced", "loop_gap"),
+                 ({"loop_gap_s15": 0.002}, None, "loop_gap"),
+                 ({"vbq_s15": ("va_s15", 0.010)}, "pnp_forward", "vbe_gap"),
+                 ({"vbe_gap_s15": 0.25}, "pnp_forward", "vbe_gap"),
+                 ({"vbe_gap_s15": 0.09}, None, "vbe_gap"))
+        for pin_code in (-1, 26):
+            for edits, failed, gap in cases:
+                with self.subTest(pin_code=pin_code, edits=edits):
+                    rec = pin_record(pin_code)
+                    for name, value in edits.items():
+                        if isinstance(value, tuple):
+                            value = measurement(rec, value[0])["value"] + value[1]
+                        measurement(rec, name)["value"] = value
+                    full = [self.full[0], rec] if pin_code == -1 else self.full
+                    s = study.grade(full, [rec] if pin_code == 26 else self.pins)
+                    self.assert_ungraded(s, ["fs_2.97v"])
+                    text = study.render(self.committed | s)
+                    self.assertIn(f"{gap} at 125 C is recorded as", text)
+                    self.assertEqual(f"off the operating point at 125 C ({failed})" in text, failed is not None)
+                    self.assertNotIn("480 full-matrix samples passes", text)
+
+    def test_committed_gaps_agree_with_the_node_voltages(self):
+        for rec in self.full + self.pins:
+            for corner in rec["corners"]:
+                v = study.values(corner)
+                for i in range(study.SAMPLES):
+                    va = v[f"va_s{i}"]
+                    self.assertAlmostEqual(v[f"loop_gap_s{i}"], abs(va - v[f"vb_s{i}"]), delta=1e-7)
+                    self.assertAlmostEqual(v[f"vbe_gap_s{i}"], va - v[f"vbq_s{i}"], delta=1e-7)
+
+    def test_the_pin_summary_must_match_its_own_samples(self):
+        rec = pin_record(-1)
+        measurement(rec, "vref_s15")["value"] = 0.7
+        s = study.grade([self.full[0], rec], self.pins)
+        self.assert_ungraded(s, ["fs_2.97v"])
+        self.assertIn("the VREF pin disagrees with its own samples", " ".join(s["corners"]["fs_2.97v"]["problems"]))
+
     def test_batch_blockers_apply_to_the_corners_of_each_record(self):
         for code in (0, 26):
             with self.subTest(pin_code=code):
@@ -411,33 +547,20 @@ class StudyTests(unittest.TestCase):
         pin["spread_checks"] = tap.cr.spread_checks(exp, pin["corners"])
         pin["overall_pass"] = False
 
-        with (tempfile.TemporaryDirectory() as tmp,
-              patch.object(study, "HERE", Path(tmp)), patch.object(study, "REPO", Path(tmp))):
-            records = Path(tmp) / "records"
-            records.mkdir()
-            path = Path(tmp) / "timeout.json"
-            path.write_text(json.dumps(pin))
-            args = [str(RECORDS / f"{PIN_IDS[i]}.json") for i in (0, -1)] + ["--pin-check", str(path)]
-            with redirect_stdout(StringIO()) as printed:
-                self.assertEqual(study.main([*args, "--print"]), 2)
-            self.assertEqual(list(records.iterdir()), [])
-            with redirect_stdout(StringIO()) as written:
-                self.assertEqual(study.main(args), 2)
-            base = Path(tmp) / written.getvalue().strip()
-            s = json.loads(base.with_suffix(".json").read_text())
-            self.assert_ungraded(s, [f"{p}_2.97v" for p in tap.PROCESSES])
-            self.assertEqual(len(Path(f"{base}-codes.csv").read_text().splitlines()), 796)
-            fleet = s["fleet_use"]
-            for row in (fleet["records"][-1], fleet["total"]):
-                self.assertIsNone(row["job_s"])
-                self.assertIsNone(row["engine_s"])
-            self.assertIsNone(fleet["total"]["job_wall_bound_s"])
-            for text in (printed.getvalue(), base.with_suffix(".md").read_text()):
-                self.assertIn("Evidence is INCOMPLETE", text)
-                self.assertIn("batch_poll_timeout", text)
-                self.assertIn(f"| `{PIN_IDS[26]}` | 1 | 5 | n/a | n/a |", text)
-                self.assertIn("| **Total** | 7 | 35 | n/a | n/a |", text)
-                self.assertNotIn("instance-hour", text)
+        code, s, texts, _ = self.replay(self.full, [pin])
+        self.assertEqual(code, 2)
+        self.assert_ungraded(s, [f"{p}_2.97v" for p in tap.PROCESSES])
+        fleet = s["fleet_use"]
+        for row in (fleet["records"][-1], fleet["total"]):
+            self.assertIsNone(row["job_s"])
+            self.assertIsNone(row["engine_s"])
+        self.assertIsNone(fleet["total"]["job_wall_bound_s"])
+        for text in texts:
+            self.assertIn("Evidence is INCOMPLETE", text)
+            self.assertIn("batch_poll_timeout", text)
+            self.assertIn(f"| `{PIN_IDS[26]}` | 1 | 5 | n/a | n/a |", text)
+            self.assertIn("| **Total** | 7 | 35 | n/a | n/a |", text)
+            self.assertNotIn("instance-hour", text)
 
     def test_a_missing_reading_withholds_the_pass(self):
         def drop(full):
@@ -507,9 +630,10 @@ class StudyTests(unittest.TestCase):
 
     def test_a_reversed_step_fails_the_trim_row(self):
         def swap(full):
-            corner = next(c for c in full[0]["corners"] if study.key(c) == ("tt", 3.3))
-            by_name = {m["name"]: m for m in corner["measurements"]}
-            by_name["tap27_cp2"]["value"] = by_name["tap27_cn2"]["value"]
+            # Whole readings, so each is still a valid sweep on the wrong code.
+            for name in ("tap27", "tapmin", "tapmax"):
+                up, down = (measurement(full[0], f"{name}_{tag}", "tt", 3.3) for tag in ("cp2", "cn2"))
+                up["value"], down["value"] = down["value"], up["value"]
         s = self.mutated(swap)
         self.assertEqual(s["dr005"]["overall"], "FAIL")
         self.assertFalse(next(c for c in s["dr002"]["checks"] if c["name"] == "monotonic[tt_3.30v]")["pass"])

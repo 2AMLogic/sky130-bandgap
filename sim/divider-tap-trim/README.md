@@ -263,19 +263,25 @@ in either order. Supply additional decks through `--pin-check`.
 
 Batch blockers and failed spread checks invalidate the corners covered by
 that record. For each matrix and pin check, the study repeats the five
-`renull-divider` operating-point checks on all 16 samples. A failure in
-the record or on replay leaves that corner ungraded for both trim grades.
+`renull-divider` operating-point checks on all 16 samples. It checks the
+loop and VBE gaps as recorded and again as VA − VB and VA − VBQ, and the
+two must agree within 1 µV. The VREF pin's summary must match its own
+samples. A failure in the record or on replay leaves that corner ungraded
+for both trim grades.
 DR-002 also requires the regulated node's peak in **each** ladder state to
 fall within 1.10–1.30 V. An out-of-range peak fails the regulation check
 even if the other state passes.
 
-Missing or zero 27 °C tap voltages leave box TC undefined. Without a
-code-zero box TC, the other codes retain their readings and ΔTC is
-unavailable. A missing current summary (`iq_27_ua` or `iq_peak_ua`) affects
-only its own reference difference. Unknown durations appear as `n/a` in the fleet
+NaN and infinity count as missing. A code has a box TC only if its 27 °C
+voltage is positive and lies between its sweep extremes, within 1 µV for
+rounding. Any other code leaves its corner ungraded. Without a code-zero
+box TC, the other codes retain their readings and ΔTC is unavailable. A
+missing current summary (`iq_27_ua` or `iq_peak_ua`) affects only its own
+reference difference. Unknown durations appear as `n/a` in the fleet
 table and its totals. If collection ends while a job is still running,
 the study omits the cost bound. It exits 2 for incomplete evidence or a
-failed trim grade.
+failed trim grade. An input from outside the repository is recorded by file
+name and sha256, without its path.
 
 ```sh
 # fleet runs (each mints a new record)
