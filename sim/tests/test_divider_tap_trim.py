@@ -306,7 +306,8 @@ class StudyTests(unittest.TestCase):
             self.assertIsNone(study.reading_problem(good))
             self.assertIsNotNone(study.box_tc(good))
         for bad in (row(1.200002, 1.19, 1.2), row(1.199998, 1.2, 1.21), row(1.2, 1.21, 1.19),
-                    row(0.0, 0.0, 1.2), row(-1.2, -1.21, -1.19), row(1.2, None, 1.21)):
+                    row(1.217653, 1.217654, 1.217652), row(0.0, 0.0, 1.2), row(-1.2, -1.21, -1.19),
+                    row(1.2, None, 1.21)):
             self.assertIsNotNone(study.reading_problem(bad), bad)
             self.assertIsNone(study.box_tc(bad))
 
@@ -387,6 +388,82 @@ class StudyTests(unittest.TestCase):
         s = study.grade([self.full[0], rec], self.pins)
         self.assert_ungraded(s, ["fs_2.97v"])
         self.assertIn("the VREF pin disagrees with its own samples", " ".join(s["corners"]["fs_2.97v"]["problems"]))
+
+    def assert_replay_withholds(self, pin_code, edits, problems):
+        """Edit one deck at fs / 2.97 V, then replay it through both CLI modes."""
+        rec = pin_record(pin_code)
+        for name, value in edits.items():
+            measurement(rec, name)["value"] = value
+        full = [self.full[0], rec] if pin_code == -1 else self.full
+        code, s, texts, _ = self.replay(full, [rec] if pin_code == 26 else self.pins)
+        self.assertEqual(code, 2)
+        self.assert_ungraded(s, ["fs_2.97v"])
+        for text in (" ".join(s["corners"]["fs_2.97v"]["problems"]), *texts):
+            for problem in problems:
+                self.assertIn(problem, text)
+            self.assertNotIn("480 full-matrix samples passes", text)
+
+    def test_every_tap_stays_between_its_neighbours_on_the_divider(self):
+        cases = ((-1, {"tapmax_cp7": 3.4}, ["code +7 has a sweep maximum of 3.400000 V"]),
+                 (-1, {"tapmax_cp25": 1.28}, ["code +25 has a sweep maximum of 1.280000 V", "the regulated node"]),
+                 (-1, {"tapmin_cp7": 0.1}, ["of code +7, the next node up"]),
+                 (-1, {"tapmin_cn25": -0.1}, ["VSS has a sweep minimum", "-0.100000 V of code -25"]),
+                 (-1, {"tap27_cp7": 1.217653, "tapmin_cp7": 1.217654, "tapmax_cp7": 1.217652},
+                  ["code +7 reads a sweep minimum of 1.217654 V above its maximum of 1.217652 V"]),
+                 (-1, {"vcore_s15": 0.0}, ["the VREF pin at 125 C reads 1.191942 V", "0.000000 V of the regulated node"]),
+                 (26, {"vcore_s15": 0.0}, ["the VREF pin at 125 C reads"]))
+        for pin_code, edits, problems in cases:
+            with self.subTest(pin_code=pin_code, edits=edits):
+                self.assert_replay_withholds(pin_code, edits, problems)
+
+    def test_codes_swapped_within_one_deck_are_not_a_measurement(self):
+        def swap(full):
+            for name in ("tap27", "tapmin", "tapmax"):
+                up, down = (measurement(full[0], f"{name}_{tag}") for tag in ("cp2", "cn2"))
+                up["value"], down["value"] = down["value"], up["value"]
+        self.assert_ungraded(self.mutated(swap), ["fs_2.97v"])
+
+    def test_a_large_possible_tc_change_is_still_reported(self):
+        rec = pin_record(-1)
+        measurement(rec, "tapmax_cp7")["value"] += 0.002
+        code, s, texts, _ = self.replay([self.full[0], rec], self.pins)
+        self.assertEqual(code, 0)
+        self.assertTrue(s["evidence_complete"])
+        worst = s["dtc"]["worst_abs_ppm"]
+        self.assertEqual((worst["corner_id"], worst["code"]), ("fs_2.97v", 7))
+        self.assertGreater(worst["value"], 9)
+        for text in texts:
+            self.assertIn("above the 0.034 ppm/°C this bench resolves", text)
+
+    def test_sweep_wide_extremes_must_match_the_samples(self):
+        over = "loop_gap_max is 8.0000 mV, over the 5 mV loop_balanced limit"
+        cases = ((-1, {"loop_gap_max": 0.008}, [over, "loop_gap_max is recorded as 8.0000 mV, but the samples give"]),
+                 (26, {"loop_gap_max": 0.008}, [over]),
+                 (-1, {"loop_gap_max": 0.002}, ["loop_gap_max is recorded as 2.0000 mV"]),
+                 (-1, {"loop_gap_max": None}, ["loop_gap_max has no reading"]),
+                 (-1, {"va_min": 0.1}, ["va_min is recorded as 100.0000 mV"]),
+                 (-1, {"vb_max": 3.4}, ["vb_max is recorded as 3400.0000 mV"]),
+                 (-1, {"vbq_min": 0.1}, ["vbq_min is recorded as 100.0000 mV"]))
+        for pin_code, edits, problems in cases:
+            with self.subTest(pin_code=pin_code, edits=edits):
+                self.assert_replay_withholds(pin_code, edits, problems)
+
+    def test_a_sweep_wide_loop_violation_counts_inside_the_reporting_margin(self):
+        rec = pin_record(-1)
+        v = lambda name: measurement(rec, name)["value"]
+        measurement(rec, "vb_s15")["value"] = v("va_s15") - 0.0049998
+        measurement(rec, "loop_gap_s15")["value"] = 0.0049998
+        measurement(rec, "vb_max")["value"] = max(v(f"vb_s{i}") for i in range(study.SAMPLES))
+        for gap_max, graded in ((0.0049998, True), (0.0050004, False)):
+            with self.subTest(gap_max=gap_max):
+                measurement(rec, "loop_gap_max")["value"] = gap_max
+                s = study.grade([self.full[0], rec], self.pins)
+                if graded:
+                    self.assertTrue(s["overall_pass"], s["corners"]["fs_2.97v"]["problems"])
+                else:
+                    self.assert_ungraded(s, ["fs_2.97v"])
+                    self.assertEqual(s["corners"]["fs_2.97v"]["problems"],
+                                     ["state b: loop_gap_max is 5.0004 mV, over the 5 mV loop_balanced limit"])
 
     def test_batch_blockers_apply_to_the_corners_of_each_record(self):
         for code in (0, 26):
@@ -629,12 +706,15 @@ class StudyTests(unittest.TestCase):
                 self.assertIn(reg["detail"], study.render(self.committed | s))
 
     def test_a_reversed_step_fails_the_trim_row(self):
-        def swap(full):
-            # Whole readings, so each is still a valid sweep on the wrong code.
-            for name in ("tap27", "tapmin", "tapmax"):
-                up, down = (measurement(full[0], f"{name}_{tag}", "tt", 3.3) for tag in ("cp2", "cn2"))
-                up["value"], down["value"] = down["value"], up["value"]
-        s = self.mutated(swap)
+        def shift(full):
+            # State b regulating 0.3 % high puts each odd code above the next
+            # even one. Both decks are still valid sweeps of a divider.
+            corner = next(c for c in full[1]["corners"] if study.key(c) == ("tt", 3.3))
+            for m in corner["measurements"]:
+                if m["name"].startswith(("vcore_s", "vref_", "tap27_", "tapmin_", "tapmax_")):
+                    m["value"] *= 1.003
+        s = self.mutated(shift)
+        self.assertTrue(s["evidence_complete"])
         self.assertEqual(s["dr005"]["overall"], "FAIL")
         self.assertFalse(next(c for c in s["dr002"]["checks"] if c["name"] == "monotonic[tt_3.30v]")["pass"])
 

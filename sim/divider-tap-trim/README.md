@@ -265,17 +265,29 @@ Batch blockers and failed spread checks invalidate the corners covered by
 that record. For each matrix and pin check, the study repeats the five
 `renull-divider` operating-point checks on all 16 samples. It checks the
 loop and VBE gaps as recorded and again as VA − VB and VA − VBQ, and the
-two must agree within 1 µV. The VREF pin's summary must match its own
-samples. A failure in the record or on replay leaves that corner ungraded
-for both trim grades.
+two must agree within 1 µV. The sweep-wide extremes (`loop_gap_max`,
+`va_min`, `vb_max`, `vbq_min`) must match the samples as closely, and a
+`loop_gap_max` over 5 mV fails by itself. The VREF pin's summary must match
+its own samples. A failure in the record or on replay leaves that corner
+ungraded for both trim grades.
+
+One current flows down the divider, so its nodes rise in order from VSS
+through a deck's codes to the regulated node. The study holds every tap's
+sweep minimum, maximum and 27 °C value to that order, and the VREF pin to
+0 V and the regulated node at each temperature. A tap out of order within
+one deck is invalid evidence. A reversed step between the two decks is a
+measured failure, and a large box-TC change that keeps the order is reported
+as a result.
+
 DR-002 also requires the regulated node's peak in **each** ladder state to
 fall within 1.10–1.30 V. An out-of-range peak fails the regulation check
 even if the other state passes.
 
 NaN and infinity count as missing. A code has a box TC only if its 27 °C
 voltage is positive and lies between its sweep extremes, within 1 µV for
-rounding. Any other code leaves its corner ungraded. Without a code-zero
-box TC, the other codes retain their readings and ΔTC is unavailable. A
+rounding, and its minimum does not exceed its maximum. Any other code
+leaves its corner ungraded. Without a code-zero box TC, the other codes
+retain their readings and ΔTC is unavailable. A
 missing current summary (`iq_27_ua` or `iq_peak_ua`) affects only its own
 reference difference. Unknown durations appear as `n/a` in the fleet
 table and its totals. If collection ends while a job is still running,

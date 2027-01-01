@@ -40,6 +40,9 @@ POST_LAYOUT = SIM / "output-voltage-tc-post-layout/records/20261227-191637-333be
 PROBES = HERE / "probes"
 SAMPLES = len(tap.screen.TEMP_GRID)
 SPAN_C = 165.0
+# Sweep-wide extremes the bench records beside the 16 samples they are taken over.
+SWEEP_WIDE = (("va_min", "va", min), ("vb_max", "vb", max), ("vbq_min", "vbq", min),
+              ("loop_gap_max", "loop_gap", max))
 # One reading carries the solver's relative tolerance (reltol = 1e-6 of about
 # 1.2 V) and half a digit of the seven klt reports. A box TC has two extremes;
 # a difference of two box TCs has four. Two readings of one solution differ by
@@ -83,6 +86,8 @@ def reading_problem(row):
         return "has no reading"
     if v_27 <= 0:
         return "is not positive at 27 C"
+    if v_min > v_max:  # one vector read twice: no rounding can invert them
+        return f"reads a sweep minimum of {v_min:.6f} V above its maximum of {v_max:.6f} V"
     if max(v_min - v_27, v_27 - v_max) > REPORTING_V:
         return f"reads {v_27:.6f} V at 27 C, outside its sweep minimum {v_min:.6f} V and maximum {v_max:.6f} V"
     return None
@@ -142,6 +147,47 @@ def sample_problems(sample, temp, supply):
     return list(dict.fromkeys(failed)), conflicts
 
 
+def sweep_wide_problems(v, samples):
+    """The sweep-wide extremes against the samples, and the loop-gap limit on
+    the recorded maximum itself."""
+    out = []
+    for name, node, pick in SWEEP_WIDE:
+        got, sampled = v.get(name), [sample[node] for sample in samples]
+        if got is None:
+            out.append(f"{name} has no reading")
+        elif None not in sampled and abs(got - pick(sampled)) > REPORTING_V:
+            out.append(f"{name} is recorded as {got * 1e3:.4f} mV, but the samples give {pick(sampled) * 1e3:.4f} mV")
+    gap, limit = v.get("loop_gap_max"), tap.screen.qualify.LOOP_GAP_MAX_V
+    if gap is not None and gap > limit:
+        out.append(f"loop_gap_max is {gap * 1e3:.4f} mV, over the {limit * 1e3:g} mV loop_balanced limit")
+    return out
+
+
+def chain_problems(v, state, samples):
+    """One current flows down the divider, so at every temperature its nodes
+    rise from VSS through the codes to the regulated node. The sweep minimum,
+    maximum and 27 C value keep that order, whatever the unit resistances."""
+    out = []
+    core = [sample["vcore"] for sample in samples]
+    for temp, sample in zip(tap.screen.TEMP_GRID, samples, strict=True):
+        vref, source = sample["vref"], sample["vcore"]
+        if None not in (vref, source) and not -REPORTING_V <= vref <= source + REPORTING_V:
+            out.append(f"the VREF pin at {temp} C reads {vref:.6f} V, outside 0 V to the regulated "
+                       f"node's {source:.6f} V")
+    nodes = [("VSS", {"tap_27": 0.0, "tap_min": 0.0, "tap_max": 0.0})]
+    nodes += [(f"code {code:+d}", row) for code, row in sorted(tap_readings(v, state).items())
+              if not reading_problem(row)]  # an invalid reading is reported by its code
+    if None not in core:  # an incomplete sweep is reported by the caller's checks
+        nodes.append(("the regulated node", {"tap_27": at_27(core[6], core[7]),
+                                             "tap_min": min(core), "tap_max": max(core)}))
+    for (low, below), (high, above) in zip(nodes, nodes[1:]):
+        for field, label in (("tap_min", "sweep minimum"), ("tap_27", "27 C value"), ("tap_max", "sweep maximum")):
+            if below[field] - above[field] > REPORTING_V:
+                out.append(f"{low} has a {label} of {below[field]:.6f} V, above the {above[field]:.6f} V "
+                           f"of {high}, the next node up the divider")
+    return out
+
+
 def read_corner(record, process, supply):
     """Return a single corner's measurements and any evidence failures."""
     found = [c for c in record["corners"] if key(c) == (process, round(supply, 2))]
@@ -172,6 +218,8 @@ def read_corner(record, process, supply):
     if None not in vref:  # a missing sample already fails `rails`
         sweep = {"tap_27": at_27(vref[6], vref[7]), "tap_min": min(vref), "tap_max": max(vref)}
         compare_reading("the VREF pin", pin_reading(v), sweep | {"tc_ppm": box_tc(sweep)}, out, "its own samples")
+    out.extend(sweep_wide_problems(v, samples))
+    out.extend(chain_problems(v, record["ladder"]["state"], samples))
     for sample in off:
         out.append(f"off the operating point at {sample['temperature_c']} C ({', '.join(sample['failed'])})")
     if v.get("n_temp_points") != SAMPLES:
