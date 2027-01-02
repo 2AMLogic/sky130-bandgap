@@ -113,9 +113,9 @@ def with_offset_source(body):
     """Insert the series source in front of the amplifier's VA input.
 
     The amplifier senses `v(AMPVA) = v(VA) + VOS`; everything else on VA
-    (Q1's emitter, the R2A chain) is unchanged. A positive VOS therefore
-    subtracts from the loop's `I * R1` and lowers the output: the signed gain
-    `dVREF/dVOS` is negative and its magnitude is the offset gain.
+    (Q1's emitter, the R2A chain) is unchanged. The loop answers a positive
+    VOS by raising `I * R1`, so the output rises: the signed gain
+    `dVREF/dVOS` is positive and is the offset gain.
     """
     if body.count(AMP_CARD) != 1 or any(ln.startswith("VOS ") for ln in body):
         raise ValueError("the deck does not carry exactly one stock amplifier card")

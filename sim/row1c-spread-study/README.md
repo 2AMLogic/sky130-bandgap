@@ -83,10 +83,10 @@ python3 sim/tc-curvature-candidates/run_large_pair.py low-gain-bare --bench outp
 python3 sim/tc-curvature-candidates/run_large_pair.py low-gain --bench output-voltage-tc
 python3 sim/tc-curvature-candidates/run_large_pair.py low-gain --bench psrr-dc
 python3 sim/tc-curvature-candidates/run_large_pair.py low-gain --bench startup-stability
-python3 sim/row1c-spread-study/project_spread.py \\
-    --gain sim/row1c-spread-study/records/20270102-084008-f4f4a662-offset-gain.json \\
-    --tc   sim/row1c-spread-study/records/20270102-083050-f4f4a662-low-gain-tc.json \\
-    --check --out x                                            # the projection, offline
+python3 sim/row1c-spread-study/project_spread.py \
+    --gain sim/row1c-spread-study/records/20270102-084008-f4f4a662-offset-gain.json \
+    --tc sim/row1c-spread-study/records/20270102-083050-f4f4a662-low-gain-tc.json \
+    --check --out x    # the projection, offline (drop --check and name an id to write a record)
 ```
 
 The last step reads committed records only (sha256 of each input is in the
@@ -127,10 +127,11 @@ VREF(-40 C), so the stock curve peaks above -40 C.
   33.07 uA (`probes/`). All under the 50 uA row.
 - **`psrr-dc`** at `sf` / -40 C / 2.97 V: 96.59 dB at 0.1 Hz, 64.41 dB at
   1 kHz and as band minimum (4.41 dB of margin; the archived divider has 6.50).
-- **`startup-stability`**: `ss` / 125 C / 2.97 V one crossing, traversal
-  current 323 uA against the 1 nA floor, standing current 2.0 nA, VREF shift
-  +0.06 mV, supply 36.5 uA; `ff` / 125 C / 3.63 V one crossing, 1.08 mA,
-  3.8 nA, +0.32 mV, 37.8 uA.
+- **`startup-stability`** (the record reports amperes): `ss` / 125 C / 2.97 V
+  one crossing, traversal current 323 uA against the 1 nA floor, standing
+  current 2.0 uA against the 10 uA ceiling, VREF shift +0.06 mV, supply
+  36.5 uA; `ff` / 125 C / 3.63 V one crossing, 1.08 uA, 3.8 uA, +0.32 mV,
+  37.8 uA.
 - **Area**: 16 large PNP units (534.9 um^2), 5 R1 units (52.5), 34 coarse and
   4 fine R2 units (398.7), 79 divider units (889.6, each charged DR-026's
   coarse-unit footprint scaled by unit length): **1,875.6 um^2, 63.1 % of the
@@ -168,12 +169,15 @@ accuracy.
 
 Six committed batch records through `klt sim --backend batch
 --wait-for-capacity 600`: 122 corner runs, 393 s of engine time and 392 s of
-job time on c7i.4xlarge and m6i.4xlarge Spot instances. A first submission of
-the gain probe (9 runs) was withdrawn before commit: its record graded the
-probe's own seven-digit readings against a 1e-6 tolerance and failed on that
-quantization; the re-run with the tolerance set from the reading resolution
-is the committed record. The three local probes are single decks run one at a
-time on the dispatch host. No record reports a billed cost.
+job time on c7i.4xlarge and m6i.4xlarge Spot instances. Two submissions are
+not committed: a first gain probe (9 runs), withdrawn because its record
+graded the probe's own seven-digit readings against a 1e-6 tolerance, and an
+earlier builder attempt's 45-corner `low-gain` bench with the injector
+(collected 2027-01-02 06:00 UTC before that attempt hit its time limit; its
+record never reached this history), which the PR judge found. That is 176
+runs in total across the issue, above the ~58-run scale the issue named. The
+three local probes are single decks run one at a time on the dispatch host.
+No record reports a billed cost.
 
 ## What this study does not show
 
