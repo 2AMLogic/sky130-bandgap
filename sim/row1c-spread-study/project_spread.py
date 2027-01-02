@@ -44,7 +44,6 @@ temperature points at 3.30 V, at one realizable centring per variant.
 """
 
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -56,7 +55,7 @@ sys.path.insert(0, str(HERE))
 
 import row1c_common as c  # noqa: E402
 
-cr, sim_common = c.cr, c.sim_common
+cr, sim_common, sha256_file = c.cr, c.sim_common, c.batch_sim.sha256_file
 QUALIFICATION = c.SIM / "monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json"
 R5 = c.SIM / "monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r5.json"
 RENULL_TC = c.RENULL_SNAPSHOT.parent.parent / "records" / (c.RENULL_SNAPSHOT.stem + ".json")
@@ -91,10 +90,6 @@ for _f in c.LOW_GAIN_CENTRINGS.values():
                                   "w": c.lg.DIV_W_UM, "l": c.lg.DIV_L_UM}
 
 
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def load_spread():
     """The campaign sigma and the budget's variance shares per temperature."""
     qual = json.loads(QUALIFICATION.read_text())
@@ -124,7 +119,7 @@ def load_inputs(gain_json, tc_json):
     tc = json.loads(Path(tc_json).resolve().read_text())
     paths = {"qualification": QUALIFICATION, "diagnosis_r5": R5, "offset_gain": Path(gain_json).resolve(),
              "low_gain_tc": Path(tc_json).resolve(), "renull_tc": RENULL_TC}
-    return sigma, share, gains, dvbe, gain, tc, {k: {"path": str(p.relative_to(cr.REPO_ROOT)), "sha256": sha256(p)}
+    return sigma, share, gains, dvbe, gain, tc, {k: {"path": str(p.relative_to(cr.REPO_ROOT)), "sha256": sha256_file(p)}
                                                 for k, p in paths.items()}
 
 
