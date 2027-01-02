@@ -18,3 +18,5 @@ ngspice -b tt_330_tap_load.cir
 ```
 
 `*.ngspice.out` are the committed runs (ngspice-47 on Linux, 2027-01-02).
+The comment in `hh_330_iq.cir` calls `hh` the smallest resistors. It is the
+largest: `hh` draws 33.07 uA and `ll` 43.13 uA.

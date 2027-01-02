@@ -169,15 +169,24 @@ accuracy.
 
 Six committed batch records through `klt sim --backend batch
 --wait-for-capacity 600`: 122 corner runs, 393 s of engine time and 392 s of
-job time on c7i.4xlarge and m6i.4xlarge Spot instances. Two submissions are
-not committed: a first gain probe (9 runs), withdrawn because its record
-graded the probe's own seven-digit readings against a 1e-6 tolerance, and an
-earlier builder attempt's 45-corner `low-gain` bench with the injector
-(collected 2027-01-02 06:00 UTC before that attempt hit its time limit; its
-record never reached this history), which the PR judge found. That is 176
-runs in total across the issue, above the ~58-run scale the issue named. The
-three local probes are single decks run one at a time on the dispatch host.
-No record reports a billed cost.
+job time on c7i.4xlarge and m6i.4xlarge Spot instances. Two sets of runs are
+not committed:
+
+- A first gain probe (9 runs), withdrawn because its record graded the probe's
+  own seven-digit readings against a 1e-6 tolerance.
+- An earlier builder attempt's 47 runs (160 s of engine time), collected on
+  2027-01-02 between 05:37 and 06:01 UTC: the 45-corner `low-gain` bench with
+  the injector (jobs `klt-sim-6f2995fd7c1086d70bf03529ab39`,
+  `klt-sim-c66fdfd1b5b42a2f6f8b2750052e` and
+  `klt-sim-2424b385ad29561e2c3a74c14856`), one `psrr-dc` corner
+  (`klt-sim-5a89e80d4665cffe93220069389e`) and one `startup-stability` corner
+  (`klt-sim-7ee3bc7b23e5d38bc16edc637e1c`).
+
+That is **178 collected runs** across the issue, above the ~58-run scale the
+issue named. The earlier attempt also made 18 submissions that returned no
+results: the fleet reports 12 of them (138 runs) as cancelled and 6 (48 runs)
+as never started. The three local probes are single decks run one at a time on
+the dispatch host. No record reports a billed cost.
 
 ## What this study does not show
 

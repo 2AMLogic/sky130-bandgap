@@ -2,9 +2,13 @@
 sweep that left the operating point as a failure, and project the window from
 committed evidence the same way the issue's reviewers did."""
 
+import contextlib
 import glob
+import io
 import json
 import math
+import re
+import shlex
 import sys
 import unittest
 from pathlib import Path
@@ -248,6 +252,43 @@ class CommittedRecordTests(unittest.TestCase):
         self.assertFalse(ren["primary"]["fits"])
         self.assertLess(ren["primary"]["worst_margin_v"], 0.0)
         self.assertGreater(ren["refined"]["width_v"], ren["primary"]["width_v"] * 0.98)
+
+    def test_the_offset_gain_is_positive_as_documented(self):
+        """VOS sits with its positive node on the amplifier input, and every
+        measured gain is positive."""
+        self.assertEqual(c.VOS_CARD, "VOS AMPVA VA DC 0")
+        rec = json.loads(gain_record().read_text())
+        self.assertTrue(all(row["gain_vv"] > 0 for row in rec["corners"]))
+
+
+class ReadmeTests(unittest.TestCase):
+    README = SIM / "row1c-spread-study/README.md"
+
+    def test_the_offline_projection_command_runs_as_written(self):
+        block = re.search(r"## Replay\n\n```sh\n(.*?)```", self.README.read_text(), re.S).group(1)
+        lines = [ln for ln in block.replace("\\\n", " ").splitlines() if "project_spread.py" in ln]
+        self.assertEqual(len(lines), 1)
+        argv = shlex.split(lines[0], comments=True)[2:]
+        self.assertIn("--check", argv)
+        argv = [str(SIM.parent / a) if a.startswith("sim/") else a for a in argv]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertFalse(ps.main(argv))
+        self.assertIn("chosen: f22", out.getvalue())
+        self.assertRegex(out.getvalue(), r"low-gain-f22 +primary +width +38\.667 mV fits=True")
+
+    def test_the_startup_currents_match_the_record(self):
+        text = " ".join(self.README.read_text().split())
+        bullet = text[text.index("- **`startup-stability`**"):text.index("- **Area**")]
+        path, = (SIM / "tc-curvature-candidates/records").glob("20270102-083624-*-low-gain-startup-stability.md")
+        for corner, quoted in (("ss_125c_2.97v", ("323 uA", "2.0 uA")), ("ff_125c_3.63v", ("1.08 uA", "3.8 uA"))):
+            row = next(ln for ln in path.read_text().splitlines() if ln.strip().startswith(f"- {corner}: PASS"))
+            for name, shown in zip(("itrav_min", "i_su_standing"), quoted):
+                amps = float(re.search(rf"\b{name}=([-+0-9.e]+)A", row).group(1))
+                value = shown.split()[0]
+                digits = len(value.partition(".")[2])
+                self.assertEqual(f"{amps * 1e6:.{digits}f}", value, (corner, name))
+                self.assertIn(shown, bullet)
 
 
 if __name__ == "__main__":
