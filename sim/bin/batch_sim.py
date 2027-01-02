@@ -793,6 +793,24 @@ def _diag_summary(diags: list[dict]) -> str:
     return "; ".join(f"{d.get('code')}[{d.get('severity')}]: {d.get('message', '')}".strip() for d in diags)
 
 
+def corner_failure(kc: dict) -> str | None:
+    """Why one klt corner entry is not a completed measurement, else `None`.
+    A `fail` status is a measured limit miss, so it is complete; a timeout, an
+    unobserved job, any other status or an error diagnostic is not."""
+    diags = kc.get("diagnostics") or []
+    err_diags = [d for d in diags if d.get("severity") == "error"]
+    codes = {d.get("code") for d in diags}
+    if codes & TIMEOUT_CODES:
+        return "TIMEOUT -- the engine/job budget expired (" + _diag_summary(err_diags or diags) + ")"
+    if codes & INCOMPLETE_CODES:
+        return "batch job result never observed (" + _diag_summary(diags) + ")"
+    if kc.get("status") not in ("pass", "fail"):
+        return f"klt corner status {kc.get('status')!r}: " + _diag_summary(diags)
+    if err_diags:
+        return _diag_summary(err_diags)
+    return None
+
+
 def corner_result(
     exp, corner, kc: dict, timeout_s: int, evaluate: Callable, job: dict, log_rel: str,
     request: dict | None = None,
@@ -800,29 +818,10 @@ def corner_result(
     """One klt corner entry -> the dict `corner-run.py::run_corner()` returns.
     `request` is the group's request, needed to unqualify single-step names."""
     diags = kc.get("diagnostics") or []
-    err_diags = [d for d in diags if d.get("severity") == "error"]
-    codes = {d.get("code") for d in diags}
-    timed_out = bool(codes & TIMEOUT_CODES)
-    incomplete = bool(codes & INCOMPLETE_CODES)
+    timed_out = bool({d.get("code") for d in diags} & TIMEOUT_CODES)
     values = corner_values(kc, request)
     checks, checks_ok = evaluate(exp, values)
-    status = kc.get("status")
-    ok = (
-        status in ("pass", "fail")
-        and not err_diags
-        and not timed_out
-        and not incomplete
-        and checks_ok
-    )
-    failure = None
-    if timed_out:
-        failure = "TIMEOUT -- the engine/job budget expired (" + _diag_summary(err_diags or diags) + ")"
-    elif incomplete:
-        failure = "batch job result never observed (" + _diag_summary(diags) + ")"
-    elif status not in ("pass", "fail"):
-        failure = f"klt corner status {status!r}: " + _diag_summary(diags)
-    elif err_diags:
-        failure = _diag_summary(err_diags)
+    failure = corner_failure(kc)
     return {
         "corner_id": corner.id,
         "process": corner.process,
@@ -838,10 +837,10 @@ def corner_result(
         "elapsed_s": kc.get("runtime_s"),
         "timeout_s": timeout_s,
         "measurements": checks,
-        "pass": ok,
+        "pass": failure is None and checks_ok,
         "log": log_rel,
         "batch": {
-            "klt_status": status,
+            "klt_status": kc.get("status"),
             "klt_corner_id": kc.get("corner_id"),
             "diagnostics": diags,
             "failure": failure,

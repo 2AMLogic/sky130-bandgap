@@ -1,0 +1,1462 @@
+{
+  "corners": [
+    {
+      "archived_vref_v": 1.216902,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=9.863657 vs 9.864000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=9.872511, hi=9.854803 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived sweep maximum = -0.00042299999999984017 V: the archived stock record has no -40 C sample",
+          "informational": true,
+          "name": "vos0_against_archived_proxy",
+          "pass": true
+        }
+      ],
+      "design": "stock",
+      "diagnostics": [
+        {
+          "code": "dc_homotopy_recovery",
+          "message": "DC operating point recovered via dynamic gmin stepping",
+          "recovered_via": "dynamic_gmin_stepping",
+          "severity": "info"
+        }
+      ],
+      "gain_abs_vv": 9.864000000000095,
+      "gain_hi_vv": 9.853999999999807,
+      "gain_lo_vv": 9.874000000000382,
+      "gain_vv": 9.864000000000095,
+      "klt_gain_hi_vv": 9.854803,
+      "klt_gain_lo_vv": 9.872511,
+      "klt_gain_vv": 9.863657,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.211542,
+          "failed": [],
+          "gdrv": 1.992479,
+          "head_r1": -0.0113289,
+          "head_r2a": -0.128257,
+          "head_r2b": -0.128394,
+          "iq": 20.40592,
+          "tail": 2.325444,
+          "va": 0.8361792,
+          "vb": 0.8357784,
+          "vbq": 0.7874926,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.211542
+        },
+        {
+          "core": 1.216479,
+          "failed": [],
+          "gdrv": 1.991282,
+          "head_r1": -0.0114548,
+          "head_r2a": -0.129855,
+          "head_r2b": -0.129821,
+          "iq": 20.65105,
+          "tail": 2.326639,
+          "va": 0.8364398,
+          "vb": 0.8365394,
+          "vbq": 0.787717,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.216479
+        },
+        {
+          "core": 1.221406,
+          "failed": [],
+          "gdrv": 1.990094,
+          "head_r1": -0.0115805,
+          "head_r2a": -0.131451,
+          "head_r2b": -0.131246,
+          "iq": 20.89594,
+          "tail": 2.327825,
+          "va": 0.836697,
+          "vb": 0.8372969,
+          "vbq": 0.7879387,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.221406
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": -40,
+      "vos0_minus_archived_v": -0.00042299999999984017,
+      "vref_v": {
+        "vref_0": 1.216479,
+        "vref_m": 1.211542,
+        "vref_p": 1.221406
+      }
+    },
+    {
+      "archived_vref_v": 1.210323,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=9.916895 vs 9.917000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=9.924064, hi=9.909726 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived = 1.1999999999900979e-05 V (tolerance 5e-05 V at 27 C)",
+          "name": "vos0_reproduces_archived",
+          "pass": true
+        }
+      ],
+      "design": "stock",
+      "diagnostics": [],
+      "gain_abs_vv": 9.916999999999954,
+      "gain_hi_vv": 9.910000000000085,
+      "gain_lo_vv": 9.923999999999822,
+      "gain_vv": 9.916999999999954,
+      "klt_gain_hi_vv": 9.909726,
+      "klt_gain_lo_vv": 9.924064,
+      "klt_gain_vv": 9.916895,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.205373,
+          "failed": [],
+          "gdrv": 2.062007,
+          "head_r1": -0.0143118,
+          "head_r2a": -0.162076,
+          "head_r2b": -0.162201,
+          "iq": 25.72872,
+          "tail": 2.165641,
+          "va": 0.726012,
+          "vb": 0.725642,
+          "vbq": 0.6639241,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.205373
+        },
+        {
+          "core": 1.210335,
+          "failed": [],
+          "gdrv": 2.060805,
+          "head_r1": -0.014437,
+          "head_r2a": -0.163663,
+          "head_r2b": -0.163619,
+          "iq": 25.97106,
+          "tail": 2.166828,
+          "va": 0.726279,
+          "vb": 0.7264094,
+          "vbq": 0.6641519,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.210335
+        },
+        {
+          "core": 1.21529,
+          "failed": [],
+          "gdrv": 2.059609,
+          "head_r1": -0.014562,
+          "head_r2a": -0.165249,
+          "head_r2b": -0.165036,
+          "iq": 26.21321,
+          "tail": 2.168008,
+          "va": 0.7265433,
+          "vb": 0.7271741,
+          "vbq": 0.6643775,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.21529
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 27,
+      "vos0_minus_archived_v": 1.1999999999900979e-05,
+      "vref_v": {
+        "vref_0": 1.210335,
+        "vref_m": 1.205373,
+        "vref_p": 1.21529
+      }
+    },
+    {
+      "archived_vref_v": 1.186357,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=9.953319 vs 9.953000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=9.9588, hi=9.947837 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived = 0.0 V (tolerance 2e-05 V at 125 C)",
+          "name": "vos0_reproduces_archived",
+          "pass": true
+        }
+      ],
+      "design": "stock",
+      "diagnostics": [],
+      "gain_abs_vv": 9.952999999999879,
+      "gain_hi_vv": 9.947999999999624,
+      "gain_lo_vv": 9.958000000000133,
+      "gain_vv": 9.952999999999879,
+      "klt_gain_hi_vv": 9.947837,
+      "klt_gain_lo_vv": 9.9588,
+      "klt_gain_vv": 9.953319,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.181378,
+          "failed": [],
+          "gdrv": 2.164804,
+          "head_r1": -0.0183594,
+          "head_r2a": -0.207966,
+          "head_r2b": -0.208073,
+          "iq": 32.43819,
+          "tail": 1.923161,
+          "va": 0.5529359,
+          "vb": 0.5526126,
+          "vbq": 0.4715316,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.181378
+        },
+        {
+          "core": 1.186357,
+          "failed": [],
+          "gdrv": 2.163624,
+          "head_r1": -0.0184822,
+          "head_r2a": -0.209524,
+          "head_r2b": -0.209465,
+          "iq": 32.67135,
+          "tail": 1.924339,
+          "va": 0.5532096,
+          "vb": 0.5533867,
+          "vbq": 0.4717634,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.186357
+        },
+        {
+          "core": 1.191331,
+          "failed": [],
+          "gdrv": 2.162448,
+          "head_r1": -0.0186049,
+          "head_r2a": -0.21108,
+          "head_r2b": -0.210856,
+          "iq": 32.90436,
+          "tail": 1.925513,
+          "va": 0.5534811,
+          "vb": 0.5541587,
+          "vbq": 0.4719935,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.191331
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 125,
+      "vos0_minus_archived_v": 0.0,
+      "vref_v": {
+        "vref_0": 1.186357,
+        "vref_m": 1.181378,
+        "vref_p": 1.191331
+      }
+    },
+    {
+      "archived_vref_v": 1.194288,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=10.2247 vs 10.225000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=10.23305, hi=10.21635 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived = 0.0 V (tolerance 2e-05 V at -40 C)",
+          "name": "vos0_reproduces_archived",
+          "pass": true
+        }
+      ],
+      "design": "renull-divider",
+      "diagnostics": [
+        {
+          "code": "dc_homotopy_recovery",
+          "message": "DC operating point recovered via dynamic gmin stepping",
+          "recovered_via": "dynamic_gmin_stepping",
+          "severity": "info"
+        }
+      ],
+      "gain_abs_vv": 10.224999999999929,
+      "gain_hi_vv": 10.21599999999978,
+      "gain_lo_vv": 10.234000000000076,
+      "gain_vv": 10.224999999999929,
+      "klt_gain_hi_vv": 10.21635,
+      "klt_gain_lo_vv": 10.23305,
+      "klt_gain_vv": 10.2247,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.256848,
+          "failed": [],
+          "gdrv": 1.960095,
+          "head_r1": -0.0113322,
+          "head_r2a": -0.143408,
+          "head_r2b": -0.143541,
+          "iq": 27.66876,
+          "tail": 2.340973,
+          "va": 0.8361882,
+          "vb": 0.8357982,
+          "vbq": 0.7874984,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.189171
+        },
+        {
+          "core": 1.262255,
+          "failed": [],
+          "gdrv": 1.958958,
+          "head_r1": -0.0114574,
+          "head_r2a": -0.145164,
+          "head_r2b": -0.145127,
+          "iq": 27.94371,
+          "tail": 2.342111,
+          "va": 0.8364445,
+          "vb": 0.8365549,
+          "vbq": 0.7877216,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.194288
+        },
+        {
+          "core": 1.267654,
+          "failed": [],
+          "gdrv": 1.957828,
+          "head_r1": -0.0115824,
+          "head_r2a": -0.146919,
+          "head_r2b": -0.14671,
+          "iq": 28.21838,
+          "tail": 2.343242,
+          "va": 0.8366974,
+          "vb": 0.8373082,
+          "vbq": 0.787942,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.199396
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": -40,
+      "vos0_minus_archived_v": 0.0,
+      "vref_v": {
+        "vref_0": 1.194288,
+        "vref_m": 1.189171,
+        "vref_p": 1.199396
+      }
+    },
+    {
+      "archived_vref_v": 1.200308,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=10.27848 vs 10.279000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=10.28516, hi=10.27181 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived = 1.2000000000123023e-05 V (tolerance 5e-05 V at 27 C)",
+          "name": "vos0_reproduces_archived",
+          "pass": true
+        }
+      ],
+      "design": "renull-divider",
+      "diagnostics": [],
+      "gain_abs_vv": 10.27900000000015,
+      "gain_hi_vv": 10.272000000000059,
+      "gain_lo_vv": 10.28600000000024,
+      "gain_vv": 10.27900000000015,
+      "klt_gain_hi_vv": 10.27181,
+      "klt_gain_lo_vv": 10.28516,
+      "klt_gain_vv": 10.27848,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.263195,
+          "failed": [],
+          "gdrv": 2.028808,
+          "head_r1": -0.0143153,
+          "head_r2a": -0.181206,
+          "head_r2b": -0.181327,
+          "iq": 32.90831,
+          "tail": 2.181085,
+          "va": 0.7260214,
+          "vb": 0.7256631,
+          "vbq": 0.6639304,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.195177
+        },
+        {
+          "core": 1.268631,
+          "failed": [],
+          "gdrv": 2.027621,
+          "head_r1": -0.0144397,
+          "head_r2a": -0.182951,
+          "head_r2b": -0.182903,
+          "iq": 33.17984,
+          "tail": 2.182239,
+          "va": 0.726284,
+          "vb": 0.7264261,
+          "vbq": 0.6641568,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.20032
+        },
+        {
+          "core": 1.274059,
+          "failed": [],
+          "gdrv": 2.026441,
+          "head_r1": -0.014564,
+          "head_r2a": -0.184694,
+          "head_r2b": -0.184478,
+          "iq": 33.45115,
+          "tail": 2.183388,
+          "va": 0.7265439,
+          "vb": 0.7271865,
+          "vbq": 0.6643811,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.205456
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 27,
+      "vos0_minus_archived_v": 1.2000000000123023e-05,
+      "vref_v": {
+        "vref_0": 1.20032,
+        "vref_m": 1.195177,
+        "vref_p": 1.205456
+      }
+    },
+    {
+      "archived_vref_v": 1.194626,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=10.31474 vs 10.315000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=10.31981, hi=10.30968 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        },
+        {
+          "detail": "VREF(VOS=0) - archived = 0.0 V (tolerance 2e-05 V at 125 C)",
+          "name": "vos0_reproduces_archived",
+          "pass": true
+        }
+      ],
+      "design": "renull-divider",
+      "diagnostics": [],
+      "gain_abs_vv": 10.315000000000074,
+      "gain_hi_vv": 10.310000000000041,
+      "gain_lo_vv": 10.320000000000107,
+      "gain_vv": 10.315000000000074,
+      "klt_gain_hi_vv": 10.30968,
+      "klt_gain_lo_vv": 10.31981,
+      "klt_gain_vv": 10.31474,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.25716,
+          "failed": [],
+          "gdrv": 2.131875,
+          "head_r1": -0.0183631,
+          "head_r2a": -0.232497,
+          "head_r2b": -0.232599,
+          "iq": 39.28826,
+          "tail": 1.938325,
+          "va": 0.552946,
+          "vb": 0.5526358,
+          "vbq": 0.4715386,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.189466
+        },
+        {
+          "core": 1.262613,
+          "failed": [],
+          "gdrv": 2.13067,
+          "head_r1": -0.0184852,
+          "head_r2a": -0.234208,
+          "head_r2b": -0.234146,
+          "iq": 39.54932,
+          "tail": 1.939493,
+          "va": 0.5532151,
+          "vb": 0.5534054,
+          "vbq": 0.471769,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.194626
+        },
+        {
+          "core": 1.268061,
+          "failed": [],
+          "gdrv": 2.129469,
+          "head_r1": -0.0186072,
+          "head_r2a": -0.235919,
+          "head_r2b": -0.235691,
+          "iq": 39.81023,
+          "tail": 1.940656,
+          "va": 0.5534821,
+          "vb": 0.5541729,
+          "vbq": 0.4719978,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.199781
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 125,
+      "vos0_minus_archived_v": 0.0,
+      "vref_v": {
+        "vref_0": 1.194626,
+        "vref_m": 1.189466,
+        "vref_p": 1.199781
+      }
+    },
+    {
+      "archived_vref_v": null,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=7.331251 vs 7.331000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=7.335234, hi=7.327268 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        }
+      ],
+      "design": "low-gain-f22",
+      "diagnostics": [
+        {
+          "code": "dc_homotopy_recovery",
+          "message": "DC operating point recovered via dynamic gmin stepping",
+          "recovered_via": "dynamic_gmin_stepping",
+          "severity": "info"
+        }
+      ],
+      "gain_abs_vv": 7.330999999999976,
+      "gain_hi_vv": 7.327999999999779,
+      "gain_lo_vv": 7.334000000000174,
+      "gain_vv": 7.330999999999976,
+      "klt_gain_hi_vv": 7.327268,
+      "klt_gain_lo_vv": 7.335234,
+      "klt_gain_vv": 7.331251,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.255622,
+          "failed": [],
+          "gdrv": 1.974607,
+          "head_r1": -0.0176928,
+          "head_r2a": -0.139803,
+          "head_r2b": -0.139934,
+          "iq": 24.25907,
+          "tail": 2.331398,
+          "va": 0.8328104,
+          "vb": 0.8324153,
+          "vbq": 0.7619024,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.192046
+        },
+        {
+          "core": 1.259485,
+          "failed": [],
+          "gdrv": 1.973869,
+          "head_r1": -0.0178257,
+          "head_r2a": -0.14102,
+          "head_r2b": -0.140985,
+          "iq": 24.42491,
+          "tail": 2.332296,
+          "va": 0.8329925,
+          "vb": 0.8330977,
+          "vbq": 0.7620548,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.195713
+        },
+        {
+          "core": 1.263344,
+          "failed": [],
+          "gdrv": 1.973134,
+          "head_r1": -0.0179586,
+          "head_r2a": -0.142236,
+          "head_r2b": -0.142036,
+          "iq": 24.59064,
+          "tail": 2.333192,
+          "va": 0.8331729,
+          "vb": 0.8337783,
+          "vbq": 0.7622059,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.199377
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": -40,
+      "vos0_minus_archived_v": null,
+      "vref_v": {
+        "vref_0": 1.195713,
+        "vref_m": 1.192046,
+        "vref_p": 1.199377
+      }
+    },
+    {
+      "archived_vref_v": null,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=7.357695 vs 7.358000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=7.36087, hi=7.354521 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        }
+      ],
+      "design": "low-gain-f22",
+      "diagnostics": [],
+      "gain_abs_vv": 7.357999999999976,
+      "gain_hi_vv": 7.353999999999861,
+      "gain_lo_vv": 7.362000000000091,
+      "gain_vv": 7.357999999999976,
+      "klt_gain_hi_vv": 7.354521,
+      "klt_gain_lo_vv": 7.36087,
+      "klt_gain_vv": 7.357695,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.262673,
+          "failed": [],
+          "gdrv": 2.047436,
+          "head_r1": -0.0223908,
+          "head_r2a": -0.176971,
+          "head_r2b": -0.177091,
+          "iq": 28.75763,
+          "tail": 2.168998,
+          "va": 0.7216768,
+          "vb": 0.7213117,
+          "vbq": 0.6310245,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.19874
+        },
+        {
+          "core": 1.26655,
+          "failed": [],
+          "gdrv": 2.046669,
+          "head_r1": -0.0225227,
+          "head_r2a": -0.178179,
+          "head_r2b": -0.178134,
+          "iq": 28.92116,
+          "tail": 2.169907,
+          "va": 0.7218625,
+          "vb": 0.7219977,
+          "vbq": 0.6311783,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.202421
+        },
+        {
+          "core": 1.270423,
+          "failed": [],
+          "gdrv": 2.045904,
+          "head_r1": -0.0226546,
+          "head_r2a": -0.179385,
+          "head_r2b": -0.179177,
+          "iq": 29.0846,
+          "tail": 2.170813,
+          "va": 0.7220469,
+          "vb": 0.7226824,
+          "vbq": 0.6313312,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.206098
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 27,
+      "vos0_minus_archived_v": null,
+      "vref_v": {
+        "vref_0": 1.202421,
+        "vref_m": 1.19874,
+        "vref_p": 1.206098
+      }
+    },
+    {
+      "archived_vref_v": null,
+      "checks": [
+        {
+          "detail": "VOS=-0.5 mV: regulated; VOS=+0.0 mV: regulated; VOS=+0.5 mV: regulated",
+          "name": "operating_point",
+          "pass": true
+        },
+        {
+          "detail": "klt gain_vv=7.370584 vs 7.371000 from the readings (quantization bound 0.002 V/V)",
+          "name": "klt_gain_agrees",
+          "pass": true
+        },
+        {
+          "detail": "klt half-step gains lo=7.372988, hi=7.36818 (bound 0.005 relative, the reltol=1e-6 noise on 0.5 mV)",
+          "name": "linear_over_pm0.5mV",
+          "pass": true
+        },
+        {
+          "detail": "dVREF/dVOS > 0: a positive source at VA raises the output",
+          "name": "sign_convention",
+          "pass": true
+        }
+      ],
+      "design": "low-gain-f22",
+      "diagnostics": [],
+      "gain_abs_vv": 7.370999999999794,
+      "gain_hi_vv": 7.367999999999597,
+      "gain_lo_vv": 7.373999999999992,
+      "gain_vv": 7.370999999999794,
+      "klt_gain_hi_vv": 7.36818,
+      "klt_gain_lo_vv": 7.372988,
+      "klt_gain_vv": 7.370584,
+      "klt_status": "pass",
+      "points": [
+        {
+          "core": 1.258983,
+          "failed": [],
+          "gdrv": 2.155634,
+          "head_r1": -0.0288134,
+          "head_r2a": -0.227786,
+          "head_r2b": -0.227888,
+          "iq": 34.26501,
+          "tail": 1.922831,
+          "va": 0.5472517,
+          "vb": 0.5469319,
+          "vbq": 0.4279457,
+          "verdict": "regulated",
+          "vos_v": -0.0005,
+          "vref": 1.195237
+        },
+        {
+          "core": 1.262866,
+          "failed": [],
+          "gdrv": 2.154859,
+          "head_r1": -0.0289427,
+          "head_r2a": -0.228968,
+          "head_r2b": -0.22891,
+          "iq": 34.42194,
+          "tail": 1.923748,
+          "va": 0.5474407,
+          "vb": 0.5476211,
+          "vbq": 0.4281012,
+          "verdict": "regulated",
+          "vos_v": 0.0,
+          "vref": 1.198924
+        },
+        {
+          "core": 1.266747,
+          "failed": [],
+          "gdrv": 2.154085,
+          "head_r1": -0.0290718,
+          "head_r2a": -0.23015,
+          "head_r2b": -0.229932,
+          "iq": 34.57881,
+          "tail": 1.924663,
+          "va": 0.5476286,
+          "vb": 0.5483093,
+          "vbq": 0.4282559,
+          "verdict": "regulated",
+          "vos_v": 0.0005,
+          "vref": 1.202608
+        }
+      ],
+      "process": "tt",
+      "supply_v": 3.3,
+      "temperature_c": 125,
+      "vos0_minus_archived_v": null,
+      "vref_v": {
+        "vref_0": 1.198924,
+        "vref_m": 1.195237,
+        "vref_p": 1.202608
+      }
+    }
+  ],
+  "execution": {
+    "backend": "batch",
+    "blockers": [],
+    "capacity_wait_s": 600,
+    "corner_runtime_sum_s": 28.3,
+    "job_elapsed_sum_s": 57,
+    "jobs": [
+      {
+        "collected_at": "2027-01-02T08:44:20Z",
+        "corner_count": 3,
+        "corner_runtime_max_s": 2.8,
+        "corner_runtime_min_s": 2.7,
+        "corner_runtime_sum_s": 8.2,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 22,
+        "job_id": "klt-sim-d884e0c7b437da765f6262d6bb9e",
+        "job_ids": [
+          "klt-sim-d884e0c7b437da765f6262d6bb9e"
+        ],
+        "klt_client_version": "0.10.19.dev249+g47697c8a266a",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "label": "stock",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "7d089e537b22fb95f27a28cf8e89620b9c544576c9d136722a68f57425a3ea2f",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "ambiguous_sources": [
+            "search root: ~/.volare"
+          ],
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:36Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 229.6,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 29.137
+          },
+          "client_collected_at": "2027-01-02T08:44:20.592320Z",
+          "client_klt_version": "0.10.19.dev249+g47697c8a266a",
+          "client_launched_at": "2027-01-02T08:43:47.740576Z",
+          "client_status_terminal_at": "2027-01-02T08:44:19.533992Z",
+          "client_submitted_at": "2027-01-02T08:40:14.132108Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C"
+          ],
+          "elapsed_seconds": 22,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "c7i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 570.0,
+            "job_unit_count": 3,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 3
+          },
+          "job_id": "klt-sim-d884e0c7b437da765f6262d6bb9e",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.15",
+          "runner_model_inputs": null,
+          "runner_model_library_closure": null,
+          "runner_model_library_closure_status": "unreported",
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "7d089e537b22fb95f27a28cf8e89620b9c544576c9d136722a68f57425a3ea2f"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "1cc9338b53712dbb1a02e93dd1c1e18ad37ec6d7f324eb8afd0ec941196168fa",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-956/sim/build/row1c-spread-study/runs/20270102-084008-f4f4a662-offset-gain/stock/stock/klt-report.json",
+        "submit_to_collect_wall_s": 251.6,
+        "submitted_at": "2027-01-02T08:40:09Z",
+        "supply_v": 3.3
+      },
+      {
+        "collected_at": "2027-01-02T08:48:53Z",
+        "corner_count": 3,
+        "corner_runtime_max_s": 3.5,
+        "corner_runtime_min_s": 3.4,
+        "corner_runtime_sum_s": 10.4,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 17,
+        "job_id": "klt-sim-a37cd578da3b99f7894c9b1f8281",
+        "job_ids": [
+          "klt-sim-a37cd578da3b99f7894c9b1f8281"
+        ],
+        "klt_client_version": "0.10.19.dev249+g47697c8a266a",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "label": "renull-divider",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "f2730fe3b5f4e7ba9263b04cfef50c9de06b92c732bc9cd35cf54c0798d521a7",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "ambiguous_sources": [
+            "search root: ~/.volare"
+          ],
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:36Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 506.8,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 2,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 46.242
+          },
+          "client_collected_at": "2027-01-02T08:48:43.537084Z",
+          "client_klt_version": "0.10.19.dev249+g47697c8a266a",
+          "client_launched_at": "2027-01-02T08:47:39.016420Z",
+          "client_status_terminal_at": "2027-01-02T08:48:42.326867Z",
+          "client_submitted_at": "2027-01-02T08:40:14.433472Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C"
+          ],
+          "elapsed_seconds": 17,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 570.0,
+            "job_unit_count": 3,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 3
+          },
+          "job_id": "klt-sim-a37cd578da3b99f7894c9b1f8281",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.15",
+          "runner_model_inputs": null,
+          "runner_model_library_closure": null,
+          "runner_model_library_closure_status": "unreported",
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "f2730fe3b5f4e7ba9263b04cfef50c9de06b92c732bc9cd35cf54c0798d521a7"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "8aeb5ed6dd63f692db9b312eff169d7d6bb0fd5fa9cf95cdb1201d345483b0e5",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-956/sim/build/row1c-spread-study/runs/20270102-084008-f4f4a662-offset-gain/renull-divider/renull-divider/klt-report.json",
+        "submit_to_collect_wall_s": 523.8,
+        "submitted_at": "2027-01-02T08:40:09Z",
+        "supply_v": 3.3
+      },
+      {
+        "collected_at": "2027-01-02T08:48:40Z",
+        "corner_count": 3,
+        "corner_runtime_max_s": 3.2,
+        "corner_runtime_min_s": 3.2,
+        "corner_runtime_sum_s": 9.7,
+        "engine": "ngspice",
+        "engine_version": "47",
+        "job_elapsed_s": 18,
+        "job_id": "klt-sim-600ff3969c1f3e155288868aa582",
+        "job_ids": [
+          "klt-sim-600ff3969c1f3e155288868aa582"
+        ],
+        "klt_client_version": "0.10.19.dev249+g47697c8a266a",
+        "klt_exit_code": 0,
+        "klt_status": "pass",
+        "label": "low-gain-f22",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "95147122dc913a374f6dc9f7099e456c0a41cdb5090e69590395ffcbcea71055",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "pdk_provenance": {
+          "ambiguous_sources": [
+            "search root: ~/.volare"
+          ],
+          "install": {
+            "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+            "synced": "2026-11-23T07:17:36Z",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker"
+          },
+          "name": "sky130A",
+          "source": "search root: ~/.ciel",
+          "store_layout": "manager_family",
+          "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "queue_provision_and_transfer_s": 492.9,
+        "remote": {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 2,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 52.5
+          },
+          "client_collected_at": "2027-01-02T08:48:19.052748Z",
+          "client_klt_version": "0.10.19.dev249+g47697c8a266a",
+          "client_launched_at": "2027-01-02T08:47:45.568211Z",
+          "client_status_terminal_at": "2027-01-02T08:48:17.867478Z",
+          "client_submitted_at": "2027-01-02T08:40:14.147721Z",
+          "concurrency": "1",
+          "corner_ids": [
+            "tt/novdd/-40C",
+            "tt/novdd/27C",
+            "tt/novdd/125C"
+          ],
+          "elapsed_seconds": 18,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_ceiling": {
+            "basis": "conservative_serial_bound",
+            "check": "warn",
+            "exceeds_ceiling": false,
+            "image_profile": "sim",
+            "job_bound_s": 570.0,
+            "job_unit_count": 3,
+            "max_job_seconds": 3600.0,
+            "max_job_seconds_source": "fleet_config",
+            "max_units_per_job": 23,
+            "overhead_s": 120.0,
+            "per_unit_timeout_s": 150,
+            "recommended_hosts": 1,
+            "unit_count": 3
+          },
+          "job_id": "klt-sim-600ff3969c1f3e155288868aa582",
+          "lifecycle": "spot",
+          "models_lib_comparison": {
+            "status": "match"
+          },
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "requested_max_workers": null,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.15",
+          "runner_model_inputs": null,
+          "runner_model_library_closure": null,
+          "runner_model_library_closure_status": "unreported",
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_netlist_closure": [
+            {
+              "sha256": "95147122dc913a374f6dc9f7099e456c0a41cdb5090e69590395ffcbcea71055"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "measurements[].expr",
+              "options.ngspice_init"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment_ref": "8aeb5ed6dd63f692db9b312eff169d7d6bb0fd5fa9cf95cdb1201d345483b0e5",
+          "worker_max_workers": 8
+        },
+        "report": "/home/ubuntu/GitHub/sky130-bandgap/.loom/worktrees/issue-956/sim/build/row1c-spread-study/runs/20270102-084008-f4f4a662-offset-gain/low-gain-f22/low-gain-f22/klt-report.json",
+        "submit_to_collect_wall_s": 510.9,
+        "submitted_at": "2027-01-02T08:40:09Z",
+        "supply_v": 3.3
+      }
+    ],
+    "labels": [
+      "stock",
+      "renull-divider",
+      "low-gain-f22"
+    ],
+    "local_pinned_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "mechanism": "klt sim --backend batch (2am EDA batch fleet, Spot)",
+    "remote_engine_versions": [
+      "47"
+    ],
+    "remote_instance_types": [
+      "c7i.4xlarge",
+      "m6i.4xlarge"
+    ],
+    "remote_pdk_matches_pin": true,
+    "requests": 3,
+    "submit_to_collect_wall_s": 1286.3,
+    "worker_environments": {
+      "1cc9338b53712dbb1a02e93dd1c1e18ad37ec6d7f324eb8afd0ec941196168fa": {
+        "capture": "ok",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "diagnostics": [],
+        "engine_build_comparison": {
+          "digest": "match",
+          "status": "match"
+        },
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "ngspice_init": {
+          "lines": [
+            "set num_threads=1",
+            "set ngbehavior=hsa",
+            "set skywaterpdk",
+            "set ng_nomodcheck",
+            "option noinit",
+            "option klu"
+          ],
+          "sha256": "sha256:806d838b1b8fd2e7816b4c70bfea015065614b274b3dd02eb85b89cad43e0c19",
+          "source": "request"
+        },
+        "omp_num_threads": null,
+        "pdk": {
+          "install": null,
+          "models_staged": false,
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_scope": "executed",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "store_layout": "flat",
+          "variant": "sky130A"
+        },
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "simulator": {
+          "binary_kind": "binary",
+          "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+          "binary_source": "PATH",
+          "requested_binary": "ngspice",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******\n",
+          "version_probe": "ok"
+        },
+        "threads_per_worker": 1
+      },
+      "8aeb5ed6dd63f692db9b312eff169d7d6bb0fd5fa9cf95cdb1201d345483b0e5": {
+        "capture": "ok",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "diagnostics": [],
+        "engine_build_comparison": {
+          "digest": "match",
+          "status": "match"
+        },
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "ngspice_init": {
+          "lines": [
+            "set num_threads=1",
+            "set ngbehavior=hsa",
+            "set skywaterpdk",
+            "set ng_nomodcheck",
+            "option noinit",
+            "option klu"
+          ],
+          "sha256": "sha256:806d838b1b8fd2e7816b4c70bfea015065614b274b3dd02eb85b89cad43e0c19",
+          "source": "request"
+        },
+        "omp_num_threads": null,
+        "pdk": {
+          "install": null,
+          "models_staged": false,
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_scope": "executed",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "store_layout": "flat",
+          "variant": "sky130A"
+        },
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "simulator": {
+          "binary_kind": "binary",
+          "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+          "binary_source": "PATH",
+          "requested_binary": "ngspice",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******\n",
+          "version_probe": "ok"
+        },
+        "threads_per_worker": 1
+      }
+    }
+  },
+  "experiment": {
+    "claim": "Deterministic amplifier-offset gain dVREF/dVOS of stock, renull-divider and low-gain-f22 at tt, 3.30 V and -40 / 27 / 125 C, the input of the issue #956 spread projection. Not a Monte Carlo and not a qualification.",
+    "designs": {
+      "low-gain-f22": {
+        "edit": "low_gain.py body(r2=(66, 22))",
+        "head_mult": {
+          "r1": 11,
+          "r2a": 87,
+          "r2b": 87
+        },
+        "source": "sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice"
+      },
+      "renull-divider": {
+        "edit": null,
+        "head_mult": {
+          "r1": 6,
+          "r2a": 76,
+          "r2b": 76
+        },
+        "source": "sim/tc-curvature-candidates/netlist-snapshots/20270101-151754-bd32e103-renull-divider-output-voltage-tc.spice"
+      },
+      "stock": {
+        "edit": null,
+        "head_mult": {
+          "r1": 6,
+          "r2a": 68,
+          "r2b": 68
+        },
+        "source": "sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice"
+      }
+    },
+    "gain_definition": "dVREF/dVOS = (VREF(+0.5 mV) - VREF(-0.5 mV)) / 1 mV, signed; the amplifier senses v(AMPVA) = v(VA) + VOS (the series source is inside the bandgap_core subcircuit, swept as v.xbg.vos)",
+    "provenance": "schematic-level SPICE of committed netlist snapshots; the probe adds one series source in front of the amplifier's VA input",
+    "provenance_source": [
+      "sim/output-voltage-tc/netlist-snapshots/20261112-072452-f9871d93.spice",
+      "sim/tc-curvature-candidates/netlist-snapshots/20270101-151754-bd32e103-renull-divider-output-voltage-tc.spice"
+    ],
+    "slug": "row1c-spread-study",
+    "solver": {
+      "nodeset": "each deck's archived .nodeset (GDRV 2.2 V)",
+      "options": [
+        "wnflag=1",
+        "reltol=1e-6",
+        "vntol=1e-9",
+        "abstol=1e-15"
+      ],
+      "pinned_bench": "sim/output-voltage-tc/experiment.json",
+      "spiceinit": "sim/spiceinit"
+    },
+    "statistical_convention": "N/A (deterministic probe; the gain scales the December campaign's mismatch spread in project_spread.py)",
+    "title": "amplifier-offset gain at tt, 3.30 V, -40 / 27 / 125 C (issue #956)",
+    "vos_sweep": "v.xbg.vos -0.5m 0.5m 0.5m",
+    "vos_values_v": [
+      -0.0005,
+      0.0,
+      0.0005
+    ]
+  },
+  "git": {
+    "branch": "feature/issue-956",
+    "dirty": true,
+    "sha": "f4f4a662"
+  },
+  "jobs": null,
+  "links": {
+    "generator": "sim/row1c-spread-study/run_offset_gain.py",
+    "projection": "sim/row1c-spread-study/README.md",
+    "renull_record": "sim/tc-curvature-candidates/records/20270101-151754-bd32e103-renull-divider-output-voltage-tc.json",
+    "stock_record": "sim/output-voltage-tc/records/20261112-072452-f9871d93.json"
+  },
+  "overall_blockers": [],
+  "overall_pass": true,
+  "pdk": {
+    "installed_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "lib_file": "/home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice",
+    "matches_pin": true,
+    "pinned_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "root": "/home/ubuntu/.ciel",
+    "variant": "sky130A"
+  },
+  "record_id": "20270102-084008-f4f4a662-offset-gain",
+  "timestamp": "2027-01-02T08:40:08Z",
+  "tools": {
+    "klt": "klt 0.10.19.dev249+g47697c8a266a",
+    "ngspice": "ngspice-47 (remote, batch fleet c7i.4xlarge/m6i.4xlarge; not the dispatch host's ngspice)",
+    "platform": "Linux 7.0.0-1021-aws x86_64",
+    "python": "3.12.3",
+    "xschem": "XSCHEM V3.4.7"
+  }
+}

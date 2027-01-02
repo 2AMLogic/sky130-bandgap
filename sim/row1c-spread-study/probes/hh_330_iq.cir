@@ -1,0 +1,21 @@
+* issue #956 probe: low-gain core with the stock startup injector, hh, 3.30 V, one deck.
+* The bench's own -40..125 C sweep. The resistor-skew corners are not in the pinned
+* five-process matrix; this is the supply-current reading at the smallest (hh) resistors.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice hh
+.include netlist_injector.cir
+.temp 27
+.control
+save all
+dc temp -40 125 11
+meas dc vref27 FIND v(vref) AT=27
+print v(vref)
+print v(xbg.vcore)
+print -i(v1)*1e6
+print vref27
+print minimum(v(vref)) maximum(v(vref))
+print (maximum(v(vref))-minimum(v(vref)))/(vref27*165)*1e6
+print -minimum(i(v1))*1e6
+print maximum(abs(v(xbg.va)-v(xbg.vb)))
+quit
+.endc
+.end

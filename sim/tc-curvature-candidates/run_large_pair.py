@@ -16,7 +16,9 @@ stock startup injector, whose clamp removes the core's high-current state.
 `large-pair-bare` drops the injector. `stock-k` and `stock-k-injector` are the
 unedited core without and with it, the regression pair for the remedy. The
 startup bench draws its own injector and grades only the core behind it, so it
-refuses the two variants without one.
+refuses the variants without one.
+`low-gain` and `low-gain-bare` are the same two configurations of issue #956's
+variant (`low_gain.py`): a larger Q2, a smaller K and a narrow-unit divider.
 Exit 0 means the batch grades and every operating-point check passed, 2 a
 measured failure, 1 a run error. --dry-run prepares requests without
 submitting.
@@ -35,6 +37,7 @@ sys.path.insert(0, str(SIM / "bin"))
 
 import batch_sim  # noqa: E402
 import large_pair as lp  # noqa: E402
+import low_gain as lg  # noqa: E402
 import run_candidates as rc  # noqa: E402
 import sim_common  # noqa: E402
 
@@ -53,6 +56,8 @@ VARIANTS = {
     "large-pair-bare": {"edit": {}, "injector": False},
     "stock-k": {"edit": None, "injector": False},
     "stock-k-injector": {"edit": None, "injector": True},
+    "low-gain": {"edit": {}, "injector": True, "core": lg, "issue": 956},
+    "low-gain-bare": {"edit": {}, "injector": False, "core": lg, "issue": 956},
 }
 CORE_INSTANCE = "XBG VREF GDRV VDD 0 bandgap_core"
 INJECTOR_INSTANCE = "XSU GDRV VREF VDD 0 startup_injector"
@@ -89,7 +94,7 @@ def variant_body(bench, variant):
             "injector attached and only records its bare replica (ncross_bare)"
         )
     base = cr.netlist_body(SNAPSHOTS["output-voltage-tc" if bench == "key-corners" else bench])
-    out = base if spec["edit"] is None else lp.body(base, **spec["edit"])
+    out = base if spec["edit"] is None else spec.get("core", lp).body(base, **spec["edit"])
     if spec["injector"] and bench != "startup-stability":  # that bench draws its own
         if out.count(CORE_INSTANCE) != 1:
             raise ValueError(f"expected exactly one core instance: {CORE_INSTANCE}")
@@ -105,6 +110,8 @@ def core_node(variant):
 
 def head_mult(variant):
     """Replica counts behind each head-chain drop (`n_r1_ov`, `n_r2_ov`)."""
+    if "core" in VARIANTS[variant]:
+        return VARIANTS[variant]["core"].head_counts()
     n_r2 = 51 if VARIANTS[variant]["edit"] is None else lp.N_R2
     r2 = n_r2 - 0.5 * N_R2_FINE / lp.UNIT_UM + N_R2_FINE - 1
     return {"r1": lp.N_R1 - 1, "r2a": r2, "r2b": r2}
@@ -140,7 +147,7 @@ def experiment(bench, variant):
         if bench == "key-corners":
             matrix = [cr.Corner(process, KEY_OUTER_C, supply) for process, supply in KEY_SWEEPS]
             return exp, matrix, (
-                "Issue #1030 key-corner screen: five process/supply sweeps at one outer "
+                f"Issue #{VARIANTS[variant].get('issue', 1030)} key-corner screen: five process/supply sweeps at one outer "
                 "temperature; the in-deck -40..125 C sweep is the same deck at every outer temperature."
             )
         return exp, matrix, ""
@@ -396,7 +403,7 @@ def main(argv):
         experiment_fields={
             "slug": HERE.name,
             "title": f"{args.variant} on {args.bench}",
-            "claim": f"Issue #1030 variant {args.variant} measured on the {args.bench} bench",
+            "claim": f"Issue #{VARIANTS[args.variant].get('issue', 1030)} variant {args.variant} measured on the {args.bench} bench",
             "provenance": "schematic-level SPICE variant of the archived netlist",
             "provenance_source": source,
             "statistical_convention": exp.raw["statistical_convention"],

@@ -40,7 +40,7 @@
     {
       "path": "sim/bin/batch_sim.py",
       "role": "harness",
-      "content_hash": "sha256:e1591a8708f52cc609cb37d1cd1606f71830ad1592f6ff40f233430ed4070745"
+      "content_hash": "sha256:5ebdec9efeef4440e8ea31cbfa501c7320ffbd02d3f3071820af462b8d403f44"
     },
     {
       "path": "sim/bin/corner-run.py",
@@ -451,6 +451,22 @@
       ]
     },
     {
+      "directory": "sim/row1c-spread-study",
+      "cold_start": "python3 sim/row1c-spread-study/run_offset_gain.py",
+      "files": [
+        {
+          "path": "sim/row1c-spread-study/run_offset_gain.py",
+          "role": "runner",
+          "content_hash": "sha256:8ecf572ccdaf087685e0f1a6f3f1854d4e5f7c5c11f217d26f58f4fea7bcc515"
+        },
+        {
+          "path": "sim/row1c-spread-study/run_variant_tc.py",
+          "role": "runner",
+          "content_hash": "sha256:5619275861fd02279ddaf2ea1b331bd9745135b20bc6e53b59dc3c4b0835b30d"
+        }
+      ]
+    },
+    {
       "directory": "sim/startup-ramp",
       "cold_start": "python3 sim/bin/corner-run.py sim/startup-ramp",
       "files": [
@@ -563,7 +579,7 @@
         {
           "path": "sim/tc-curvature-candidates/run_large_pair.py",
           "role": "runner",
-          "content_hash": "sha256:d4c9de50e4193a45716d7b279754b02c0f0683b21fd57425ed83d1cad43fc0b3"
+          "content_hash": "sha256:67c83bc318dda6a639cd036af81cb897dae66cc3001b0578542cf7818d4d67c6"
         },
         {
           "path": "sim/tc-curvature-candidates/run_qualification.py",
