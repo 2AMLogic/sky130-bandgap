@@ -1,0 +1,2823 @@
+{
+  "author": "loom builder (issue #956)",
+  "centrings_tried": {
+    "f20": {
+      "worst_margin_primary_v": 0.0012784869732944681,
+      "worst_margin_refined_v": 0.0007761245986361853
+    },
+    "f21": {
+      "worst_margin_primary_v": 0.002856132618828333,
+      "worst_margin_refined_v": 0.002637217324346519
+    },
+    "f22": {
+      "worst_margin_primary_v": 0.004390253773226993,
+      "worst_margin_refined_v": 0.004171390957261822
+    },
+    "f23": {
+      "worst_margin_primary_v": 0.0029842915525177816,
+      "worst_margin_refined_v": 0.0026593553241562873
+    }
+  },
+  "chosen": "f22",
+  "determination": "**Determination.** `renull-divider` as archived projects a width of 53.366 mV (5.366 mV over the 48 mV window; limiting points `fs` / 125 C at -4.870 mV and `sf` / 27 C at -0.496 mV); a common shift cannot remove the excess. The best variant tried is `low-gain-f22` at R2 66 + 22 fine units per leg (setting `f22`): projected width 38.667 mV under the issue's formula and 39.211 mV under the per-contributor projection, worst signed margin 4.390 mV and 4.171 mV. Both projections fit the window at this one setting. Whether this is a projected fit also depends on the electrical, loading and area checks in the README; row 1c remains a measured FAIL and a qualification campaign needs its own authorization.",
+  "experiment": {
+    "campaign_sigma_v": {
+      "-40": 0.006659959950681398,
+      "125": 0.007394214233439615,
+      "27": 0.007110787752563243
+    },
+    "chain_model": {
+      "body_ohm_per_um": 324.827,
+      "head_ohm": 379.705,
+      "pdk_mismatch": {
+        "body": 0.0206,
+        "head": 0.063,
+        "leff_fix": 0.247,
+        "rbody_sq": 325.0,
+        "rhead_ps": 345.8312,
+        "weff_fix": 0.001
+      }
+    },
+    "claim": "Offline projection of the DR-005 row 1c window demand at 3.30 V for renull-divider and the low-gain variant at one realizable centring each, from the December campaign sigma, the r5 variance shares, measured offset gains and deterministic mean proxies. Not a qualification; row 1c stays a measured FAIL.",
+    "provisional_gains_vv": {
+      "renull-divider": {
+        "-40": 10.23,
+        "27": 10.28,
+        "125": 10.31
+      },
+      "stock": {
+        "-40": 9.87,
+        "27": 9.92,
+        "125": 9.95
+      }
+    },
+    "slug": "row1c-spread-study",
+    "statistical_convention": "mean +/- 3 sigma with sigma scaled per temperature; one spread across processes; independent terms; no joint process x mismatch coverage",
+    "title": "Projected untrimmed 3-sigma spread of renull-divider and the low-gain variant (issue #956)",
+    "variance_share": {
+      "-40": {
+        "amp": 0.9283983589918098,
+        "ctat": 0.0003641970379115774,
+        "ptat": 0.022990289494075104,
+        "resistor": 0.04824715447620339
+      },
+      "125": {
+        "amp": 0.8001601948089461,
+        "ctat": 0.0010965641324438013,
+        "ptat": 0.06780857788846963,
+        "resistor": 0.13093466317014044
+      },
+      "27": {
+        "amp": 0.8828478608534367,
+        "ctat": 0.0005806596009296465,
+        "ptat": 0.035637061803573594,
+        "resistor": 0.08093441774206027
+      }
+    },
+    "window_v": [
+      1.176,
+      1.224
+    ]
+  },
+  "gain": [
+    {
+      "design": "low-gain-f22",
+      "dvbe_v": 0.07093769999999999,
+      "gain_vv": 7.330999999999976,
+      "provisional_vv": null,
+      "temperature_c": -40
+    },
+    {
+      "design": "low-gain-f22",
+      "dvbe_v": 0.09068419999999999,
+      "gain_vv": 7.357999999999976,
+      "provisional_vv": null,
+      "temperature_c": 27
+    },
+    {
+      "design": "low-gain-f22",
+      "dvbe_v": 0.11933949999999999,
+      "gain_vv": 7.370999999999794,
+      "provisional_vv": null,
+      "temperature_c": 125
+    },
+    {
+      "design": "renull-divider",
+      "dvbe_v": 0.04872290000000001,
+      "gain_vv": 10.224999999999929,
+      "provisional_vv": 10.23,
+      "temperature_c": -40
+    },
+    {
+      "design": "renull-divider",
+      "dvbe_v": 0.06212720000000005,
+      "gain_vv": 10.27900000000015,
+      "provisional_vv": 10.28,
+      "temperature_c": 27
+    },
+    {
+      "design": "renull-divider",
+      "dvbe_v": 0.08144609999999997,
+      "gain_vv": 10.315000000000074,
+      "provisional_vv": 10.31,
+      "temperature_c": 125
+    },
+    {
+      "design": "stock",
+      "dvbe_v": 0.048722799999999955,
+      "gain_vv": 9.864000000000095,
+      "provisional_vv": 9.87,
+      "temperature_c": -40
+    },
+    {
+      "design": "stock",
+      "dvbe_v": 0.06212709999999999,
+      "gain_vv": 9.916999999999954,
+      "provisional_vv": 9.92,
+      "temperature_c": 27
+    },
+    {
+      "design": "stock",
+      "dvbe_v": 0.08144619999999997,
+      "gain_vv": 9.952999999999879,
+      "provisional_vv": 9.95,
+      "temperature_c": 125
+    }
+  ],
+  "gain_deviation_note": "none",
+  "git": {
+    "branch": "feature/issue-956",
+    "dirty": true,
+    "sha": "f4f4a662"
+  },
+  "inputs": {
+    "diagnosis_r5": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-diagnosis-r5.json",
+      "sha256": "46fdfddc868d5162f7c3de5b170aafce6fd6cc72154d8a47c269341a35ff10bd"
+    },
+    "low_gain_tc": {
+      "path": "sim/row1c-spread-study/records/20270102-083050-f4f4a662-low-gain-tc.json",
+      "sha256": "9a25cf757584a65ad9e01985ca971fefeead9e6b1158f9b7f3b672cfb9e42adf"
+    },
+    "offset_gain": {
+      "path": "sim/row1c-spread-study/records/20270102-084008-f4f4a662-offset-gain.json",
+      "sha256": "91bea80d2df6e47b88db6554700f1d5541d3ed89ecf63f71f8dbab95aa7ed2fb"
+    },
+    "qualification": {
+      "path": "sim/monte-carlo-untrimmed/records/20261219-163028-d45bfd82-dr005-qualification.json",
+      "sha256": "39029ef8843f4f59c986d9c7f5ad5eb181be8503f5a8057ed816bb498924e5a4"
+    },
+    "renull_tc": {
+      "path": "sim/tc-curvature-candidates/records/20270101-151754-bd32e103-renull-divider-output-voltage-tc.json",
+      "sha256": "d0288f02dd4f8c121a573e4817b935e6e215f431e0f4f81e2689002dd9fa85e9"
+    }
+  },
+  "kind": "projection",
+  "links": {
+    "low_gain_tc_record": "sim/row1c-spread-study/records/20270102-083050-f4f4a662-low-gain-tc.json",
+    "offset_gain_record": "sim/row1c-spread-study/records/20270102-084008-f4f4a662-offset-gain.json",
+    "readme": "sim/row1c-spread-study/README.md"
+  },
+  "other_centrings": [
+    {
+      "b": 5.649588312591723,
+      "centring": "R2 66 + 20 fine units per leg (setting `f20`)",
+      "design": "low-gain-f20",
+      "divider": {
+        "bottom": 0.0019445877359390777,
+        "sigma_rel": 0.0004375664267988376,
+        "sigma_v": 0.0005230108185351681,
+        "top": 0.008420311896054536,
+        "unit_ohm": 6942.498574427904
+      },
+      "divider_units": "4 + 75",
+      "fine": 20,
+      "gain_design": "low-gain-f22",
+      "k": 5.950899689263282,
+      "label": "f20",
+      "rows": [
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.192148,
+          "primary": {
+            "lower_v": 1.1773219978615326,
+            "margin_lower_v": 0.0013219978615326422,
+            "margin_upper_v": 0.017025997861532582,
+            "sigma_v": 0.004942000712822485,
+            "upper_v": 1.2069740021384674
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1771030333202648,
+            "margin_lower_v": 0.0011030333202648457,
+            "margin_upper_v": 0.016807033320264786,
+            "sigma_v": 0.005014988893245032,
+            "upper_v": 1.2071929666797352
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005216439405753806,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012468183280409787
+          },
+          "resistor_gain_ratio": 0.8523063180893568,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.193626,
+          "primary": {
+            "lower_v": 1.1787999978615327,
+            "margin_lower_v": 0.0027999978615327326,
+            "margin_upper_v": 0.015547997861532492,
+            "sigma_v": 0.004942000712822485,
+            "upper_v": 1.2084520021384675
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.178580831385967,
+            "margin_lower_v": 0.0025808313859669862,
+            "margin_upper_v": 0.015328831385966746,
+            "sigma_v": 0.005015056204677752,
+            "upper_v": 1.2086711686140332
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005222906637541893,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012468183280409787
+          },
+          "resistor_gain_ratio": 0.8523063180893568,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.192325,
+          "primary": {
+            "lower_v": 1.1774989978615327,
+            "margin_lower_v": 0.001498997861532736,
+            "margin_upper_v": 0.01684899786153249,
+            "sigma_v": 0.004942000712822485,
+            "upper_v": 1.2071510021384675
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1772800091503794,
+            "margin_lower_v": 0.001280009150379513,
+            "margin_upper_v": 0.016630009150379266,
+            "sigma_v": 0.005014996949873571,
+            "upper_v": 1.2073699908496207
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005217213898329241,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012468183280409787
+          },
+          "resistor_gain_ratio": 0.8523063180893568,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.193234,
+          "primary": {
+            "lower_v": 1.1784079978615325,
+            "margin_lower_v": 0.0024079978615325626,
+            "margin_upper_v": 0.015939997861532662,
+            "sigma_v": 0.004942000712822485,
+            "upper_v": 1.2080600021384673
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1781888849677578,
+            "margin_lower_v": 0.0021888849677578204,
+            "margin_upper_v": 0.01572088496775792,
+            "sigma_v": 0.005015038344080747,
+            "upper_v": 1.208279115032242
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005221191377148841,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012468183280409787
+          },
+          "resistor_gain_ratio": 0.8523063180893568,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.192637,
+          "primary": {
+            "lower_v": 1.1778109978615325,
+            "margin_lower_v": 0.001810997861532604,
+            "margin_upper_v": 0.01653699786153262,
+            "sigma_v": 0.004942000712822485,
+            "upper_v": 1.2074630021384674
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1775919665371926,
+            "margin_lower_v": 0.001591966537192624,
+            "margin_upper_v": 0.01631796653719264,
+            "sigma_v": 0.005015011154269158,
+            "upper_v": 1.2076820334628073
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005218579105580852,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012468183280409787
+          },
+          "resistor_gain_ratio": 0.8523063180893568,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.1981919090909092,
+          "primary": {
+            "lower_v": 1.1824016651782876,
+            "margin_lower_v": 0.006401665178287663,
+            "margin_upper_v": 0.010017846996469126,
+            "sigma_v": 0.005263414637540537,
+            "upper_v": 1.2139821530035309
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1820767169655935,
+            "margin_lower_v": 0.006076716965593532,
+            "margin_upper_v": 0.009692898783774995,
+            "sigma_v": 0.005371730708438591,
+            "upper_v": 1.214307101216225
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005242885522801868,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001728565043849378
+          },
+          "resistor_gain_ratio": 0.854478986834297,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.1988728181818182,
+          "primary": {
+            "lower_v": 1.1830825742691966,
+            "margin_lower_v": 0.007082574269196673,
+            "margin_upper_v": 0.009336937905560116,
+            "sigma_v": 0.005263414637540537,
+            "upper_v": 1.2146630620944399
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.182757538792982,
+            "margin_lower_v": 0.006757538792982132,
+            "margin_upper_v": 0.009011902429345575,
+            "sigma_v": 0.005371759796278708,
+            "upper_v": 1.2149880975706544
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005245864952380707,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001728565043849378
+          },
+          "resistor_gain_ratio": 0.854478986834297,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.1993488181818182,
+          "primary": {
+            "lower_v": 1.1835585742691965,
+            "margin_lower_v": 0.007558574269196594,
+            "margin_upper_v": 0.008860937905560196,
+            "sigma_v": 0.005263414637540537,
+            "upper_v": 1.2151390620944398
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.183233477760911,
+            "margin_lower_v": 0.0072334777609111,
+            "margin_upper_v": 0.008535841397274702,
+            "sigma_v": 0.005371780140302349,
+            "upper_v": 1.2154641586027253
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.000524794776857227,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001728565043849378
+          },
+          "resistor_gain_ratio": 0.854478986834297,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.1989410909090907,
+          "primary": {
+            "lower_v": 1.183150846996469,
+            "margin_lower_v": 0.007150846996469173,
+            "margin_upper_v": 0.009268665178287616,
+            "sigma_v": 0.005263414637540537,
+            "upper_v": 1.2147313348217124
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1828258027678926,
+            "margin_lower_v": 0.006825802767892686,
+            "margin_upper_v": 0.008943620949711129,
+            "sigma_v": 0.005371762713732685,
+            "upper_v": 1.2150563790502888
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005246163690913911,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001728565043849378
+          },
+          "resistor_gain_ratio": 0.854478986834297,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.1985226363636363,
+          "primary": {
+            "lower_v": 1.1827323924510147,
+            "margin_lower_v": 0.006732392451014757,
+            "margin_upper_v": 0.009687119723742033,
+            "sigma_v": 0.005263414637540537,
+            "upper_v": 1.214312880276258
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.182407401859315,
+            "margin_lower_v": 0.006407401859314987,
+            "margin_upper_v": 0.009362129132042263,
+            "sigma_v": 0.005371744834773765,
+            "upper_v": 1.2146378708679577
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.000524433267431159,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001728565043849378
+          },
+          "resistor_gain_ratio": 0.854478986834297,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.193646,
+          "primary": {
+            "lower_v": 1.1772784869732944,
+            "margin_lower_v": 0.0012784869732944681,
+            "margin_upper_v": 0.01398648697329441,
+            "sigma_v": 0.005455837675568533,
+            "upper_v": 1.2100135130267056
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1767761245986361,
+            "margin_lower_v": 0.0007761245986361853,
+            "margin_upper_v": 0.013484124598636127,
+            "sigma_v": 0.005623291800454615,
+            "upper_v": 1.2105158754013639
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005222994150827253,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0022950046898291827
+          },
+          "resistor_gain_ratio": 0.8577569199380611,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.19382,
+          "primary": {
+            "lower_v": 1.1774524869732945,
+            "margin_lower_v": 0.0014524869732945866,
+            "margin_upper_v": 0.013812486973294291,
+            "sigma_v": 0.005455837675568533,
+            "upper_v": 1.2101875130267057
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1769501033820848,
+            "margin_lower_v": 0.0009501033820848992,
+            "margin_upper_v": 0.013310103382084604,
+            "sigma_v": 0.005623298872638425,
+            "upper_v": 1.2106898966179154
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005223755516409884,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0022950046898291827
+          },
+          "resistor_gain_ratio": 0.8577569199380611,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.19555,
+          "primary": {
+            "lower_v": 1.1791824869732943,
+            "margin_lower_v": 0.003182486973294374,
+            "margin_upper_v": 0.012082486973294504,
+            "sigma_v": 0.005455837675568533,
+            "upper_v": 1.2119175130267055
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1786798922691368,
+            "margin_lower_v": 0.0026798922691368965,
+            "margin_upper_v": 0.011579892269137027,
+            "sigma_v": 0.0056233692436210075,
+            "upper_v": 1.212420107730863
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005231325415593503,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0022950046898291827
+          },
+          "resistor_gain_ratio": 0.8577569199380611,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.194286,
+          "primary": {
+            "lower_v": 1.1779184869732944,
+            "margin_lower_v": 0.001918486973294442,
+            "margin_upper_v": 0.013346486973294436,
+            "sigma_v": 0.005455837675568533,
+            "upper_v": 1.2106535130267055
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1774160465456454,
+            "margin_lower_v": 0.0014160465456454219,
+            "margin_upper_v": 0.012844046545645416,
+            "sigma_v": 0.005623317818118193,
+            "upper_v": 1.2111559534543546
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005225794575958766,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0022950046898291827
+          },
+          "resistor_gain_ratio": 0.8577569199380611,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.726824838053402,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.193928,
+          "primary": {
+            "lower_v": 1.1775604869732945,
+            "margin_lower_v": 0.0015604869732945836,
+            "margin_upper_v": 0.013704486973294294,
+            "sigma_v": 0.005455837675568533,
+            "upper_v": 1.2102955130267057
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1770580902116488,
+            "margin_lower_v": 0.0010580902116488211,
+            "margin_upper_v": 0.013202090211648532,
+            "sigma_v": 0.00562330326278377,
+            "upper_v": 1.2107979097883514
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005224228088150827,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0022950046898291827
+          },
+          "resistor_gain_ratio": 0.8577569199380611,
+          "temperature_c": 125
+        }
+      ],
+      "sigma_k_over_k": 0.0036863469277168552,
+      "sigma_k_over_k_stock": 0.004576938977796886,
+      "summary": {
+        "primary": {
+          "best_common_shift_v": 0.0037912254661328637,
+          "excess_v": -0.010139424878854664,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.0012784869732944681,
+            "point": [
+              "ff",
+              125
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.008860937905560196,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.03786057512114538,
+          "worst_margin_v": 0.0012784869732944681
+        },
+        "refined": {
+          "best_common_shift_v": 0.003879858399319258,
+          "excess_v": -0.009311965995910887,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.0007761245986361853,
+            "point": [
+              "ff",
+              125
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.008535841397274702,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.038688034004089156,
+          "worst_margin_v": 0.0007761245986361853
+        }
+      },
+      "tap": 0.9493670886075949
+    },
+    {
+      "b": 5.67099177885422,
+      "centring": "R2 66 + 21 fine units per leg (setting `f21`)",
+      "design": "low-gain-f21",
+      "divider": {
+        "bottom": 0.0019445877359390777,
+        "sigma_rel": 0.0004375664267988376,
+        "sigma_v": 0.0005238836972586883,
+        "top": 0.008420311896054536,
+        "unit_ohm": 6942.498574427904
+      },
+      "divider_units": "4 + 75",
+      "fine": 21,
+      "gain_design": "low-gain-f22",
+      "k": 5.973444673726446,
+      "label": "f21",
+      "rows": [
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.193686,
+          "primary": {
+            "lower_v": 1.1788561326188283,
+            "margin_lower_v": 0.002856132618828333,
+            "margin_upper_v": 0.015484132618828195,
+            "sigma_v": 0.004943289127057253,
+            "upper_v": 1.2085158673811718
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1786372173243465,
+            "margin_lower_v": 0.002637217324346519,
+            "margin_upper_v": 0.01526521732434638,
+            "sigma_v": 0.0050162608918845105,
+            "upper_v": 1.2087347826756536
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005223169177397972,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001251644165647594
+          },
+          "resistor_gain_ratio": 0.8556051883334717,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.195165,
+          "primary": {
+            "lower_v": 1.1803351326188283,
+            "margin_lower_v": 0.004335132618828341,
+            "margin_upper_v": 0.014005132618828187,
+            "sigma_v": 0.004943289127057253,
+            "upper_v": 1.2099948673811718
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1801160150441132,
+            "margin_lower_v": 0.004116015044113297,
+            "margin_upper_v": 0.013786015044113142,
+            "sigma_v": 0.005016328318628923,
+            "upper_v": 1.2102139849558868
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005229640784850327,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001251644165647594
+          },
+          "resistor_gain_ratio": 0.8556051883334717,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.193869,
+          "primary": {
+            "lower_v": 1.1790391326188283,
+            "margin_lower_v": 0.0030391326188283774,
+            "margin_upper_v": 0.01530113261882815,
+            "sigma_v": 0.004943289127057253,
+            "upper_v": 1.2086988673811718
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.178820192309189,
+            "margin_lower_v": 0.0028201923091890624,
+            "margin_upper_v": 0.015082192309188835,
+            "sigma_v": 0.005016269230270347,
+            "upper_v": 1.2089178076908111
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005223969923959015,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001251644165647594
+          },
+          "resistor_gain_ratio": 0.8556051883334717,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.194773,
+          "primary": {
+            "lower_v": 1.1799431326188283,
+            "margin_lower_v": 0.003943132618828393,
+            "margin_upper_v": 0.014397132618828135,
+            "sigma_v": 0.004943289127057253,
+            "upper_v": 1.2096028673811718
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1797240686813957,
+            "margin_lower_v": 0.0037240686813957424,
+            "margin_upper_v": 0.014178068681395484,
+            "sigma_v": 0.005016310439534768,
+            "upper_v": 1.2098219313186045
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005227925524457276,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001251644165647594
+          },
+          "resistor_gain_ratio": 0.8556051883334717,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.194175,
+          "primary": {
+            "lower_v": 1.1793451326188282,
+            "margin_lower_v": 0.003345132618828295,
+            "margin_upper_v": 0.014995132618828233,
+            "sigma_v": 0.004943289127057253,
+            "upper_v": 1.2090048673811717
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.179126150472091,
+            "margin_lower_v": 0.0031261504720909716,
+            "margin_upper_v": 0.01477615047209091,
+            "sigma_v": 0.005016283175969719,
+            "upper_v": 1.209223849527909
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005225308877225018,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001251644165647594
+          },
+          "resistor_gain_ratio": 0.8556051883334717,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2001356363636364,
+          "primary": {
+            "lower_v": 1.184338623911485,
+            "margin_lower_v": 0.008338623911485099,
+            "margin_upper_v": 0.008067351184212201,
+            "sigma_v": 0.005265670817383796,
+            "upper_v": 1.2159326488157878
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.184013725161865,
+            "margin_lower_v": 0.008013725161865048,
+            "margin_upper_v": 0.007742452434592151,
+            "sigma_v": 0.005373970400590455,
+            "upper_v": 1.2162575475654078
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005251390620775855,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017352554926553364
+          },
+          "resistor_gain_ratio": 0.8577862664403055,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2008155454545455,
+          "primary": {
+            "lower_v": 1.1850185330023941,
+            "margin_lower_v": 0.009018533002394191,
+            "margin_upper_v": 0.007387442093303109,
+            "sigma_v": 0.005265670817383796,
+            "upper_v": 1.2166125579066969
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.184693547012509,
+            "margin_lower_v": 0.008693547012509129,
+            "margin_upper_v": 0.007062456103418047,
+            "sigma_v": 0.005373999480678824,
+            "upper_v": 1.216937543896582
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005254365674690427,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017352554926553364
+          },
+          "resistor_gain_ratio": 0.8577862664403055,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2013006363636363,
+          "primary": {
+            "lower_v": 1.185503623911485,
+            "margin_lower_v": 0.00950362391148496,
+            "margin_upper_v": 0.006902351184212341,
+            "sigma_v": 0.005265670817383796,
+            "upper_v": 1.2170976488157876
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1851785756488664,
+            "margin_lower_v": 0.009178575648866483,
+            "margin_upper_v": 0.006577302921593864,
+            "sigma_v": 0.005374020238256653,
+            "upper_v": 1.2174226970784061
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005256488269648061,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017352554926553364
+          },
+          "resistor_gain_ratio": 0.8577862664403055,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2008858181818183,
+          "primary": {
+            "lower_v": 1.185088805729667,
+            "margin_lower_v": 0.009088805729666971,
+            "margin_upper_v": 0.007317169366030329,
+            "sigma_v": 0.005265670817383796,
+            "upper_v": 1.2166828306339696
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.184763810720181,
+            "margin_lower_v": 0.008763810720181064,
+            "margin_upper_v": 0.006992174356544423,
+            "sigma_v": 0.005374002487212419,
+            "upper_v": 1.2170078256434556
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005254673164552168,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017352554926553364
+          },
+          "resistor_gain_ratio": 0.8577862664403055,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2004663636363637,
+          "primary": {
+            "lower_v": 1.1846693511842123,
+            "margin_lower_v": 0.008669351184212415,
+            "margin_upper_v": 0.007736623911484886,
+            "sigma_v": 0.005265670817383796,
+            "upper_v": 1.216263376088515
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1843444100045393,
+            "margin_lower_v": 0.008344410004539338,
+            "margin_upper_v": 0.007411682731811808,
+            "sigma_v": 0.005373984543941499,
+            "upper_v": 1.2165883172681882
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005252837772285578,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017352554926553364
+          },
+          "resistor_gain_ratio": 0.8577862664403055,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.196144,
+          "primary": {
+            "lower_v": 1.1797644445233926,
+            "margin_lower_v": 0.0037644445233926405,
+            "margin_upper_v": 0.01147644452339236,
+            "sigma_v": 0.005459851825535822,
+            "upper_v": 1.2125235554766076
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1792629264263397,
+            "margin_lower_v": 0.0032629264263397406,
+            "margin_upper_v": 0.01097492642633946,
+            "sigma_v": 0.005627024524553492,
+            "upper_v": 1.2130250735736605
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005233924560168688,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.002303887555672949
+          },
+          "resistor_gain_ratio": 0.8610768868558364,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.196316,
+          "primary": {
+            "lower_v": 1.1799364445233924,
+            "margin_lower_v": 0.003936444523392479,
+            "margin_upper_v": 0.01130444452339252,
+            "sigma_v": 0.005459851825535822,
+            "upper_v": 1.2126955554766075
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.179434905423728,
+            "margin_lower_v": 0.0034349054237281518,
+            "margin_upper_v": 0.010802905423728193,
+            "sigma_v": 0.005627031525423979,
+            "upper_v": 1.2131970945762718
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005234677174422782,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.002303887555672949
+          },
+          "resistor_gain_ratio": 0.8610768868558364,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.198057,
+          "primary": {
+            "lower_v": 1.1816774445233924,
+            "margin_lower_v": 0.005677444523392472,
+            "margin_upper_v": 0.009563444523392528,
+            "sigma_v": 0.005459851825535822,
+            "upper_v": 1.2144365554766074
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1811756926648278,
+            "margin_lower_v": 0.005175692664827869,
+            "margin_upper_v": 0.009061692664827925,
+            "sigma_v": 0.005627102445057359,
+            "upper_v": 1.214938307335172
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.000524229520591335,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.002303887555672949
+          },
+          "resistor_gain_ratio": 0.8610768868558364,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.196785,
+          "primary": {
+            "lower_v": 1.1804054445233925,
+            "margin_lower_v": 0.004405444523392532,
+            "margin_upper_v": 0.010835444523392468,
+            "sigma_v": 0.005459851825535822,
+            "upper_v": 1.2131645554766075
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1799038481397686,
+            "margin_lower_v": 0.0039038481397686287,
+            "margin_upper_v": 0.010333848139768564,
+            "sigma_v": 0.005627050620077179,
+            "upper_v": 1.2136661518602314
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005236729360964469,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.002303887555672949
+          },
+          "resistor_gain_ratio": 0.8610768868558364,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7295784140733306,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.196426,
+          "primary": {
+            "lower_v": 1.1800464445233925,
+            "margin_lower_v": 0.004046444523392534,
+            "margin_upper_v": 0.011194444523392466,
+            "sigma_v": 0.005459851825535822,
+            "upper_v": 1.2128055554766075
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1795448919902558,
+            "margin_lower_v": 0.0035448919902558718,
+            "margin_upper_v": 0.010692891990255804,
+            "sigma_v": 0.005627036003248045,
+            "upper_v": 1.2133071080097442
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005235158497492261,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.002303887555672949
+          },
+          "resistor_gain_ratio": 0.8610768868558364,
+          "temperature_c": 125
+        }
+      ],
+      "sigma_k_over_k": 0.0036866481470025606,
+      "sigma_k_over_k_stock": 0.004576938977796886,
+      "summary": {
+        "primary": {
+          "best_common_shift_v": 0.002023109282692004,
+          "excess_v": -0.009758483803040674,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.002856132618828333,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.006902351184212341,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.03824151619695937,
+          "worst_margin_v": 0.002856132618828333
+        },
+        "refined": {
+          "best_common_shift_v": 0.0019700427986236724,
+          "excess_v": -0.009214520245940383,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.002637217324346519,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.006577302921593864,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.03878547975405966,
+          "worst_margin_v": 0.002637217324346519
+        }
+      },
+      "tap": 0.9493670886075949
+    },
+    {
+      "b": 5.713798711379215,
+      "centring": "R2 66 + 23 fine units per leg (setting `f23`)",
+      "design": "low-gain-f23",
+      "divider": {
+        "bottom": 0.0019445877359390777,
+        "sigma_rel": 0.0004375664267988376,
+        "sigma_v": 0.0005256294759210707,
+        "top": 0.008420311896054536,
+        "unit_ohm": 6942.498574427904
+      },
+      "divider_units": "4 + 75",
+      "fine": 23,
+      "gain_design": "low-gain-f22",
+      "k": 6.0185346426527735,
+      "label": "f23",
+      "rows": [
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.196761,
+          "primary": {
+            "lower_v": 1.1819233613353968,
+            "margin_lower_v": 0.005923361335396837,
+            "margin_upper_v": 0.012401361335396821,
+            "sigma_v": 0.004945879554867765,
+            "upper_v": 1.2115986386646032
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.181704554363957,
+            "margin_lower_v": 0.005704554363957115,
+            "margin_upper_v": 0.012182554363957099,
+            "sigma_v": 0.005018815212014282,
+            "upper_v": 1.2118174456360429
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005236624345022037,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012612844768505104
+          },
+          "resistor_gain_ratio": 0.8621951605546075,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.198243,
+          "primary": {
+            "lower_v": 1.1834053613353968,
+            "margin_lower_v": 0.007405361335396821,
+            "margin_upper_v": 0.010919361335396838,
+            "sigma_v": 0.004945879554867765,
+            "upper_v": 1.2130806386646031
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1831863512547758,
+            "margin_lower_v": 0.007186351254775847,
+            "margin_upper_v": 0.010700351254775864,
+            "sigma_v": 0.005018882915074738,
+            "upper_v": 1.2132996487452241
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005243109079467196,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012612844768505104
+          },
+          "resistor_gain_ratio": 0.8621951605546075,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.196957,
+          "primary": {
+            "lower_v": 1.1821193613353969,
+            "margin_lower_v": 0.006119361335396922,
+            "margin_upper_v": 0.012205361335396736,
+            "sigma_v": 0.004945879554867765,
+            "upper_v": 1.2117946386646032
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1819005275162806,
+            "margin_lower_v": 0.005900527516280674,
+            "margin_upper_v": 0.011986527516280487,
+            "sigma_v": 0.00501882416123982,
+            "upper_v": 1.2120134724837195
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005237481975218563,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012612844768505104
+          },
+          "resistor_gain_ratio": 0.8621951605546075,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.197852,
+          "primary": {
+            "lower_v": 1.1830143613353967,
+            "margin_lower_v": 0.00701436133539679,
+            "margin_upper_v": 0.011310361335396868,
+            "sigma_v": 0.004945879554867765,
+            "upper_v": 1.212689638664603
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1827954048657554,
+            "margin_lower_v": 0.006795404865755472,
+            "margin_upper_v": 0.01109140486575555,
+            "sigma_v": 0.00501886504474819,
+            "upper_v": 1.2129085951342444
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005241398194738412,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012612844768505104
+          },
+          "resistor_gain_ratio": 0.8621951605546075,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.197252,
+          "primary": {
+            "lower_v": 1.1824143613353968,
+            "margin_lower_v": 0.0064143613353968565,
+            "margin_upper_v": 0.011910361335396802,
+            "sigma_v": 0.004945879554867765,
+            "upper_v": 1.2120896386646032
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1821954870995894,
+            "margin_lower_v": 0.006195487099589503,
+            "margin_upper_v": 0.011691487099589448,
+            "sigma_v": 0.005018837633470214,
+            "upper_v": 1.2123085129004105
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.000523877279617762,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.0012612844768505104
+          },
+          "resistor_gain_ratio": 0.8621951605546075,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.204023090909091,
+          "primary": {
+            "lower_v": 1.1882124733706998,
+            "margin_lower_v": 0.012212473370699861,
+            "margin_upper_v": 0.004166291552517798,
+            "sigma_v": 0.005270205846130414,
+            "upper_v": 1.2198337084474822
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1878876892020216,
+            "margin_lower_v": 0.011887689202021656,
+            "margin_upper_v": 0.003841507383839593,
+            "sigma_v": 0.005378467235689832,
+            "upper_v": 1.2201584926161604
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005268400816723829,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001748620635421062
+          },
+          "resistor_gain_ratio": 0.8643930375826403,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.204701909090909,
+          "primary": {
+            "lower_v": 1.1888912915525178,
+            "margin_lower_v": 0.012891291552517892,
+            "margin_upper_v": 0.0034874733706997674,
+            "sigma_v": 0.005270205846130414,
+            "upper_v": 1.2205125266293002
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1885664200745956,
+            "margin_lower_v": 0.01256642007459563,
+            "margin_upper_v": 0.0031626018927775057,
+            "sigma_v": 0.00537849633877118,
+            "upper_v": 1.2208373981072225
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005271371097186472,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001748620635421062
+          },
+          "resistor_gain_ratio": 0.8643930375826403,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.205205090909091,
+          "primary": {
+            "lower_v": 1.1893944733706998,
+            "margin_lower_v": 0.013394473370699878,
+            "margin_upper_v": 0.0029842915525177816,
+            "sigma_v": 0.005270205846130414,
+            "upper_v": 1.2210157084474822
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1890695371423383,
+            "margin_lower_v": 0.013069537142338383,
+            "margin_upper_v": 0.0026593553241562873,
+            "sigma_v": 0.005378517922250908,
+            "upper_v": 1.2213406446758437
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005273572851888592,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001748620635421062
+          },
+          "resistor_gain_ratio": 0.8643930375826403,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2047742727272728,
+          "primary": {
+            "lower_v": 1.1889636551888816,
+            "margin_lower_v": 0.012963655188881651,
+            "margin_upper_v": 0.003415109734336008,
+            "sigma_v": 0.005270205846130414,
+            "upper_v": 1.220584890265664
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.188638774400711,
+            "margin_lower_v": 0.01263877440071104,
+            "margin_upper_v": 0.0030902289461653965,
+            "sigma_v": 0.005378499442187265,
+            "upper_v": 1.2209097710538346
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.000527168773616441,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001748620635421062
+          },
+          "resistor_gain_ratio": 0.8643930375826403,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2043538181818183,
+          "primary": {
+            "lower_v": 1.1885432006434271,
+            "margin_lower_v": 0.012543200643427177,
+            "margin_upper_v": 0.003835564279790482,
+            "sigma_v": 0.005270205846130414,
+            "upper_v": 1.2201644357202095
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.188218373942866,
+            "margin_lower_v": 0.012218373942866068,
+            "margin_upper_v": 0.0035107375792293727,
+            "sigma_v": 0.0053784814129840975,
+            "upper_v": 1.2204892624207706
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005269847968233552,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.001748620635421062
+          },
+          "resistor_gain_ratio": 0.8643930375826403,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.201139,
+          "primary": {
+            "lower_v": 1.1847352497872543,
+            "margin_lower_v": 0.008735249787254373,
+            "margin_upper_v": 0.006457249787254371,
+            "sigma_v": 0.005467916737581856,
+            "upper_v": 1.2175427502127456
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1842354503725432,
+            "margin_lower_v": 0.008235450372543252,
+            "margin_upper_v": 0.005957450372543249,
+            "sigma_v": 0.005634516542485595,
+            "upper_v": 1.2180425496274567
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.000525578100318729,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023216323697525334
+          },
+          "resistor_gain_ratio": 0.8677090027452861,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.201308,
+          "primary": {
+            "lower_v": 1.1849042497872544,
+            "margin_lower_v": 0.008904249787254459,
+            "margin_upper_v": 0.006288249787254285,
+            "sigma_v": 0.005467916737581856,
+            "upper_v": 1.2177117502127457
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1844044296776668,
+            "margin_lower_v": 0.008404429677666858,
+            "margin_upper_v": 0.005788429677666684,
+            "sigma_v": 0.005634523440777776,
+            "upper_v": 1.2182115703223333
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005256520490448581,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023216323697525334
+          },
+          "resistor_gain_ratio": 0.8677090027452861,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.203072,
+          "primary": {
+            "lower_v": 1.1866682497872543,
+            "margin_lower_v": 0.010668249787254336,
+            "margin_upper_v": 0.0045242497872544085,
+            "sigma_v": 0.005467916737581856,
+            "upper_v": 1.2194757502127456
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1861682134949527,
+            "margin_lower_v": 0.010168213494952782,
+            "margin_upper_v": 0.004024213494952855,
+            "sigma_v": 0.0056345955016823875,
+            "upper_v": 1.2199757865050471
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005264239162217311,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023216323697525334
+          },
+          "resistor_gain_ratio": 0.8677090027452861,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.201782,
+          "primary": {
+            "lower_v": 1.1853782497872543,
+            "margin_lower_v": 0.009378249787254322,
+            "margin_upper_v": 0.005814249787254422,
+            "sigma_v": 0.005467916737581856,
+            "upper_v": 1.2181857502127456
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1848783716186486,
+            "margin_lower_v": 0.008878371618648684,
+            "margin_upper_v": 0.005314371618648783,
+            "sigma_v": 0.0056345427937837785,
+            "upper_v": 1.2186856283813512
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005258594555311606,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023216323697525334
+          },
+          "resistor_gain_ratio": 0.8677090027452861,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7350855661131876,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.201422,
+          "primary": {
+            "lower_v": 1.1850182497872543,
+            "margin_lower_v": 0.009018249787254407,
+            "margin_upper_v": 0.006174249787254338,
+            "sigma_v": 0.005467916737581856,
+            "upper_v": 1.2178257502127456
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.184518415716179,
+            "margin_lower_v": 0.008518415716179062,
+            "margin_upper_v": 0.005674415716178993,
+            "sigma_v": 0.0056345280946069965,
+            "upper_v": 1.218325584283821
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005257019316175131,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023216323697525334
+          },
+          "resistor_gain_ratio": 0.8677090027452861,
+          "temperature_c": 125
+        }
+      ],
+      "sigma_k_over_k": 0.0036872105942118657,
+      "sigma_k_over_k_stock": 0.004576938977796886,
+      "summary": {
+        "primary": {
+          "best_common_shift_v": -0.0014695348914395279,
+          "excess_v": -0.008907652887914619,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.005923361335396837,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.0029842915525177816,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.039092347112085424,
+          "worst_margin_v": 0.0029842915525177816
+        },
+        "refined": {
+          "best_common_shift_v": -0.0015225995199004139,
+          "excess_v": -0.008363909688113402,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.005704554363957115,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.0026593553241562873,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.03963609031188664,
+          "worst_margin_v": 0.0026593553241562873
+        }
+      },
+      "tap": 0.9493670886075949
+    }
+  ],
+  "record_id": "20270102-085123-f4f4a662-projection",
+  "timestamp": "2027-01-02T08:51:58Z",
+  "variants": [
+    {
+      "area": {
+        "excluded": "routing, packing, and any output buffer",
+        "fraction": 0.9738537732612349,
+        "headroom_um2": 2972.972,
+        "items": {
+          "divider_units": {
+            "count": 260,
+            "note": "1 x 5 um units charged DR-026's per-unit footprint scaled by unit length (1.000)",
+            "um2": 2727.4
+          },
+          "r1_units": {
+            "count": 0,
+            "um2": 0.0
+          },
+          "r2_coarse_units": {
+            "count": 12,
+            "um2": 125.88
+          },
+          "r2_fine_units": {
+            "count": 4,
+            "note": "not sized; each charged a coarse unit's footprint",
+            "um2": 41.96
+          }
+        },
+        "remaining_um2": 77.73199999999997,
+        "total_um2": 2895.2400000000002
+      },
+      "b": 8.238550258777872,
+      "centring": "as archived: R2 55 + 22 fine units, divider 14 + 246",
+      "design": "renull-divider",
+      "divider": {
+        "bottom": 0.0007804649370361021,
+        "sigma_rel": 0.00018110512513665758,
+        "sigma_v": 0.00021675682809260954,
+        "top": 0.003271575389558639,
+        "unit_ohm": 2006.4547911264224
+      },
+      "divider_units": "14 + 246",
+      "gain_design": "renull-divider",
+      "k": 8.70741084261076,
+      "rows": [
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 1.03659772911596,
+          "mean_v": 1.193875,
+          "primary": {
+            "lower_v": 1.1731302226281006,
+            "margin_lower_v": -0.002869777371899307,
+            "margin_upper_v": 0.009380222628100565,
+            "sigma_v": 0.006914925790633107,
+            "upper_v": 1.2146197773718994
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1731400277124526,
+            "margin_lower_v": -0.0028599722875473077,
+            "margin_upper_v": 0.009390027712452564,
+            "sigma_v": 0.006911657429182461,
+            "upper_v": 1.2146099722875474
+          },
+          "refined_terms_v": {
+            "amp": 0.00665195117306554,
+            "ctat": 0.0001202545676766736,
+            "divider": 0.00021621688127252707,
+            "ptat": 0.0010467768046969932,
+            "resistor": 0.0015380511792132008
+          },
+          "resistor_gain_ratio": 1.0513887293009956,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 1.03659772911596,
+          "mean_v": 1.195288,
+          "primary": {
+            "lower_v": 1.1745432226281005,
+            "margin_lower_v": -0.0014567773718994204,
+            "margin_upper_v": 0.007967222628100679,
+            "sigma_v": 0.006914925790633107,
+            "upper_v": 1.2160327773718993
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.174553003682206,
+            "margin_lower_v": -0.0014469963177938805,
+            "margin_upper_v": 0.007977003682206218,
+            "sigma_v": 0.006911665439264639,
+            "upper_v": 1.2160229963177938
+          },
+          "refined_terms_v": {
+            "amp": 0.00665195117306554,
+            "ctat": 0.0001202545676766736,
+            "divider": 0.00021647278281434516,
+            "ptat": 0.0010467768046969932,
+            "resistor": 0.0015380511792132008
+          },
+          "resistor_gain_ratio": 1.0513887293009956,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 1.03659772911596,
+          "mean_v": 1.194855,
+          "primary": {
+            "lower_v": 1.1741102226281006,
+            "margin_lower_v": -0.001889777371899326,
+            "margin_upper_v": 0.008400222628100584,
+            "sigma_v": 0.006914925790633107,
+            "upper_v": 1.2155997773718994
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1741200110490573,
+            "margin_lower_v": -0.001879988950942657,
+            "margin_upper_v": 0.008410011049057253,
+            "sigma_v": 0.00691166298364761,
+            "upper_v": 1.2155899889509427
+          },
+          "refined_terms_v": {
+            "amp": 0.00665195117306554,
+            "ctat": 0.0001202545676766736,
+            "divider": 0.000216394364295161,
+            "ptat": 0.0010467768046969932,
+            "resistor": 0.0015380511792132008
+          },
+          "resistor_gain_ratio": 1.0513887293009956,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 1.03659772911596,
+          "mean_v": 1.194861,
+          "primary": {
+            "lower_v": 1.1741162226281006,
+            "margin_lower_v": -0.0018837773718993756,
+            "margin_upper_v": 0.008394222628100634,
+            "sigma_v": 0.006914925790633107,
+            "upper_v": 1.2156057773718993
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1741260109469942,
+            "margin_lower_v": -0.0018739890530057313,
+            "margin_upper_v": 0.008404010946994278,
+            "sigma_v": 0.006911663017668563,
+            "upper_v": 1.2155959890530057
+          },
+          "refined_terms_v": {
+            "amp": 0.00665195117306554,
+            "ctat": 0.0001202545676766736,
+            "divider": 0.0002163954509259118,
+            "ptat": 0.0010467768046969932,
+            "resistor": 0.0015380511792132008
+          },
+          "resistor_gain_ratio": 1.0513887293009956,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 1.03659772911596,
+          "mean_v": 1.194288,
+          "primary": {
+            "lower_v": 1.1735432226281006,
+            "margin_lower_v": -0.0024567773718993102,
+            "margin_upper_v": 0.008967222628100568,
+            "sigma_v": 0.006914925790633107,
+            "upper_v": 1.2150327773718994
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1735530206916869,
+            "margin_lower_v": -0.0024469793083130575,
+            "margin_upper_v": 0.008977020691686821,
+            "sigma_v": 0.006911659769437692,
+            "upper_v": 1.2150229793083132
+          },
+          "refined_terms_v": {
+            "amp": 0.00665195117306554,
+            "ctat": 0.0001202545676766736,
+            "divider": 0.0002162916776892085,
+            "ptat": 0.0010467768046969932,
+            "resistor": 0.0015380511792132008
+          },
+          "resistor_gain_ratio": 1.0513887293009956,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 1.0365029746899463,
+          "mean_v": 1.200109,
+          "primary": {
+            "lower_v": 1.1779388957627233,
+            "margin_lower_v": 0.001938895762723325,
+            "margin_upper_v": 0.0017208957627230514,
+            "sigma_v": 0.007390034745758916,
+            "upper_v": 1.222279104237277
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1779635407901483,
+            "margin_lower_v": 0.001963540790148377,
+            "margin_upper_v": 0.0017455407901481035,
+            "sigma_v": 0.0073818197366172615,
+            "upper_v": 1.2222544592098519
+          },
+          "refined_terms_v": {
+            "amp": 0.006925182184108576,
+            "ctat": 0.00016212137576042507,
+            "divider": 0.000217345890622629,
+            "ptat": 0.0013913590386713179,
+            "resistor": 0.002126901922909454
+          },
+          "resistor_gain_ratio": 1.0513882637221437,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 1.0365029746899463,
+          "mean_v": 1.20048,
+          "primary": {
+            "lower_v": 1.1783098957627232,
+            "margin_lower_v": 0.002309895762723224,
+            "margin_upper_v": 0.0013498957627231523,
+            "sigma_v": 0.007390034745758916,
+            "upper_v": 1.2226501042372768
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1783345348543248,
+            "margin_lower_v": 0.002334534854324888,
+            "margin_upper_v": 0.001374534854324816,
+            "sigma_v": 0.007381821715225045,
+            "upper_v": 1.2226254651456752
+          },
+          "refined_terms_v": {
+            "amp": 0.006925182184108576,
+            "ctat": 0.00016212137576042507,
+            "divider": 0.0002174130806240547,
+            "ptat": 0.0013913590386713179,
+            "resistor": 0.002126901922909454
+          },
+          "resistor_gain_ratio": 1.0513882637221437,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 1.0365029746899463,
+          "mean_v": 1.202326,
+          "primary": {
+            "lower_v": 1.1801558957627232,
+            "margin_lower_v": 0.0041558957627232385,
+            "margin_upper_v": -0.000496104237276862,
+            "sigma_v": 0.007390034745758916,
+            "upper_v": 1.2244961042372768
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1801805052919512,
+            "margin_lower_v": 0.004180505291951242,
+            "margin_upper_v": -0.0004714947080488585,
+            "sigma_v": 0.0073818315693496206,
+            "upper_v": 1.2244714947080488
+          },
+          "refined_terms_v": {
+            "amp": 0.006925182184108576,
+            "ctat": 0.00016212137576042507,
+            "divider": 0.00021774740068505695,
+            "ptat": 0.0013913590386713179,
+            "resistor": 0.002126901922909454
+          },
+          "resistor_gain_ratio": 1.0513882637221437,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 1.0365029746899463,
+          "mean_v": 1.200638,
+          "primary": {
+            "lower_v": 1.1784678957627233,
+            "margin_lower_v": 0.0024678957627233267,
+            "margin_upper_v": 0.0011918957627230498,
+            "sigma_v": 0.007390034745758916,
+            "upper_v": 1.222808104237277
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1784925323258437,
+            "margin_lower_v": 0.002492532325843788,
+            "margin_upper_v": 0.0012165323258435112,
+            "sigma_v": 0.007381822558052161,
+            "upper_v": 1.2227834676741565
+          },
+          "refined_terms_v": {
+            "amp": 0.006925182184108576,
+            "ctat": 0.00016212137576042507,
+            "divider": 0.0002174416952338263,
+            "ptat": 0.0013913590386713179,
+            "resistor": 0.002126901922909454
+          },
+          "resistor_gain_ratio": 1.0513882637221437,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 1.0365029746899463,
+          "mean_v": 1.200308,
+          "primary": {
+            "lower_v": 1.178137895762723,
+            "margin_lower_v": 0.002137895762723163,
+            "margin_upper_v": 0.0015218957627232133,
+            "sigma_v": 0.007390034745758916,
+            "upper_v": 1.2224781042372768
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1781625376064708,
+            "margin_lower_v": 0.0021625376064708934,
+            "margin_upper_v": 0.0015465376064709435,
+            "sigma_v": 0.0073818207978430354,
+            "upper_v": 1.222453462393529
+          },
+          "refined_terms_v": {
+            "amp": 0.006925182184108576,
+            "ctat": 0.00016212137576042507,
+            "divider": 0.00021738193054253118,
+            "ptat": 0.0013913590386713179,
+            "resistor": 0.002126901922909454
+          },
+          "resistor_gain_ratio": 1.0513882637221437,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 1.0363709434341606,
+          "mean_v": 1.194492,
+          "primary": {
+            "lower_v": 1.1713973193670932,
+            "margin_lower_v": -0.004602680632906697,
+            "margin_upper_v": 0.0064133193670929955,
+            "sigma_v": 0.007698226877635652,
+            "upper_v": 1.217586680632907
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1714516240245412,
+            "margin_lower_v": -0.004548375975458763,
+            "margin_upper_v": 0.00646762402454093,
+            "sigma_v": 0.007680125325153011,
+            "upper_v": 1.217532375975459
+          },
+          "refined_terms_v": {
+            "amp": 0.006854814851503227,
+            "ctat": 0.0002316705376882936,
+            "divider": 0.00021632862313473642,
+            "ptat": 0.0019954900914688624,
+            "resistor": 0.0028130745360364817
+          },
+          "resistor_gain_ratio": 1.0513852805095738,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 1.0363709434341606,
+          "mean_v": 1.194225,
+          "primary": {
+            "lower_v": 1.1711303193670932,
+            "margin_lower_v": -0.004869680632906714,
+            "margin_upper_v": 0.006680319367093013,
+            "sigma_v": 0.007698226877635652,
+            "upper_v": 1.217319680632907
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1711846281101843,
+            "margin_lower_v": -0.004815371889815623,
+            "margin_upper_v": 0.006734628110184104,
+            "sigma_v": 0.007680123963271954,
+            "upper_v": 1.2172653718898159
+          },
+          "refined_terms_v": {
+            "amp": 0.006854814851503227,
+            "ctat": 0.0002316705376882936,
+            "divider": 0.00021628026806632493,
+            "ptat": 0.0019954900914688624,
+            "resistor": 0.0028130745360364817
+          },
+          "resistor_gain_ratio": 1.0513852805095738,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 1.0363709434341606,
+          "mean_v": 1.1976,
+          "primary": {
+            "lower_v": 1.1745053193670931,
+            "margin_lower_v": -0.0014946806329068085,
+            "margin_upper_v": 0.003305319367093107,
+            "sigma_v": 0.007698226877635652,
+            "upper_v": 1.2206946806329069
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1745595763986763,
+            "margin_lower_v": -0.0014404236013236815,
+            "margin_upper_v": 0.003359576398676234,
+            "sigma_v": 0.007680141200441227,
+            "upper_v": 1.2206404236013237
+          },
+          "refined_terms_v": {
+            "amp": 0.006854814851503227,
+            "ctat": 0.0002316705376882936,
+            "divider": 0.0002168914978636611,
+            "ptat": 0.0019954900914688624,
+            "resistor": 0.0028130745360364817
+          },
+          "resistor_gain_ratio": 1.0513852805095738,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 1.0363709434341606,
+          "mean_v": 1.194875,
+          "primary": {
+            "lower_v": 1.171780319367093,
+            "margin_lower_v": -0.004219680632906897,
+            "margin_upper_v": 0.006030319367093195,
+            "sigma_v": 0.007698226877635652,
+            "upper_v": 1.2179696806329068
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1718346181622683,
+            "margin_lower_v": -0.00416538183773163,
+            "margin_upper_v": 0.0060846181622684625,
+            "sigma_v": 0.007680127279243895,
+            "upper_v": 1.2179153818377315
+          },
+          "refined_terms_v": {
+            "amp": 0.006854814851503227,
+            "ctat": 0.0002316705376882936,
+            "divider": 0.0002163979863976637,
+            "ptat": 0.0019954900914688624,
+            "resistor": 0.0028130745360364817
+          },
+          "resistor_gain_ratio": 1.0513852805095738,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 1.0598972219418374,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 1.0363709434341606,
+          "mean_v": 1.194626,
+          "primary": {
+            "lower_v": 1.171531319367093,
+            "margin_lower_v": -0.004468680632906841,
+            "margin_upper_v": 0.006279319367093139,
+            "sigma_v": 0.007698226877635652,
+            "upper_v": 1.2177206806329068
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1715856219737244,
+            "margin_lower_v": -0.004414378026275534,
+            "margin_upper_v": 0.006333621973724446,
+            "sigma_v": 0.007680126008758527,
+            "upper_v": 1.2176663780262755
+          },
+          "refined_terms_v": {
+            "amp": 0.006854814851503227,
+            "ctat": 0.0002316705376882936,
+            "divider": 0.0002163528912215047,
+            "ptat": 0.0019954900914688624,
+            "resistor": 0.0028130745360364817
+          },
+          "resistor_gain_ratio": 1.0513852805095738,
+          "temperature_c": 125
+        }
+      ],
+      "sigma_k_over_k": 0.004540187557607498,
+      "sigma_k_over_k_stock": 0.004576938977796886,
+      "summary": {
+        "primary": {
+          "best_common_shift_v": 0.002186788197814926,
+          "excess_v": 0.005365784870183576,
+          "fits": false,
+          "limiting_lower": {
+            "margin_v": -0.004869680632906714,
+            "point": [
+              "fs",
+              125
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": -0.000496104237276862,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.05336578487018362,
+          "worst_margin_v": -0.004869680632906714
+        },
+        "refined": {
+          "best_common_shift_v": 0.002171938590883382,
+          "excess_v": 0.005286866597864481,
+          "fits": false,
+          "limiting_lower": {
+            "margin_v": -0.004815371889815623,
+            "point": [
+              "fs",
+              125
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": -0.0004714947080488585,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.053286866597864524,
+          "worst_margin_v": -0.004815371889815623
+        }
+      },
+      "tap": 0.9461538461538461
+    },
+    {
+      "area": {
+        "excluded": "routing, packing, and any output buffer",
+        "fraction": 0.630879590801235,
+        "headroom_um2": 2972.972,
+        "items": {
+          "divider_units": {
+            "count": 79,
+            "note": "0.35 x 6 um units charged DR-026's per-unit footprint scaled by unit length (1.074)",
+            "um2": 889.6445588235295
+          },
+          "q2_large_units": {
+            "count": 16,
+            "um2": 534.8728000000001
+          },
+          "r1_units": {
+            "count": 5,
+            "um2": 52.45
+          },
+          "r2_coarse_units": {
+            "count": 34,
+            "um2": 356.66
+          },
+          "r2_fine_units": {
+            "count": 4,
+            "note": "not sized; each charged a coarse unit's footprint",
+            "um2": 41.96
+          }
+        },
+        "remaining_um2": 1097.3846411764707,
+        "total_um2": 1875.5873588235295
+      },
+      "b": 5.6923952451167175,
+      "centring": "R2 66 + 22 fine units per leg (setting `f22`)",
+      "design": "low-gain-f22",
+      "divider": {
+        "bottom": 0.0019445877359390777,
+        "sigma_rel": 0.0004375664267988376,
+        "sigma_v": 0.0005247565415072778,
+        "top": 0.008420311896054536,
+        "unit_ohm": 6942.498574427904
+      },
+      "divider_units": "4 + 75",
+      "fine": 22,
+      "gain_design": "low-gain-f22",
+      "k": 5.995989658189609,
+      "label": "f22",
+      "rows": [
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.195224,
+          "primary": {
+            "lower_v": 1.180390253773227,
+            "margin_lower_v": 0.004390253773226993,
+            "margin_upper_v": 0.013942253773226776,
+            "sigma_v": 0.004944582075591032,
+            "upper_v": 1.2100577462267732
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1801713909572618,
+            "margin_lower_v": 0.004171390957261822,
+            "margin_upper_v": 0.013723390957261605,
+            "sigma_v": 0.0050175363475794404,
+            "upper_v": 1.2102766090427384
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.000522989894904214,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001256466200745484
+          },
+          "resistor_gain_ratio": 0.8589014592396249,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.196704,
+          "primary": {
+            "lower_v": 1.1818702537732269,
+            "margin_lower_v": 0.005870253773226919,
+            "margin_upper_v": 0.01246225377322685,
+            "sigma_v": 0.004944582075591032,
+            "upper_v": 1.2115377462267731
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.181651188331056,
+            "margin_lower_v": 0.005651188331056156,
+            "margin_upper_v": 0.012243188331056087,
+            "sigma_v": 0.005017603889647958,
+            "upper_v": 1.211756811668944
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005236374932158762,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001256466200745484
+          },
+          "resistor_gain_ratio": 0.8589014592396249,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.195413,
+          "primary": {
+            "lower_v": 1.180579253773227,
+            "margin_lower_v": 0.004579253773226988,
+            "margin_upper_v": 0.013753253773226781,
+            "sigma_v": 0.004944582075591032,
+            "upper_v": 1.2102467462267732
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.180360365095162,
+            "margin_lower_v": 0.004360365095162022,
+            "margin_upper_v": 0.013534365095161816,
+            "sigma_v": 0.0050175449682794,
+            "upper_v": 1.2104656349048382
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005230725949588789,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001256466200745484
+          },
+          "resistor_gain_ratio": 0.8589014592396249,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.196312,
+          "primary": {
+            "lower_v": 1.181478253773227,
+            "margin_lower_v": 0.005478253773226971,
+            "margin_upper_v": 0.012854253773226798,
+            "sigma_v": 0.004944582075591032,
+            "upper_v": 1.2111457462267732
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1812592420237649,
+            "margin_lower_v": 0.005259242023764932,
+            "margin_upper_v": 0.012635242023764759,
+            "sigma_v": 0.005017585992078364,
+            "upper_v": 1.2113647579762352
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.000523465967176571,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001256466200745484
+          },
+          "resistor_gain_ratio": 0.8589014592396249,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.006659959950681398,
+          "gain_ratio": 0.7432076236820667,
+          "mean_v": 1.195713,
+          "primary": {
+            "lower_v": 1.180879253773227,
+            "margin_lower_v": 0.004879253773226955,
+            "margin_upper_v": 0.013453253773226814,
+            "sigma_v": 0.004944582075591032,
+            "upper_v": 1.2105467462267732
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.180660324035904,
+            "margin_lower_v": 0.0046603240359039955,
+            "margin_upper_v": 0.013234324035903855,
+            "sigma_v": 0.0050175586546986695,
+            "upper_v": 1.2107656759640961
+          },
+          "refined_terms_v": {
+            "amp": 0.004769237559877131,
+            "ctat": 0.00012066296540573917,
+            "divider": 0.0005232038648869186,
+            "ptat": 0.0007505056973333679,
+            "resistor": 0.001256466200745484
+          },
+          "resistor_gain_ratio": 0.8589014592396249,
+          "temperature_c": -40
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2020793636363636,
+          "primary": {
+            "lower_v": 1.186275559965881,
+            "margin_lower_v": 0.010275559965881031,
+            "margin_upper_v": 0.006116832693153773,
+            "sigma_v": 0.0052679345568275365,
+            "upper_v": 1.2178831673068462
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1859507159000087,
+            "margin_lower_v": 0.009950715900008733,
+            "margin_upper_v": 0.005791988627281475,
+            "sigma_v": 0.00537621591211828,
+            "upper_v": 1.2182080113727185
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005259895718749841,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017419406697360452
+          },
+          "resistor_gain_ratio": 0.8610909400822131,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2027582727272725,
+          "primary": {
+            "lower_v": 1.18695446905679,
+            "margin_lower_v": 0.010954469056789984,
+            "margin_upper_v": 0.005437923602244821,
+            "sigma_v": 0.0052679345568275365,
+            "upper_v": 1.2185620763977552
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.186629537774398,
+            "margin_lower_v": 0.010629537774398123,
+            "margin_upper_v": 0.00511299231985296,
+            "sigma_v": 0.00537624498429148,
+            "upper_v": 1.218887007680147
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005262866397000145,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017419406697360452
+          },
+          "resistor_gain_ratio": 0.8610909400822131,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2032532727272727,
+          "primary": {
+            "lower_v": 1.18744946905679,
+            "margin_lower_v": 0.011449469056790118,
+            "margin_upper_v": 0.0049429236022446865,
+            "sigma_v": 0.0052679345568275365,
+            "upper_v": 1.2190570763977553
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1871244741531415,
+            "margin_lower_v": 0.01112447415314155,
+            "margin_upper_v": 0.004617928698596119,
+            "sigma_v": 0.005376266191377025,
+            "upper_v": 1.2193820713014039
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.00052650323508128,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017419406697360452
+          },
+          "resistor_gain_ratio": 0.8610909400822131,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.2028295454545455,
+          "primary": {
+            "lower_v": 1.1870257417840628,
+            "margin_lower_v": 0.011025741784062904,
+            "margin_upper_v": 0.005366650874971901,
+            "sigma_v": 0.0052679345568275365,
+            "upper_v": 1.218633349125028
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1867008013427427,
+            "margin_lower_v": 0.01070080134274276,
+            "margin_upper_v": 0.005041710433651758,
+            "sigma_v": 0.005376248037267612,
+            "upper_v": 1.2189582895663482
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005263178262526155,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017419406697360452
+          },
+          "resistor_gain_ratio": 0.8610909400822131,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007110787752563243,
+          "gain_ratio": 0.741958253504085,
+          "mean_v": 1.202410090909091,
+          "primary": {
+            "lower_v": 1.1866062872386083,
+            "margin_lower_v": 0.010606287238608347,
+            "margin_upper_v": 0.005786105420426457,
+            "sigma_v": 0.0052679345568275365,
+            "upper_v": 1.2182138945795735
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.186281400691724,
+            "margin_lower_v": 0.010281400691724008,
+            "margin_upper_v": 0.0054612188735421174,
+            "sigma_v": 0.0053762300724556865,
+            "upper_v": 1.2185387811264579
+          },
+          "refined_terms_v": {
+            "amp": 0.004957241999286895,
+            "ctat": 0.00016267195777134346,
+            "divider": 0.0005261342870259564,
+            "ptat": 0.0009959742977471908,
+            "resistor": 0.0017419406697360452
+          },
+          "resistor_gain_ratio": 0.8610909400822131,
+          "temperature_c": 27
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.198641,
+          "primary": {
+            "lower_v": 1.1822493654343997,
+            "margin_lower_v": 0.006249365434399801,
+            "margin_upper_v": 0.008967365434399577,
+            "sigma_v": 0.005463878188533467,
+            "upper_v": 1.2150326345656004
+          },
+          "process": "ff",
+          "refined": {
+            "lower_v": 1.1817487017480106,
+            "margin_lower_v": 0.005748701748010676,
+            "margin_upper_v": 0.008466701748010452,
+            "sigma_v": 0.005630766083996478,
+            "upper_v": 1.2155332982519895
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005244850593845856,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023127634222810103
+          },
+          "resistor_gain_ratio": 0.8643942378125694,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.198812,
+          "primary": {
+            "lower_v": 1.1824203654343997,
+            "margin_lower_v": 0.006420365434399722,
+            "margin_upper_v": 0.008796365434399656,
+            "sigma_v": 0.005463878188533467,
+            "upper_v": 1.2152036345656003
+          },
+          "process": "fs",
+          "refined": {
+            "lower_v": 1.1819196808378338,
+            "margin_lower_v": 0.005919680837833896,
+            "margin_upper_v": 0.00829568083783383,
+            "sigma_v": 0.005630773054055356,
+            "upper_v": 1.2157043191621661
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005245598832435681,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023127634222810103
+          },
+          "resistor_gain_ratio": 0.8643942378125694,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.200565,
+          "primary": {
+            "lower_v": 1.1841733654343998,
+            "margin_lower_v": 0.008173365434399837,
+            "margin_upper_v": 0.00704336543439954,
+            "sigma_v": 0.005463878188533467,
+            "upper_v": 1.2169566345656004
+          },
+          "process": "sf",
+          "refined": {
+            "lower_v": 1.1836724663074203,
+            "margin_lower_v": 0.007672466307420356,
+            "margin_upper_v": 0.006542466307420058,
+            "sigma_v": 0.0056308445641932384,
+            "upper_v": 1.21745753369258
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005253269371897465,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023127634222810103
+          },
+          "resistor_gain_ratio": 0.8643942378125694,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.199283,
+          "primary": {
+            "lower_v": 1.1828913654343998,
+            "margin_lower_v": 0.006891365434399832,
+            "margin_upper_v": 0.008325365434399545,
+            "sigma_v": 0.005463878188533467,
+            "upper_v": 1.2156746345656004
+          },
+          "process": "ss",
+          "refined": {
+            "lower_v": 1.1823906232278478,
+            "margin_lower_v": 0.006390623227847891,
+            "margin_upper_v": 0.007824623227847605,
+            "sigma_v": 0.0056307922573840576,
+            "upper_v": 1.2161753767721524
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005247659770305904,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023127634222810103
+          },
+          "resistor_gain_ratio": 0.8643942378125694,
+          "temperature_c": 125
+        },
+        {
+          "b_ratio": 0.7323319900932591,
+          "campaign_sigma_v": 0.007394214233439615,
+          "gain_ratio": 0.7405807294283014,
+          "mean_v": 1.198924,
+          "primary": {
+            "lower_v": 1.1825323654343998,
+            "margin_lower_v": 0.006532365434399834,
+            "margin_upper_v": 0.008684365434399544,
+            "sigma_v": 0.005463878188533467,
+            "upper_v": 1.2153156345656004
+          },
+          "process": "tt",
+          "refined": {
+            "lower_v": 1.1820316671406772,
+            "margin_lower_v": 0.006031667140677266,
+            "margin_upper_v": 0.008183667140676976,
+            "sigma_v": 0.005630777619774326,
+            "upper_v": 1.215816332859323
+          },
+          "refined_terms_v": {
+            "amp": 0.004898384902610617,
+            "ctat": 0.00023245731629729986,
+            "divider": 0.0005246088906833696,
+            "ptat": 0.001425958067301645,
+            "resistor": 0.0023127634222810103
+          },
+          "resistor_gain_ratio": 0.8643942378125694,
+          "temperature_c": 125
+        }
+      ],
+      "sigma_k_over_k": 0.003686935943147712,
+      "sigma_k_over_k_stock": 0.004576938977796886,
+      "summary": {
+        "primary": {
+          "best_common_shift_v": 0.00027633491450884673,
+          "excess_v": -0.00933317737547168,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.004390253773226993,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.0049429236022446865,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.03866682262452836,
+          "worst_margin_v": 0.004390253773226993
+        },
+        "refined": {
+          "best_common_shift_v": 0.00022326887066714818,
+          "excess_v": -0.008789319655857941,
+          "fits": true,
+          "limiting_lower": {
+            "margin_v": 0.004171390957261822,
+            "point": [
+              "ff",
+              -40
+            ]
+          },
+          "limiting_upper": {
+            "margin_v": 0.004617928698596119,
+            "point": [
+              "sf",
+              27
+            ]
+          },
+          "width_v": 0.0392106803441421,
+          "worst_margin_v": 0.004171390957261822
+        }
+      },
+      "tap": 0.9493670886075949
+    }
+  ]
+}

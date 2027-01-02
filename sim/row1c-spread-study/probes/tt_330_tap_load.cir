@@ -1,0 +1,35 @@
+* issue #956 probe: the low-gain divider tap under DC load, tt, 3.30 V, one deck.
+* Three analyses on the bare core:
+*   1. at 27 C, a test current drawn from the tap, 0 to 2 uA: the slope is the
+*      tap's DC output resistance;
+*   2. the bench's temperature sweep with the tap open (control: must match the
+*      tt / 3.30 V corner of the bare 45-corner record);
+*   3. the same sweep with 500 kohm from the tap to ground.
+* RLOAD is 1e15 ohm (open) until step 3 alters it.
+.lib /home/ubuntu/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include netlist_bare.cir
+ILOAD VREF 0 DC 0
+RLOAD VREF 0 1e15
+.temp 27
+.control
+save all
+dc iload 0 2u 0.5u
+print v(vref) v(xbg.vcore)
+print (v(vref)[0]-v(vref)[4])/2e-6
+dc temp -40 125 11
+meas dc vref27_open FIND v(vref) AT=27
+print vref27_open
+print minimum(v(vref)) maximum(v(vref))
+print (maximum(v(vref))-minimum(v(vref)))/(vref27_open*165)*1e6
+print -minimum(i(v1))*1e6
+alter rload=500k
+dc temp -40 125 11
+meas dc vref27_load FIND v(vref) AT=27
+print vref27_load
+print minimum(v(vref)) maximum(v(vref))
+print (maximum(v(vref))-minimum(v(vref)))/(vref27_load*165)*1e6
+print -minimum(i(v1))*1e6
+print maximum(abs(v(xbg.va)-v(xbg.vb)))
+quit
+.endc
+.end

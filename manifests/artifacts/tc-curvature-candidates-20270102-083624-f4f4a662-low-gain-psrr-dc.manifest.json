@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "6e1d0886eaca095d50cceea814deba7f4daf19a6b313fce35185305b686612f8",
+      "size": 16903,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.19.dev249+g47697c8a266a",
+        "loom.repo": "2AMLogic/sky130-bandgap",
+        "commit": "f4f4a662346dc5bffff781bd5b0c8b2603103074"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-bandgap/6e/6e1d0886eaca095d50cceea814deba7f4daf19a6b313fce35185305b686612f8",
+      "name": "sim/tc-curvature-candidates/corners/20270102-083624-f4f4a662-low-gain-psrr-dc/batch-v2.97/klt-report.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "63de54e5ac2f504b7edc63b66842405ce69b64c79f8cb8087257f9335668e352",
+      "size": 25355,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.19.dev249+g47697c8a266a",
+        "loom.repo": "2AMLogic/sky130-bandgap",
+        "commit": "f4f4a662346dc5bffff781bd5b0c8b2603103074"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-bandgap/63/63de54e5ac2f504b7edc63b66842405ce69b64c79f8cb8087257f9335668e352",
+      "name": "sim/tc-curvature-candidates/corners/20270102-083624-f4f4a662-low-gain-psrr-dc/batch-v2.97/netlist.cir"
+    },
+    {
+      "sha256": "721caa162826546f836c7bfeae2fee4474394805f417320abd8bcbdc1496f0c4",
+      "size": 1906,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.19.dev249+g47697c8a266a",
+        "loom.repo": "2AMLogic/sky130-bandgap",
+        "commit": "f4f4a662346dc5bffff781bd5b0c8b2603103074"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-bandgap/72/721caa162826546f836c7bfeae2fee4474394805f417320abd8bcbdc1496f0c4",
+      "name": "sim/tc-curvature-candidates/corners/20270102-083624-f4f4a662-low-gain-psrr-dc/batch-v2.97/request.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "c41d612037728a1a98a5ce46406d7a8eb45adbc5766d5601d799dd0a2beb0412",
+      "size": 2604,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.19.dev249+g47697c8a266a",
+        "loom.repo": "2AMLogic/sky130-bandgap",
+        "commit": "f4f4a662346dc5bffff781bd5b0c8b2603103074"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-bandgap/c4/c41d612037728a1a98a5ce46406d7a8eb45adbc5766d5601d799dd0a2beb0412",
+      "name": "sim/tc-curvature-candidates/corners/20270102-083624-f4f4a662-low-gain-psrr-dc/sf_-40c_2.97v.log"
+    }
+  ]
+}
