@@ -138,7 +138,7 @@ def main(argv):
     ]
     if args.dry_run:
         return c.dry_run(groups)
-    records, snapshots_dir, corners_dir, md, js, _ = sim_common.setup_record_paths(HERE, record_id)
+    records, snapshots_dir, corners_dir, md, js, _ = c.record_paths(HERE, record_id, PROBED)
     values, klt_corners, blockers, execution = c.run_labeled(
         groups, corners_dir, record_id, pdk, c.rc.submit_for(args.wait_for_capacity))
 
@@ -241,10 +241,10 @@ def render(r):
           f"--wait-for-capacity {r['execution']['capacity_wait_s']}. Engine time "
           f"{r['execution']['corner_runtime_sum_s']} s over 9 corner runs; job time "
           f"{r['execution']['job_elapsed_sum_s']} s.", "",
-          *batch_sim.md_job_ids(r["execution"]["jobs"][0]).splitlines(), ""]
+          f"Fleet jobs: {batch_sim.md_fleet_job_ids(r['execution']['jobs'])}", ""]
     if r["overall_blockers"]:
         L += ["## Blockers", "", *(f"- {b}" for b in r["overall_blockers"]), ""]
-    L += ["## Links", "", *(f"- [{k}]({v})" for k, v in r["links"].items()), "",
+    L += ["## Links", "", *c.md_links(r["links"]), "",
           f"**Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**", ""]
     return "\n".join(L)
 

@@ -1,7 +1,8 @@
 # issue #956 probe netlists
 
 `build_probes.py` rebuilds `netlist_injector.cir` (the low-gain core with the
-stock November startup injector, the circuit of the 45-corner injector record)
+stock December startup injector, `20261215-005818-7aa95ae9.spice`, the circuit
+of the 45-corner injector record)
 and `netlist_bare.cir` (the same core without it) from committed snapshots, with
 the 3.30 V request header `sim/bin/batch_sim.py` writes, and copies
 `sim/spiceinit` to `.spiceinit`. None of the three is committed (see

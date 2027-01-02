@@ -2,7 +2,8 @@
 """Rebuild the probe netlists of issue #956 from committed snapshots.
 
 Writes, next to this script, `netlist_injector.cir` (the low-gain core with
-the stock November startup injector, the circuit of the 45-corner injector
+the stock December startup injector
+(`20261215-005818-7aa95ae9.spice`), the circuit of the 45-corner injector
 record) and `netlist_bare.cir` (the same core without it), each with the
 3.30 V request header `sim/bin/batch_sim.py` writes, and copies
 `sim/spiceinit` to `.spiceinit`. Run from any directory; the netlists and

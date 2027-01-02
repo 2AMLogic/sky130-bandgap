@@ -5,8 +5,8 @@ four centring settings (issue #956 spread study).
 The pinned `output-voltage-tc` bench (its 16-point -40..125 C sweep is inside
 the deck, so one outer temperature per process) runs on `low_gain.py`'s edit
 of the stock snapshot at `tt/ss/ff/sf/fs`, 3.30 V, for R2 = 66 coarse + 20,
-21, 22 or 23 fine units per leg. One fine unit is about 2.4 mV at the tap, so
-the four settings bracket the centring the projection chooses. Each sweep's
+21, 22 or 23 fine units per leg. One fine unit is about 1.94 mV at the tap,
+so the four settings bracket the centring the projection chooses. Each sweep's
 16 samples are held to the shared seven-check operating-point test with the
 variant's own head-chain replica counts, and every limit-bearing measurement
 is the bench's own (box TC < 50 ppm/degC, VREF 1.176-1.224 V over the sweep,
@@ -67,7 +67,7 @@ def main(argv):
               for label, body in bodies.items()]
     if args.dry_run:
         return c.dry_run(groups)
-    records, snapshots_dir, corners_dir, md, js, _ = sim_common.setup_record_paths(HERE, record_id)
+    records, snapshots_dir, corners_dir, md, js, _ = c.record_paths(HERE, record_id, bodies)
     values, klt_corners, blockers, execution = c.run_labeled(
         groups, corners_dir, record_id, pdk, c.rc.submit_for(args.wait_for_capacity))
 
@@ -152,13 +152,10 @@ def render(r):
           f"--wait-for-capacity {r['execution']['capacity_wait_s']}. Engine time "
           f"{r['execution']['corner_runtime_sum_s']} s over {r['execution']['requests'] * 5} corner runs; job time "
           f"{r['execution']['job_elapsed_sum_s']} s.", "",
-          *batch_sim.md_job_ids(r["execution"]["jobs"][0]).splitlines(), ""]
-    for j in r["execution"]["jobs"][1:]:
-        L += batch_sim.md_job_ids(j).splitlines()
-    L.append("")
+          f"Fleet jobs: {batch_sim.md_fleet_job_ids(r['execution']['jobs'])}", ""]
     if r["overall_blockers"]:
         L += ["## Blockers", "", *(f"- {b}" for b in r["overall_blockers"]), ""]
-    L += ["## Links", "", *(f"- [{k}]({v})" for k, v in r["links"].items()), "",
+    L += ["## Links", "", *c.md_links(r["links"]), "",
           f"**Overall: {'PASS' if r['overall_pass'] else 'FAIL'}**", ""]
     return "\n".join(L)
 

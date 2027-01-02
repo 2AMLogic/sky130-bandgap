@@ -67,6 +67,8 @@ DEVIATION_FLAG = 0.02
 # The gain was measured once for the variant, at this fine-unit count; one fine unit
 # moves K by 0.38 % and the gain by under 0.3 %.
 GAIN_DESIGN = c.low_gain_name(22)
+GAIN_DESIGNS = ("stock", "renull-divider", GAIN_DESIGN)
+GRID_POINTS = [(p, t) for p in c.PROCESSES for t in c.GAIN_TEMPS_C]
 # The routed chain's own per-instance terms (stock snapshot, SIZING note).
 HEAD_OHM, BODY_OHM_PER_UM = 379.705, 324.827
 # The PDK's res_high_po model (models_resistors.spice, models_global.spice, nominal
@@ -101,22 +103,76 @@ def load_spread():
     return sigma, share
 
 
+def require(ok, what):
+    if not ok:
+        raise ValueError(f"not projectable: {what}")
+
+
+def require_passing(name, rec):
+    """A record whose own verdict, blockers or PDK check failed is no input."""
+    require(rec["overall_pass"] is True and not rec["overall_blockers"] and not rec["execution"]["blockers"],
+            f"{name}: the record did not pass: {rec['overall_blockers'] or rec['execution']['blockers']}")
+    require(rec["pdk"]["matches_pin"] is True and rec["execution"]["remote_pdk_matches_pin"] is True,
+            f"{name}: the PDK does not match the pin")
+
+
+def require_exactly(name, keys, expected):
+    require(len(keys) == len(expected) and set(keys) == set(expected),
+            f"{name}: got {sorted(keys)}, expected one each of {sorted(expected)}")
+
+
+def finite(x):
+    return isinstance(x, (int, float)) and math.isfinite(x)
+
+
+def check_gain_record(rec):
+    require_passing("offset gain", rec)
+    require_exactly("offset gain", [(r["design"], r["process"], r["temperature_c"], r["supply_v"]) for r in rec["corners"]],
+                    [(d, "tt", t, c.SUPPLY_V) for d in GAIN_DESIGNS for t in c.GAIN_TEMPS_C])
+    for r in rec["corners"]:
+        where = f"offset gain {r['design']} / {r['temperature_c']} C"
+        require(r["klt_status"] == "pass" and all(ch["pass"] for ch in r["checks"]), f"{where}: a check failed")
+        require([p["vos_v"] for p in r["points"]] == list(c.VOS_VALUES_V)
+                and all(p["verdict"] == "regulated" for p in r["points"]), f"{where}: not regulated at every VOS")
+        require(finite(r["gain_vv"]) and r["gain_vv"] > 0, f"{where}: gain {r['gain_vv']}")
+
+
+def check_tc_record(rec):
+    require_passing("low-gain TC", rec)
+    require_exactly("low-gain TC settings", [(k, s["fine_units"]) for k, s in rec["settings"].items()],
+                    c.LOW_GAIN_CENTRINGS.items())
+    for label, s in rec["settings"].items():
+        require(s["pass"] is True, f"low-gain TC {label}: the setting did not pass")
+        require_exactly(f"low-gain TC {label}", [(cn["process"], cn["supply_v"]) for cn in s["corners"]],
+                        [(p, c.SUPPLY_V) for p in c.PROCESSES])
+        for cn in s["corners"]:
+            require(cn["grade"] == "pass" and cn["bench_pass"] is True and cn["klt_status"] == "pass" and not cn["flagged"],
+                    f"low-gain TC {label} / {cn['process']}: sweep grade {cn['grade']}, not a mean proxy")
+
+
+def check_renull_record(rec):
+    require_passing("renull-divider TC", rec)
+    rows = [r for r in rec["corners"] if r["supply_v"] == c.SUPPLY_V]
+    require_exactly("renull-divider TC", [(r["process"], r["temperature_c"]) for r in rows],
+                    [(p, t) for p in c.PROCESSES for t in c.GAIN_TEMPS_C])
+    require(all(r["pass"] is True for r in rows), "renull-divider TC: a 3.30 V corner failed")
+
+
 def load_inputs(gain_json, tc_json):
     """Everything the projection reads: the spread inputs above, the measured
-    gains with each probe's dVBE, and the two study records."""
+    gains with each probe's dVBE, and the two study records. Both records must
+    be complete and passing."""
     sigma, share = load_spread()
     gain = json.loads(Path(gain_json).resolve().read_text())
+    check_gain_record(gain)
     gains, dvbe = {}, {}
     for row in gain["corners"]:
         key = (row["design"], int(row["temperature_c"]))
-        if key in gains:
-            raise ValueError(f"duplicate gain row {key}")
         gains[key] = row["gain_vv"]
         zero = next(p for p in row["points"] if p["vos_v"] == 0.0)
         dvbe[key] = zero["va"] - zero["vbq"]
-    if any(gains[k] is None for k in gains):
-        raise ValueError("a gain is missing from the offset-gain record")
     tc = json.loads(Path(tc_json).resolve().read_text())
+    check_tc_record(tc)
     paths = {"qualification": QUALIFICATION, "diagnosis_r5": R5, "offset_gain": Path(gain_json).resolve(),
              "low_gain_tc": Path(tc_json).resolve(), "renull_tc": RENULL_TC}
     return sigma, share, gains, dvbe, gain, tc, {k: {"path": str(p.relative_to(cr.REPO_ROOT)), "sha256": sha256_file(p)}
@@ -148,11 +204,13 @@ def unit_sigma(w, l, mult=1.0):
 
 def leg_sigma(name, leg):
     """sigma of one chained leg as the netlist models it: the body device plus
-    the (N - 1)-unit replica whose drop the VCVS multiplies by N - 1."""
+    the replica of the other n = N - 1 units. The leg carries the replica's own
+    drop plus the series VCVS's n - 1 copies of it: n times one mismatch draw,
+    whose sigma is a unit's over sqrt(n)."""
     ch = CHAIN[name]
     n = (ch["r1"] if leg == "r1" else ch["r2"][0] + ch["r2"][1]) - 1  # n_*_ov
     body_l = 5.0 * (ch["r1"] if leg == "r1" else ch["r2"][0] + ch["r2"][1] * REPLICA_UM / 5.0) - n * REPLICA_UM
-    return math.hypot(unit_sigma(1.0, body_l), max(n - 1, 0) * unit_sigma(1.0, REPLICA_UM, n))
+    return math.hypot(unit_sigma(1.0, body_l), n * unit_sigma(1.0, REPLICA_UM, n))
 
 
 def divider_sigma(name, vref):
@@ -176,6 +234,7 @@ def renull_means():
     The three outer temperatures return the same sweep; the record's 27 C
     reading is the chord between its 26 C and 37 C samples."""
     data = json.loads(RENULL_TC.read_text())
+    check_renull_record(data)
     out, sweep = {}, {}
     for row in data["corners"]:
         if row["supply_v"] != c.SUPPLY_V:
@@ -198,8 +257,6 @@ def low_gain_means(tc):
         means = {}
         for cn in s["corners"]:
             samples = {sp["temperature_c"]: sp["vref"] for sp in cn["samples"]}
-            if cn["grade"] != "pass":
-                raise ValueError(f"{label}/{cn['process']}: sweep grade {cn['grade']}, not a mean proxy")
             means.update({(cn["process"], -40): samples[-40], (cn["process"], 27): cn["vref_27"],
                           (cn["process"], 125): samples[125]})
         out[label] = means
@@ -209,6 +266,8 @@ def low_gain_means(tc):
 def project(name, means, gains, sigma, share, dvbe, stock_name="stock", gain_name=None):
     """The 15-point table of one variant at one centring, both projections.
     `gain_name` is the design the gain was measured on when it differs."""
+    require_exactly(f"{name} mean proxies", list(means), GRID_POINTS)
+    require(all(finite(v) for v in means.values()), f"{name}: a mean proxy is not a number")
     gain_name = gain_name or name
     k, tap, r1, r2 = k_and_tap(name)
     ks, taps, r1s, r2s = k_and_tap(stock_name)
@@ -288,7 +347,9 @@ def fmt(x, unit="mV", digits=3):
 def render(rec):
     L = [f"# {rec['experiment']['title']}", "",
          *sim_common.render_record_id_experiment(rec["record_id"], c.SLUG, rec["experiment"]["title"]),
-         f"- **Claim**: {rec['experiment']['claim']}", "",
+         f"- **Claim**: {rec['experiment']['claim']}",
+         f"- **Supersedes**: {rec['supersedes'] or '(none)'}"
+         + (f" -- {rec['supersedes_reason']}" if rec["supersedes_reason"] else ""), "",
          f"Minted by `sim/row1c-spread-study/project_spread.py` from committed records only "
          f"(sha256 of each input in the JSON). Deterministic VREF is the mean proxy; sigma is the "
          f"December campaign's sample sigma scaled by the measured offset gains. **No Monte Carlo was run.** "
@@ -352,8 +413,9 @@ def render(rec):
           "term takes the tap ratio. The resistor-ratio term is `dVBE * K * tap * sigma(K)/K` with dVBE from each "
           "probe's operating point (VA - VBQ at VOS = 0) and sigma(K)/K from the PDK's mismatch coefficients "
           "(6.3 %/sqrt(w*mult) on the head, 2.06 %/sqrt(w*l*mult) on the body) on each design's chained legs as the "
-          "netlist models them (body device plus the N-1 replica behind the VCVS). The divider's tap-ratio mismatch "
-          "(1 - tap) * hypot(sigma_top/N_top, sigma_bottom/N_bottom) is a new term the primary projection omits.",
+          "netlist models them: the body device plus N-1 times the drop of one mult = N-1 replica (its own drop and the "
+          "VCVS's N-2 copies, one mismatch draw). The divider's tap-ratio mismatch, "
+          "(1 - tap) * sigma_unit/R_unit * hypot(1/sqrt(N_top), 1/sqrt(N_bottom)), is a new term the primary projection omits.",
           "3. **Centring**: one realizable setting per variant for all 15 points, no trim and no per-corner or "
           "per-temperature shift. `renull-divider` is taken as archived (55 coarse + 22 fine R2 units, 14 + 246 "
           "divider). The low-gain variant's lever is its R2 fine-unit count; the setting with the largest worst "
@@ -375,7 +437,7 @@ def render(rec):
     L += ["", "Footprints before routing and packing: 33.42 um^2 per large PNP unit (the 29.26 x 9.14 um group "
           "over 8 units), DR-026's 10.49 um^2 per coarse resistor unit, fine units charged the same, divider "
           "units charged DR-026's per-unit footprint scaled by unit length. Excluded: routing, packing and "
-          "any output buffer.", "", "## Inputs", "", *(f"- `{k}`: [`{v['path']}`](../../{v['path']}) "
+          "any output buffer.", "", "## Inputs", "", *(f"- `{k}`: [`{v['path']}`]({c.record_link(v['path'], HERE / 'records')}) "
           f"sha256 `{v['sha256']}`" for k, v in rec["inputs"].items()), ""]
     return "\n".join(L)
 
@@ -385,6 +447,8 @@ def main(argv):
     parser.add_argument("--gain", required=True, help="the offset-gain record json")
     parser.add_argument("--tc", required=True, help="the low-gain TC record json")
     parser.add_argument("--out", required=True, help="record id of the projection record to write")
+    parser.add_argument("--supersedes", default="", help="record id this projection corrects")
+    parser.add_argument("--supersedes-reason", default="", help="what it corrects, one sentence")
     parser.add_argument("--check", action="store_true", help="print the summaries and write nothing")
     args = parser.parse_args(argv)
     sigma, share, gains, dvbe, gain_rec, tc_rec, inputs = load_inputs(args.gain, args.tc)
@@ -433,7 +497,8 @@ def main(argv):
           "row 1c remains a measured FAIL and a qualification campaign needs its own authorization."
     )
     record = {
-        "record_id": args.out, "kind": "projection", "author": "loom builder (issue #956)",
+        "record_id": args.out, "supersedes": args.supersedes or None, "supersedes_reason": args.supersedes_reason or None,
+        "kind": "projection", "author": "loom builder (issue #956)",
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "git": cr.git_state(),
         "experiment": {"slug": c.SLUG, "title": "Projected untrimmed 3-sigma spread of renull-divider and the low-gain variant (issue #956)",
@@ -468,11 +533,9 @@ def main(argv):
         return 0
     records_dir = HERE / "records"
     md, js = records_dir / f"{args.out}.md", records_dir / f"{args.out}.json"
-    if md.exists() or js.exists():
-        sys.exit(f"projection: {md} already exists; sim/ is append-only")
-    records_dir.mkdir(parents=True, exist_ok=True)
-    js.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n")
-    md.write_text(render(record).rstrip("\n") + "\n" + sim_common.append_only_notice(RUNNER) + "\n")
+    c.refuse_existing((md, js))
+    c.write_new(js, json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    c.write_new(md, render(record).rstrip("\n") + "\n" + sim_common.append_only_notice(RUNNER) + "\n")
     print(f"record  : {md.relative_to(cr.REPO_ROOT)}")
     return 0
 

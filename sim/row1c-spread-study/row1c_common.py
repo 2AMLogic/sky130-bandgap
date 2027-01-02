@@ -9,7 +9,7 @@ snapshots; `design/` is never touched.
 - `low-gain-<f>`: `tc-curvature-candidates/low_gain.py`'s edit of the stock
   snapshot -- a 24-unit Q2, a 12-unit R1, a re-nulled R2 of 66 coarse + `f`
   fine units per leg and a 4 + 75 narrow-unit output divider. `f` is the
-  centring lever: one fine unit is about 2.4 mV at the tap.
+  centring lever: one fine unit is about 1.94 mV at the tap (`tt`, 27 C).
 
 Every multi-corner run is one batch record built from labeled `klt sim`
 requests (`batch_sim.build_adhoc_group`, one netlist per label) so a whole
@@ -17,6 +17,7 @@ study set is one fleet round. Nothing runs locally.
 """
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -227,10 +228,10 @@ def run_labeled(groups, corners_dir, record_id, pdk, runner):
     for (process, temp, supply, label), kc in sorted(klt_corners.items(), key=lambda kv: str(kv[0])):
         name = f"{label}__{process}_{temp:g}c_{supply:.2f}v"
         write_batch_log(corners_dir, name, record_id, {"main": kc})
-    for kc in klt_corners.values():
-        for d in kc.get("diagnostics") or []:
-            if d.get("severity") == "error":
-                blockers.append(batch_sim._diag_summary([d]))
+    for (process, temp, _, label), kc in klt_corners.items():
+        failure = batch_sim.corner_failure(kc)
+        if failure:
+            blockers.append(f"{label} / {process} / {temp:g} C: {failure}")
     versions = sorted({str(j["engine_version"]) for j in jobs})
     execution = {
         "backend": "batch",
@@ -261,19 +262,57 @@ def tools_block(pdk, pin, execution):
     return tools
 
 
+def snapshot_path(snapshots_dir, record_id, label):
+    return snapshots_dir / f"{record_id}-{label}.spice"
+
+
+def refuse_existing(paths):
+    for path in paths:
+        if path.exists():
+            raise cr.HarnessError(f"{path} already exists; sim/ is append-only")
+
+
+def record_paths(here, record_id, labels):
+    """`setup_record_paths()` plus the same overwrite guard on the labeled
+    snapshots this study writes instead of `<record_id>.spice`."""
+    paths = sim_common.setup_record_paths(here, record_id)
+    refuse_existing(snapshot_path(paths[1], record_id, label) for label in labels)
+    return paths
+
+
+def write_new(path, text):
+    """Create an evidence file; an existing one is refused and left alone."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as stream:
+            stream.write(text)
+    except FileExistsError as err:
+        raise cr.HarnessError(f"{path} already exists; sim/ is append-only") from err
+
+
+def record_link(target, records_dir):
+    """A repo-relative path as a link from a record in `records_dir`."""
+    return Path(os.path.relpath(cr.REPO_ROOT / target, records_dir)).as_posix()
+
+
+def md_links(links):
+    return [f"- [{k}]({record_link(v, HERE / 'records')})" for k, v in links.items()]
+
+
 def write_study_record(record_paths, snapshots, record, md_text, runner):
     """Publish the raw evidence, then write the append-only record pair and
     one netlist snapshot per labeled group. `md_text` is the rendered record
     without its closing line; the append-only notice for `runner` closes it."""
     md_text = md_text.rstrip("\n") + "\n" + sim_common.append_only_notice(runner) + "\n"
-    records_dir, snapshots_dir, corners_dir, record_md, record_json, _ = record_paths
+    _, snapshots_dir, corners_dir, record_md, record_json, _ = record_paths
+    files = [(snapshot_path(snapshots_dir, record["record_id"], label), "\n".join(body) + "\n")
+             for label, body in snapshots]
+    files += [(record_json, json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n"),
+              (record_md, md_text)]
+    refuse_existing(path for path, _ in files)
     sim_common.publish_run_evidence(corners_dir)
-    records_dir.mkdir(parents=True, exist_ok=True)
-    snapshots_dir.mkdir(parents=True, exist_ok=True)
-    for label, body in snapshots:
-        (snapshots_dir / f"{record['record_id']}-{label}.spice").write_text("\n".join(body) + "\n")
-    record_json.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n")
-    record_md.write_text(md_text)
+    for path, text in files:
+        write_new(path, text)
     print(f"\nrecord  : {record_md.relative_to(sim_common.REPO_DIR)}")
     print(f"overall : {'PASS' if record['overall_pass'] else 'FAIL'}")
     return 0 if record["overall_pass"] else 2
