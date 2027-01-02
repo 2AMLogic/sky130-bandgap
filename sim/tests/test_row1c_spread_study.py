@@ -504,6 +504,21 @@ class ReadmeTests(unittest.TestCase):
             self.assertFalse(ps.main(argv))
         self.assertIn("chosen: f22", out.getvalue())
         self.assertRegex(out.getvalue(), r"low-gain-f22 +primary +width +38\.667 mV fits=True")
+        self.assertRegex(out.getvalue(), r"low-gain-f22 +refined +width +39\.119 mV fits=True")
+
+    def test_the_cited_projection_is_the_one_that_supersedes_the_rest(self):
+        records = {p.stem: json.loads(p.read_text()) for p in RECORDS.glob("*-projection.json")}
+        current, = set(records) - {r.get("supersedes") for r in records.values()}
+        self.assertIn(f"records/{current}.md", self.README.read_text())
+        self.assertIn(f"{current}.md", (SIM.parent / "design/block-characterization-report.md").read_text())
+        text = (RECORDS / f"{current}.md").read_text()
+        links = re.findall(r"\]\(([^)]+)\)", text)
+        self.assertEqual(len(links), 5)
+        self.assertTrue(all((RECORDS / link).is_file() for link in links), links)
+        rows = {v["design"]: v["summary"] for v in records[current]["variants"]}
+        for design in ("renull-divider", "low-gain-f22"):
+            for label in ("primary", "refined"):
+                self.assertIn(f"{rows[design][label]['width_v'] * 1e3:.3f}", self.README.read_text())
 
     def test_the_startup_currents_match_the_record(self):
         text = " ".join(self.README.read_text().split())

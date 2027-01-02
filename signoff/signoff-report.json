@@ -1036,7 +1036,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:046447450315c9a73d7ae2d4fa7721023b1c6839c6e41c87ebf9f141c4f7cb48",
+        "content_hash": "sha256:ae10f0d952e24f5bb41391a9de2c5ea84d21bdc5bbbb29c71b58187d2853199b",
         "input_verified": null,
         "exit_status": 0,
         "input_verified_note": "declared_hash_unbound",
@@ -1060,7 +1060,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:d389f0041dc01a1a14e9f68f6fece362d826fd4e6c002b0b1e05edcb8b29226a",
+        "content_hash": "sha256:2b4b4e1a6a5ba8490e85cbcb93e4de25ed8fa9c2f355555c7a39a718762042c9",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1069,7 +1069,7 @@
             "path": "signoff/attest/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:d389f0041dc01a1a14e9f68f6fece362d826fd4e6c002b0b1e05edcb8b29226a",
+          "content_hash": "sha256:2b4b4e1a6a5ba8490e85cbcb93e4de25ed8fa9c2f355555c7a39a718762042c9",
           "input_verified": true,
           "summary": "Testbenches shipped: every runnable testbench with its cold-start command and the PDK/tool pins.",
           "source": "signoff/attest/testbench-inventory.json"

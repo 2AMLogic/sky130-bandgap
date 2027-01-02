@@ -13,8 +13,8 @@ sweeps and an offline projection. **No Monte Carlo was run, nothing in
 | Offset gain `dVREF/dVOS`, -40 / 27 / 125 C (V/V) | 10.225 / 10.279 / 10.315 | 7.331 / 7.358 / 7.371 |
 | Gain ratio to stock (9.864 / 9.917 / 9.953) | 1.036 | 0.741-0.743 |
 | Projected width, the issue's formula (mV) | **53.366** (5.366 over) | **38.667** (9.333 inside) |
-| Projected width, per-contributor (mV) | 53.287 (5.287 over) | 39.211 (8.789 inside) |
-| Worst signed margin (mV), both projections | **-4.870 / -4.815** | **+4.390 / +4.171** |
+| Projected width, per-contributor (mV) | 53.292 (5.292 over) | 39.119 (8.881 inside) |
+| Worst signed margin (mV), both projections | **-4.870 / -4.818** | **+4.390 / +4.204** |
 | Limiting points | `fs` / 125 C (lower), `sf` / 27 C (upper) | `ff` / -40 C (lower), `sf` / 27 C (upper) |
 | Box TC, 45 corners, 2.97-3.63 V | 31.23-37.94 ppm/C | 30.61-39.52 ppm/C |
 | Peak Iq, 45 corners, bare / with injector | 39.71 / not run | 34.53 / 38.19 uA |
@@ -26,7 +26,7 @@ measured gains: a common shift cannot remove the 5.37 mV excess). **The
 `low-gain` variant is a projected fit at one realizable setting**: every
 lower bound is at least 1.176 V and every upper bound at most 1.224 V at
 R2 = 66 coarse + 22 fine units per leg, under both projections, with at
-least 4.17 mV to spare, and the electrical, loading and area checks below
+least 4.20 mV to spare, and the electrical, loading and area checks below
 pass. The claim is restricted to the **unloaded** output and is schematic
 level; it is not a qualification and authorizes no campaign.
 
@@ -45,7 +45,7 @@ so a larger emitter ratio lowers the gain at the same zero-slope point:
 - The output divider is 4 + 75 identical 0.35 x 6 um `res_high_po` units
   (tap 0.9494): `B = K x tap` = 5.69 against the stock 7.77.
 
-One fine unit moves the tap by about 2.4 mV. Settings `f20` to `f23` were
+One fine unit moves the tap by about 1.94 mV (`tt`, 27 C). Settings `f20` to `f23` were
 swept; `f22` has the largest worst margin (+4.39 mV; `f20` +1.28, `f21`
 +2.86, `f23` +2.98).
 
@@ -55,21 +55,25 @@ swept; `f22` has the largest worst margin (+4.39 mV; `f20` +1.28, `f21`
 |---|---|---|
 | Offset gain, stock / renull-divider / low-gain, `tt`, 3.30 V, -40 / 27 / 125 C | [`20270102-084008-...-offset-gain`](records/20270102-084008-f4f4a662-offset-gain.md) | PASS: 27 of 27 points regulated; gains within 0.06 % of the provisional values |
 | Low-gain sweep, 5 processes, 3.30 V, four centrings | [`20270102-083050-...-low-gain-tc`](records/20270102-083050-f4f4a662-low-gain-tc.md) | PASS: 20 of 20 sweeps, 320 of 320 samples on the operating point |
-| Projection (offline) | [`20270102-085123-...-projection`](records/20270102-085123-f4f4a662-projection.md) | the table above, with the 15-point tables |
+| Projection (offline) | [`20270102-094613-...-projection`](records/20270102-094613-dc735d26-projection.md) | the table above, with the 15-point tables; supersedes [`20270102-085123-...`](records/20270102-085123-f4f4a662-projection.md), whose per-contributor rows used N-2 for the chained replica's multiplier |
 | Pinned 45-corner TC bench, bare core, `f22` | [`20270102-083624-...-low-gain-bare-output-voltage-tc`](../tc-curvature-candidates/records/20270102-083624-f4f4a662-low-gain-bare-output-voltage-tc.md) | 45 of 45 pass; VREF 1.1952-1.2033 V; Iq 33.94-34.53 uA |
 | Same bench with the stock startup injector | [`20270102-083624-...-low-gain-output-voltage-tc`](../tc-curvature-candidates/records/20270102-083624-f4f4a662-low-gain-output-voltage-tc.md) | 45 of 45 pass; Iq 36.31-38.19 uA |
 | `psrr-dc`, `sf` / -40 C / 2.97 V | [`20270102-083624-...-psrr-dc`](../tc-curvature-candidates/records/20270102-083624-f4f4a662-low-gain-psrr-dc.md) | PASS: 96.59 dB at 0.1 Hz, 64.41 dB at 1 kHz |
 | `startup-stability`, `ss` / 125 C / 2.97 V and `ff` / 125 C / 3.63 V | [`20270102-083624-...-startup-stability`](../tc-curvature-candidates/records/20270102-083624-f4f4a662-low-gain-startup-stability.md) | PASS at both corners |
 
 Each batch record names its fleet job ids and netlist snapshots; raw corner
-outputs are in the artifact store under `manifests/artifacts/`.
+outputs are in the artifact store under `manifests/artifacts/`. The "Links"
+sections of the two study fleet records (and the input links of the superseded
+projection) hold repo-relative paths that do not resolve as links from
+`records/`; those records are append-only, and the generators now write links
+relative to the record. The offset-gain record's text names the first of its
+three jobs; its JSON has all three.
 
 **Injector snapshot.** The 45-corner injector run and the `ll` / `hh` probes
-attach the stock injector of `sim/startup-stability/netlist-snapshots/20261111-234331-ebc9a64b.spice`
-(the November snapshot `run_large_pair.py` pins, with the XREF clamp). The
-`startup-stability` bench runs on the December snapshot
-`20261215-005818-7aa95ae9.spice`, which carries the `i_ref_clamp` probe and
-draws its own injector. The gain probe and the centring sweeps are bare-core
+attach the stock injector of `sim/startup-stability/netlist-snapshots/20261215-005818-7aa95ae9.spice`
+(the December snapshot `run_large_pair.py` pins), and so does `psrr-dc`. The
+`startup-stability` bench runs on that snapshot itself, so every injector
+result here is on the same subcircuit. The gain probe and the centring sweeps are bare-core
 evidence, as the archived `renull-divider` TC record is.
 
 ## Replay
@@ -90,7 +94,10 @@ python3 sim/row1c-spread-study/project_spread.py \
 ```
 
 The last step reads committed records only (sha256 of each input is in the
-projection record) and reproduces every projected sigma and margin.
+projection record) and reproduces every projected sigma and margin. It refuses
+a record that failed, carries a blocker or a PDK mismatch, or does not hold
+exactly the nine gain rows and one sweep per process and setting. Both fleet
+runners block a corner that timed out, was lost or came back `inconclusive`.
 
 ## Offset gain
 
@@ -153,13 +160,14 @@ carries each budget term through its own gain and adds the divider:
   gain ratio (0.741-0.743);
 - the Q2 V_EB term takes the tap ratio (0.949);
 - the resistor-ratio term is `dVBE * K * tap * sigma(K)/K`: the variant's
-  dVBE is 1.5-1.8x the stock's (90.7 against 62.1 mV at 27 C) while
-  `sigma(K)/K` falls from 4.58e-3 to 3.69e-3, so this term grows by about 6 %
-  where the issue's formula shrinks it to 0.73;
+  dVBE is 1.456-1.465x the stock's (90.7 against 62.1 mV at 27 C) while
+  `K * tap` falls to 0.732x and `sigma(K)/K` from 4.98e-3 to 3.87e-3, so this
+  term shrinks to 0.828-0.834 of stock, less than the 0.732 of the issue's
+  formula;
 - the divider's tap-ratio mismatch, 0.53 mV at the tap against 0.22 mV for
   the archived divider, is new.
 
-The per-contributor width is 0.5 mV the larger; both fit. Not modelled:
+The per-contributor width is 0.45 mV the larger; both fit. Not modelled:
 joint process x mismatch (the campaign is `tt_mm` only and the process axis
 enters through deterministic means), the variant's own PNP mismatch (Q1
 unchanged, Q2 larger, so assumed no worse), any buffer, and extracted
